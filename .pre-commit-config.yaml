@@ -1,0 +1,33 @@
+# pre-commit hooks for Kimoko. Install once: `cd backend && uv run pre-commit install`.
+# The same checks run in `make lint` and in CI (CLAUDE.md §8, ARCHITECTURE.md §5.3, SEC-14).
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks-docker
+        name: gitleaks (secret detection, SEC-14)
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --project backend ruff check --config backend/pyproject.toml
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format --check
+        entry: uv run --project backend ruff format --check --config backend/pyproject.toml
+        language: system
+        types: [python]
+      - id: forbidden-names
+        name: forbidden product name (CLAUDE.md §0)
+        entry: uv run --project backend python backend/scripts/check_forbidden_names.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: module-boundaries
+        name: module boundaries (ARCHITECTURE.md §5.3)
+        entry: uv run --project backend python backend/scripts/check_module_boundaries.py
+        language: system
+        pass_filenames: false
+        types: [python]
