@@ -11,6 +11,9 @@ endif
 .DEFAULT_GOAL := help
 
 COMPOSE_DIR := infra/compose
+# Default build attestations carry a timestamp: the image ID would change on every build and
+# `make dev` would recreate the locally built containers (MinIO) each time.
+export BUILDX_NO_DEFAULT_ATTESTATIONS := 1
 COMPOSE := docker compose --project-directory $(COMPOSE_DIR) -f $(COMPOSE_DIR)/docker-compose.yml
 PYTEST_MARK ?= not slow
 VERSION ?= dev
@@ -32,8 +35,15 @@ env: ## Create infra/compose/.env (fake values) and the local dev secrets if mis
 	[ -f $(COMPOSE_DIR)/.env ] || cp $(COMPOSE_DIR)/.env.example $(COMPOSE_DIR)/.env
 	bash $(COMPOSE_DIR)/scripts/gen-dev-secrets.sh
 
+# One-shot initialisation services: `up --wait` treats their normal exit as a failure, so the
+# long-running services are awaited first, then the one-shots run in the foreground and the
+# target fails if any of them exits with a non-zero code.
+DEV_INIT_SERVICES := minio-init openbao-init keycloak-dev-users
+
 dev: env ## Start the development stack
-	$(COMPOSE) up -d --build --wait
+	services="$$($(COMPOSE) config --services | grep -vxF $(addprefix -e ,$(DEV_INIT_SERVICES)))"
+	$(COMPOSE) up -d --build --wait $$services
+	$(COMPOSE) up --abort-on-container-failure $(DEV_INIT_SERVICES)
 
 down: ## Stop the stack (volumes are kept)
 	$(COMPOSE) down
