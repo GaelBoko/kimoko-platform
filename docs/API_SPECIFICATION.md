@@ -1,0 +1,1044 @@
+# API_SPECIFICATION.md — Spécification des API de Kimoko
+
+> **Pack Claude Code**, fichier 5/8 · **Version** 1.0 — 30/11/2026 · **Emplacement** : `docs/API_SPECIFICATION.md`
+> **Dérivé de** : `docs/dossier-technique.md` (§7) ; aligné sur `ARCHITECTURE.md`, `DOMAIN_MODEL.md` (cas d'usage §9, codes d'erreur §13) et `DATABASE_DESIGN.md`.
+> **Lire avant de** : ajouter ou modifier un endpoint, un schéma Pydantic de requête ou de réponse, un code d'erreur, le client TypeScript, ou une page du portail qui consomme l'API publique.
+
+Ce document est la **référence des contrats HTTP**. Le contrat exécutable est le fichier OpenAPI généré par FastAPI et versionné dans `contracts/` ; ce document en fixe les principes, le catalogue et les contrats des actions critiques. **En cas d'écart entre ce document et `contracts/*.json`, c'est un défaut** : on corrige l'un ou l'autre dans la même PR.
+
+**Marqueurs** : ✅ décision de Gael · 🟡 H-xx hypothèse du dossier technique · 🔷 ARCH-xx / DOM-xx / DB-xx précisions des fichiers précédents · 🔷 **API-xx** précision apportée par ce document (à reporter dans un ADR au moment de l'epic concerné).
+
+---
+
+## Sommaire
+
+1. [Les trois API](#1-les-trois-api)
+2. [Principes communs](#2-principes-communs)
+3. [Authentification et contexte d'organisation](#3-authentification-et-contexte-dorganisation)
+4. [Erreurs](#4-erreurs)
+5. [Idempotence et concurrence](#5-idempotence-et-concurrence)
+6. [Pagination, filtres, tri](#6-pagination-filtres-tri)
+7. [Objets communs](#7-objets-communs)
+8. [API privée — catalogue](#8-api-privée--catalogue)
+9. [API privée — contrats détaillés des actions critiques](#9-api-privée--contrats-détaillés-des-actions-critiques)
+10. [API publique `/public/v1`](#10-api-publique-publicv1)
+11. [OAI-PMH `/oai`](#11-oai-pmh-oai)
+12. [Santé et exploitation](#12-santé-et-exploitation)
+13. [Table des codes d'erreur](#13-table-des-codes-derreur)
+14. [Endpoints réservés des phases 2 à 4](#14-endpoints-réservés-des-phases-2-à-4)
+15. [Contrat OpenAPI, clients générés et tests](#15-contrat-openapi-clients-générés-et-tests)
+16. [Précisions API-xx](#16-précisions-api-xx)
+
+---
+
+## 1. Les trois API
+
+| API | Préfixe | Service | Authentification | Écriture | Consommateurs |
+|---|---|---|---|---|---|
+| **Privée** | `/api/v1` | `api` (zone privée) | Bearer JWT (Keycloak) + `X-Organization-Id` | Oui | PWA `apps/web` (client généré `packages/api-private`) |
+| **Publique** | `/public/v1` | `public-api` (zone publique, lecture seule) | Aucune | Signalement uniquement (ARCH-07) | Portail `apps/portal` (client `packages/api-public`), tiers |
+| **Moissonnage** | `/oai` | `public-api` | Aucune | Non | Moissonneurs OAI-PMH 2.0 |
+
+Règles structurantes :
+- L'API publique ne lit **que** `kimoko_public` et le bucket `public` ; elle n'expose jamais un identifiant interne de page privée (INV-3).
+- Le portail n'appelle **que** l'API publique.
+- Aucun endpoint de l'API privée n'est appelé par le portail, même pour un visiteur connecté en phase 1.
+
+---
+
+## 2. Principes communs
+
+| Sujet | Règle |
+|---|---|
+| Style | REST + JSON, OpenAPI **3.1** généré par FastAPI |
+| Versionnement | Dans le chemin (`/v1`). Changement incompatible → `/v2` en parallèle ; ajout de champ optionnel ou d'endpoint = compatible |
+| Encodage | `application/json; charset=utf-8` ; erreurs `application/problem+json` |
+| Nommage des champs | `snake_case` anglais ; identiques aux noms du domaine (`DOMAIN_MODEL.md` §2) |
+| Identifiants | UUIDv7 en chaîne ; jamais d'identifiant séquentiel exposé ; l'API publique utilise des slugs et numéros de page |
+| Dates | ISO 8601 UTC avec `Z` (`2026-11-23T10:14:03.512345Z`) ; dates métier `YYYY-MM-DD` ; affichage dans le fuseau de l'utilisateur côté client |
+| Valeurs absentes | Champ présent avec `null` dans les réponses (schéma stable) ; dans les `PATCH`, un champ absent n'est pas modifié, `null` efface |
+| Énumérations | Valeurs techniques anglaises (`archived`, `documented_fact`) ; libellés traduits côté client |
+| Langue des messages | `Accept-Language` (défaut `fr`) pour `title` et `detail` des erreurs et les libellés renvoyés par le serveur |
+| Ressources | Au pluriel (`/documents`, `/pages`) ; sous-ressources pour les liens forts (`/documents/{id}/pages`) |
+| Actions métier | `POST /<ressource>/{id}/<action>` (`/pages/{id}/archive`, `/documents/{id}/seal`) ; **jamais** un `PATCH state=…` |
+| Opérations de collection ou variantes | Suffixe `:<verbe>` (`/pages/{id}/archive:preview`, `/documents/{id}/pages:reorder`, `/audit:verify`) 🔷 API-01 |
+| Traitements longs | `202 Accepted` + ressource d'état à interroger (`Location`) ; jamais de requête HTTP qui attend un OCR ou une conversion |
+| Corrélation | `X-Request-Id` accepté ou généré, renvoyé dans chaque réponse et propagé aux tâches |
+| Taille des requêtes | 1 Mio par défaut pour le JSON ; les fichiers passent par téléversement présigné (§8.5), jamais dans le corps d'une requête API |
+| Compression | `gzip` / `br` négociés par le proxy |
+| CORS | Privée : origine de la PWA uniquement, avec en-têtes autorisés listés ; publique : `GET` ouverts (`*`), `POST /public/v1/reports` limité à l'origine du portail |
+| Cache | Privée : `Cache-Control: no-store` ; publique : `public, s-maxage=300` + `Surrogate-Key: pub-<publication_id>` (purge par publication) + `ETag` |
+| Limitation de débit | Proxy + middleware (§10.4) ; réponse `429` avec `Retry-After` |
+| En-têtes de sécurité | Posés par le proxy (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`) ; détails dans `SECURITY_MODEL.md` |
+
+### 2.1 Codes HTTP utilisés
+
+| Code | Usage |
+|---|---|
+| `200` | Lecture ou action réussie avec corps |
+| `201` | Création ; en-tête `Location` |
+| `202` | Traitement asynchrone accepté ; corps = état initial + `Location` de suivi |
+| `204` | Suppression ou action sans corps |
+| `400` | Requête mal formée (JSON invalide, en-tête obligatoire absent) |
+| `401` | Non authentifié ou jeton invalide |
+| `403` | Action interdite sur une ressource **que l'utilisateur peut lire** 🔷 API-02 |
+| `404` | Ressource inexistante **ou** inaccessible (jamais de distinction, §5.6 du dossier) |
+| `409` | Conflit d'état métier (page scellée, document scellé, jeton obsolète, transition interdite, clé d'idempotence réutilisée avec un autre corps) |
+| `412` | Version obsolète (`If-Match` ne correspond plus) |
+| `413` | Corps trop volumineux |
+| `415` | Type de contenu non pris en charge |
+| `422` | Validation des champs ou précondition métier non remplie (contrôles d'archivage, périmètre non archivé, consentement manquant) |
+| `428` | `If-Match` ou `Idempotency-Key` obligatoire et absent |
+| `429` | Trop de requêtes |
+| `500` | Erreur interne (sans détail), identifiée par `X-Request-Id` |
+| `503` | Service indisponible (maintenance, dépendance en panne) avec `Retry-After` |
+
+---
+
+## 3. Authentification et contexte d'organisation
+
+### 3.1 API privée
+
+- `Authorization: Bearer <jwt>` émis par Keycloak (Authorization Code + PKCE côté PWA). Le serveur vérifie la signature (JWKS mis en cache), `iss`, `aud`, `exp`, `nbf`.
+- Les **rôles ne sont pas lus dans le jeton** : l'API charge l'utilisateur et ses adhésions en base à chaque requête (cache court par requête).
+- Premier appel d'un utilisateur inconnu : provisionnement juste à temps (`USER_PROVISIONED`) et adhésion `visitor` à l'organisation principale ✅.
+- `X-Organization-Id: <uuid>` **obligatoire** sur toutes les routes d'organisation (tout sauf `/me`, `/health`, `/platform/*`). Il doit correspondre à une adhésion active, sinon `404` (organisation inconnue pour cet utilisateur). Absent → `400 ORGANIZATION_REQUIRED`.
+- Les routes `/api/v1/platform/*` exigent un rôle de plateforme et **refusent** l'en-tête `X-Organization-Id` (contexte de plateforme, DB-04).
+- Jeton expiré → `401` avec `WWW-Authenticate: Bearer error="invalid_token"` ; la PWA rafraîchit et rejoue.
+
+### 3.2 API publique
+
+Aucune authentification en phase 1. Aucun cookie n'est lu ni posé par `public-api`.
+
+---
+
+## 4. Erreurs
+
+Format RFC 9457 `application/problem+json`, enrichi :
+
+```json
+{
+  "type": "https://kimoko.example/problems/page-sealed",
+  "title": "La page est archivée et ne peut plus être modifiée",
+  "status": 409,
+  "code": "PAGE_SEALED",
+  "detail": "La page 12 a été archivée le 23/11/2026.",
+  "instance": "/api/v1/pages/0193a1b2-…",
+  "request_id": "req_01JD…",
+  "errors": []
+}
+```
+
+| Champ | Règle |
+|---|---|
+| `type` | URI stable dérivée du code (`/problems/<code-en-kebab>`) |
+| `title` | Libellé court traduit, stable pour un code |
+| `status` | Code HTTP |
+| `code` | Code métier stable (§13) ; **c'est lui que le client teste**, jamais `title` ni `detail` |
+| `detail` | Message traduit pour l'utilisateur ; **jamais** de contenu documentaire d'une ressource inaccessible, de trace technique ni de requête SQL |
+| `errors` | Liste d'erreurs de champ `{ "field": "title", "code": "REQUIRED", "message": "…" }` pour `422 VALIDATION_ERROR` |
+| Champs d'extension | Autorisés et documentés par code : `checks` (contrôles en échec), `draft_page_ids`, `server_version`, `retry_after` |
+
+Un `404` renvoie toujours `code = NOT_FOUND`, que la ressource n'existe pas ou soit inaccessible ; le corps est identique dans les deux cas.
+
+---
+
+## 5. Idempotence et concurrence
+
+### 5.1 `Idempotency-Key`
+
+| Règle | Détail |
+|---|---|
+| Où | Accepté sur tout `POST` qui crée ou agit ; **obligatoire** (`428 IDEMPOTENCY_KEY_REQUIRED` sinon) sur : `/pages/{id}/archive`, `/documents/{id}/pages:archive`, `/documents/{id}/seal`, `/publication-requests/{id}/authorize`, `/imports/{id}/accept`, `/publications/{id}/withdraw`, `/withdrawal-requests/{id}/approve`, `/sync/drafts`, `/uploads` |
+| Format | 8 à 128 caractères ; la PWA utilise un UUIDv7 |
+| Portée | Par utilisateur (`user_id`, `key`) |
+| Même clé + même corps | Même statut et même corps que la première réponse (même après coupure réseau) |
+| Même clé + corps différent | `409 IDEMPOTENCY_KEY_REUSED` |
+| Durée | 7 jours |
+| Stockage | Dans la **même transaction** que l'action (`ARCHITECTURE.md` §8.1) |
+
+### 5.2 Concurrence optimiste
+
+- Toute ressource modifiable par `PATCH` (document, page brouillon, bloc brouillon, demande de publication en `draft`, paramètres d'organisation) renvoie un en-tête `ETag` fort.
+- `PATCH` et `DELETE` de ces ressources exigent `If-Match` : absent → `428 PRECONDITION_REQUIRED` ; différent → `412 VERSION_CONFLICT` avec `server_version` (l'ETag actuel).
+- 🔷 **API-03** — L'ETag est dérivé de `(id, updated_at)` de la ressource racine (une page inclut ses blocs : modifier un bloc change l'ETag de la page).
+- Pas de collaboration temps réel en phase 1 : le second éditeur reçoit `412` et l'interface propose de recharger.
+
+---
+
+## 6. Pagination, filtres, tri
+
+| Sujet | Règle |
+|---|---|
+| Pagination | Par curseur opaque signé : `?limit=50&cursor=<opaque>` → `{ "items": [...], "next_cursor": "…" \| null }` |
+| `limit` | Défaut 50, maximum 200 (100 pour la recherche) |
+| Compteurs | `total_estimate` seulement là où c'est documenté ; toujours calculé **dans la requête filtrée par les droits** (INV-4, INV-9) ; jamais de compteur exact global |
+| Filtres | Paramètres de requête nommés (`state`, `document_id`, `from`, `to`, `q`) ; dates `YYYY-MM-DD` |
+| Tri | `?sort=<champ>` ou `-<champ>` parmi une liste fermée par endpoint ; défaut documenté |
+| Curseur invalide ou expiré | `400 INVALID_CURSOR` |
+
+---
+
+## 7. Objets communs
+
+Schémas réutilisés (noms des composants OpenAPI entre parenthèses). Les exemples montrent la forme ; le schéma exact est celui de `contracts/`.
+
+```json
+// UserRef
+{ "id": "0193…", "display_name": "A. Mabiala", "orcid": null }
+
+// TrustBadges — toujours ensemble (<ContentBadges>)
+{ "status": "documented_fact", "origin": "human", "validation_level": "proposed",
+  "validated_by": null, "validated_at": null }
+
+// SealInfo — page archivée (<SealBadge>)
+{ "sealed_hash": "9f86d081…0a08", "sealed_hash_short": "9f86d081", "archived_at": "2026-11-23T10:14:03.512345Z",
+  "archived_by": { "id": "…", "display_name": "…", "orcid": null }, "manifest_version": 1 }
+
+// SourceRef
+{ "id": "…", "source_type": "oral_source", "type_confirmed": true, "reference_text": "Entretien avec …, 2025",
+  "url": null, "archived_page": { "document_id": "…", "number": 4, "citation": "…" }, "locator": "min. 12:30",
+  "author_identified": true, "date_known": true }
+
+// DateInfo
+{ "start": "1958-01-01", "end": "1958-12-31", "precision": "year" }
+
+// Citation (H-18)
+{ "text": "Mouyondzi, page 12, archivée le 23/11/2026", "public_identifier": "labo-histoire-mouyondzi/mouyondzi/p/12" }
+
+// CursorPage<T>
+{ "items": [], "next_cursor": null }
+```
+
+### 7.1 Document
+
+```json
+{
+  "id": "0193…", "slug": "mouyondzi", "title": "Mouyondzi", "description": "…",
+  "author": { "id": "…", "display_name": "…", "orcid": null },
+  "is_institutional": false, "origin": "direct", "state": "archived",
+  "internal_visibility": "org", "language": "fr", "category": "histoire", "doc_type": "fonds",
+  "continues_document_id": null, "next_page_number": 13,
+  "sealed_at": null, "sealed_by": null,
+  "counts": { "archived_pages": 12, "draft_pages": 3, "withdrawn_pages": 0 },
+  "can": { "add_page": true, "seal": false, "publish": true, "invite": true },
+  "created_at": "…", "updated_at": "…"
+}
+```
+
+🔷 **API-04** — L'objet `can` indique les actions permises **pour l'utilisateur courant** (calculées par `AccessPolicy`), pour que l'interface n'affiche que les boutons utiles. Il ne remplace jamais la vérification serveur.
+
+### 7.2 Page et blocs
+
+```json
+{
+  "id": "0193…", "document_id": "…", "state": "archived", "number": 12, "draft_position": null,
+  "title": "Le marché de 1958", "section_label": null,
+  "date": { "start": "1958-01-01", "end": "1958-12-31", "precision": "year" },
+  "author_label": "Collecte communautaire", "unsourced_accepted": false,
+  "corrects_page": null,
+  "errata": [ { "page_id": "…", "number": 57 } ],
+  "seal": { "sealed_hash": "…", "sealed_hash_short": "…", "archived_at": "…", "archived_by": { }, "manifest_version": 1 },
+  "withdrawal": null,
+  "blocks": [
+    {
+      "id": "…", "position": 1, "type": "text",
+      "text_content": { "type": "doc", "content": [] }, "text_plain": "…",
+      "file": null, "caption": null, "language": "fr",
+      "trust": { "status": "documented_fact", "origin": "human", "validation_level": "proposed",
+                 "validated_by": null, "validated_at": null },
+      "sensitivity": "none", "unsourced": false,
+      "sources": [ { "id": "…", "source_type": "oral_source", "reference_text": "…", "locator": null } ],
+      "consents": []
+    },
+    {
+      "id": "…", "position": 2, "type": "image",
+      "text_content": null, "text_plain": null,
+      "file": { "id": "…", "media_type": "image/tiff", "size_bytes": 48211331, "sha256": "…",
+                "thumbnail_url": "…(présignée 60 s)", "light_url": "…(présignée 60 s)" },
+      "caption": "Le marché un samedi", "language": "fr",
+      "trust": { }, "sensitivity": "identifiable_person", "unsourced": true, "sources": [],
+      "consents": [ { "id": "…", "consent_type": "image_rights", "scope": "archive_and_publish", "valid": true } ]
+    }
+  ],
+  "recognized_text": { "status": "ready", "engine": "tesseract-5.4:fra", "quality_score": 0.91 },
+  "citation": { "text": "Mouyondzi, page 12, archivée le 23/11/2026", "public_identifier": null },
+  "can": { "edit": false, "archive": false, "create_erratum": true, "request_withdrawal": true },
+  "created_at": "…", "updated_at": "…"
+}
+```
+
+Règles : `seal` est `null` pour un brouillon ; `withdrawal` contient la mention publique pour une page `withdrawn`, et le contenu des blocs est alors **omis** pour qui n'est pas approbateur (quarantaine) ; le nom des personnes concernées par un consentement n'est renvoyé qu'aux rôles `consent.manage`.
+
+---
+
+## 8. API privée — catalogue
+
+Colonnes : **Permission** (voir `SECURITY_MODEL.md`) · **Idem.** = `Idempotency-Key` (O obligatoire, A acceptée) · **If-Match** requis · **Succès** · **Erreurs métier principales** (en plus de `401`, `404`, `422 VALIDATION_ERROR`). Toutes les routes sont préfixées par `/api/v1`.
+
+### 8.1 Session, organisations, membres
+
+| Méthode | Chemin | Permission | Idem. | Succès | Erreurs | Description |
+|---|---|---|---|---|---|---|
+| GET | `/me` | authentifié | | 200 | | Profil, adhésions et rôles par organisation, organisation par défaut, rôles de plateforme |
+| PATCH | `/me` | authentifié | | 200 | | `display_name`, `orcid`, `locale` |
+| GET | `/organizations/{org_id}` | membre | | 200 | | Détails, profil public ; `settings` seulement pour `org_admin` |
+| PATCH | `/organizations/{org_id}` | `org_admin` | | 200 | `412` | `settings`, profil public (If-Match) ; `ORG_SETTINGS_UPDATED` |
+| GET | `/organizations/{org_id}/members` | `org.members.manage` | | 200 | | Membres et rôles (curseur) |
+| POST | `/organizations/{org_id}/invitations` | `org.members.manage` | A | 201 | `MEMBER_ALREADY_EXISTS` | `{ "email", "roles": [...] }` → compte d'identité + e-mail d'invitation |
+| PUT | `/organizations/{org_id}/members/{user_id}/roles` | `org.members.manage` | | 200 | `LAST_ORG_ADMIN` 🔷 API-05 | Remplace les rôles |
+| DELETE | `/organizations/{org_id}/members/{user_id}` | `org.members.manage` | | 204 | `LAST_ORG_ADMIN` | Révoque l'adhésion |
+| GET | `/notifications?unread=true` | authentifié | | 200 | | Notifications de l'organisation active (DB-20) |
+| POST | `/notifications/{id}/read` | destinataire | | 204 | | Marque comme lue |
+
+### 8.2 Documents
+
+| Méthode | Chemin | Permission | Idem. | If-Match | Succès | Erreurs | Description |
+|---|---|---|---|---|---|---|---|
+| GET | `/documents?mine=&state=&q=&sort=` | `document.read` | | | 200 | | « Mes documents » et documents lisibles de l'organisation |
+| POST | `/documents` | `document.create` | A | | 201 | `SLUG_TAKEN` | Crée un document (P1) |
+| GET | `/documents/{id}` | `document.read` | | | 200 | | Détail + compteurs + `can` |
+| PATCH | `/documents/{id}` | auteur ; `org_admin` (institutionnel) | | ✔ | 200 | `DOCUMENT_SEALED`, `SLUG_FROZEN` | Titre, description, catégorie, type, langue, `internal_visibility`, `continues_document_id`, `slug` (DOM-01) |
+| POST | `/documents/{id}/seal` | `document.seal` | O | | 200 | `DRAFT_PAGES_REMAIN`, `NO_ARCHIVED_PAGE`, `SEAL_CONFIRMATION_INVALID`, `DOCUMENT_SEALED` | Scelle (P6) — §9.5 |
+| GET | `/documents/{id}/members` | auteur, `org_admin` | | | 200 | | Contributeurs invités |
+| POST | `/documents/{id}/members` | `document.invite` | A | | 201 | `DOCUMENT_SEALED` | `{ "user_id" }` ou `{ "email" }` |
+| DELETE | `/documents/{id}/members/{user_id}` | `document.invite` | | | 204 | | Retire un contributeur |
+| GET | `/documents/{id}/timeline?from=&to=` | `document.read` | | | 200 | | Pages archivées datées, ordre chronologique (P8 côté privé) |
+| POST | `/documents/{id}/exports` | auteur, `archivist` | A | | 202 | | Export autonome BagIt (fichiers, manifestes, Dublin Core / PREMIS, `verify_export.py`) ; `EXPORT_CREATED` |
+| GET | `/exports/{id}` | demandeur | | | 200 | | État et URL de téléchargement présignée quand prêt 🔷 API-06 |
+| GET | `/documents/{id}/audit?operation=&from=&to=` | `audit.read` | | | 200 | | Journal du document (sans contenu) |
+
+### 8.3 Pages et blocs
+
+| Méthode | Chemin | Permission | Idem. | If-Match | Succès | Erreurs | Description |
+|---|---|---|---|---|---|---|---|
+| GET | `/documents/{id}/pages?state=` | `document.read` | | | 200 | | Pages archivées par numéro, puis brouillons visibles par position |
+| POST | `/documents/{id}/pages` | `page.draft.write` | A | | 201 | `DOCUMENT_SEALED` | Ajoute un brouillon **à la fin** (P2) ; blocs facultatifs dans le corps |
+| GET | `/pages/{id}` | `document.read` | | | 200 | | Page complète (§7.2) |
+| PATCH | `/pages/{id}` | `page.draft.write` | | ✔ | 200 | `PAGE_SEALED` | `title`, `date`, `author_label`, `section_label`, `unsourced_accepted` |
+| DELETE | `/pages/{id}` | `page.draft.write` | | ✔ | 204 | `PAGE_SEALED` | Supprime un brouillon |
+| POST | `/documents/{id}/pages:reorder` | `page.draft.write` | A | | 200 | `REORDER_SET_MISMATCH` | `{ "draft_page_ids": [...] }` : **tous** les brouillons visibles, dans le nouvel ordre (H-07) |
+| POST | `/pages/{id}/blocks` | `page.draft.write` | A | ✔ (page) | 201 | `PAGE_SEALED`, `FILE_NOT_CLEAN` | Ajoute un bloc |
+| PATCH | `/blocks/{id}` | `page.draft.write` | | ✔ (page) | 200 | `PAGE_SEALED`, `FILE_NOT_CLEAN` | Contenu, légende, langue, sensibilité, `sacred_archive_requested` |
+| DELETE | `/blocks/{id}` | `page.draft.write` | | ✔ (page) | 204 | `PAGE_SEALED` | Supprime un bloc |
+| POST | `/pages/{id}/blocks:reorder` | `page.draft.write` | | ✔ (page) | 200 | `PAGE_SEALED` | `{ "block_ids": [...] }` |
+| POST | `/blocks/{id}/sources` | `page.draft.write` | A | ✔ (page) | 201 | `PAGE_SEALED` | Lie une source existante (`source_id`) ou nouvelle (`source`) + `locator` |
+| DELETE | `/blocks/{id}/sources/{source_id}` | `page.draft.write` | | ✔ (page) | 204 | `PAGE_SEALED` | Délie |
+| POST | `/blocks/{id}/trust` | voir H-01 / DOM-08 | A | | 200 | `VALIDATION_TRANSITION_FORBIDDEN`, `AI_CANNOT_VALIDATE`, `DOCUMENTED_FACT_REQUIRES_ARCHIVED_SOURCE` | Change statut et/ou niveau de validation avec `reason` ; **fonctionne aussi après archivage** 🔷 API-07 |
+| GET | `/blocks/{id}/trust-history` | `document.read` | | | 200 | | Historique `status_change` |
+| POST | `/pages/{id}/archive:preview` | `page.archive` | | | 200 | `PAGE_SEALED`, `DOCUMENT_SEALED` | Contrôles R5 + aperçu + jeton — §9.1 |
+| POST | `/pages/{id}/archive` | `page.archive` | **O** | | 200 | `ARCHIVE_TOKEN_INVALID`, `ARCHIVE_TOKEN_STALE`, `PAGE_SEALED`, `DOCUMENT_SEALED` | Archive (P3) — §9.2 |
+| POST | `/documents/{id}/pages:archive` | `page.archive` | **O** | | 200 | | Archivage groupé (H-07) — §9.3 |
+| POST | `/pages/{id}/errata` | `page.draft.write` | A | | 201 | `ERRATUM_TARGET_INVALID`, `DOCUMENT_SEALED` | Crée un brouillon d'erratum en fin de document lié à la page (P7) |
+| GET | `/pages/{id}/files/{file_id}:download-url` | `document.read` | | | 200 | | `{ "url", "expires_at" }` (60 s) ; `FILE_ACCESSED` pour un original |
+| GET | `/pages/{id}/seal` | `document.read` | | | 200 | | Manifeste (JSON), empreinte, dernier résultat d'intégrité |
+| POST | `/pages/{id}/seal:verify` | `document.read` | A | | 202 | | Vérification d'intégrité à la demande (recalcul des empreintes) 🔷 API-08 |
+| GET | `/pages/{id}/text` | `document.read` | | | 200 | | Texte reconnu courant par bloc + positions (URL présignée), moteur, qualité |
+
+### 8.4 Retrait exceptionnel de page (H-02)
+
+| Méthode | Chemin | Permission | Idem. | Succès | Erreurs | Description |
+|---|---|---|---|---|---|---|
+| POST | `/pages/{id}/withdrawal-requests` | `page.withdraw.request` | A | 201 | `WITHDRAWAL_ALREADY_OPEN`, `PAGE_NOT_ARCHIVED` | `{ "reason_code", "reason_text", "public_notice", "crypto_shred" }` |
+| GET | `/withdrawal-requests?state=open` | `page.withdraw.approve`, demandeur | | 200 | | File des demandes |
+| GET | `/withdrawal-requests/{id}` | `page.withdraw.approve`, demandeur | | 200 | | Détail (sans contenu de la page) |
+| POST | `/withdrawal-requests/{id}/approve` | `page.withdraw.approve` | **O** | 200 | `WITHDRAWAL_APPROVAL_INVALID` | Approbation ; exécution automatique à la seconde approbation (réponse `executed: true`) |
+| POST | `/withdrawal-requests/{id}/cancel` | demandeur, `org_admin` | A | 200 | `WITHDRAWAL_ALREADY_EXECUTED` | Annule une demande non exécutée |
+
+### 8.5 Téléversement
+
+| Méthode | Chemin | Permission | Idem. | Succès | Erreurs | Description |
+|---|---|---|---|---|---|---|
+| POST | `/uploads` | `page.draft.write`, `document.import` ou `consent.manage` selon `purpose` | **O** | 201 | `UNSUPPORTED_MEDIA_TYPE`, `FILE_TOO_LARGE` | §9.9 |
+| POST | `/uploads/{id}/parts:refresh` | créateur | | 200 | `UPLOAD_EXPIRED` | Nouvelles URL présignées pour les parts restantes (reprise en connexion faible) 🔷 API-09 |
+| POST | `/uploads/{id}/complete` | créateur | A | 202 | `UPLOAD_INCOMPLETE` | Lance la vérification ; `Location: /api/v1/uploads/{id}` |
+| GET | `/uploads/{id}` | créateur | | 200 | | `scan_state` (`pending`, `scanning`, `clean`, `infected`, `hash_mismatch`, `rejected_type`), `file_id` quand `clean` |
+
+### 8.6 Import (R10–R13)
+
+| Méthode | Chemin | Permission | Idem. | Succès | Erreurs | Description |
+|---|---|---|---|---|---|---|
+| POST | `/imports` | `document.import` | A | 202 | `FILE_NOT_CLEAN`, `DOCUMENT_SEALED` | `{ "file_id", "document": { "title", "description" } }` → nouveau document `origin=import` ; ou `{ "file_id", "document_id" }` → ajout à la fin d'un document non scellé (R13) |
+| GET | `/imports/{id}` | créateur, `archivist` | | 200 | | État, nombre de pages, `error_code` |
+| GET | `/imports/{id}/pages` | créateur, `archivist` | | 200 | | Aperçus page par page (miniature, représentation, métadonnées DOM-10, `reviewed`) |
+| PATCH | `/imports/{id}/pages/{index}` | créateur | | 200 | `IMPORT_NOT_REVIEWABLE` | Métadonnées de la page pendant la revue : `title`, `date`, `sensitivity` (DOM-10) 🔷 API-10 |
+| POST | `/imports/{id}/pages/{index}:review` | créateur | | 200 | `IMPORT_NOT_REVIEWABLE` | Marque la page comme vérifiée |
+| POST | `/imports/{id}/accept` | créateur | **O** | 202 | `IMPORT_PAGES_NOT_REVIEWED`, `CONSENT_REQUIRED`, `IMPORT_NOT_REVIEWABLE` | `{ "unsourced_accepted": true }` → archive les pages dans l'ordre (R12) — §9.8 |
+| POST | `/imports/{id}/reject` | créateur | A | 200 | | Abandon (l'original reste dans `working`, purgé après 30 jours) |
+
+### 8.7 Sources et consentements
+
+| Méthode | Chemin | Permission | Idem. | Succès | Erreurs | Description |
+|---|---|---|---|---|---|---|
+| GET | `/sources?q=&type=` | `document.read` | | 200 | | Recherche de sources de l'organisation |
+| POST | `/sources` | `page.draft.write` | A | 201 | `SOURCE_PAGE_NOT_ARCHIVED` | Crée une source (type proposé, référence, lien, renvoi vers une page archivée) |
+| GET | `/sources/{id}` | `document.read` | | 200 | | Détail |
+| POST | `/sources/{id}/confirm-type` | `source.type.confirm` | A | 200 | | `{ "source_type" }` — l'archiviste confirme ✅ ; `SOURCE_TYPE_CONFIRMED` |
+| GET | `/sources/{id}/export?format=ris\|bibtex\|csl-json` | `document.read` | | 200 | | Export bibliographique (`text/plain` ou `application/json`) |
+| POST | `/consents` | `consent.manage` | A | 201 | `CONSENT_PROOF_REQUIRED`, `FILE_NOT_CLEAN` | `{ "page_id" \| "block_id", "subject_kind", "subject_label", "consent_type", "scope", "proof_file_id", "given_at", "expires_at", "local_contexts_label" }` |
+| GET | `/consents?page_id=&block_id=` | `consent.manage` | | 200 | | Consentements (nom de la personne déchiffré pour ce rôle seulement) |
+| POST | `/consents/{id}/revoke` | `consent.manage` | A | 200 | `CONSENT_ALREADY_REVOKED` | Révoque → retrait automatique des publications concernées |
+
+### 8.8 Recherche privée (P10)
+
+| Méthode | Chemin | Permission | Succès | Description |
+|---|---|---|---|---|
+| GET | `/search?q=&document_id=&from=&to=&type=&state=archived\|draft\|all&limit=&cursor=` | `search.private` | 200 | Plein texte sur les pages accessibles — §9.10 |
+
+### 8.9 Publication
+
+| Méthode | Chemin | Permission | Idem. | If-Match | Succès | Erreurs | Description |
+|---|---|---|---|---|---|---|---|
+| POST | `/publication-requests` | `publication.request` | A | | 201 | `SCOPE_NOT_ARCHIVED` | Crée une demande `draft` (P5) — §9.6 |
+| GET | `/publication-requests?document_id=&state=` | `publication.request` | | | 200 | | Liste |
+| GET | `/publication-requests/{id}` | `publication.request` | | | 200 | | Détail, périmètre résolu, dernière campagne et ses résultats |
+| PATCH | `/publication-requests/{id}` | `publication.request` | | ✔ | 200 | `PUBLICATION_INVALID_TRANSITION` | Périmètre et options tant que `draft` |
+| POST | `/publication-requests/{id}/submit` | `publication.request` | A | | 200 | `PUBLICATION_INVALID_TRANSITION` | `draft → awaiting_authorization` |
+| POST | `/publication-requests/{id}/authorize` | `publication.authorize` | **O** | | 202 | `DECLARATION_REQUIRED`, `RIGHTS_REQUIRED`, `PUBLICATION_INVALID_TRANSITION` | §9.7 ; lance les contrôles |
+| POST | `/publication-requests/{id}/recheck` | `publication.authorize` | A | | 202 | `PUBLICATION_INVALID_TRANSITION` | Nouvelle campagne après correction |
+| POST | `/publication-check-results/{id}/override` | `publication.authorize` | A | | 200 | `CHECK_NOT_OVERRIDABLE` | Décision humaine sur un `uncertain` uniquement, `{ "reason" }` |
+| POST | `/publication-requests/{id}/cancel` | `publication.request` | A | | 200 | `PUBLICATION_INVALID_TRANSITION` | Depuis `draft`, `awaiting_authorization`, `needs_correction` (DOM-07) |
+| GET | `/publications?document_id=&state=` | `document.read` | | | 200 | | Publications effectives |
+| GET | `/publications/{id}` | `document.read` | | | 200 | | Détail, pages publiées, lien public |
+| PATCH | `/publications/{id}` | `publication.authorize` | | ✔ | 200 | | `expires_at`, `download_terms`, `include_future_pages` |
+| POST | `/publications/{id}/withdraw` | `publication.withdraw` | **O** | | 202 | `PUBLICATION_INVALID_TRANSITION` | `{ "reason" }` obligatoire |
+| POST | `/publications/{id}/suspend` | `publication.suspend` | A | | 202 | `PUBLICATION_INVALID_TRANSITION` | `{ "reason" }` (modération, H-12) |
+| POST | `/publications/{id}/resume` | `publication.suspend` | A | | 202 | `PUBLICATION_INVALID_TRANSITION` | Reprise |
+| GET | `/publications/{id}/history` | `document.read` | | | 200 | | Historique (R17) |
+| GET | `/publication-reports?state=open` | `org_admin` | | | 200 | | Signalements reçus (H-12) |
+| POST | `/publication-reports/{id}/resolve` | `org_admin` | A | | 200 | | `{ "resolution", "action": "none"\|"suspend"\|"withdraw" }` |
+
+`suspend` et `resume` sont aussi accessibles au `platform_operator` via `/platform/publications/{id}/suspend|resume` (contexte de plateforme, sans contenu privé) 🔷 API-11.
+
+### 8.10 Synchronisation hors connexion (P11)
+
+| Méthode | Chemin | Permission | Idem. | Succès | Description |
+|---|---|---|---|---|---|
+| POST | `/sync/drafts` | `page.draft.write` | **O** | 200 | Lot d'opérations de brouillon — §9.11 |
+
+### 8.11 Administration (organisation)
+
+| Méthode | Chemin | Permission | Succès | Description |
+|---|---|---|---|---|
+| GET | `/audit?object_type=&object_id=&operation=&actor_id=&from=&to=` | `audit.read` | 200 | Journal de l'organisation (curseur par `seq`) |
+| POST | `/audit:verify` | `org_admin` | 202 | Vérifie la chaîne de l'organisation ; rapport consultable |
+| GET | `/admin/fixity-reports?from=&outcome=` | `archivist`, `org_admin` | 200 | Résultats d'intégrité (sans contenu) |
+| GET | `/admin/processing-register` | `org_admin` | 200 | Registre des traitements |
+| PUT | `/admin/processing-register` | `org_admin` | 200 | Remplace le registre (If-Match) |
+| GET | `/admin/publication-policies` | `org_admin` | 200 | Règles actives (globales + organisation) |
+| PUT | `/admin/publication-policies/{code}` | `org_admin` | 200 | Paramètres propres à l'organisation : crée une **nouvelle version** ; ne peut pas désactiver une règle globale bloquante 🔷 API-12 |
+| GET | `/admin/quality-queue` | `archivist` | 200 | File de reprise : pages au score OCR faible |
+| POST | `/admin/pages:rerun-ocr` | `archivist` | 202 | Relance la reconnaissance avec un autre moteur (`{ "page_ids", "engine" }`) |
+
+### 8.12 Plateforme (sans contenu privé)
+
+Contexte de plateforme : pas d'`X-Organization-Id` ; rôles `central_supervisor` ou `platform_operator`.
+
+| Méthode | Chemin | Permission | Succès | Description |
+|---|---|---|---|---|
+| GET | `/platform/policies` | `central_supervisor` | 200 | Règles de contrôle globales |
+| POST | `/platform/policies/{code}/versions` | `central_supervisor` | 201 | Nouvelle version d'une règle globale (`POLICY_UPDATED`) |
+| GET | `/platform/anomalies?since=` | `central_supervisor` | 200 | Agrégats par organisation **sans contenu** (DB §15.3) |
+| GET | `/platform/metrics` | `central_supervisor`, `platform_operator` | 200 | Critères du pilote (pages archivées, utilisateurs actifs) |
+| GET | `/platform/organizations` | `platform_operator` | 200 | Annuaire (nom, slug, pays) |
+| POST | `/platform/organizations` | `platform_operator` | 201 | Crée une organisation et son premier `org_admin` (invitation) |
+| POST | `/platform/publications/{id}/suspend` · `/resume` | `platform_operator` | 202 | Modération ; la réponse ne contient que des métadonnées publiques |
+| POST | `/platform/audit:verify` | `platform_operator` | 202 | Vérification de la chaîne `platform` |
+
+---
+
+## 9. API privée — contrats détaillés des actions critiques
+
+Les exemples sont normatifs pour la **forme** ; les valeurs sont illustratives.
+
+### 9.1 `POST /api/v1/pages/{id}/archive:preview`
+
+Aucune écriture métier. Réponse `200` même si des contrôles échouent (le résultat est une information) :
+
+```json
+{
+  "page_id": "0193…",
+  "next_number": 12,
+  "checks": [
+    { "code": "title_present", "outcome": "passed" },
+    { "code": "date_or_undated", "outcome": "passed" },
+    { "code": "author_present", "outcome": "passed" },
+    { "code": "source_or_unsourced_accepted", "outcome": "failed",
+      "message": "2 blocs n'ont pas de source. Ajoutez une source ou acceptez « Non sourcé ».",
+      "block_ids": ["0193…", "0193…"] },
+    { "code": "rights_and_consents", "outcome": "passed" },
+    { "code": "files_clean", "outcome": "passed" },
+    { "code": "at_least_one_block", "outcome": "passed" },
+    { "code": "pdfa_valid", "outcome": "passed" }
+  ],
+  "can_archive": false,
+  "preview": { "pdf_url": "https://…(présignée 10 min)", "sha256": "…", "page_count": 1 },
+  "archive_token": null,
+  "token_expires_at": null,
+  "warning_text": "Cette page deviendra définitive : elle ne pourra plus être modifiée ni supprimée."
+}
+```
+
+- `archive_token` n'est émis que si `can_archive = true` : jeton signé (HMAC, `core.security`) contenant `page_id`, `user_id`, `draft_hash`, `preview_sha256`, `exp` (15 minutes).
+- L'aperçu est **exactement** la représentation archivable qui sera scellée (R5).
+- Le rendu est synchrone (< 2 s visé) ; au-delà de 10 s → `503 PREVIEW_TIMEOUT` avec `Retry-After`.
+
+### 9.2 `POST /api/v1/pages/{id}/archive`
+
+```json
+// Requête — Idempotency-Key obligatoire
+{ "archive_token": "eyJ…", "confirm": true }
+```
+
+```json
+// Réponse 200
+{
+  "page_id": "0193…", "state": "archived", "number": 12,
+  "seal": { "sealed_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "sealed_hash_short": "9f86d081", "archived_at": "2026-11-23T10:14:03.512345Z",
+            "archived_by": { "id": "…", "display_name": "…", "orcid": null }, "manifest_version": 1 },
+  "citation": { "text": "Mouyondzi, page 12, archivée le 23/11/2026", "public_identifier": null },
+  "document_state": "archived"
+}
+```
+
+| Erreur | Statut | Quand |
+|---|---|---|
+| `ARCHIVE_TOKEN_INVALID` | 409 | Signature invalide, expiré, autre page ou autre utilisateur |
+| `ARCHIVE_TOKEN_STALE` | 409 | Le brouillon a changé depuis l'aperçu (refaire l'aperçu) |
+| `PAGE_SEALED` | 409 | Déjà archivée — **avec la même `Idempotency-Key`, la réponse 200 initiale est renvoyée** |
+| `DOCUMENT_SEALED` | 409 | Document scellé entre-temps |
+| `ARCHIVE_CONFIRMATION_REQUIRED` | 422 | `confirm` absent ou faux |
+
+Les traitements consécutifs (texte reconnu, dérivés, indexation, pages futures) sont asynchrones ; l'état du texte reconnu apparaît dans `GET /pages/{id}` (`recognized_text.status`).
+
+### 9.3 `POST /api/v1/documents/{id}/pages:archive` (archivage groupé, H-07)
+
+```json
+// Requête — Idempotency-Key obligatoire ; au plus 50 éléments 🔷 API-13
+{ "items": [ { "page_id": "…", "archive_token": "…" }, { "page_id": "…", "archive_token": "…" } ], "confirm": true }
+```
+
+```json
+// Réponse 200 — une transaction par page, dans l'ordre ; arrêt au premier échec
+{
+  "results": [
+    { "page_id": "…", "outcome": "archived", "number": 12, "sealed_hash": "…" },
+    { "page_id": "…", "outcome": "failed", "error": { "code": "ARCHIVE_TOKEN_STALE", "title": "…" } },
+    { "page_id": "…", "outcome": "not_attempted" }
+  ]
+}
+```
+
+Les pages doivent être données dans l'ordre d'affichage des brouillons ; sinon `422 BULK_ORDER_INVALID`.
+
+### 9.4 `POST /api/v1/pages/{id}/errata`
+
+```json
+// Requête
+{ "title": "Erratum — page 12" }
+// Réponse 201 : la page brouillon créée (§7.2), avec "corrects_page": { "id": "…", "number": 12 }
+```
+
+### 9.5 `POST /api/v1/documents/{id}/seal`
+
+```json
+// Requête — Idempotency-Key obligatoire
+{ "confirmation": "SCELLER mouyondzi" }
+```
+
+```json
+// 200
+{ "id": "…", "state": "sealed", "sealed_at": "…", "sealed_by": { "id": "…", "display_name": "…" }, "page_count": 143 }
+```
+
+```json
+// 409 si des brouillons restent
+{ "type": "…/problems/draft-pages-remain", "title": "Des pages sont encore en construction", "status": 409,
+  "code": "DRAFT_PAGES_REMAIN", "detail": "Archivez ou supprimez les 2 pages en construction avant de sceller.",
+  "draft_page_ids": ["…", "…"] }
+```
+
+| Erreur | Statut |
+|---|---|
+| `SEAL_CONFIRMATION_INVALID` (texte différent de « SCELLER » + slug) | 422 |
+| `DRAFT_PAGES_REMAIN` | 409 |
+| `NO_ARCHIVED_PAGE` (DOM-06) | 409 |
+| `DOCUMENT_SEALED` | 409 (ou réponse initiale avec la même clé) |
+
+Le texte de confirmation affiché par la PWA rappelle qu'**aucune page, y compris un erratum, ne pourra plus être ajoutée** (DOM-09).
+
+### 9.6 `POST /api/v1/publication-requests`
+
+```json
+// Requête
+{
+  "document_id": "0193…",
+  "scope": [
+    { "type": "document" },
+    { "type": "page", "page_id": "0193…", "excluded": true },
+    { "type": "block", "block_id": "0193…", "excluded": true }
+  ],
+  "include_future_pages": true,
+  "public_title": "Mouyondzi — mémoire du village",
+  "public_description": "…",
+  "license": "CC-BY-NC-4.0",
+  "download_terms": "view_only",
+  "expires_at": null
+}
+```
+
+```json
+// Réponse 201
+{
+  "id": "0193…", "state": "draft",
+  "resolved_scope": {
+    "pages": [
+      { "page_id": "…", "number": 1, "blocks": "all" },
+      { "page_id": "…", "number": 2, "blocks": ["…", "…"] }
+    ],
+    "excluded_pages": [3],
+    "future_pages_included": true
+  },
+  "warnings": [
+    { "code": "UNSOURCED_BLOCKS", "count": 4 },
+    { "code": "SENSITIVE_BLOCKS_EXCLUDED_BY_DEFAULT", "count": 1 }
+  ]
+}
+```
+
+Règles :
+- Chaque `page_id` / `block_id` appartient au document et à une page `archived` ; sinon `422 SCOPE_NOT_ARCHIVED` (avec la liste).
+- Un périmètre `document` résout toutes les pages archivées actuelles (et futures si `include_future_pages`).
+- Les blocs `sacred` et `restricted` sont **toujours** exclus de la résolution et signalés ; les inclure explicitement → `422 SACRED_NOT_PUBLISHABLE` 🔷 API-14.
+- `warnings` n'empêche rien ; les contrôles bloquants ont lieu après autorisation.
+
+### 9.7 `POST /api/v1/publication-requests/{id}/authorize`
+
+```json
+// Requête — Idempotency-Key obligatoire
+{ "declaration_version": "2026-11", "declaration_accepted": true }
+```
+
+```json
+// Réponse 202 — Location: /api/v1/publication-requests/{id}
+{ "id": "…", "state": "checking", "check_run_id": "…" }
+```
+
+| Erreur | Statut |
+|---|---|
+| `DECLARATION_REQUIRED` (`declaration_accepted` faux, ou version différente de celle en vigueur) | 422 |
+| `RIGHTS_REQUIRED` (licence ou droits de diffusion absents) | 422 |
+| `PUBLICATION_INVALID_TRANSITION` | 409 |
+
+Résultat des contrôles (dans `GET /publication-requests/{id}`) :
+
+```json
+{
+  "id": "…", "state": "needs_correction",
+  "last_check_run": {
+    "id": "…", "started_at": "…", "finished_at": "…", "engine_version": "1.0.0",
+    "ready": false,
+    "results": [
+      { "id": "…", "policy_code": "integrity.hash", "policy_version": 1, "severity": "blocking",
+        "target": { "type": "page", "number": 12 }, "outcome": "passed" },
+      { "id": "…", "policy_code": "privacy.pii", "policy_version": 1, "severity": "blocking",
+        "target": { "type": "block", "page_number": 14, "block_position": 2 }, "outcome": "uncertain",
+        "details": { "entity_types": ["PHONE_NUMBER"], "confidence": 0.62 },
+        "overridable": true, "overridden_by": null }
+    ]
+  }
+}
+```
+
+`details` ne contient **jamais** l'extrait détecté (DB-17) ; l'interface renvoie l'utilisateur vers le bloc concerné.
+
+### 9.8 `POST /api/v1/imports/{id}/accept`
+
+```json
+// Requête — Idempotency-Key obligatoire
+{ "unsourced_accepted": true }
+// Réponse 202 — Location: /api/v1/imports/{id}
+{ "id": "…", "state": "accepted", "pages_to_archive": 48 }
+```
+
+L'archivage des pages se poursuit de façon asynchrone, page par page, dans l'ordre ; `GET /imports/{id}` expose `archived_pages` / `page_count`. Erreurs : `IMPORT_PAGES_NOT_REVIEWED` (422, avec la liste des index), `CONSENT_REQUIRED` (422), `IMPORT_NOT_REVIEWABLE` (409).
+
+🔷 **API-15** — L'acceptation est asynchrone (`202`) parce qu'un import peut compter des centaines de pages ; chaque page reste archivée dans sa propre transaction, et un échec arrête la suite (l'import passe en `failed` avec `error_code`, les pages déjà archivées le restent).
+
+### 9.9 Téléversement
+
+```json
+// POST /api/v1/uploads — Idempotency-Key obligatoire
+{ "filename": "marche-1958.tif", "media_type": "image/tiff", "size_bytes": 48211331,
+  "sha256": "…", "purpose": "block_file" }
+// 201
+{ "upload_id": "…", "part_size": 5242880,
+  "parts": [ { "part_number": 1, "url": "https://…" }, { "part_number": 2, "url": "https://…" } ],
+  "expires_at": "…" }
+
+// POST /api/v1/uploads/{id}/complete
+{ "parts": [ { "part_number": 1, "etag": "…" }, { "part_number": 2, "etag": "…" } ] }
+// 202
+{ "upload_id": "…", "scan_state": "scanning" }
+
+// GET /api/v1/uploads/{id}
+{ "upload_id": "…", "scan_state": "clean", "file_id": "…", "media_type": "image/tiff" }
+```
+
+Limites par défaut (paramétrables) : image 200 Mio, PDF 500 Mio, audio 200 Mio, document bureautique 100 Mio ; au-delà `422 FILE_TOO_LARGE`. Types autorisés : listés dans `SECURITY_MODEL.md`. Le type **réel** (magic bytes) fait foi ; une empreinte différente de l'annonce donne `scan_state = hash_mismatch`.
+
+### 9.10 `GET /api/v1/search`
+
+```json
+{
+  "items": [{
+    "page_id": "0193…",
+    "document": { "id": "…", "title": "Mouyondzi" },
+    "page_number": 12, "page_state": "archived", "page_title": "Le marché de 1958",
+    "snippet": "… le <mark>marché</mark> se tenait chaque samedi …",
+    "highlights": [ { "block_id": "…", "word_start": 118, "word_end": 119 } ],
+    "score": 0.83,
+    "citation": { "text": "Mouyondzi, page 12, archivée le 23/11/2026", "public_identifier": null }
+  }],
+  "next_cursor": null,
+  "total_estimate": 37
+}
+```
+
+- `snippet` est du HTML **assaini** ne contenant que `<mark>`.
+- `state=draft` ne renvoie que les brouillons de l'utilisateur (et des documents où il est invité) ; `page_number` est alors `null`.
+- Résultats, `total_estimate` et `highlights` sont calculés **dans la requête filtrée par les droits** (INV-4).
+
+### 9.11 `POST /api/v1/sync/drafts`
+
+```json
+// Requête — Idempotency-Key obligatoire (identifiant du lot)
+{
+  "operations": [
+    { "op_id": "0193…", "type": "create_document", "client_id": "0193…",
+      "payload": { "title": "Collecte du 12/11", "description": null } },
+    { "op_id": "0193…", "type": "create_page", "client_id": "0193…", "document_id": "0193…",
+      "payload": { "title": "Le marché", "date": { "start": "2026-11-12", "precision": "day" } } },
+    { "op_id": "0193…", "type": "create_block", "client_id": "0193…", "page_id": "0193…",
+      "payload": { "type": "image", "file_id": "0193…", "caption": "…" } },
+    { "op_id": "0193…", "type": "update_block", "client_id": "0193…", "base_version": "\"e3b0…\"",
+      "payload": { "text_content": { } } }
+  ]
+}
+```
+
+```json
+// Réponse 200
+{
+  "results": [
+    { "op_id": "…", "outcome": "applied", "server_id": "0193…", "version": "\"a1b2…\"" },
+    { "op_id": "…", "outcome": "applied", "server_id": "0193…", "version": "\"c3d4…\"" },
+    { "op_id": "…", "outcome": "conflict", "server_version": "\"f5e6…\"", "server_state": { } },
+    { "op_id": "…", "outcome": "rejected", "error": { "code": "PAGE_SEALED" } }
+  ]
+}
+```
+
+Règles :
+- Types d'opérations : `create_document` 🔷 API-16, `update_document`, `create_page`, `update_page`, `delete_page`, `create_block`, `update_block`, `delete_block`, `reorder_pages`, `link_source`, `unlink_source`.
+- **Aucune** opération irréversible : `archive`, `seal`, `publish`, `withdraw` → `rejected` avec `OFFLINE_IRREVERSIBLE_FORBIDDEN` (DOM-15).
+- Les identifiants sont générés côté client (UUIDv7) ; `client_id` devient l'`id` serveur s'il est libre (sinon conflit).
+- Chaque `op_id` est idempotent individuellement (rejouer un lot partiellement appliqué ne crée pas de doublon).
+- Opérations appliquées dans l'ordre ; une opération dont dépend une opération rejetée est `rejected` (`DEPENDENCY_FAILED`).
+- Conflit : la version serveur l'emporte ; la PWA conserve la version locale comme **copie de brouillon** (DOMAIN_MODEL §9.22).
+- Au plus 200 opérations par lot.
+
+### 9.12 `POST /api/v1/blocks/{id}/trust`
+
+```json
+// Requête
+{ "status": "interpretation", "validation_level": null, "reason": "Le témoignage n'est pas corroboré." }
+// Réponse 200
+{ "block_id": "…", "trust": { "status": "interpretation", "origin": "human", "validation_level": "proposed",
+  "validated_by": null, "validated_at": null }, "status_change_ids": ["…"] }
+```
+
+`reason` obligatoire (≥ 3 caractères). Au moins un des deux champs `status` / `validation_level` non nul. L'origine n'est jamais modifiable par l'API.
+
+### 9.13 Retrait exceptionnel
+
+```json
+// POST /api/v1/pages/{id}/withdrawal-requests
+{ "reason_code": "personal_data", "reason_text": "Demande de la personne concernée du 20/11/2026.",
+  "public_notice": "Page retirée le JJ/MM/AAAA — motif : données personnelles.", "crypto_shred": false }
+// 201
+{ "id": "…", "page_id": "…", "state": "awaiting_approvals",
+  "approvals": { "org_admin": null, "archivist": null } }
+
+// POST /api/v1/withdrawal-requests/{id}/approve — Idempotency-Key obligatoire
+// 200 (seconde approbation)
+{ "id": "…", "state": "executed", "executed_at": "…",
+  "approvals": { "org_admin": { "id": "…", "at": "…" }, "archivist": { "id": "…", "at": "…" } } }
+```
+
+`WITHDRAWAL_APPROVAL_INVALID` : approbateur sans le rôle attendu pour la place restante, ou qui a déjà approuvé.
+
+---
+
+## 10. API publique `/public/v1`
+
+Servie par `public-api`, lecture seule sur `kimoko_public` et le bucket `public`. Identification par **slugs et numéros de page** ; aucun identifiant interne privé.
+
+### 10.1 Catalogue
+
+| Méthode | Chemin | Succès | Description |
+|---|---|---|---|
+| GET | `/organizations` | 200 | Organisations ayant au moins une publication active |
+| GET | `/organizations/{org_slug}` | 200 | Présentation |
+| GET | `/publications?org=&type=&category=&from=&to=&q=&sort=&cursor=` | 200 | Catalogue |
+| GET | `/publications/{org_slug}/{slug}` | 200 | Métadonnées, nombre de pages publiques, conditions, expiration |
+| GET | `/publications/{org_slug}/{slug}/pages?order=number\|chronology&cursor=` | 200 | Pages publiques (P8) |
+| GET | `/publications/{org_slug}/{slug}/pages/{number}` | 200 | Page publique (§10.2) |
+| GET | `/publications/{org_slug}/{slug}/pages/{number}/files/{kind}` | 302 | Redirection vers l'objet public (`light_copy`, `thumbnail`, `public_copy` seulement si téléchargement autorisé, sinon `404`) |
+| GET | `/publications/{org_slug}/{slug}/pages/{number}/positions` | 200 | Positions publiques des mots (surlignage) |
+| GET | `/search?q=&org=&type=&category=&from=&to=&cursor=` | 200 | Recherche multi-organisations (P9) |
+| GET | `/cite/{org_slug}/{slug}/{number}?format=text\|ris\|bibtex\|csl-json` | 200 | Citation stable |
+| POST | `/reports` | 202 | Signalement (§10.3) |
+| GET | `/health` | 200 | Santé du service public |
+
+Une publication **retirée ou expirée** répond `404` ; une publication **suspendue** répond `404` également (aucune mention publique de la modération) 🔷 API-17. Une **page retirée** (H-02) répond `200` avec `withdrawn_notice` et sans blocs.
+
+### 10.2 Page publique
+
+```json
+{
+  "publication": { "org": { "slug": "labo-histoire-mouyondzi", "name": "Laboratoire …" },
+                   "slug": "mouyondzi", "title": "Mouyondzi — mémoire du village" },
+  "number": 12,
+  "title": "Le marché de 1958",
+  "date": { "start": "1958-01-01", "end": "1958-12-31", "precision": "year", "label": "1958" },
+  "archived_at": "2026-11-23T10:14:03Z",
+  "citation": { "text": "Mouyondzi, page 12, archivée le 23/11/2026",
+                "public_identifier": "labo-histoire-mouyondzi/mouyondzi/p/12" },
+  "permalink": "https://portail.example/p/labo-histoire-mouyondzi/mouyondzi/12",
+  "is_partial": false,
+  "blocks": [
+    { "position": 1, "type": "text", "html": "<p>…</p>",
+      "trust": { "status": "documented_fact", "origin": "human", "validation_level": "validated",
+                 "validated_by": "…", "validated_at": "…" },
+      "unsourced": false,
+      "sources": [ { "type": "oral_source", "type_label": "Source orale", "reference": "Entretien avec …, 2025" } ],
+      "attribution_labels": [ { "scheme": "local-contexts", "code": "TK-A", "label": "Attribution TK" } ] },
+    { "position": 2, "type": "image",
+      "media": { "light": "…/files/light_copy", "thumbnail": "…/files/thumbnail" },
+      "caption": "…", "trust": { }, "unsourced": true, "sources": [] }
+  ],
+  "erratum": { "number": 57, "permalink": "…" },
+  "corrects": null,
+  "withdrawn_notice": null,
+  "download_allowed": false,
+  "public_sha256": "…",
+  "navigation": { "previous_number": 11, "next_number": 14 }
+}
+```
+
+- Les numéros publics sont les **numéros définitifs** : si les pages 12 et 13 ne sont pas publiées, la navigation saute ces numéros ; la citation reste identique à la citation privée.
+- `html` est assaini à la génération (liste blanche de balises) ; aucun script, aucun style en ligne.
+- Le statut, l'origine, la validation et « Non sourcé » sont **toujours** présents (INV-8).
+
+### 10.3 Signalement
+
+```json
+// POST /public/v1/reports
+{ "publication": "labo-histoire-mouyondzi/mouyondzi", "page_number": 12,
+  "reason": "personal_data", "message": "…", "contact": "…", "challenge_token": "…" }
+// 202
+{ "received": true }
+```
+
+- Écrit uniquement dans `pub.incoming_report` (ARCH-07) ; la réponse ne confirme jamais l'existence d'une page non publiée (toujours `202` si la forme est valide).
+- `challenge_token` : preuve anti-robot légère délivrée par le portail 🔷 API-18.
+- Débit : 5 signalements par heure et par adresse IP.
+
+### 10.4 Limitation de débit (indicative, paramétrable)
+
+| Route | Limite |
+|---|---|
+| `/public/v1/search` | 60 requêtes / minute / IP |
+| Autres `GET` publics | 300 requêtes / minute / IP |
+| `POST /public/v1/reports` | 5 / heure / IP |
+| `/oai` | 30 requêtes / minute / IP |
+| API privée (par utilisateur) | 600 requêtes / minute ; `archive:preview` 30 / minute |
+
+---
+
+## 11. OAI-PMH `/oai`
+
+| Élément | Valeur |
+|---|---|
+| Protocole | OAI-PMH 2.0 |
+| Verbes | `Identify`, `ListMetadataFormats`, `ListSets`, `ListIdentifiers`, `ListRecords`, `GetRecord` |
+| Format | `oai_dc` (Dublin Core) |
+| Sets | Une organisation = un set (`setSpec` = slug) |
+| Enregistrement | Une publication (`oai:<domaine>:<org_slug>/<doc_slug>`) |
+| Suppressions | `deletedRecord=persistent` : une publication retirée ou expirée reste listée comme supprimée (`pub.oai_record`, DB-26) |
+| Granularité | `YYYY-MM-DDThh:mm:ssZ` |
+| Pagination | `resumptionToken` (100 enregistrements par réponse) |
+| Source | Uniquement `pub.oai_record` |
+
+---
+
+## 12. Santé et exploitation
+
+| Méthode | Chemin | Service | Description |
+|---|---|---|---|
+| GET | `/api/v1/health` | api | Vivacité (processus en marche) ; sans authentification |
+| GET | `/api/v1/ready` | api | Disponibilité : base, stockage, Keycloak (JWKS), OpenBao joignables ; `503` sinon |
+| GET | `/public/v1/health` | public-api | Vivacité |
+| GET | `/public/v1/ready` | public-api | Base publique et bucket public joignables |
+| GET | `/metrics` | tous | Prometheus, **non exposé par le proxy** (réseau interne uniquement) |
+
+Les réponses de santé ne contiennent aucune version de dépendance ni information de configuration.
+
+---
+
+## 13. Table des codes d'erreur
+
+Constantes dans `backend/src/kimoko/core/errors.py` ; libellés dans les catalogues i18n. Codes de `DOMAIN_MODEL.md` §13 complétés des codes techniques d'API.
+
+| Code | HTTP | Origine |
+|---|---|---|
+| `VALIDATION_ERROR` | 422 | Champs invalides (`errors[]`) |
+| `MALFORMED_REQUEST` | 400 | JSON invalide |
+| `ORGANIZATION_REQUIRED` | 400 | `X-Organization-Id` absent |
+| `INVALID_CURSOR` | 400 | Curseur invalide ou expiré |
+| `UNAUTHENTICATED` | 401 | Jeton absent ou invalide |
+| `FORBIDDEN_ACTION` | 403 | Action interdite sur une ressource lisible (API-02) |
+| `MFA_REQUIRED` | 403 | Permission d'un rôle sensible exercée sans second facteur (`SECURITY_MODEL.md` SEC-01) |
+| `NOT_FOUND` | 404 | Inexistant **ou** inaccessible |
+| `PAGE_SEALED` | 409 | Page archivée ou retirée |
+| `DOCUMENT_SEALED` | 409 | Document scellé |
+| `ARCHIVE_TOKEN_INVALID` | 409 | Jeton d'archivage invalide |
+| `ARCHIVE_TOKEN_STALE` | 409 | Brouillon modifié depuis l'aperçu |
+| `ARCHIVE_PRECHECK_FAILED` | 422 | Contrôles préalables en échec (`checks[]`) |
+| `ARCHIVE_CONFIRMATION_REQUIRED` | 422 | Confirmation absente |
+| `BULK_ORDER_INVALID` | 422 | Archivage groupé hors de l'ordre affiché |
+| `DRAFT_PAGES_REMAIN` | 409 | Scellement avec brouillons (`draft_page_ids`) |
+| `NO_ARCHIVED_PAGE` | 409 | Scellement sans page archivée |
+| `SEAL_CONFIRMATION_INVALID` | 422 | Texte de confirmation incorrect |
+| `SLUG_TAKEN` | 409 | Slug déjà utilisé |
+| `SLUG_FROZEN` | 409 | Slug figé (DOM-01) |
+| `ERRATUM_TARGET_INVALID` | 422 | Page à corriger invalide (DOM-03) |
+| `REORDER_SET_MISMATCH` | 422 | La liste ne contient pas exactement les brouillons |
+| `FILE_NOT_CLEAN` | 422 | Fichier non vérifié ou non sain |
+| `FILE_TOO_LARGE` | 422 | Taille au-delà de la limite |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | Type non autorisé |
+| `UPLOAD_HASH_MISMATCH` | 422 | Empreinte différente de l'annonce |
+| `UPLOAD_INCOMPLETE` | 422 | Parts manquantes |
+| `UPLOAD_EXPIRED` | 409 | Téléversement expiré |
+| `IMPORT_NOT_REVIEWABLE` | 409 | Import hors de l'état `awaiting_review` |
+| `IMPORT_PAGES_NOT_REVIEWED` | 422 | Pages non revues (liste) |
+| `SOURCE_PAGE_NOT_ARCHIVED` | 422 | Source renvoyant à une page non archivée |
+| `DOCUMENTED_FACT_REQUIRES_ARCHIVED_SOURCE` | 422 | INV-7 |
+| `VALIDATION_TRANSITION_FORBIDDEN` | 403 | Transition non autorisée pour ce rôle |
+| `AI_CANNOT_VALIDATE` | 403 | Validation par l'IA |
+| `CONSENT_REQUIRED` | 422 | Consentement manquant ou invalide |
+| `CONSENT_PROOF_REQUIRED` | 422 | Preuve manquante (`community_fpic`) |
+| `CONSENT_ALREADY_REVOKED` | 409 | Déjà révoqué |
+| `SCOPE_NOT_ARCHIVED` | 422 | Périmètre non archivé |
+| `SACRED_NOT_PUBLISHABLE` | 422 | Contenu sacré ou réservé |
+| `DECLARATION_REQUIRED` | 422 | Déclaration non acceptée ou version périmée |
+| `RIGHTS_REQUIRED` | 422 | Licence / droits de diffusion absents |
+| `PUBLICATION_INVALID_TRANSITION` | 409 | Transition de publication interdite |
+| `CHECK_NOT_OVERRIDABLE` | 409 | Décision humaine sur autre chose qu'un `uncertain` |
+| `WITHDRAWAL_ALREADY_OPEN` | 409 | Demande de retrait déjà ouverte |
+| `WITHDRAWAL_ALREADY_EXECUTED` | 409 | Retrait déjà exécuté |
+| `WITHDRAWAL_APPROVAL_INVALID` | 403 | Approbation invalide (DOM-14) |
+| `PAGE_NOT_ARCHIVED` | 409 | Action réservée aux pages archivées |
+| `LAST_ORG_ADMIN` | 409 | Retrait du dernier administrateur |
+| `MEMBER_ALREADY_EXISTS` | 409 | Déjà membre |
+| `OFFLINE_IRREVERSIBLE_FORBIDDEN` | 422 | Action irréversible via la synchronisation (DOM-15) |
+| `DEPENDENCY_FAILED` | 422 | Opération de synchronisation dépendant d'une opération rejetée |
+| `IDEMPOTENCY_KEY_REQUIRED` | 428 | Clé absente là où elle est obligatoire |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | Même clé, autre corps |
+| `PRECONDITION_REQUIRED` | 428 | `If-Match` absent |
+| `VERSION_CONFLICT` | 412 | Version obsolète (`server_version`) |
+| `PAYLOAD_TOO_LARGE` | 413 | Corps trop gros |
+| `RATE_LIMITED` | 429 | Débit dépassé |
+| `QUOTA_EXCEEDED` | 429 | Quota IA (phase 2) |
+| `PREVIEW_TIMEOUT` | 503 | Aperçu trop long |
+| `SERVICE_UNAVAILABLE` | 503 | Maintenance ou dépendance indisponible |
+| `INTERNAL_ERROR` | 500 | Erreur inattendue (sans détail) |
+
+Correspondance avec les erreurs de la base : les messages des triggers (`page_sealed`, `document_sealed`, `erratum_target_invalid`, …, `DATABASE_DESIGN.md` §14) sont traduits par `core.errors` dans le code ci-dessus correspondant ; un message de trigger inconnu devient `INTERNAL_ERROR` et déclenche une alerte.
+
+---
+
+## 14. Endpoints réservés des phases 2 à 4
+
+**Ne pas implémenter avant instruction** ; chemins réservés.
+
+| Domaine | Endpoints |
+|---|---|
+| Passages et relations | `GET /api/v1/passages/{id}`, `GET /api/v1/passages/{id}/relations`, `POST /api/v1/passage-relations`, `POST /api/v1/passage-relations/{id}/validate` |
+| Patrimoine de connaissances | `GET /api/v1/entities?kind=&q=`, `GET /api/v1/entities/{id}/sheet`, `POST /api/v1/entities/{id}/validate`, `POST /api/v1/entities:merge`, `GET /api/v1/graph?entity_id=&depth=` |
+| Annotations et contestation | `POST /api/v1/blocks/{id}/source-annotations` (H-22), `POST /api/v1/contestations` |
+| Recherche par le sens | `GET /api/v1/search?mode=semantic\|hybrid` |
+| Immersion | `POST /api/v1/immersions`, `GET/PATCH /api/v1/immersions/{id}`, `PUT /api/v1/immersions/{id}/configuration`, `POST /api/v1/immersions/{id}/explore`, `GET /api/v1/immersions/{id}/excerpts`, `PATCH /api/v1/immersions/{id}/excerpts/{excerpt_id}`, `POST /api/v1/immersions/{id}/dialogue` (SSE), `POST /api/v1/immersions/{id}/other-side`, `POST /api/v1/immersions/{id}/deliverables`, `POST /api/v1/immersions/{id}/pause` · `/resume` |
+| Idées | `POST /api/v1/ideas`, `PATCH /api/v1/ideas/{id}`, `POST /api/v1/ideas/{id}/advance`, `POST /api/v1/ideas/{id}/votes`, `POST /api/v1/ideas/{id}/share` |
+| Veille, transmission | `/api/v1/watch-topics`, `/api/v1/alerts`, `/api/v1/learning-paths` |
+| Public | `GET /public/v1/entities/{id}/sheet` (pages publiées uniquement), `POST /public/v1/immersions` (visiteur, H-05) |
+
+---
+
+## 15. Contrat OpenAPI, clients générés et tests
+
+### 15.1 Génération et versionnement
+
+- FastAPI génère `openapi-private.json` (`main_api.py`) et `openapi-public.json` (`main_public_api.py`) ; `make openapi` les écrit dans `contracts/` et régénère `frontend/packages/api-private` et `api-public` (`openapi-typescript` + `openapi-fetch`).
+- Chaque endpoint déclare : `operation_id` (`<module>_<verbe>_<objet>`, ex. `archiving_archive_page`), `tags` (module), schémas de requête et de réponse, **toutes** les réponses d'erreur possibles avec leur `code`, en-têtes requis (`Idempotency-Key`, `If-Match`, `X-Organization-Id`).
+- Les descriptions des opérations et des champs sont en **français** ; les noms en anglais.
+- Les schémas Pydantic interdisent les champs inconnus (`extra="forbid"`) en entrée.
+
+### 15.2 Règles de compatibilité dans `/v1`
+
+| Changement | Autorisé dans `/v1` ? |
+|---|---|
+| Ajouter un endpoint, un champ de réponse, un paramètre facultatif, une valeur d'énumération en réponse documentée comme extensible | Oui |
+| Ajouter un code d'erreur | Oui (le client traite les codes inconnus génériquement) |
+| Renommer, supprimer ou changer le type d'un champ ; rendre obligatoire un champ facultatif ; changer un code d'erreur existant | **Non** → `/v2` + ADR |
+
+### 15.3 Tests
+
+| Test | Vérifie |
+|---|---|
+| `tests/contract/test_openapi_snapshot.py` | Le contrat généré est identique à `contracts/*.json` (sinon : `make openapi` et revue du diff) |
+| Schemathesis (`tests/contract/`) | Fuzzing des endpoints à partir du contrat : aucune `500`, réponses conformes au schéma |
+| `tests/contract/test_error_codes.py` | Tout `code` renvoyé par l'API figure dans §13 et dans `core/errors.py` |
+| `tests/security/test_not_found_parity.py` | Une ressource d'une autre organisation et une ressource inexistante donnent des réponses **identiques** |
+| `tests/security/test_public_api_canary.py` | Aucune chaîne canari privée dans aucune réponse publique (toutes les routes, y compris OAI et citations) |
+| Tests d'idempotence | Rejouer `archive`, `seal`, `authorize`, `accept`, `sync/drafts` avec la même clé donne la même réponse et un seul effet |
+| Tests de concurrence | Deux `PATCH` avec le même `If-Match` : un `200`, un `412` |
+
+---
+
+## 16. Précisions API-xx
+
+À reporter dans un ADR au moment de l'epic concerné.
+
+| ID | Précision | Raison |
+|---|---|---|
+| API-01 | Convention `:verbe` pour les opérations de collection et les variantes d'action | Cohérence avec les chemins déjà fixés par le dossier (`archive:preview`, `pages:reorder`) |
+| API-02 | `403` seulement quand l'utilisateur peut lire la ressource ; sinon `404` | Ne jamais révéler l'existence d'une ressource inaccessible |
+| API-03 | ETag dérivé de `(id, updated_at)` de la ressource racine | Pas de colonne de version dédiée dans le schéma |
+| API-04 | Objet `can` dans les réponses | L'interface n'affiche que les actions permises ; le serveur revérifie toujours |
+| API-05 | Code `LAST_ORG_ADMIN` | Une organisation garde toujours au moins un administrateur |
+| API-06 | Ressource `/exports/{id}` | L'export est un traitement long |
+| API-07 | `POST /blocks/{id}/trust` (au lieu de `/status`) | Le même appel change statut et validation ; nom aligné sur `TrustBadges` |
+| API-08 | `POST /pages/{id}/seal:verify` | Vérification d'intégrité à la demande, asynchrone |
+| API-09 | `POST /uploads/{id}/parts:refresh` | Reprise d'un téléversement après expiration des URL en connexion faible |
+| API-10 | `PATCH /imports/{id}/pages/{index}` | Saisie des métadonnées de page pendant la revue (DOM-10) |
+| API-11 | Routes de modération sous `/platform/*` pour l'exploitant | Contexte de plateforme sans organisation active (DB-04) |
+| API-12 | Une organisation peut paramétrer, pas désactiver, une règle globale bloquante | Un paramètre ne peut pas affaiblir un invariant |
+| API-13 | Archivage groupé limité à 50 pages par appel | Durée de requête bornée |
+| API-14 | Blocs `sacred` / `restricted` exclus d'office de la résolution du périmètre | INV-12, au plus tôt |
+| API-15 | Acceptation d'import asynchrone (`202`) | Imports de plusieurs centaines de pages |
+| API-16 | `create_document` (et autres types) dans la synchronisation | P11 : « créer un document » hors ligne (critère E14) |
+| API-17 | Publication suspendue, retirée ou expirée → `404` public | Pas de mention publique de la modération ; OAI expose les suppressions |
+| API-18 | Jeton anti-robot léger pour les signalements | Limiter les abus sans service tiers |

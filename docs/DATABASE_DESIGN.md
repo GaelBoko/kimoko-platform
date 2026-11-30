@@ -1,0 +1,1429 @@
+# DATABASE_DESIGN.md — Conception des bases de données de Kimoko
+
+> **Pack Claude Code**, fichier 4/8 · **Version** 1.0 — 30/11/2026 · **Emplacement** : `docs/DATABASE_DESIGN.md`
+> **Dérivé de** : `docs/dossier-technique.md` (§5.3, §5.5, §6, §11.5) ; aligné sur `ARCHITECTURE.md` (ARCH-01 à 07) et `DOMAIN_MODEL.md` (DOM-01 à 15).
+> **Lire avant de** : écrire une migration, un modèle ORM, un dépôt (`repositories/`), une requête SQL, un trigger, une politique RLS ou un `GRANT`.
+
+Ce document est la **référence du schéma**. Les DDL ci-dessous sont des **spécifications de conception** à traduire en migrations Alembic : les noms, types, contraintes, triggers, politiques RLS et droits doivent être respectés. Ils ne contiennent aucune logique applicative.
+
+**Marqueurs** : ✅ décision de Gael · 🟡 H-xx hypothèse du dossier technique · 🔷 ARCH-xx / DOM-xx précisions des fichiers précédents du pack · 🔷 **DB-xx** précision apportée par ce document (à reporter dans un ADR au moment de l'epic concerné).
+
+---
+
+## Sommaire
+
+1. [Vue d'ensemble](#1-vue-densemble)
+2. [Conventions](#2-conventions)
+3. [Rôles PostgreSQL et droits](#3-rôles-postgresql-et-droits)
+4. [Isolation par organisation (RLS)](#4-isolation-par-organisation-rls)
+5. [Types énumérés](#5-types-énumérés)
+6. [Base privée — identité et organisations](#6-base-privée--identité-et-organisations)
+7. [Base privée — fichiers](#7-base-privée--fichiers)
+8. [Base privée — documents, pages, blocs](#8-base-privée--documents-pages-blocs)
+9. [Base privée — provenance : sources, statuts, consentements](#9-base-privée--provenance--sources-statuts-consentements)
+10. [Base privée — scellement, clés, texte reconnu, retrait](#10-base-privée--scellement-clés-texte-reconnu-retrait)
+11. [Base privée — import](#11-base-privée--import)
+12. [Base privée — publication](#12-base-privée--publication)
+13. [Base privée — socle : journal, outbox, idempotence, intégrité, notifications](#13-base-privée--socle--journal-outbox-idempotence-intégrité-notifications)
+14. [Triggers](#14-triggers)
+15. [Vues](#15-vues)
+16. [Base publique `kimoko_public`](#16-base-publique-kimoko_public)
+17. [Recherche plein texte](#17-recherche-plein-texte)
+18. [Données de référence et amorçage](#18-données-de-référence-et-amorçage)
+19. [Tables réservées des phases 2 à 4](#19-tables-réservées-des-phases-2-à-4)
+20. [Migrations](#20-migrations)
+21. [Requêtes et index : règles de performance](#21-requêtes-et-index--règles-de-performance)
+22. [Tests de la base](#22-tests-de-la-base)
+23. [Ordre de création par epic](#23-ordre-de-création-par-epic)
+24. [Précisions DB-xx](#24-précisions-db-xx)
+
+---
+
+## 1. Vue d'ensemble
+
+| Base | Schéma | Contenu | Écrivains | Lecteurs |
+|---|---|---|---|---|
+| `kimoko_private` | `app` | Tout le domaine privé : organisations, documents, pages, blocs, sources, consentements, scellement, publication (côté privé), journal, outbox | `app_rw` (api, workers) | `app_rw` |
+| `kimoko_private` | `procrastinate` | Tables de la file de tâches (gérées par Procrastinate) | `app_rw` | `app_rw` |
+| `kimoko_public` | `pub` | **Uniquement** ce qui est publié, dénormalisé pour la lecture ; reconstructible depuis la base privée | `publisher_writer` (worker-publisher) | `public_reader` (public-api) |
+
+En pilote, les deux bases sont sur **la même instance PostgreSQL 16** ; aucun rôle n'a de droit sur les deux bases à la fois, sauf `app_owner` pour les migrations (voir `ARCHITECTURE.md` §3.3–3.4).
+
+Extensions : `pgcrypto`, `unaccent`, `pg_trgm`, `btree_gist` (privée et publique). `pgvector` n'est **pas** activée en phase 1.
+
+---
+
+## 2. Conventions
+
+| Sujet | Règle |
+|---|---|
+| Langue | Identifiants en anglais, `snake_case` ; tables au **singulier** |
+| Clé primaire | `id uuid`, **UUIDv7** générée par l'application (`core.ids`) ; jamais de `serial` ni de `gen_random_uuid()` par défaut |
+| Organisation | Toute table de contenu porte `organization_id uuid NOT NULL` + RLS (§4) |
+| Dates | `*_at timestamptz` (UTC) ; dates métier sans heure en `date` |
+| Personnes | `*_by uuid REFERENCES app.app_user(id)` |
+| Colonnes communes | `id`, `organization_id`, `created_at`, `created_by`, `updated_at` quand elles ont un sens |
+| États | Types `ENUM` PostgreSQL (§5) ; listes évolutives en **tables de référence** |
+| Empreintes | `char(64)`, SHA-256 hexadécimal minuscule, calculé sur le **clair** |
+| JSON | `jsonb` ; jamais de contenu documentaire dans un `jsonb` de journal ou d'événement |
+| Texte riche | `block.text_content jsonb` (ProseMirror) + `block.text_plain text` (recalculé côté serveur) |
+| Heure par défaut | `DEFAULT now()` autorisé pour les horodatages techniques ; les dates métier sont fournies par `core.clock` |
+| Contraintes | `pk_<table>`, `fk_<table>_<col>`, `uq_<table>_<cols>`, `ck_<table>_<règle>`, `ix_<table>_<cols>`, `trg_<table>_<règle>` |
+| Préparation au partitionnement | Pas de partitionnement en phase 1 ; les grandes tables (`page`, `block`, `page_text`, `audit_log`, futures `passage`) gardent `organization_id` dans leurs index principaux pour permettre un partitionnement `HASH (organization_id)` ultérieur |
+
+Les DDL ci-dessous sont écrits avec `SET search_path = app` (base privée) ; les noms complets sont `app.<table>`.
+
+---
+
+## 3. Rôles PostgreSQL et droits
+
+### 3.1 Rôles
+
+| Rôle | Type | Utilisé par | Propriétés |
+|---|---|---|---|
+| `app_owner` | propriétaire | conteneur `migrate` | Propriétaire des schémas `app`, `procrastinate` et `pub`. `NOLOGIN` en production hors migrations 🔷 DB-01. Soumis à RLS (`FORCE`). |
+| `app_rw` | connexion | `api`, `worker-default`, `worker-ingest`, `worker-publisher` | `LOGIN NOSUPERUSER NOBYPASSRLS`. Aucun droit sur `kimoko_public`. |
+| `publisher_writer` | connexion | `worker-publisher` uniquement | `LOGIN NOBYPASSRLS`. Droits d'écriture sur `pub` ; **aucun** droit sur `kimoko_private`. |
+| `public_reader` | connexion | `public-api` uniquement | `LOGIN`. `SELECT` sur `pub` + `INSERT` sur `pub.incoming_report` seulement (ARCH-07). **Aucun** droit sur `kimoko_private`. |
+
+Script d'initialisation : `infra/postgres/init/01-roles.sql`, `02-databases.sql`. Les mots de passe viennent de secrets montés ; jamais en clair dans le dépôt.
+
+Règles de base de données :
+
+```sql
+REVOKE ALL ON DATABASE kimoko_private FROM PUBLIC;
+REVOKE ALL ON DATABASE kimoko_public  FROM PUBLIC;
+GRANT CONNECT ON DATABASE kimoko_private TO app_rw;
+GRANT CONNECT ON DATABASE kimoko_public  TO publisher_writer, public_reader;
+-- app_rw n'a pas CONNECT sur kimoko_public ; publisher_writer et public_reader n'ont pas CONNECT sur kimoko_private.
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+```
+
+### 3.2 Matrice des droits de `app_rw` (base privée)
+
+Par défaut **aucun** droit ; chaque migration qui crée une table accorde explicitement ce qui suit. Les tables « ajout seul » n'ont ni `UPDATE` ni `DELETE`.
+
+| Table | SELECT | INSERT | UPDATE | DELETE | Remarque |
+|---|---|---|---|---|---|
+| `organization` | ✔ | ✔ | ✔ | — | |
+| `app_user` | ✔ | ✔ | ✔ | — | Désactivation par `disabled_at` |
+| `role`, `source_type`, `validation_transition_rule` | ✔ | — | — | — | Référence (modifiée par migration) |
+| `membership`, `membership_role`, `platform_role`, `document_member` | ✔ | ✔ | ✔ | ✔ (`membership_role`, `platform_role`) | Révocation par `revoked_at` |
+| `file_object` | ✔ | ✔ | colonnes `scan_state`, `format_details` | — | |
+| `document` | ✔ | ✔ | ✔ | — | Triggers §14 |
+| `page` | ✔ | ✔ | ✔ | ✔ | Triggers : seuls les brouillons sont modifiables / supprimables |
+| `block`, `block_source` | ✔ | ✔ | ✔ | ✔ | Idem |
+| `source` | ✔ | ✔ | ✔ | — | |
+| `status_change` | ✔ | ✔ | — | — | Ajout seul |
+| `consent` | ✔ | ✔ | colonne `revoked_at` | — | |
+| `page_seal` | ✔ | ✔ | — | — | Ajout seul |
+| `page_key` | ✔ | ✔ | colonnes `wrapped_dek`, `shredded_at`, `shredded_by` | — | Effacement cryptographique |
+| `page_text` | ✔ | ✔ | colonne `is_current` | — | |
+| `page_withdrawal` | ✔ | ✔ | colonnes d'approbation, d'exécution et `cancelled_at` | — | |
+| `imported_file`, `import_page_preview` | ✔ | ✔ | ✔ | — | |
+| `publication_*`, `publication`, `public_representation` | ✔ | ✔ | ✔ | — | |
+| `publication_check_result` | ✔ | ✔ | colonnes `overridden_by`, `overridden_at`, `override_reason` | — | |
+| `publication_history` | ✔ | ✔ | — | — | Ajout seul |
+| `publication_report` | ✔ | ✔ | colonnes de traitement | — | |
+| `publication_policy` | ✔ | ✔ | ✔ | — | Règles d'organisation ; règles globales via le service de plateforme |
+| `audit_log` | ✔ | ✔ | — | — | Ajout seul (INV-6) |
+| `outbox_event` | ✔ | ✔ | colonnes `dispatched_at`, `attempts`, `last_error` | ✔ (purge, DB-21) | |
+| `processed_event` | ✔ | ✔ | — | ✔ (purge > 90 j) | |
+| `idempotency_key` | ✔ | ✔ | — | ✔ (purge > 7 j) | |
+| `fixity_check` | ✔ | ✔ | — | — | Ajout seul |
+| `processing_register` | ✔ | ✔ | ✔ | — | |
+| `notification` | ✔ | ✔ | colonne `read_at` | ✔ (purge) | |
+
+Les droits par colonne s'écrivent `GRANT UPDATE (col1, col2) ON table TO app_rw;`.
+
+### 3.3 Base publique
+
+```sql
+GRANT USAGE ON SCHEMA pub TO publisher_writer, public_reader;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pub TO publisher_writer;
+GRANT SELECT ON ALL TABLES IN SCHEMA pub TO public_reader;
+REVOKE SELECT ON pub.incoming_report FROM public_reader;          -- ARCH-07 : écriture seule
+GRANT INSERT ON pub.incoming_report TO public_reader;
+ALTER DEFAULT PRIVILEGES FOR ROLE app_owner IN SCHEMA pub GRANT SELECT ON TABLES TO public_reader;
+ALTER DEFAULT PRIVILEGES FOR ROLE app_owner IN SCHEMA pub
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO publisher_writer;
+```
+
+---
+
+## 4. Isolation par organisation (RLS)
+
+### 4.1 Principe
+
+- **Toutes** les tables portant `organization_id` ont `ENABLE ROW LEVEL SECURITY` **et** `FORCE ROW LEVEL SECURITY`.
+- Chaque transaction applicative commence par `SET LOCAL app.current_org_id = '<uuid>'` et `SET LOCAL app.current_user_id = '<uuid>'` (`UnitOfWork`).
+- Sans organisation fixée, une requête sur une table de contenu ne voit **aucune ligne** (et ne peut rien insérer).
+- La RLS garantit **l'isolation entre organisations** (INV-5). Les règles plus fines (brouillons visibles de leur seul auteur R1, `internal_visibility` H-21, quarantaine H-02) sont appliquées par `AccessPolicy.filter_query()` **dans la requête SQL** (INV-4), pas par la RLS 🔷 DB-02.
+
+### 4.2 Fonction d'aide et politique type
+
+```sql
+CREATE FUNCTION app.current_org() RETURNS uuid
+  LANGUAGE sql STABLE PARALLEL SAFE
+  AS $$ SELECT NULLIF(current_setting('app.current_org_id', true), '')::uuid $$;
+
+CREATE FUNCTION app.current_app_user() RETURNS uuid
+  LANGUAGE sql STABLE PARALLEL SAFE
+  AS $$ SELECT NULLIF(current_setting('app.current_user_id', true), '')::uuid $$;
+
+-- Politique type, à répéter pour chaque table de contenu :
+ALTER TABLE app.page ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.page FORCE  ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON app.page
+  USING      (organization_id = app.current_org())
+  WITH CHECK (organization_id = app.current_org());
+```
+
+`current_setting(..., true)` renvoie `NULL` si la variable n'est pas fixée : la condition est alors fausse, aucune ligne n'est visible.
+
+### 4.3 Tables globales (sans RLS)
+
+| Table | Raison | Protection |
+|---|---|---|
+| `organization` | Annuaire des organisations | Lecture filtrée par l'application ; `settings` lu uniquement pour l'organisation active |
+| `app_user` | Identité transverse | Lecture filtrée par l'application (membres de l'organisation active) |
+| `role`, `source_type`, `validation_transition_rule` | Référence | Lecture seule |
+| `platform_role` | Rôles de plateforme | Service `identity` |
+| `publication_policy` (lignes globales, `organization_id IS NULL`) | Règles globales | Politique RLS spécifique §4.4 |
+| `outbox_event`, `processed_event` | Distribution des événements (identifiants seulement) | Le dispatcher traite toutes les organisations ; aucune donnée de contenu 🔷 DB-03 |
+| `idempotency_key` | Clé par utilisateur | Accès par `(user_id, key)` uniquement |
+
+### 4.4 Cas particuliers
+
+```sql
+-- Règles de contrôle : globales (organization_id NULL) lisibles par tous, règles d'organisation isolées.
+CREATE POLICY policy_read ON app.publication_policy FOR SELECT
+  USING (organization_id IS NULL OR organization_id = app.current_org());
+CREATE POLICY policy_write ON app.publication_policy FOR ALL
+  USING (organization_id = app.current_org()) WITH CHECK (organization_id = app.current_org());
+-- Les règles globales sont créées par migration ou par le service de plateforme (voir DB-04).
+
+-- Journal : chaîne d'organisation isolée ; chaîne 'platform' (organization_id NULL) accessible
+-- seulement quand le contexte de plateforme est explicitement fixé.
+CREATE POLICY audit_tenant ON app.audit_log
+  USING (organization_id = app.current_org()
+         OR (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on'))
+  WITH CHECK (organization_id = app.current_org()
+         OR (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on'));
+```
+
+🔷 **DB-04** — Les opérations de plateforme (règles globales, chaîne d'audit `platform`, supervision) s'exécutent avec `SET LOCAL app.platform_scope = 'on'` **et sans** `app.current_org_id` : elles ne voient donc aucune table de contenu. Seul le service de plateforme (permissions `central_supervisor`, `platform_operator`) peut ouvrir ce contexte.
+
+### 4.5 Tâches qui traversent les organisations
+
+Les tâches de plateforme (`storage.fixity_sweep`, `audit.verify_chain`, `publication.expire_due`, `storage.orphan_sweep`) **itèrent** sur les organisations (table globale `organization`) et ouvrent une transaction par organisation avec `app.current_org_id` fixé. Aucun rôle `BYPASSRLS` n'est utilisé. Les agrégats de supervision passent par les fonctions de §15.3.
+
+### 4.6 Limite connue
+
+La RLS protège contre les **erreurs applicatives** (requête oubliant un filtre, mauvais contexte) ; elle ne protège pas contre une compromission du rôle `app_rw` qui fixerait lui-même une autre organisation. Cette limite est acceptée en phase 1 et documentée dans `SECURITY_MODEL.md`.
+
+---
+
+## 5. Types énumérés
+
+```sql
+CREATE TYPE app.document_state            AS ENUM ('in_construction', 'archived', 'sealed');
+CREATE TYPE app.document_origin           AS ENUM ('direct', 'import');
+CREATE TYPE app.page_state                AS ENUM ('draft', 'archived', 'withdrawn');
+CREATE TYPE app.date_precision            AS ENUM ('day', 'month', 'year', 'decade', 'undated');
+CREATE TYPE app.block_type                AS ENUM ('text', 'image', 'pdf', 'audio');
+CREATE TYPE app.content_status            AS ENUM ('documented_fact', 'interpretation', 'hypothesis',
+                                                   'emerging_idea', 'experimental_result');
+CREATE TYPE app.content_origin            AS ENUM ('human', 'ai', 'human_ai');
+CREATE TYPE app.validation_level          AS ENUM ('proposed', 'under_review', 'validated',
+                                                   'contested', 'rejected');            -- H-01
+CREATE TYPE app.sensitivity_level         AS ENUM ('none', 'personal_data', 'identifiable_person',
+                                                   'community_knowledge', 'restricted', 'sacred');
+CREATE TYPE app.consent_type              AS ENUM ('image_rights', 'personal_data', 'community_fpic',
+                                                   'author_rights', 'other');
+CREATE TYPE app.consent_scope             AS ENUM ('archive_only', 'archive_and_publish', 'educational_use'); -- DB-05
+CREATE TYPE app.file_role                 AS ENUM ('block_file', 'archival_rendition', 'import_original',
+                                                   'import_rendition', 'manifest', 'ocr_hocr', 'ocr_alto',
+                                                   'word_positions', 'transcript', 'thumbnail', 'light_copy',
+                                                   'consent_proof', 'check_evidence');  -- DB-06
+CREATE TYPE app.storage_bucket            AS ENUM ('working', 'archive', 'derivatives');
+CREATE TYPE app.scan_state                AS ENUM ('pending', 'scanning', 'clean', 'infected',
+                                                   'hash_mismatch', 'rejected_type');   -- DB-07
+CREATE TYPE app.import_state              AS ENUM ('uploaded', 'scanning', 'converting', 'awaiting_review',
+                                                   'accepted', 'rejected', 'failed');
+CREATE TYPE app.withdrawal_reason         AS ENUM ('legal_obligation', 'personal_data', 'sacred_knowledge');
+CREATE TYPE app.publication_request_state AS ENUM ('draft', 'awaiting_authorization', 'authorized', 'checking',
+                                                   'needs_correction', 'rejected', 'ready', 'published',
+                                                   'suspended', 'withdrawn', 'expired', 'cancelled');
+CREATE TYPE app.scope_item_type           AS ENUM ('document', 'page', 'block');
+CREATE TYPE app.check_outcome             AS ENUM ('passed', 'failed', 'uncertain', 'error', 'skipped'); -- INV-11
+CREATE TYPE app.check_severity            AS ENUM ('blocking', 'warning', 'info');
+CREATE TYPE app.publication_state         AS ENUM ('published', 'suspended', 'withdrawn', 'expired');
+CREATE TYPE app.report_reason             AS ENUM ('illegal', 'personal_data', 'rights', 'error', 'other');
+```
+
+Règle : on **ajoute** des valeurs à un ENUM (`ALTER TYPE … ADD VALUE`), on n'en retire ni n'en renomme jamais (réversibilité : une migration qui ajoute une valeur documente pourquoi son `downgrade` ne la retire pas).
+
+---
+
+## 6. Base privée — identité et organisations
+
+```sql
+CREATE TABLE app.organization (
+  id                 uuid PRIMARY KEY,
+  slug               text NOT NULL CHECK (slug ~ '^[a-z0-9-]{2,64}$'),
+  name               text NOT NULL,
+  is_main            boolean NOT NULL DEFAULT false,           -- organisation principale ✅
+  hosting_country    char(2) NOT NULL,                         -- ISO 3166-1 alpha-2
+  settings           jsonb NOT NULL DEFAULT '{}'::jsonb,       -- DOMAIN_MODEL §14
+  public_profile     jsonb NOT NULL DEFAULT '{}'::jsonb,       -- présentation sur le portail
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT uq_organization_slug UNIQUE (slug)
+);
+CREATE UNIQUE INDEX uq_organization_one_main ON app.organization (is_main) WHERE is_main;
+
+CREATE TABLE app.app_user (
+  id                 uuid PRIMARY KEY,
+  keycloak_sub       text NOT NULL UNIQUE,
+  display_name       text NOT NULL,
+  email              text NOT NULL,
+  orcid              text CHECK (orcid ~ '^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$'),
+  locale             text NOT NULL DEFAULT 'fr',
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  disabled_at        timestamptz
+);
+
+CREATE TABLE app.role (
+  code               text PRIMARY KEY,         -- visitor, author, guest_contributor, archivist, validator,
+                                               -- org_admin, central_supervisor, platform_operator
+  label_fr           text NOT NULL,
+  scope              text NOT NULL CHECK (scope IN ('organization', 'document', 'platform')),
+  available_from_phase smallint NOT NULL DEFAULT 1
+);
+
+CREATE TABLE app.membership (
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  user_id            uuid NOT NULL REFERENCES app.app_user(id),
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  revoked_at         timestamptz,
+  CONSTRAINT uq_membership_org_user UNIQUE (organization_id, user_id)
+);
+
+CREATE TABLE app.membership_role (
+  membership_id      uuid NOT NULL REFERENCES app.membership(id),
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),   -- DB-08 : pour la RLS
+  role_code          text NOT NULL REFERENCES app.role(code),
+  granted_by         uuid REFERENCES app.app_user(id),
+  granted_at         timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (membership_id, role_code)
+);
+
+CREATE TABLE app.platform_role (             -- central_supervisor, platform_operator (sans RLS)
+  user_id            uuid NOT NULL REFERENCES app.app_user(id),
+  role_code          text NOT NULL REFERENCES app.role(code),
+  granted_by         uuid REFERENCES app.app_user(id),
+  granted_at         timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, role_code)
+);
+
+CREATE TABLE app.processing_register (       -- registre des traitements
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  name               text NOT NULL,
+  purpose            text NOT NULL,
+  legal_basis        text NOT NULL,
+  data_categories    text[] NOT NULL,
+  retention          text NOT NULL,
+  updated_at         timestamptz NOT NULL DEFAULT now(),
+  updated_by         uuid REFERENCES app.app_user(id)
+);
+```
+
+RLS : `membership`, `membership_role`, `processing_register`. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
+
+---
+
+## 7. Base privée — fichiers
+
+```sql
+CREATE TABLE app.file_object (
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  bucket             app.storage_bucket NOT NULL,
+  object_key         text NOT NULL,           -- {org_id}/{document_id}/{page_id}/{role}/{sha256}.{ext}
+  role               app.file_role NOT NULL,
+  media_type         text NOT NULL,           -- détecté par magic bytes
+  size_bytes         bigint NOT NULL CHECK (size_bytes >= 0),
+  sha256             char(64) NOT NULL,       -- empreinte du clair
+  encryption         text NOT NULL DEFAULT 'org_dek'
+                     CHECK (encryption IN ('org_dek', 'page_dek', 'none')),
+  scan_state         app.scan_state NOT NULL DEFAULT 'pending',     -- DB-07
+  format_details     jsonb NOT NULL DEFAULT '{}'::jsonb,            -- {"pdfa":"3b","verapdf":"passed"}, dimensions, durée
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  created_by         uuid REFERENCES app.app_user(id),
+  CONSTRAINT uq_file_object_key UNIQUE (organization_id, bucket, object_key),
+  CONSTRAINT ck_file_object_archive_encryption CHECK (bucket <> 'archive' OR encryption = 'page_dek')
+);
+CREATE INDEX ix_file_object_org_sha ON app.file_object (organization_id, sha256);
+
+CREATE TABLE app.upload (                    -- DB-09 : suivi d'un téléversement multipart
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  purpose            text NOT NULL CHECK (purpose IN ('block_file', 'import', 'consent_proof')),
+  filename           text NOT NULL,
+  announced_media_type text NOT NULL,
+  announced_size     bigint NOT NULL CHECK (announced_size > 0),
+  announced_sha256   char(64) NOT NULL,
+  s3_upload_id       text NOT NULL,
+  working_key        text NOT NULL,
+  file_id            uuid REFERENCES app.file_object(id),   -- renseigné à la fin de la vérification
+  completed_at       timestamptz,
+  expires_at         timestamptz NOT NULL,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  created_by         uuid NOT NULL REFERENCES app.app_user(id)
+);
+```
+
+Règles :
+- Un objet du bucket `archive` est toujours chiffré par la clé de sa page (`page_dek`).
+- Un fichier n'est référencé par un bloc, un import ou un consentement que si `scan_state = 'clean'` (contrôle applicatif + trigger §14).
+- `file_object` n'est jamais supprimé ; un fichier de brouillon abandonné reste dans `working` jusqu'à la purge (§13.6).
+
+---
+
+## 8. Base privée — documents, pages, blocs
+
+```sql
+CREATE TABLE app.document (
+  id                     uuid PRIMARY KEY,
+  organization_id        uuid NOT NULL REFERENCES app.organization(id),
+  slug                   text NOT NULL CHECK (slug ~ '^[a-z0-9-]{2,96}$'),     -- stable après 1re page archivée (DOM-01)
+  title                  text NOT NULL CHECK (length(title) BETWEEN 1 AND 500),
+  description            text,
+  author_id              uuid NOT NULL REFERENCES app.app_user(id),
+  is_institutional       boolean NOT NULL DEFAULT false,
+  origin                 app.document_origin NOT NULL,
+  state                  app.document_state NOT NULL DEFAULT 'in_construction',  -- dérivé (R8), trigger
+  internal_visibility    text NOT NULL DEFAULT 'org'
+                         CHECK (internal_visibility IN ('org', 'restricted')),   -- H-21
+  language               text NOT NULL DEFAULT 'fr',
+  category               text,
+  doc_type               text,
+  continues_document_id  uuid REFERENCES app.document(id),                       -- H-10, même organisation (DOM-02, trigger)
+  next_page_number       integer NOT NULL DEFAULT 1 CHECK (next_page_number >= 1), -- INV-2
+  sealed_at              timestamptz,
+  sealed_by              uuid REFERENCES app.app_user(id),
+  created_at             timestamptz NOT NULL DEFAULT now(),
+  created_by             uuid NOT NULL REFERENCES app.app_user(id),
+  updated_at             timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT uq_document_org_slug UNIQUE (organization_id, slug),
+  CONSTRAINT ck_document_sealed CHECK ((state = 'sealed') = (sealed_at IS NOT NULL)),
+  CONSTRAINT ck_document_sealed_by CHECK ((sealed_at IS NULL) = (sealed_by IS NULL)),
+  CONSTRAINT ck_document_not_self_continuation CHECK (continues_document_id IS DISTINCT FROM id)
+);
+CREATE INDEX ix_document_org_author ON app.document (organization_id, author_id);
+CREATE INDEX ix_document_org_state  ON app.document (organization_id, state);
+
+CREATE TABLE app.document_member (           -- contributeurs invités (H-08)
+  document_id        uuid NOT NULL REFERENCES app.document(id),
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  user_id            uuid NOT NULL REFERENCES app.app_user(id),
+  role_code          text NOT NULL REFERENCES app.role(code) CHECK (role_code = 'guest_contributor'),
+  invited_by         uuid NOT NULL REFERENCES app.app_user(id),
+  invited_at         timestamptz NOT NULL DEFAULT now(),
+  revoked_at         timestamptz,
+  PRIMARY KEY (document_id, user_id)
+);
+
+CREATE TABLE app.page (
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  document_id        uuid NOT NULL REFERENCES app.document(id),
+  state              app.page_state NOT NULL DEFAULT 'draft',
+  number             integer CHECK (number >= 1),        -- NULL tant que draft ; définitif (R6)
+  draft_position     integer,                            -- ordre des brouillons (H-07)
+  title              text NOT NULL DEFAULT '',
+  section_label      text,                               -- H-07
+  page_date_start    date,
+  page_date_end      date,
+  date_precision     app.date_precision NOT NULL DEFAULT 'undated',
+  author_label       text,
+  unsourced_accepted boolean NOT NULL DEFAULT false,     -- R5
+  corrects_page_id   uuid REFERENCES app.page(id),       -- erratum (R3, DOM-03 par trigger)
+  archival_file_id   uuid REFERENCES app.file_object(id),
+  draft_hash         char(64),
+  sealed_hash        char(64),
+  archived_at        timestamptz,
+  archived_by        uuid REFERENCES app.app_user(id),
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  created_by         uuid NOT NULL REFERENCES app.app_user(id),
+  updated_at         timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT uq_page_document_number UNIQUE (document_id, number),
+  CONSTRAINT ck_page_number_iff_not_draft CHECK ((state = 'draft') = (number IS NULL)),
+  CONSTRAINT ck_page_draft_position CHECK ((state = 'draft') = (draft_position IS NOT NULL)),
+  CONSTRAINT ck_page_sealed_fields CHECK (state = 'draft' OR (sealed_hash IS NOT NULL AND archived_at IS NOT NULL
+                                          AND archived_by IS NOT NULL AND archival_file_id IS NOT NULL)),
+  CONSTRAINT ck_page_dates CHECK (page_date_end IS NULL OR page_date_start IS NULL OR page_date_end >= page_date_start),
+  CONSTRAINT ck_page_undated CHECK (date_precision <> 'undated' OR (page_date_start IS NULL AND page_date_end IS NULL)),
+  CONSTRAINT ck_page_not_self_erratum CHECK (corrects_page_id IS DISTINCT FROM id)
+);
+CREATE UNIQUE INDEX uq_page_document_draft_position ON app.page (document_id, draft_position)
+  WHERE state = 'draft';                               -- DB-10 (réordonnancement en transaction, voir §21)
+CREATE INDEX ix_page_org_doc_number ON app.page (organization_id, document_id, number);
+CREATE INDEX ix_page_org_dates      ON app.page (organization_id, page_date_start) WHERE state = 'archived';
+CREATE INDEX ix_page_corrects       ON app.page (corrects_page_id) WHERE corrects_page_id IS NOT NULL;
+
+CREATE TABLE app.block (
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  page_id            uuid NOT NULL REFERENCES app.page(id),
+  position           integer NOT NULL CHECK (position >= 1),
+  type               app.block_type NOT NULL,
+  text_content       jsonb,                   -- ProseMirror (type text)
+  text_plain         text,                    -- recalculé côté serveur
+  file_id            uuid REFERENCES app.file_object(id),
+  caption            text,
+  language           text NOT NULL DEFAULT 'fr',          -- BCP 47 (H-16)
+  status             app.content_status NOT NULL DEFAULT 'documented_fact',
+  origin             app.content_origin NOT NULL DEFAULT 'human',
+  validation_level   app.validation_level NOT NULL DEFAULT 'proposed',
+  validated_by       uuid REFERENCES app.app_user(id),
+  validated_at       timestamptz,
+  sensitivity        app.sensitivity_level NOT NULL DEFAULT 'none',
+  sacred_archive_requested boolean NOT NULL DEFAULT false, -- DB-11 : « à la demande de la communauté »
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT uq_block_page_position UNIQUE (page_id, position) DEFERRABLE INITIALLY DEFERRED,
+  CONSTRAINT ck_block_text   CHECK ((type = 'text') = (text_content IS NOT NULL)),
+  CONSTRAINT ck_block_file   CHECK ((type <> 'text') = (file_id IS NOT NULL)),
+  CONSTRAINT ck_block_ai_not_self_validated
+             CHECK (NOT (origin = 'ai' AND validation_level = 'validated' AND validated_by IS NULL)), -- INV-7
+  CONSTRAINT ck_block_validated_fields
+             CHECK (validation_level NOT IN ('validated', 'rejected') OR validated_by IS NOT NULL),     -- DB-12
+  CONSTRAINT ck_block_sacred_request CHECK (sensitivity = 'sacred' OR NOT sacred_archive_requested)
+);
+CREATE INDEX ix_block_org_page ON app.block (organization_id, page_id, position);
+CREATE INDEX ix_block_text_trgm ON app.block USING gin (text_plain gin_trgm_ops);  -- recherche des brouillons
+```
+
+RLS : `document`, `document_member`, `page`, `block`.
+
+---
+
+## 9. Base privée — provenance : sources, statuts, consentements
+
+```sql
+CREATE TABLE app.source_type (               -- typologie ✅ (référence, sans RLS)
+  code               text PRIMARY KEY,
+  label_fr           text NOT NULL,
+  sort_order         smallint NOT NULL
+);
+
+CREATE TABLE app.source (
+  id                    uuid PRIMARY KEY,
+  organization_id       uuid NOT NULL REFERENCES app.organization(id),
+  source_type_code      text NOT NULL REFERENCES app.source_type(code),
+  type_confirmed_by     uuid REFERENCES app.app_user(id),
+  type_confirmed_at     timestamptz,
+  reference_text        text NOT NULL,
+  csl_json              jsonb,
+  url                   text,
+  archived_page_id      uuid REFERENCES app.page(id),     -- doit être une page archivée (trigger §14)
+  passage_locator       jsonb,                            -- {"block_id":…, "start":…, "end":…}
+  author_identified     boolean,
+  date_known            boolean,
+  corroboration_count   integer NOT NULL DEFAULT 0,       -- calculé (phase 2)
+  contradiction_count   integer NOT NULL DEFAULT 0,       -- calculé (phase 2)
+  created_at            timestamptz NOT NULL DEFAULT now(),
+  created_by            uuid NOT NULL REFERENCES app.app_user(id),
+  CONSTRAINT ck_source_confirmation CHECK ((type_confirmed_by IS NULL) = (type_confirmed_at IS NULL))
+);
+CREATE INDEX ix_source_org_archived_page ON app.source (organization_id, archived_page_id)
+  WHERE archived_page_id IS NOT NULL;
+
+CREATE TABLE app.block_source (
+  block_id           uuid NOT NULL REFERENCES app.block(id),
+  source_id          uuid NOT NULL REFERENCES app.source(id),
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  locator            text,
+  PRIMARY KEY (block_id, source_id)
+);
+CREATE INDEX ix_block_source_source ON app.block_source (source_id);
+
+CREATE TABLE app.status_change (             -- R19, ajout seul
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  object_type        text NOT NULL,          -- 'block' (ph. 1) ; 'entity', 'relation', 'contribution', 'idea' (ph. 2+)
+  object_id          uuid NOT NULL,
+  field              text NOT NULL CHECK (field IN ('status', 'validation_level', 'origin')),
+  old_value          text,
+  new_value          text NOT NULL,
+  reason             text NOT NULL CHECK (length(reason) >= 3),
+  changed_by         uuid NOT NULL REFERENCES app.app_user(id),       -- toujours une personne
+  changed_at         timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_status_change_obj ON app.status_change (organization_id, object_type, object_id, changed_at);
+
+CREATE TABLE app.validation_transition_rule (    -- H-01, valeurs initiales DOM-08 (§18)
+  from_level         app.validation_level NOT NULL,
+  to_level           app.validation_level NOT NULL,
+  required_role      text NOT NULL REFERENCES app.role(code),
+  requires_source    boolean NOT NULL DEFAULT false,     -- ex. contestation (phase 2)
+  PRIMARY KEY (from_level, to_level, required_role),
+  CONSTRAINT ck_transition_distinct CHECK (from_level <> to_level)
+);
+
+CREATE TABLE app.consent (
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  page_id            uuid REFERENCES app.page(id),
+  block_id           uuid REFERENCES app.block(id),
+  subject_kind       text NOT NULL CHECK (subject_kind IN ('person', 'community')),
+  subject_label_enc  bytea NOT NULL,          -- DB-13 : nom chiffré par l'application
+  consent_type       app.consent_type NOT NULL,
+  scope              app.consent_scope NOT NULL,
+  proof_file_id      uuid REFERENCES app.file_object(id),
+  declared_by        uuid NOT NULL REFERENCES app.app_user(id),
+  given_at           date,
+  expires_at         date,
+  revoked_at         timestamptz,
+  revoked_by         uuid REFERENCES app.app_user(id),
+  local_contexts_label text,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT ck_consent_target CHECK (page_id IS NOT NULL OR block_id IS NOT NULL),
+  CONSTRAINT ck_consent_fpic_proof CHECK (consent_type <> 'community_fpic' OR proof_file_id IS NOT NULL),
+  CONSTRAINT ck_consent_community_kind CHECK (consent_type <> 'community_fpic' OR subject_kind = 'community'),
+  CONSTRAINT ck_consent_revocation CHECK ((revoked_at IS NULL) = (revoked_by IS NULL)),
+  CONSTRAINT ck_consent_dates CHECK (expires_at IS NULL OR given_at IS NULL OR expires_at >= given_at)
+);
+CREATE INDEX ix_consent_org_page  ON app.consent (organization_id, page_id)  WHERE page_id IS NOT NULL;
+CREATE INDEX ix_consent_org_block ON app.consent (organization_id, block_id) WHERE block_id IS NOT NULL;
+```
+
+RLS : `source`, `block_source`, `status_change`, `consent`. Un consentement peut être **ajouté** après l'archivage (pour permettre une publication) ; il n'est jamais modifié, seulement révoqué.
+
+---
+
+## 10. Base privée — scellement, clés, texte reconnu, retrait
+
+```sql
+CREATE TABLE app.page_seal (                 -- ajout seul
+  page_id            uuid PRIMARY KEY REFERENCES app.page(id),
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  manifest_file_id   uuid NOT NULL REFERENCES app.file_object(id),
+  manifest_sha256    char(64) NOT NULL,       -- = page.sealed_hash (trigger)
+  manifest_version   smallint NOT NULL DEFAULT 1,
+  hash_algorithm     text NOT NULL DEFAULT 'sha256',
+  sealed_at          timestamptz NOT NULL,
+  sealed_by          uuid NOT NULL REFERENCES app.app_user(id),
+  tsa_token          bytea,                   -- RFC 3161 (phase 2, H-17) ; colonne ajoutable plus tard si préféré
+  audit_entry_id     uuid NOT NULL
+);
+
+CREATE TABLE app.page_key (                  -- H-02 : DEK par page
+  page_id            uuid PRIMARY KEY REFERENCES app.page(id),
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  kek_ref            text NOT NULL,           -- 'transit/keys/org-<id>:v3'
+  wrapped_dek        bytea,                   -- NULL après effacement cryptographique
+  shredded_at        timestamptz,
+  shredded_by        uuid REFERENCES app.app_user(id),
+  CONSTRAINT ck_page_key_shred CHECK ((wrapped_dek IS NULL) = (shredded_at IS NOT NULL)),
+  CONSTRAINT ck_page_key_shred_by CHECK ((shredded_at IS NULL) = (shredded_by IS NULL))
+);
+
+CREATE TABLE app.page_text (                 -- dérivé recalculable (H-20)
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  page_id            uuid NOT NULL REFERENCES app.page(id),
+  block_id           uuid REFERENCES app.block(id),
+  engine             text NOT NULL,           -- 'tesseract-5.4:fra', 'faster-whisper-medium', 'native-text'
+  engine_version     text NOT NULL,
+  is_current         boolean NOT NULL DEFAULT true,
+  plain_text         text NOT NULL,
+  layout_file_id     uuid REFERENCES app.file_object(id),     -- positions des mots
+  quality_score      real CHECK (quality_score IS NULL OR quality_score BETWEEN 0 AND 1),
+  search_vector      tsvector GENERATED ALWAYS AS (to_tsvector('app.french_unaccent', plain_text)) STORED,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT uq_page_text_run UNIQUE (block_id, engine, engine_version)   -- idempotence de la tâche
+);
+CREATE UNIQUE INDEX uq_page_text_current ON app.page_text (block_id) WHERE is_current;   -- DB-14
+CREATE INDEX ix_page_text_fts ON app.page_text USING gin (search_vector) WHERE is_current;
+CREATE INDEX ix_page_text_org_page ON app.page_text (organization_id, page_id) WHERE is_current;
+CREATE INDEX ix_page_text_quality ON app.page_text (organization_id, quality_score) WHERE is_current;
+
+CREATE TABLE app.page_withdrawal (           -- H-02
+  id                    uuid PRIMARY KEY,
+  organization_id       uuid NOT NULL REFERENCES app.organization(id),
+  page_id               uuid NOT NULL REFERENCES app.page(id),
+  reason_code           app.withdrawal_reason NOT NULL,
+  reason_text           text NOT NULL,
+  public_notice         text NOT NULL,
+  requested_by          uuid NOT NULL REFERENCES app.app_user(id),
+  requested_at          timestamptz NOT NULL DEFAULT now(),
+  approved_by_admin     uuid REFERENCES app.app_user(id),
+  approved_by_admin_at  timestamptz,
+  approved_by_archivist uuid REFERENCES app.app_user(id),
+  approved_by_archivist_at timestamptz,
+  executed_at           timestamptz,
+  crypto_shred          boolean NOT NULL DEFAULT false,
+  cancelled_at          timestamptz,
+  CONSTRAINT ck_withdrawal_distinct_approvers
+             CHECK (approved_by_admin IS NULL OR approved_by_archivist IS NULL
+                    OR approved_by_admin <> approved_by_archivist),
+  CONSTRAINT ck_withdrawal_executed_needs_both
+             CHECK (executed_at IS NULL OR (approved_by_admin IS NOT NULL AND approved_by_archivist IS NOT NULL)),
+  CONSTRAINT ck_withdrawal_shred_reason
+             CHECK (NOT crypto_shred OR reason_code IN ('legal_obligation', 'personal_data')),   -- DB-15
+  CONSTRAINT ck_withdrawal_not_both CHECK (NOT (executed_at IS NOT NULL AND cancelled_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX uq_page_withdrawal_open ON app.page_withdrawal (page_id)
+  WHERE executed_at IS NULL AND cancelled_at IS NULL;          -- une seule demande ouverte par page
+```
+
+« Approbateurs différents du demandeur si possible » (DOMAIN_MODEL §5.10) reste une règle **applicative** (l'impossibilité dépend de l'effectif de l'organisation).
+
+RLS : toutes les tables de cette section.
+
+---
+
+## 11. Base privée — import
+
+```sql
+CREATE TABLE app.imported_file (
+  id                     uuid PRIMARY KEY,
+  organization_id        uuid NOT NULL REFERENCES app.organization(id),
+  document_id            uuid NOT NULL REFERENCES app.document(id),
+  original_file_id       uuid NOT NULL REFERENCES app.file_object(id),
+  original_format        text NOT NULL,
+  rendition_file_id      uuid REFERENCES app.file_object(id),
+  conversion_engine      text,                -- 'libreoffice-24.8 + ocrmypdf-16.5'
+  state                  app.import_state NOT NULL DEFAULT 'uploaded',
+  page_count             integer CHECK (page_count IS NULL OR page_count >= 1),
+  unsourced_accepted     boolean NOT NULL DEFAULT false,      -- DOM-10
+  error_code             text,                -- jamais de contenu du fichier
+  accepted_by            uuid REFERENCES app.app_user(id),
+  accepted_at            timestamptz,
+  created_at             timestamptz NOT NULL DEFAULT now(),
+  created_by             uuid NOT NULL REFERENCES app.app_user(id),
+  CONSTRAINT ck_imported_file_accepted CHECK ((state = 'accepted') = (accepted_at IS NOT NULL)),
+  CONSTRAINT uq_imported_file_document UNIQUE (document_id)
+);
+
+CREATE TABLE app.import_page_preview (
+  imported_file_id   uuid NOT NULL REFERENCES app.imported_file(id),
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  page_index         integer NOT NULL CHECK (page_index >= 1),
+  rendition_file_id  uuid NOT NULL REFERENCES app.file_object(id),
+  preview_file_id    uuid NOT NULL REFERENCES app.file_object(id),
+  title              text,                    -- DOM-10 : modifiable pendant la revue
+  page_date_start    date,
+  page_date_end      date,
+  date_precision     app.date_precision NOT NULL DEFAULT 'undated',
+  sensitivity        app.sensitivity_level NOT NULL DEFAULT 'none',
+  reviewed           boolean NOT NULL DEFAULT false,
+  created_page_id    uuid REFERENCES app.page(id),           -- renseigné à l'acceptation
+  PRIMARY KEY (imported_file_id, page_index)
+);
+```
+
+RLS : les deux tables.
+
+---
+
+## 12. Base privée — publication
+
+```sql
+CREATE TABLE app.publication_request (
+  id                     uuid PRIMARY KEY,
+  organization_id        uuid NOT NULL REFERENCES app.organization(id),
+  document_id            uuid NOT NULL REFERENCES app.document(id),
+  state                  app.publication_request_state NOT NULL DEFAULT 'draft',
+  include_future_pages   boolean NOT NULL DEFAULT true,            -- R15 ✅
+  requested_by           uuid NOT NULL REFERENCES app.app_user(id),
+  requested_at           timestamptz NOT NULL DEFAULT now(),
+  public_title           text NOT NULL,
+  public_description     text,
+  download_terms         text NOT NULL DEFAULT 'view_only' CHECK (download_terms IN ('view_only', 'download_allowed')),
+  license                text,
+  expires_at             timestamptz,
+  updated_at             timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_publication_request_org_doc ON app.publication_request (organization_id, document_id, state);
+
+CREATE TABLE app.publication_scope_item (
+  id                     uuid PRIMARY KEY,
+  organization_id        uuid NOT NULL REFERENCES app.organization(id),
+  request_id             uuid NOT NULL REFERENCES app.publication_request(id),
+  item_type              app.scope_item_type NOT NULL,
+  document_id            uuid REFERENCES app.document(id),
+  page_id                uuid REFERENCES app.page(id),
+  block_id               uuid REFERENCES app.block(id),
+  excluded               boolean NOT NULL DEFAULT false,
+  CONSTRAINT ck_scope_item_target CHECK (
+        (item_type = 'document' AND document_id IS NOT NULL AND page_id IS NULL AND block_id IS NULL)
+     OR (item_type = 'page'     AND page_id IS NOT NULL AND block_id IS NULL)
+     OR (item_type = 'block'    AND block_id IS NOT NULL))
+);
+CREATE INDEX ix_scope_item_request ON app.publication_scope_item (request_id);
+
+CREATE TABLE app.publication_authorization (
+  id                     uuid PRIMARY KEY,
+  organization_id        uuid NOT NULL REFERENCES app.organization(id),
+  request_id             uuid NOT NULL REFERENCES app.publication_request(id),
+  authorized_by          uuid NOT NULL REFERENCES app.app_user(id),
+  authorized_role        text NOT NULL REFERENCES app.role(code),
+  authorized_at          timestamptz NOT NULL DEFAULT now(),
+  declaration_version    text NOT NULL,
+  declaration_accepted   boolean NOT NULL CHECK (declaration_accepted)
+);
+
+CREATE TABLE app.publication_policy (        -- règles de contrôle versionnées
+  id                     uuid PRIMARY KEY,                         -- DB-16
+  code                   text NOT NULL,       -- 'integrity.hash', 'consent.sacred', ...
+  version                integer NOT NULL CHECK (version >= 1),
+  organization_id        uuid REFERENCES app.organization(id),     -- NULL = règle globale
+  name_fr                text NOT NULL,
+  family                 text NOT NULL CHECK (family IN ('integrity', 'scope', 'security', 'privacy',
+                                              'hidden_metadata', 'quality', 'identification', 'consent', 'sources')),
+  severity               app.check_severity NOT NULL,
+  rejects_definitively   boolean NOT NULL DEFAULT false,           -- sacré, virus → rejected
+  is_active              boolean NOT NULL DEFAULT true,
+  parameters             jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at             timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX uq_publication_policy_global ON app.publication_policy (code, version)
+  WHERE organization_id IS NULL;
+CREATE UNIQUE INDEX uq_publication_policy_org ON app.publication_policy (organization_id, code, version)
+  WHERE organization_id IS NOT NULL;
+
+CREATE TABLE app.publication_check_run (
+  id                     uuid PRIMARY KEY,
+  organization_id        uuid NOT NULL REFERENCES app.organization(id),
+  request_id             uuid NOT NULL REFERENCES app.publication_request(id),
+  page_id                uuid REFERENCES app.page(id),             -- campagne d'une page future (H-03)
+  started_at             timestamptz NOT NULL DEFAULT now(),
+  finished_at            timestamptz,
+  engine_version         text NOT NULL,
+  overall_outcome        app.check_outcome
+);
+CREATE INDEX ix_check_run_request ON app.publication_check_run (organization_id, request_id, started_at);
+
+CREATE TABLE app.publication_check_result (
+  id                     uuid PRIMARY KEY,
+  organization_id        uuid NOT NULL REFERENCES app.organization(id),
+  run_id                 uuid NOT NULL REFERENCES app.publication_check_run(id),
+  policy_id              uuid NOT NULL REFERENCES app.publication_policy(id),
+  policy_code            text NOT NULL,       -- dénormalisé pour lecture
+  policy_version         integer NOT NULL,
+  target_type            text NOT NULL CHECK (target_type IN ('request', 'page', 'block', 'file')),
+  target_id              uuid,
+  outcome                app.check_outcome NOT NULL,
+  severity               app.check_severity NOT NULL,
+  details                jsonb NOT NULL DEFAULT '{}'::jsonb,       -- jamais d'extrait de contenu (DB-17)
+  evidence_file_id       uuid REFERENCES app.file_object(id),
+  overridden_by          uuid REFERENCES app.app_user(id),
+  overridden_at          timestamptz,
+  override_reason        text,
+  CONSTRAINT ck_check_override_only_uncertain CHECK (overridden_by IS NULL OR outcome = 'uncertain'),
+  CONSTRAINT ck_check_override_fields CHECK ((overridden_by IS NULL) = (overridden_at IS NULL)
+                                         AND (overridden_by IS NULL) = (override_reason IS NULL))
+);
+CREATE INDEX ix_check_result_run ON app.publication_check_result (run_id);
+
+CREATE TABLE app.publication (
+  id                     uuid PRIMARY KEY,
+  organization_id        uuid NOT NULL REFERENCES app.organization(id),
+  request_id             uuid NOT NULL UNIQUE REFERENCES app.publication_request(id),
+  document_id            uuid NOT NULL REFERENCES app.document(id),
+  public_slug            text NOT NULL,
+  state                  app.publication_state NOT NULL DEFAULT 'published',
+  published_at           timestamptz NOT NULL,
+  expires_at             timestamptz,
+  download_terms         text NOT NULL,
+  ended_at               timestamptz,          -- retrait ou expiration
+  CONSTRAINT ck_publication_ended CHECK ((state IN ('withdrawn', 'expired')) = (ended_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX uq_publication_active_slug ON app.publication (organization_id, public_slug)
+  WHERE state IN ('published', 'suspended');   -- DB-18 : un slug réutilisable après retrait
+CREATE INDEX ix_publication_expiry ON app.publication (expires_at) WHERE state = 'published';
+
+CREATE TABLE app.publication_page (
+  id                     uuid PRIMARY KEY,     -- = pub.page.id
+  organization_id        uuid NOT NULL REFERENCES app.organization(id),
+  publication_id         uuid NOT NULL REFERENCES app.publication(id),
+  source_page_id         uuid NOT NULL REFERENCES app.page(id),
+  public_number          integer NOT NULL,     -- = page.number (trigger)
+  included_block_ids     uuid[] NOT NULL,      -- vide = page entière
+  is_full_page           boolean NOT NULL,
+  public_sha256          char(64) NOT NULL,
+  published_at           timestamptz NOT NULL,
+  withdrawn_at           timestamptz,
+  CONSTRAINT uq_publication_page UNIQUE (publication_id, source_page_id),
+  CONSTRAINT ck_publication_page_full CHECK (is_full_page = (cardinality(included_block_ids) = 0))
+);
+
+CREATE TABLE app.public_representation (
+  id                     uuid PRIMARY KEY,
+  organization_id        uuid NOT NULL REFERENCES app.organization(id),
+  publication_page_id    uuid NOT NULL REFERENCES app.publication_page(id),
+  kind                   text NOT NULL CHECK (kind IN ('public_copy', 'light_copy', 'thumbnail',
+                                                       'public_text', 'word_positions')),
+  public_object_key      text NOT NULL,
+  sha256                 char(64) NOT NULL,
+  page_count             integer,
+  format                 text NOT NULL,
+  reused_archival_file   boolean NOT NULL DEFAULT false,  -- R16
+  cleaning_policy_version integer NOT NULL,               -- régénération si la règle de nettoyage change
+  deleted_at             timestamptz                       -- H-23
+);
+
+CREATE TABLE app.publication_history (       -- R17, ajout seul
+  id                     uuid PRIMARY KEY,
+  organization_id        uuid NOT NULL REFERENCES app.organization(id),
+  request_id             uuid REFERENCES app.publication_request(id),
+  publication_id         uuid REFERENCES app.publication(id),
+  event                  text NOT NULL CHECK (event IN ('REQUESTED', 'AUTHORIZED', 'CHECK_FAILED', 'CHECK_OVERRIDDEN',
+                                 'PUBLISHED', 'PAGE_ADDED', 'PAGE_REMOVED', 'SUSPENDED', 'RESUMED',
+                                 'WITHDRAWN', 'EXPIRED', 'REPORTED', 'CANCELLED')),
+  actor_id               uuid REFERENCES app.app_user(id),    -- NULL = système
+  occurred_at            timestamptz NOT NULL DEFAULT now(),
+  details                jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+CREATE INDEX ix_publication_history ON app.publication_history (organization_id, publication_id, occurred_at);
+
+CREATE TABLE app.publication_report (        -- H-12, alimenté depuis pub.incoming_report
+  id                     uuid PRIMARY KEY,   -- = pub.incoming_report.id
+  organization_id        uuid NOT NULL REFERENCES app.organization(id),
+  publication_id         uuid NOT NULL REFERENCES app.publication(id),
+  public_page_number     integer,
+  reason                 app.report_reason NOT NULL,
+  message                text,
+  reporter_contact_enc   bytea,              -- DB-13 : chiffré
+  created_at             timestamptz NOT NULL,
+  handled_by             uuid REFERENCES app.app_user(id),
+  handled_at             timestamptz,
+  resolution             text,
+  CONSTRAINT ck_report_handled CHECK ((handled_by IS NULL) = (handled_at IS NULL))
+);
+```
+
+RLS : toutes les tables de cette section (règles globales de `publication_policy` : §4.4).
+
+---
+
+## 13. Base privée — socle : journal, outbox, idempotence, intégrité, notifications
+
+### 13.1 Journal chaîné (R20, INV-6)
+
+```sql
+CREATE TABLE app.audit_log (
+  id                 uuid PRIMARY KEY,
+  chain_id           text NOT NULL,          -- 'org:<uuid>' ou 'platform'
+  seq                bigint NOT NULL CHECK (seq >= 1),
+  occurred_at        timestamptz NOT NULL,
+  organization_id    uuid REFERENCES app.organization(id),
+  actor_id           uuid REFERENCES app.app_user(id),
+  actor_role         text,
+  actor_system       text,                   -- 'system:publisher', ... (DB-19)
+  operation          text NOT NULL,          -- catalogue DOMAIN_MODEL §12
+  object_type        text NOT NULL,
+  object_id          uuid,
+  details            jsonb NOT NULL DEFAULT '{}'::jsonb,   -- jamais de contenu documentaire
+  prev_hash          char(64) NOT NULL,      -- '0' × 64 pour la première entrée
+  entry_hash         char(64) NOT NULL,
+  CONSTRAINT uq_audit_chain_seq UNIQUE (chain_id, seq),
+  CONSTRAINT ck_audit_chain_org CHECK ((chain_id = 'platform') = (organization_id IS NULL)),
+  CONSTRAINT ck_audit_actor CHECK (actor_id IS NOT NULL OR actor_system IS NOT NULL)
+);
+CREATE INDEX ix_audit_org_time   ON app.audit_log (organization_id, occurred_at);
+CREATE INDEX ix_audit_org_object ON app.audit_log (organization_id, object_type, object_id);
+REVOKE UPDATE, DELETE, TRUNCATE ON app.audit_log FROM PUBLIC, app_rw;
+```
+
+Calcul (dans `core.audit`, pas en SQL) : `entry_hash = SHA-256(prev_hash || canonical_json({seq, occurred_at, organization_id, actor_id, actor_role, actor_system, operation, object_type, object_id, details}))`, JSON canonique RFC 8785, dates ISO 8601 UTC en microsecondes. Insertion sous `pg_advisory_xact_lock(hashtext('audit:' || chain_id))`, `seq = dernier seq de la chaîne + 1`.
+
+### 13.2 Outbox et événements traités
+
+```sql
+CREATE TABLE app.outbox_event (              -- sans RLS (DB-03) ; identifiants seulement
+  id                 uuid PRIMARY KEY,       -- = event_id
+  organization_id    uuid,
+  event_type         text NOT NULL,          -- PageArchived, ...
+  event_version      smallint NOT NULL DEFAULT 1,
+  aggregate_type     text NOT NULL,
+  aggregate_id       uuid NOT NULL,
+  payload            jsonb NOT NULL,
+  correlation_id     text,
+  occurred_at        timestamptz NOT NULL DEFAULT now(),
+  dispatched_at      timestamptz,
+  attempts           integer NOT NULL DEFAULT 0,
+  last_error         text                    -- sans contenu
+);
+CREATE INDEX ix_outbox_pending ON app.outbox_event (occurred_at) WHERE dispatched_at IS NULL;
+
+CREATE TABLE app.processed_event (           -- ARCH-04 : idempotence des handlers
+  event_id           uuid NOT NULL,
+  handler_name       text NOT NULL,
+  processed_at       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (event_id, handler_name)
+);
+```
+
+Une notification `pg_notify('outbox', '')` est émise par un trigger `AFTER INSERT ... FOR EACH STATEMENT` sur `outbox_event` (réveil du dispatcher).
+
+### 13.3 Idempotence des requêtes
+
+```sql
+CREATE TABLE app.idempotency_key (
+  user_id            uuid NOT NULL,
+  key                text NOT NULL CHECK (length(key) BETWEEN 8 AND 128),
+  organization_id    uuid,
+  method_path        text NOT NULL,          -- 'POST /api/v1/pages/{id}/archive'
+  request_hash       char(64) NOT NULL,
+  response_status    integer NOT NULL,
+  response_body      jsonb NOT NULL,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, key)
+);
+CREATE INDEX ix_idempotency_created ON app.idempotency_key (created_at);   -- purge > 7 jours
+```
+
+### 13.4 Intégrité des fichiers
+
+```sql
+CREATE TABLE app.fixity_check (              -- ajout seul (dossier §8.3)
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  file_object_id     uuid NOT NULL REFERENCES app.file_object(id),
+  copy_location      text NOT NULL CHECK (copy_location IN ('primary', 'replica', 'offsite')),
+  checked_at         timestamptz NOT NULL DEFAULT now(),
+  outcome            text NOT NULL CHECK (outcome IN ('ok', 'mismatch', 'missing', 'unreadable', 'error')),
+  observed_sha256    char(64)
+);
+CREATE INDEX ix_fixity_file_last ON app.fixity_check (organization_id, file_object_id, checked_at DESC);
+CREATE INDEX ix_fixity_failures  ON app.fixity_check (organization_id, checked_at) WHERE outcome <> 'ok';
+```
+
+Objectif : chaque objet `archive` vérifié sur chaque copie au moins une fois tous les 30 jours (requête de sélection : objets dont la dernière vérification est la plus ancienne).
+
+### 13.5 Notifications internes
+
+```sql
+CREATE TABLE app.notification (              -- DB-20 : notifications dans l'application
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  user_id            uuid NOT NULL REFERENCES app.app_user(id),
+  kind               text NOT NULL,          -- 'publication_needs_correction', 'import_ready', 'withdrawal_approval_needed', ...
+  object_type        text NOT NULL,
+  object_id          uuid NOT NULL,
+  params             jsonb NOT NULL DEFAULT '{}'::jsonb,    -- clés i18n, identifiants ; pas de contenu
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  read_at            timestamptz
+);
+CREATE INDEX ix_notification_user_unread ON app.notification (organization_id, user_id, created_at)
+  WHERE read_at IS NULL;
+```
+
+### 13.6 Purges autorisées
+
+Seules ces suppressions physiques existent dans la base privée, toutes par tâches planifiées :
+
+| Table | Règle |
+|---|---|
+| `idempotency_key` | Plus de 7 jours |
+| `processed_event` | Plus de 90 jours (l'outbox correspondante est dispatchée) |
+| `notification` | Lues depuis plus de 180 jours |
+| `outbox_event` | Dispatchés depuis plus de 90 jours 🔷 DB-21 (avec `UPDATE` interdit hors colonnes de suivi, et `DELETE` réservé à cette purge) |
+| `page`, `block`, `block_source` | **Brouillons seulement**, à la demande de l'utilisateur (trigger) |
+| `upload` | Expirés et non complétés, après 7 jours |
+
+Aucune autre suppression. En particulier jamais sur `audit_log`, `page_seal`, `status_change`, `publication_history`, `fixity_check`, ni sur une page non `draft`.
+
+RLS : `audit_log` (§4.4), `fixity_check`, `notification`, `upload`.
+
+---
+
+## 14. Triggers
+
+Écrits en PL/pgSQL dans les migrations, `SECURITY INVOKER`, avec des messages d'erreur sous forme de **code stable** (`RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = '<code>'`) que `core.errors` traduit en code métier (`page_sealed` → `PAGE_SEALED`).
+
+| Trigger | Table, moment | Règle | Message | Invariant |
+|---|---|---|---|---|
+| `trg_page_immutable` | `page` BEFORE UPDATE, DELETE | Si `OLD.state <> 'draft'` : `DELETE` interdit ; `UPDATE` autorisé **uniquement** pour `state: archived → withdrawn` (+ `updated_at`). Toute autre modification → exception. Si `OLD.state = 'draft'` et `NEW.state = 'archived'` : autorisé (archivage) à condition que `number = document.next_page_number - 1` (le service incrémente le compteur du document **avant** de mettre à jour la page, dans la même transaction) 🔷 DB-22. | `page_sealed` | INV-1, INV-2 |
+| `trg_page_insert_position` | `page` BEFORE INSERT | `state` doit être `draft` ; document non scellé ; `number` NULL. | `document_sealed`, `page_insert_invalid` | INV-10, R7 |
+| `trg_page_erratum_target` | `page` BEFORE INSERT, UPDATE OF `corrects_page_id` | La page corrigée existe, est `archived` et appartient au même document. | `erratum_target_invalid` | DOM-03 |
+| `trg_document_state` | `page` AFTER INSERT, UPDATE OF `state`, DELETE | Recalcule `document.state` : `sealed` si scellé ; sinon `archived` si ≥ 1 page `archived`/`withdrawn` ; sinon `in_construction`. | — | R8 |
+| `trg_document_sealed` | `document` BEFORE UPDATE | Si `OLD.sealed_at IS NOT NULL` : seules `updated_at` et `internal_visibility` peuvent changer 🔷 DB-23. Passage à scellé : aucune page `draft` et au moins une page archivée. | `document_sealed`, `draft_pages_remain`, `no_archived_page` | INV-10, DOM-06 |
+| `trg_document_slug_stable` | `document` BEFORE UPDATE OF `slug` | Refus si une page `archived`/`withdrawn` existe. | `slug_frozen` | DOM-01 |
+| `trg_document_next_number` | `document` BEFORE UPDATE OF `next_page_number` | Le compteur ne peut qu'augmenter de 1 à la fois. | `page_number_invalid` | INV-2 |
+| `trg_document_continuation_org` | `document` BEFORE INSERT, UPDATE OF `continues_document_id` | Document cible de la même organisation. | `continuation_invalid` | DOM-02 |
+| `trg_block_immutable` | `block` BEFORE INSERT, UPDATE, DELETE | Interdit si la page n'est pas `draft`, **sauf** `UPDATE` limité à `status`, `validation_level`, `validated_by`, `validated_at`, `updated_at`. | `page_sealed` | INV-1 |
+| `trg_block_file_clean` | `block` BEFORE INSERT, UPDATE OF `file_id` | Le fichier est `clean`, de la même organisation. | `file_not_clean` | — |
+| `trg_block_source_immutable` | `block_source` BEFORE INSERT, UPDATE, DELETE | Interdit si la page du bloc n'est pas `draft` (H-22). | `page_sealed` | INV-1 |
+| `trg_documented_fact_requires_source` | `block` contrainte différée (`CONSTRAINT TRIGGER ... DEFERRABLE INITIALLY DEFERRED`) AFTER INSERT, UPDATE | Si `origin IN ('ai','human_ai')` et `status = 'documented_fact'` : au moins une `block_source` dont `source.archived_page_id` pointe vers une page `archived`. | `documented_fact_requires_archived_source` | INV-7 |
+| `trg_source_archived_page` | `source` BEFORE INSERT, UPDATE OF `archived_page_id` | La page référencée est `archived` (même organisation, par RLS). | `source_page_not_archived` | INV-7 |
+| `trg_consent_immutable` | `consent` BEFORE UPDATE, DELETE | `DELETE` interdit ; `UPDATE` limité à `revoked_at`, `revoked_by` (une seule fois). | `consent_immutable` | — |
+| `trg_page_seal_consistency` | `page_seal` BEFORE INSERT | `manifest_sha256 = page.sealed_hash` ; page `archived`. | `seal_mismatch` | INV-1 |
+| `trg_append_only` | `audit_log`, `page_seal`, `status_change`, `publication_history`, `fixity_check` BEFORE UPDATE, DELETE | Exception (double garantie avec `REVOKE`). | `append_only` | INV-6 |
+| `trg_page_key_shred_once` | `page_key` BEFORE UPDATE | Seule transition : `wrapped_dek` non NULL → NULL ; jamais l'inverse ; `kek_ref` immuable. | `page_key_immutable` | H-02 |
+| `trg_publication_scope_archived` | `publication_scope_item` BEFORE INSERT | Une cible `page` est `archived` ; une cible `block` appartient à une page `archived`. | `scope_not_archived` | INV-3 |
+| `trg_publication_page_number` | `publication_page` BEFORE INSERT | `public_number = page.number` de la page source ; page source `archived`. | `public_number_mismatch` | R6 |
+| `trg_check_result_immutable` | `publication_check_result` BEFORE UPDATE | Seules les colonnes de décision humaine peuvent être renseignées, une fois, sur un `uncertain`. | `check_result_immutable` | INV-11 |
+| `trg_status_change_logged` | — | (pas de trigger : l'insertion dans `status_change` est faite par le service, testée) | — | R19 |
+| `trg_outbox_notify` | `outbox_event` AFTER INSERT FOR EACH STATEMENT | `pg_notify('outbox', '')`. | — | — |
+| `trg_touch_updated_at` | tables avec `updated_at` BEFORE UPDATE | `updated_at = now()` (sauf si la ligne est bloquée par un trigger d'immutabilité, qui s'exécute avant). | — | — |
+
+Ordre d'exécution : PostgreSQL exécute les triggers d'un même moment par **ordre alphabétique** ; les triggers d'immutabilité sont donc préfixés pour passer en premier (`trg_a_page_immutable`, …) 🔷 DB-24, et `trg_touch_updated_at` est nommé `trg_z_touch_updated_at`.
+
+Chaque trigger a un test dans `tests/invariants/` (via SQL direct avec `app_rw`) — voir §22.
+
+---
+
+## 15. Vues
+
+### 15.1 Prêt à publier (INV-11)
+
+```sql
+CREATE VIEW app.v_publication_run_ready AS
+SELECT r.id AS run_id, r.organization_id, r.request_id, r.page_id,
+       bool_and(
+         res.outcome = 'passed'
+         OR (res.outcome = 'uncertain' AND res.overridden_by IS NOT NULL)
+       ) FILTER (WHERE res.severity = 'blocking') AS ready,
+       bool_or(p.rejects_definitively AND res.outcome <> 'passed') AS rejected
+FROM app.publication_check_run r
+JOIN app.publication_check_result res ON res.run_id = r.id
+JOIN app.publication_policy p ON p.id = res.policy_id
+GROUP BY r.id, r.organization_id, r.request_id, r.page_id;
+```
+
+La vue s'appuie sur la RLS des tables sous-jacentes (`security_invoker = true`). Une campagne sans résultat pour une règle bloquante active est **incomplète**, donc non prête : le service vérifie aussi que **toutes** les règles bloquantes actives ont un résultat (test dédié).
+
+### 15.2 Erratum (renvoi calculé)
+
+```sql
+CREATE VIEW app.v_page_errata AS
+SELECT corrected.id AS page_id, erratum.id AS erratum_page_id, erratum.number AS erratum_number
+FROM app.page corrected
+JOIN app.page erratum ON erratum.corrects_page_id = corrected.id AND erratum.state = 'archived';
+```
+
+### 15.3 Supervision de plateforme (sans contenu)
+
+Fonctions `SECURITY DEFINER` appartenant à `app_owner`, avec `search_path` figé, qui ne renvoient **que des agrégats** par organisation (nombre de contrôles `failed`/`uncertain` sur 30 jours, signalements ouverts, échecs d'intégrité, pages archivées, utilisateurs actifs) — jamais d'identifiant de document, de titre ni de texte :
+
+| Fonction | Usage |
+|---|---|
+| `app.platform_anomalies(since timestamptz)` | `central_supervisor` |
+| `app.platform_pilot_metrics()` | Tableaux de bord (critères du pilote) |
+
+`EXECUTE` accordé à `app_rw` ; le service n'appelle ces fonctions que dans le contexte de plateforme (DB-04). Ce sont les **seuls** objets `SECURITY DEFINER` autorisés 🔷 DB-25.
+
+---
+
+## 16. Base publique `kimoko_public`
+
+Elle ne contient **que** ce qui est publié et est **reconstructible** intégralement depuis la base privée (`kimoko publisher rebuild`). Aucune clé étrangère vers la base privée (bases distinctes) ; les identifiants publics sont ceux des objets de publication, **jamais** ceux des pages privées.
+
+```sql
+CREATE SCHEMA pub;
+
+CREATE TABLE pub.organization (
+  id                 uuid PRIMARY KEY,       -- = organization.id
+  slug               text NOT NULL UNIQUE,
+  name               text NOT NULL,
+  presentation       jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE TABLE pub.publication (
+  id                 uuid PRIMARY KEY,       -- = publication.id privé
+  organization_id    uuid NOT NULL REFERENCES pub.organization(id),
+  slug               text NOT NULL,
+  title              text NOT NULL,
+  description        text,
+  category           text,
+  doc_type           text,
+  language           text,
+  document_date_start date,
+  document_date_end  date,
+  date_precision     text,
+  published_at       timestamptz NOT NULL,
+  expires_at         timestamptz,
+  download_terms     text NOT NULL,
+  license            text,
+  public_page_count  integer NOT NULL,
+  is_active          boolean NOT NULL DEFAULT true,
+  updated_at         timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX uq_pub_publication_active_slug ON pub.publication (organization_id, slug) WHERE is_active;
+
+CREATE TABLE pub.page (
+  id                 uuid PRIMARY KEY,       -- = publication_page.id (jamais page.id privé)
+  publication_id     uuid NOT NULL REFERENCES pub.publication(id),
+  number             integer NOT NULL,       -- numéro définitif (citation stable)
+  title              text,
+  page_date_start    date,
+  page_date_end      date,
+  date_precision     text,
+  archived_at        timestamptz NOT NULL,
+  citation           text NOT NULL,          -- « Mouyondzi, page 12, archivée le 23/11/2026 »
+  public_identifier  text NOT NULL,          -- '{org_slug}/{doc_slug}/p/{numéro}' (H-18)
+  is_partial         boolean NOT NULL,       -- « Extrait — blocs publiés »
+  is_withdrawn_notice boolean NOT NULL DEFAULT false,   -- H-02 : seulement la mention
+  withdrawn_notice   text,
+  public_copy_key    text,
+  light_copy_key     text,
+  thumbnail_key      text,
+  word_positions_key text,
+  public_sha256      char(64),
+  errata_page_number integer,                -- renvoi vers l'erratum publié
+  corrects_page_number integer,
+  CONSTRAINT uq_pub_page_number UNIQUE (publication_id, number),
+  CONSTRAINT ck_pub_page_notice CHECK (NOT is_withdrawn_notice OR (withdrawn_notice IS NOT NULL
+                                   AND public_copy_key IS NULL AND light_copy_key IS NULL))
+);
+
+CREATE TABLE pub.block (
+  id                 uuid PRIMARY KEY,
+  page_id            uuid NOT NULL REFERENCES pub.page(id),
+  position           integer NOT NULL,
+  type               text NOT NULL,
+  text_html          text,                   -- HTML assaini
+  media_key          text,
+  caption            text,
+  language           text,
+  status             text NOT NULL,
+  origin             text NOT NULL,
+  validation_level   text NOT NULL,
+  validated_by_name  text,
+  validated_at       timestamptz,
+  is_unsourced       boolean NOT NULL,       -- INV-8
+  sources            jsonb NOT NULL DEFAULT '[]'::jsonb,         -- références publiques uniquement
+  attribution_labels jsonb NOT NULL DEFAULT '[]'::jsonb,         -- Local Contexts
+  CONSTRAINT uq_pub_block_position UNIQUE (page_id, position)
+);
+
+CREATE TABLE pub.search_entry (              -- index public distinct ✅
+  page_id            uuid PRIMARY KEY REFERENCES pub.page(id),
+  publication_id     uuid NOT NULL REFERENCES pub.publication(id),
+  organization_id    uuid NOT NULL REFERENCES pub.organization(id),
+  category           text,
+  doc_type           text,
+  page_date_start    date,
+  title_cache        text,
+  public_text        text NOT NULL,          -- OCR limité aux blocs publiés
+  search_vector      tsvector GENERATED ALWAYS AS (
+                       setweight(to_tsvector('pub.french_unaccent', coalesce(title_cache, '')), 'A') ||
+                       setweight(to_tsvector('pub.french_unaccent', public_text), 'B')) STORED
+);
+CREATE INDEX ix_pub_search_fts  ON pub.search_entry USING gin (search_vector);
+CREATE INDEX ix_pub_search_trgm ON pub.search_entry USING gin (public_text gin_trgm_ops);
+CREATE INDEX ix_pub_search_filters ON pub.search_entry (organization_id, category, doc_type, page_date_start);
+
+CREATE TABLE pub.oai_record (                -- DB-26 : moissonnage OAI-PMH, y compris les suppressions
+  identifier         text PRIMARY KEY,       -- 'oai:<domaine>:<org_slug>/<doc_slug>'
+  publication_id     uuid NOT NULL,
+  set_spec           text NOT NULL,          -- slug de l'organisation
+  datestamp          timestamptz NOT NULL,
+  is_deleted         boolean NOT NULL DEFAULT false,
+  metadata_dc        jsonb                   -- Dublin Core ; NULL si supprimé
+);
+CREATE INDEX ix_pub_oai_datestamp ON pub.oai_record (set_spec, datestamp);
+
+CREATE TABLE pub.incoming_report (           -- ARCH-07 : seule écriture depuis la zone publique
+  id                 uuid PRIMARY KEY,       -- généré par public-api (UUIDv7)
+  publication_id     uuid NOT NULL,
+  public_page_number integer,
+  reason             text NOT NULL CHECK (reason IN ('illegal', 'personal_data', 'rights', 'error', 'other')),
+  message            text CHECK (length(message) <= 4000),
+  reporter_contact   text CHECK (length(reporter_contact) <= 320),
+  created_at         timestamptz NOT NULL DEFAULT now()
+);
+```
+
+Règles :
+- `public_reader` lit tout sauf `pub.incoming_report`, qu'il ne peut **qu'insérer**. `publisher_writer` le relève, crée `app.publication_report` (contact chiffré) puis **supprime** la ligne publique.
+- Lors d'un retrait ou d'une expiration (H-23) : `pub.publication.is_active = false`, suppression des `pub.search_entry`, `pub.page`, `pub.block` de la publication, `pub.oai_record.is_deleted = true`. Lors d'une suspension : `is_active = false` seulement.
+- Aucune donnée personnelle hors : nom du validateur (`validated_by_name`, choisi pour l'affichage public) et contact de signalement en transit.
+- Toute écriture du publisher sur une publication se fait **dans une transaction** de la base publique ; elle est idempotente (`INSERT … ON CONFLICT (id) DO UPDATE`).
+
+---
+
+## 17. Recherche plein texte
+
+Configuration identique dans les deux bases (schémas `app` et `pub`) :
+
+```sql
+CREATE TEXT SEARCH CONFIGURATION app.french_unaccent (COPY = pg_catalog.french);
+ALTER TEXT SEARCH CONFIGURATION app.french_unaccent
+  ALTER MAPPING FOR hword, hword_part, word WITH unaccent, french_stem;
+-- idem pour pub.french_unaccent dans kimoko_public
+```
+
+| Recherche | Source | Méthode |
+|---|---|---|
+| Privée, pages archivées | `app.page_text.search_vector` (courant) | `websearch_to_tsquery('app.french_unaccent', :q)`, `ts_rank_cd` + bonus titre, `ts_headline` pour l'extrait |
+| Privée, brouillons de l'utilisateur | `app.block.text_plain` | `pg_trgm` (`%`, `similarity`), limité aux brouillons visibles |
+| Publique | `pub.search_entry.search_vector` | Même algorithme |
+
+**Règle INV-4** : la condition de droits (`AccessPolicy.filter_query`) est une **jointure ou un prédicat de la même requête**, placée **avant** `ORDER BY`, `LIMIT` et tout `count`. Les compteurs exposés sont des estimations calculées dans la même requête filtrée.
+
+---
+
+## 18. Données de référence et amorçage
+
+### 18.1 Par migration (identiques dans tous les environnements)
+
+| Table | Contenu |
+|---|---|
+| `role` | `visitor`, `author`, `guest_contributor`, `archivist`, `validator` (phase 2), `org_admin`, `central_supervisor`, `platform_operator`, avec libellés français et portée |
+| `source_type` | `peer_reviewed` (Publication évaluée par des pairs), `institutional` (Document institutionnel), `book` (Ouvrage), `technical_report` (Rapport technique), `testimony` (Témoignage), `oral_source` (Source orale), `personal_document` (Document personnel) |
+| `validation_transition_rule` | Valeurs DOM-08 de la phase 1 (`DOMAIN_MODEL.md` §6.6) ; les lignes `validator` sont ajoutées par la migration de la phase 2 |
+| `publication_policy` (globales) | Les 14 règles de `DOMAIN_MODEL.md` §9.12, version 1, avec gravité, `rejects_definitively` (`security.antivirus`, `consent.sacred`) ; `privacy.signatures` (avertissement) créée **active**, son exécution renvoie `skipped` en phase 1 ; `consent.living_person_sheet` (bloquante) créée **inactive** jusqu'à la phase 2, car aucune fiche n'existe en phase 1 🔷 DB-27 |
+
+Une donnée de référence ne se modifie que par une **nouvelle migration** (nouvelle version de règle plutôt que modification d'une version existante).
+
+### 18.2 Par la commande `kimoko bootstrap`
+
+Organisation principale (`is_main = true`) avec ses paramètres par défaut, premier `org_admin`, premier `platform_operator`, entrée de journal de la chaîne `platform`. Idempotente.
+
+### 18.3 Données de développement
+
+`kimoko seed-dev` (environnement `dev` uniquement, refusé ailleurs) : deux organisations fictives, utilisateurs de chaque rôle, documents dans tous les états, publications, chaînes canari. Aucune donnée réelle.
+
+---
+
+## 19. Tables réservées des phases 2 à 4
+
+**Ne pas créer en phase 1.** Les noms sont réservés ; aucune table, colonne ni type ne doit les utiliser à un autre usage. Les définitions de conception figurent dans `docs/dossier-technique.md` §6.9–6.10 et seront reprises ici au démarrage de la phase concernée.
+
+| Phase | Tables et types réservés |
+|---|---|
+| 2 — Recherche relationnelle, connaissances | `passage`, `passage_embedding` (pgvector, 1024 dimensions, index HNSW), `entity`, `entity_mention`, `entity_relation`, `relation_evidence`, `passage_relation`, `passage_relation_member`, `source_annotation` (H-22), `knowledge_validation`, `contestation`, `audit_anchor` (RFC 3161, H-17) ; types `relation_family`, `relation_kind`, `entity_kind` ; vue `entity_sheet` ; `pub.entity_sheet` |
+| 2 — IA | `ai_trace`, `ai_quota_usage` |
+| 2 — Immersion | `immersion`, `immersion_session`, `immersion_participant`, `immersion_configuration`, `immersion_theme`, `immersion_history`, `research_query`, `research_result`, `document_excerpt`, `excerpt_relation`, `excerpt_group`, `excerpt_ranking`, `research_source`, `immersion_question`, `immersion_response`, `dialogue_turn`, `knowledge_contribution`, `research_annotation` |
+| 3 — Laboratoire d'idées | `research_idea`, `research_hypothesis`, `research_problem`, `experiment_proposal`, `research_conclusion`, `idea_relation`, `idea_vote` |
+| 3 — Transmission, veille | `learning_path`, `learning_item`, `watch_topic`, `watch_alert`, `external_source_connector` (colonne `license NOT NULL`, H-04) |
+| 3 — Identifiants pérennes | `persistent_identifier` (ARK/DOI, H-18) |
+| 4 | `discovery_run`, `discovery_lead`, `decision_scenario` |
+
+Vocabulaire fixé pour la phase 2 : une ligne de `immersion_participant` représente un **immergé** ; son rôle est un type `immersion_role` (`initiator`, `participant`, `researcher`, `mentor`, `validator`, `observer`) ; une piste s'appelle `lead` (voir `DOMAIN_MODEL.md` §2.5–2.6).
+
+Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1) : `passage` ne référence que des pages `archived` (trigger) ; `passage_relation` exige une justification et `validated_by` pour `validated`/`rejected` ; toutes portent `organization_id` + RLS.
+
+---
+
+## 20. Migrations
+
+### 20.1 Organisation
+
+| Élément | Règle |
+|---|---|
+| Outil | Alembic, deux arbres : `backend/migrations/private/versions/` (`kimoko_private`) et `backend/migrations/public/versions/` (`kimoko_public`) ; `alembic -n private` / `-n public` |
+| Exécution | Conteneur `migrate` (rôle `app_owner`) avant le démarrage de l'API ; jamais par l'API elle-même |
+| Granularité | Une migration par tâche du plan qui change le schéma ; nom : `<AAAAMMJJ>_<epic-tâche>_<objet>.py` (ex. `20261205_E5_4_page_seal.py`) |
+| Contenu obligatoire | Tables, contraintes, index, **triggers**, **RLS** (`ENABLE` + `FORCE` + politique), **droits** (`GRANT`/`REVOKE`), données de référence |
+| Autogénération | Point de départ seulement : toujours relire, compléter (triggers, RLS, droits, types ENUM) et nommer les contraintes |
+| Réversibilité | `downgrade()` complet et testé en CI (`upgrade head` → `downgrade base` → `upgrade head`) ; exceptions (valeur d'ENUM ajoutée) documentées dans la migration et un ADR |
+| Tables scellées | `page`, `block`, `block_source`, `page_seal`, `page_key`, `audit_log`, `status_change`, `publication_history`, `fixity_check` : **ajout de colonnes uniquement** (nullable ou avec défaut) ; jamais de `DROP COLUMN`, de changement de type destructeur, ni de `UPDATE` de masse sur des lignes archivées |
+| Migrations de données | Interdites sur les lignes scellées. Sur les autres, en lot, par organisation (`SET LOCAL app.current_org_id`), car `app_owner` est soumis à la RLS (`FORCE`) |
+| Verrous | Index créés `CONCURRENTLY` sur les grandes tables dès que la volumétrie le justifie (dans une migration séparée, non transactionnelle) |
+
+### 20.2 Liste de contrôle d'une migration
+
+- [ ] Noms conformes (§2) et contraintes nommées.
+- [ ] `organization_id NOT NULL` + RLS `ENABLE`/`FORCE` + politique `tenant_isolation` pour toute table de contenu.
+- [ ] `GRANT` explicites pour `app_rw` (§3.2), y compris par colonne ; aucun droit à `PUBLIC`.
+- [ ] Triggers d'immutabilité ou d'ajout seul si la table l'exige.
+- [ ] Index des clés étrangères utilisées en jointure et des filtres fréquents.
+- [ ] `downgrade()` testé.
+- [ ] Tests d'invariants et de RLS ajoutés ou mis à jour (§22).
+- [ ] Ce document mis à jour si le schéma de référence change.
+
+---
+
+## 21. Requêtes et index : règles de performance
+
+- **Toujours** filtrer par `organization_id` en tête de prédicat (même si la RLS l'impose) pour que les index composés `(organization_id, …)` servent.
+- Pagination par **curseur** sur une clé triée (`(created_at, id)` ou `(number)`), jamais `OFFSET` sur de grandes tables.
+- Pas de `SELECT *` dans les dépôts ; colonnes explicites.
+- Réordonnancement des brouillons (index unique partiel sur `draft_position`) : dans une transaction, décaler d'abord les positions vers des valeurs négatives temporaires puis réaffecter, ou utiliser des positions espacées ; documenté dans le dépôt de `documents` 🔷 DB-10.
+- Comptages : `count(*)` exact seulement sur des ensembles bornés (pages d'un document) ; ailleurs estimation filtrée.
+- `page_text` : toujours filtrer `is_current` (index partiels).
+- Archivage : `SELECT … FROM document WHERE id = :id FOR UPDATE` avant d'attribuer un numéro.
+- Journal : verrou consultatif par chaîne ; ne jamais lire le journal entier dans une requête HTTP (pagination par `seq`).
+- Cible pilote ×3 (30 000 pages, 150 utilisateurs) : recherche p95 < 500 ms, archivage d'une page (hors aperçu) < 3 s, liste des documents p95 < 200 ms.
+
+---
+
+## 22. Tests de la base
+
+| Test | Emplacement | Vérifie |
+|---|---|---|
+| Un test par trigger d'immutabilité | `tests/invariants/` | Refus **en SQL direct** avec `app_rw` (et refus métier par l'API, test jumeau) |
+| Isolation RLS | `tests/security/test_rls_*.py` | Avec `app.current_org_id = A`, **aucune** ligne de B dans **toutes** les tables à RLS (test généré à partir de la liste des tables portant `organization_id`) ; sans organisation fixée, aucune ligne |
+| Couverture RLS | `tests/security/test_rls_coverage.py` | Toute table du schéma `app` qui a `organization_id` a `relrowsecurity` **et** `relforcerowsecurity` ; toute table sans RLS figure dans la liste §4.3 |
+| Droits | `tests/security/test_grants.py` | `app_rw` n'a ni `UPDATE` ni `DELETE` sur les tables d'ajout seul ; `public_reader` n'a que `SELECT` (+ `INSERT` sur `incoming_report`) ; aucun rôle applicatif n'a `BYPASSRLS` ; aucun `SECURITY DEFINER` hors liste §15.3 |
+| Séparation des bases | `tests/security/test_database_separation.py` | `app_rw` ne peut pas se connecter à `kimoko_public` ; `public_reader` et `publisher_writer` ne peuvent pas se connecter à `kimoko_private` |
+| Chaîne d'audit | `tests/integration/core/test_audit_chain.py` | 1 000 insertions concurrentes : pas de trou de `seq`, chaîne valide ; altération détectée |
+| Migrations | CI | `upgrade head` → `downgrade base` → `upgrade head` sur les deux bases |
+| Canaris | `tests/security/` | Une chaîne canari d'un contenu privé n'apparaît dans **aucune** colonne de `kimoko_public` |
+| Reconstruction | `tests/integration/publication/test_rebuild.py` | `publisher rebuild` reproduit exactement la base publique |
+
+---
+
+## 23. Ordre de création par epic
+
+| Epic | Objets créés |
+|---|---|
+| E0 | Rôles, bases, extensions, schémas, configurations FTS, fonctions `current_org()` / `current_app_user()`, `trg_z_touch_updated_at` |
+| E1 | `organization`, `app_user`, `role` (+ données), `membership`, `membership_role`, `platform_role`, `processing_register` |
+| E2 | `audit_log`, `outbox_event`, `processed_event`, `idempotency_key`, `notification`, triggers d'ajout seul et de notification |
+| E3 | Types fichiers, `file_object`, `upload`, `fixity_check` |
+| E4 | `document`, `document_member`, `page`, `block`, `source_type` (+ données), `source`, `block_source`, `status_change`, `validation_transition_rule` (+ données), `consent`, triggers de documents et de brouillons |
+| E5 | `page_seal`, `page_key`, triggers d'immutabilité complets, `trg_documented_fact_requires_source` |
+| E6 | `page_text`, index FTS privés |
+| E7 | `imported_file`, `import_page_preview` |
+| E8 | Triggers de scellement du document, `v_page_errata` |
+| E10 | `publication_request`, `publication_scope_item`, `publication_authorization`, `publication_policy` (+ règles globales), `publication_check_run`, `publication_check_result`, `v_publication_run_ready` |
+| E11 | `publication`, `publication_page`, `public_representation`, `publication_history` ; base publique complète (§16) |
+| E12 | `page_withdrawal`, `publication_report`, `pub.incoming_report` |
+| E13 | Fonctions de supervision (§15.3), index d'intégrité |
+
+---
+
+## 24. Précisions DB-xx
+
+À reporter dans un ADR (`docs/adr/`) au moment de l'epic concerné.
+
+| ID | Précision | Raison |
+|---|---|---|
+| DB-01 | `app_owner` sans connexion en production en dehors des migrations | Réduire la surface d'un rôle propriétaire |
+| DB-02 | La RLS ne porte que l'isolation par organisation ; les règles fines (R1, H-21, quarantaine) sont dans `AccessPolicy.filter_query()` | Garder des politiques RLS simples et sûres ; les règles fines dépendent du rôle et du document |
+| DB-03 | `outbox_event` et `processed_event` sans RLS | Le dispatcher traite toutes les organisations ; ces tables ne contiennent que des identifiants |
+| DB-04 | Contexte de plateforme `app.platform_scope` sans organisation | Supervision et chaîne `platform` sans accès au contenu |
+| DB-05 | Type `consent_scope` au lieu d'un `CHECK` texte | Cohérence avec les autres états |
+| DB-06 | Rôles de fichier `word_positions` et `check_evidence` ajoutés | Positions des mots (surlignage) et preuves de contrôle |
+| DB-07 | `file_object.scan_state` (et type `scan_state`) | L'état de vérification d'un téléversement (dossier §7.2) n'avait pas de colonne |
+| DB-08 | `membership_role.organization_id` | Permettre la RLS sur cette table |
+| DB-09 | Table `upload` | Suivre un téléversement multipart repris en connexion faible |
+| DB-10 | Index unique partiel sur `draft_position` | Ordre des brouillons sans doublon |
+| DB-11 | `block.sacred_archive_requested` | Matérialiser la case « à la demande de la communauté » |
+| DB-12 | `validated`/`rejected` exigent `validated_by` pour tout contenu | Une validation a toujours un auteur humain (extension d'INV-7) |
+| DB-13 | Noms de personnes concernées et contacts de signalement chiffrés (`*_enc bytea`) | Données personnelles (dossier §5.4) |
+| DB-14 | Unicité du texte courant **par bloc** (et non par bloc et moteur) | Un seul texte fait référence pour la recherche |
+| DB-15 | L'effacement cryptographique n'est possible que pour motif légal ou données personnelles | Le savoir sacré se retire, la destruction relève d'une obligation légale |
+| DB-16 | `publication_policy.id` comme clé, unicité partielle globale / par organisation | Une clé primaire ne peut pas contenir de colonne NULL |
+| DB-17 | Aucun extrait de contenu dans `publication_check_result.details` | Les résultats sont lus par la supervision ; les preuves vont dans un fichier chiffré |
+| DB-18 | Slug public unique parmi les publications actives seulement | Republier un document après retrait |
+| DB-19 | `audit_log.actor_system` | Tracer les opérations des workers sans faux utilisateur |
+| DB-20 | Table `notification` | « L'auteur est notifié » (H-03, imports, retraits) |
+| DB-21 | Purge des événements outbox dispatchés après 90 jours | Le journal métier reste la trace durable |
+| DB-22 | L'archivage vérifie la cohérence du numéro avec le compteur du document | Double garantie d'INV-2 |
+| DB-23 | Un document scellé ne change plus, sauf sa visibilité interne | Pouvoir restreindre un fonds sensible après coup |
+| DB-24 | Préfixes d'ordre des triggers (`trg_a_…`, `trg_z_…`) | PostgreSQL ordonne les triggers alphabétiquement |
+| DB-25 | Seules les fonctions de supervision sont `SECURITY DEFINER` | Éviter tout contournement de la RLS |
+| DB-26 | Table `pub.oai_record` | OAI-PMH doit exposer les suppressions |
+| DB-27 | Règle d'avertissement non disponible en phase 1 active mais renvoyant `skipped` ; règle bloquante sans objet en phase 1 (`consent.living_person_sheet`) inactive jusqu'à la phase 2 | Un `skipped` n'est jamais un succès (INV-11) : l'utilisateur voit ce qui n'a pas été vérifié, sans bloquer toute publication par une règle sans objet |
