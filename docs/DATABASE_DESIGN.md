@@ -86,7 +86,7 @@ Les DDL ci-dessous sont écrits avec `SET search_path = app` (base privée) ; le
 | `publisher_writer` | connexion | `worker-publisher` uniquement | `LOGIN NOBYPASSRLS`. Droits d'écriture sur `pub` ; **aucun** droit sur `kimoko_private`. |
 | `public_reader` | connexion | `public-api` uniquement | `LOGIN`. `SELECT` sur `pub` + `INSERT` sur `pub.incoming_report` seulement (ARCH-07). **Aucun** droit sur `kimoko_private`. |
 
-Script d'initialisation : `infra/postgres/init/01-roles.sql`, `02-databases.sql`. Les mots de passe viennent de secrets montés ; jamais en clair dans le dépôt.
+Script d'initialisation : `infra/postgres/init/00-init.sh`, qui applique `init/sql/01-roles.sql` et `init/sql/02-databases.sql` (ADR 0010). Les mots de passe viennent de secrets montés ; jamais en clair dans le dépôt.
 
 Règles de base de données :
 

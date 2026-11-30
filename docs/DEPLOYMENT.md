@@ -193,7 +193,9 @@ Règles communes à tous les services :
 
 | Réseau | Membres | Sortie Internet | Rôle |
 |---|---|---|---|
-| `edge` | proxy, api, public-api, portal, web, keycloak | via proxy uniquement | Entrée des requêtes |
+| `ingress` | proxy seul | oui (ports 80/443 publiés ; ACME) | Seul réseau non interne avec `egress` (ADR 0010) |
+| `egress` | freshclam seul | oui | Mise à jour des signatures ClamAV 🔷 DEP-05 |
+| `edge` | proxy, api, public-api, portal, web, keycloak, minio (URL présignées, `files.<domaine>`) | via proxy uniquement (`internal: true`, ADR 0010) | Entrée des requêtes |
 | `private` | api, worker-default, worker-publisher, postgres, minio, keycloak, openbao, pgbackrest | non (sauf envoi SMTP depuis `api` / `worker-default` vers le relais de messagerie) 🔷 DEP-06 | Zone privée |
 | `private-internal` | worker-ingest, clamav, et accès à postgres, minio, openbao via des alias dédiés | **aucune** (`internal: true`) | Traitements de fichiers isolés |
 | `public` | public-api, worker-publisher, postgres, minio | non | Zone publique |
@@ -287,7 +289,7 @@ Ordre à respecter (script `infra/bootstrap.sh` ou procédure manuelle document�
 |---|---|---|
 | 1 | Préparer l'hôte : disques chiffrés, pare-feu, Docker, horloge NTP synchronisée | `timedatectl` synchronisé (H-17) |
 | 2 | Générer les secrets (§8.3) dans `/etc/kimoko/secrets/` | Droits `0400` |
-| 3 | Démarrer `postgres` ; exécuter `infra/postgres/init/01-roles.sql`, `02-databases.sql` (rôles, bases, extensions, `REVOKE` par défaut) | `test_database_separation` en mode diagnostic |
+| 3 | Démarrer `postgres` ; exécuter `infra/postgres/init/00-init.sh`, qui applique `init/sql/01-roles.sql` et `init/sql/02-databases.sql` (rôles, bases, `REVOKE` par défaut, `pg_hba.conf`) ; les extensions viennent de la migration E0 (ADR 0010) | `test_database_separation` en mode diagnostic |
 | 4 | Démarrer `minio` ; exécuter `infra/minio/init.sh` : buckets, Object Lock sur `archive`, versionnement, politiques par service, utilisateurs de service | Écriture d'un objet de test verrouillé, tentative de suppression refusée |
 | 5 | Démarrer `openbao` ; cérémonie d'initialisation (Shamir 2/3), descellement, moteur `transit`, politique applicative, jeton applicatif | `bao status` descellé |
 | 6 | Démarrer `keycloak` ; import du realm `infra/keycloak/realm-kimoko.json` (clients, flux, politique de mot de passe, MFA conditionnelle, thème) | Connexion d'un compte de test en `staging` |
