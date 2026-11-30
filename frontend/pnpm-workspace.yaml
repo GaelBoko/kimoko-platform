@@ -1,0 +1,9 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Build scripts are blocked by default; only these packages may run them.
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true

@@ -1,0 +1,7 @@
+node_modules
+dist
+.next
+coverage
+pnpm-lock.yaml
+# Generated from contracts/ (CLAUDE.md §6)
+packages/api-*/src/schema.d.ts
