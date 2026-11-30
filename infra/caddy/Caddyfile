@@ -1,0 +1,101 @@
+# Kimoko reverse proxy (DEPLOYMENT.md §10). The only service publishing ports on the host.
+# Development: certificates from Caddy's local CA (`local_certs`) for *.kimoko.localhost.
+# Production: ACME or host certificates, set by docker-compose.prod.yml (E15).
+{
+	admin off
+	{$CADDY_TLS_OPTION:local_certs}
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+		-X-Powered-By
+	}
+}
+
+# Access logs in JSON, without query strings (search terms may be sensitive, DEP-10).
+(access_log) {
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "\?.*$" ""
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+			}
+		}
+	}
+}
+
+# Internal health probe of the proxy container (port not published).
+:8081 {
+	respond /healthz 200
+	respond 404
+}
+
+# Private application and private API.
+app.{$KIMOKO_DOMAIN:kimoko.localhost} {
+	import security_headers
+	import access_log
+	handle /api/* {
+		request_body {
+			max_size 2MB
+		}
+		header Cache-Control "no-store"
+		reverse_proxy api:8000
+	}
+	handle {
+		# The PWA container (web) joins the stack with the first screens (E4).
+		reverse_proxy web:8080
+	}
+}
+
+# Public portal, public API and OAI-PMH.
+portail.{$KIMOKO_DOMAIN:kimoko.localhost} {
+	import security_headers
+	import access_log
+	handle /public/v1/* {
+		reverse_proxy public-api:8000
+	}
+	handle /oai* {
+		reverse_proxy public-api:8000
+	}
+	handle {
+		# The portal container joins the stack with E11.
+		reverse_proxy portal:3000
+	}
+}
+
+# Identity: public realm paths only; the administration console is never exposed.
+auth.{$KIMOKO_DOMAIN:kimoko.localhost} {
+	import security_headers
+	import access_log
+	@public path /realms/kimoko/* /resources/*
+	handle @public {
+		reverse_proxy keycloak:8080
+	}
+	handle {
+		respond 404
+	}
+}
+
+# Presigned URLs only (DEP-02); bucket listing at the root is refused.
+files.{$KIMOKO_DOMAIN:kimoko.localhost} {
+	import access_log
+	@root path /
+	handle @root {
+		respond 403
+	}
+	handle {
+		reverse_proxy minio:9000
+	}
+}

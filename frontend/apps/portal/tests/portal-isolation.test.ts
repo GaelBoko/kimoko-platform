@@ -1,7 +1,7 @@
 // portal-isolation (ARCHITECTURE.md §5.3): ESLint rejects any import of the private API client.
 import { ESLint } from "eslint";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const frontendRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const eslint = new ESLint({ cwd: frontendRoot });
@@ -12,6 +12,12 @@ async function restrictedImportErrors(code: string, filePath: string): Promise<n
 }
 
 describe("portal isolation", () => {
+  // The first lint loads the whole typed ESLint configuration (several seconds on a loaded
+  // machine); warm it up once so that each case keeps the default timeout.
+  beforeAll(async () => {
+    await eslint.lintText("export {};\n", { filePath: "apps/portal/app/page.tsx" });
+  }, 60_000);
+
   it.each([
     'import { client } from "@kimoko/api-private";\n',
     'import type { paths } from "@kimoko/api-private/schema";\n',
