@@ -142,6 +142,7 @@ Les fichiers du pack sont posés dans le dépôt aux emplacements ci-dessous. **
 | Fichier | Emplacement | Rôle | À lire avant de… |
 |---|---|---|---|
 | `CLAUDE.md` | racine | Ce fichier : règles de travail, invariants, conventions, workflow | Toute tâche (chargé automatiquement) |
+| `PRODUCT.md` | `docs/` | Vision, membres, pilote, principes produit, périmètre de la phase 1 et hors périmètre, critères de réussite | Juger si une demande entre dans le périmètre, écrire un texte d'interface ou un parcours |
 | `ARCHITECTURE.md` | `docs/` | Composants, zones privée/publique, modules et dépendances, flux principaux (archiver, publier, retirer), tâches asynchrones, outbox, ADR structurants | Créer un module, ajouter une dépendance entre modules, une tâche ou un événement |
 | `DOMAIN_MODEL.md` | `docs/` | Entités métier, agrégats, machines à états (page, document, publication, validation), règles R1–R21, événements de domaine, glossaire métier → technique | Écrire du code dans `domain/` ou `services/`, toute règle métier |
 | `DATABASE_DESIGN.md` | `docs/` | Schémas des bases `kimoko_private` et `kimoko_public`, tables, contraintes, triggers, RLS, rôles PostgreSQL, conventions de migration, tables réservées phase 2+ | Toute migration, tout dépôt (`repositories/`), toute requête |
@@ -155,9 +156,13 @@ Documents complémentaires :
 | Document | Emplacement | Rôle |
 |---|---|---|
 | Dossier technique d'implémentation | `docs/dossier-technique.md` | Source détaillée dont le pack est dérivé (DDL de référence complet, contrats, règles de contrôle). À consulter quand le pack renvoie vers lui ou ne suffit pas. |
-| Document global (vision métier) | hors dépôt, résumé dans `DOMAIN_MODEL.md` | Décisions métier de Gael (marquées ✅), identité de Kimoko (§1.9) et **glossaire officiel** (§8). |
-| ADR | `docs/adr/NNNN-titre.md` | Décisions d'architecture et hypothèses, y compris celles prises pendant l'implémentation. |
-| Runbooks | `docs/runbooks/` | Procédures d'exploitation (restauration, rotation de clés, incident d'intégrité). |
+| Document global (vision métier) | hors dépôt, résumé dans `PRODUCT.md` et `DOMAIN_MODEL.md` | Décisions métier de Gael (marquées ✅), identité de Kimoko (§1.9) et **glossaire officiel** (§8). |
+| Glossaire officiel | `docs/glossary.md` | Copie dans le dépôt du glossaire officiel (document global §8) : termes d'interface et noms techniques. |
+| ADR | `docs/adr/NNNN-titre.md` | Décisions d'architecture et hypothèses, y compris celles prises pendant l'implémentation. Index et statuts : `docs/adr/README.md` (0001 à 0004 et 0009 rédigés ; 0005 à 0008 à rédiger à leur epic). |
+| Runbooks | `docs/runbooks/` | Procédures d'exploitation (restauration, rotation de clés, incident d'intégrité). Index et format : `docs/runbooks/README.md`. |
+| README | racine | Présentation humaine du projet et démarrage rapide. |
+| Variables d'environnement | `infra/compose/.env.example` | Toutes les variables, avec des valeurs factices (`DEPLOYMENT.md` §8). |
+| Permissions Claude Code | `.claude/settings.json` | Commandes autorisées, soumises à confirmation ou refusées pour Claude Code, partagées par l'équipe. Réglages personnels : `.claude/settings.local.json` (non versionné). |
 
 ### 2.2 Ordre de priorité en cas de doute
 
@@ -303,16 +308,19 @@ kimoko-platform/
 ├── Makefile                      # point d'entrée de toutes les commandes (§8)
 ├── .pre-commit-config.yaml  .editorconfig  .gitignore
 ├── .github/workflows/            # backend.yml, frontend.yml, e2e.yml, security.yml
-├── .claude/skills/               # skills Claude Code du projet (§2.4)
+├── .claude/
+│   ├── settings.json             # permissions partagées de Claude Code (§2.1)
+│   └── skills/                   # skills Claude Code du projet (§2.4)
 ├── contracts/                    # openapi-private.json, openapi-public.json (générés, versionnés)
 ├── docs/
-│   ├── ARCHITECTURE.md  DOMAIN_MODEL.md  DATABASE_DESIGN.md  API_SPECIFICATION.md
+│   ├── PRODUCT.md  ARCHITECTURE.md  DOMAIN_MODEL.md  DATABASE_DESIGN.md  API_SPECIFICATION.md
 │   ├── SECURITY_MODEL.md  DEPLOYMENT.md  ROADMAP.md
 │   ├── dossier-technique.md      # source détaillée
-│   ├── adr/                      # 0001-hypotheses-initiales.md, 0002-stack.md, 0003-separation-privee-publique.md, ...
-│   ├── runbooks/
-│   ├── storage-format.md
-│   └── glossary.md
+│   ├── adr/                      # README.md (index), 0001-hypotheses-initiales.md, 0002-stack.md,
+│   │                             # 0003-separation-privee-publique.md, 0004-monolithe-modulaire.md, 0009-nom-du-produit-kimoko.md, ...
+│   ├── runbooks/                 # README.md (index et format), puis un fichier par procédure
+│   ├── storage-format.md         # créé en E3.2
+│   └── glossary.md               # glossaire officiel
 ├── backend/
 │   ├── pyproject.toml  uv.lock  alembic.ini  Dockerfile  Dockerfile.ingest
 │   ├── migrations/{private,public}/versions/

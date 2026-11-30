@@ -1,0 +1,43 @@
+# Décisions d'architecture (ADR) de Kimoko
+
+> Un ADR garde la trace d'une décision difficile à défaire, pour qu'elle ne soit pas remise en cause à chaque session. Règles de rédaction : `CLAUDE.md` §12.5. Skill associée : `/rediger-adr`.
+
+## Règles
+
+- Un fichier par décision : `NNNN-titre-court.md`, numérotation continue, jamais réutilisée.
+- Statuts : **proposé** → **accepté** (par une personne, jamais par Claude Code) ; un ADR accepté n'est plus modifié : s'il change, un nouvel ADR le **remplace** et l'ancien passe au statut « remplacé par NNNN ».
+- Un ADR rédigé par Claude Code reste **proposé** tant qu'une personne ne l'a pas accepté.
+- Un ADR accepté peut remplacer une hypothèse H-xx ; il prime alors sur elle (`CLAUDE.md` §2.2).
+- Toute création ou changement de statut met à jour l'index ci-dessous dans la même PR.
+
+## Index
+
+| N° | Titre | Statut | Epic | Fichier |
+|---|---|---|---|---|
+| 0001 | Hypothèses initiales H-01 à H-24 | proposé | E0.5 | [0001-hypotheses-initiales.md](0001-hypotheses-initiales.md) |
+| 0002 | Stack technique : Python 3.12 (FastAPI) et TypeScript (React) | accepté | E0.5 | [0002-stack.md](0002-stack.md) |
+| 0003 | Séparation physique des zones privée et publique, publisher seule passerelle | proposé | E0.5 | [0003-separation-privee-publique.md](0003-separation-privee-publique.md) |
+| 0004 | Monolithe modulaire, façades `api.py`, contrats d'import | proposé | E0 | [0004-monolithe-modulaire.md](0004-monolithe-modulaire.md) |
+| 0005 | Outbox transactionnelle + Procrastinate, handlers idempotents | à rédiger | E2.8 | — |
+| 0006 | Adressage par contenu, enveloppe par page, effacement cryptographique, orphelins | à rédiger | E3.7 | — |
+| 0007 | Signalements publics en ajout seul | à rédiger | E12.2 | — |
+| 0008 | Observabilité et filtrage des journaux | à rédiger | E0 ou E13.6 | — |
+| 0009 | Nom du produit : Kimoko | accepté | E0.5 | [0009-nom-du-produit-kimoko.md](0009-nom-du-produit-kimoko.md) |
+
+Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
+
+## Modèle
+
+```markdown
+# NNNN — Titre
+
+- Statut : proposé | accepté | remplacé par NNNN
+- Date : JJ/MM/AAAA
+- Tâche : E5.4
+- Règles concernées : INV-x, H-xx, Rxx
+
+## Contexte
+## Décision
+## Options écartées
+## Conséquences (code, données, migration, réversibilité)
+```
