@@ -176,6 +176,26 @@ Documents complémentaires :
 - **🟡 HYPOTHÈSE H-xx** : valeur par défaut choisie par l'architecte. À implémenter telle quelle, **mais isolée** (voir §4).
 - `police code` : identifiant à reprendre tel quel (table, colonne, enum, endpoint, code d'erreur).
 
+### 2.4 Skills Claude Code
+
+Les procédures répétitives du projet sont décrites sous forme de skills dans `.claude/skills/<nom>/SKILL.md`. Claude Code les charge quand la tâche correspond à leur description ; on peut aussi les appeler par leur nom (`/realiser-tache-roadmap`). Elles ne contiennent aucune règle nouvelle : elles renvoient aux sections de ce fichier et du pack, qui restent la référence (§2.2).
+
+| Skill | À utiliser pour |
+|---|---|
+| `realiser-tache-roadmap` | Choisir et réaliser la prochaine tâche ou un epic de `ROADMAP.md`, de la lecture à la PR |
+| `ajouter-module` | Créer un module sous `kimoko.modules`, ajouter une dépendance entre modules |
+| `ajouter-endpoint-api` | Ajouter ou modifier un endpoint (contrat, permissions, erreurs, idempotence, client généré) |
+| `ecrire-migration` | Écrire une migration Alembic (RLS, `GRANT`, triggers, réversibilité, tests de base) |
+| `ajouter-tache-asynchrone` | Ajouter une tâche Procrastinate, un événement de domaine ou un handler (outbox) |
+| `ajouter-ecran-front` | Ajouter un écran à la PWA ou au portail (i18n, composants de confiance, hors connexion) |
+| `rediger-adr` | Rédiger un ADR (§12.5) |
+| `verifier-invariants` | Vérifier un diff contre INV-1 à INV-12, les interdits (§14) et les contrôles automatiques |
+| `revue-securite` | Revoir un changement qui touche droits, isolation, zone publique, fichiers, clés, journaux, données personnelles |
+| `preparer-release` | Préparer une version et son plan de retour arrière (`DEPLOYMENT.md` §15) |
+| `vocabulaire-kimoko` | Nommer correctement un concept, un texte, un identifiant (§0, §15) |
+
+Une skill se met à jour dans la même PR que la section du pack à laquelle elle renvoie, si cette section change de numéro ou de contenu.
+
 ---
 
 ## 3. Principes non négociables (invariants)
@@ -283,6 +303,7 @@ kimoko-platform/
 ├── Makefile                      # point d'entrée de toutes les commandes (§8)
 ├── .pre-commit-config.yaml  .editorconfig  .gitignore
 ├── .github/workflows/            # backend.yml, frontend.yml, e2e.yml, security.yml
+├── .claude/skills/               # skills Claude Code du projet (§2.4)
 ├── contracts/                    # openapi-private.json, openapi-public.json (générés, versionnés)
 ├── docs/
 │   ├── ARCHITECTURE.md  DOMAIN_MODEL.md  DATABASE_DESIGN.md  API_SPECIFICATION.md
@@ -591,6 +612,8 @@ Règles :
 ---
 
 ## 12. Workflow de travail
+
+Chaque étape ci-dessous a une skill correspondante (§2.4), à commencer par `realiser-tache-roadmap`.
 
 ### 12.1 Choisir la tâche
 
