@@ -1,0 +1,16 @@
+# gitleaks configuration (SEC-14): default rules + Kimoko specifics.
+# Run in pre-commit and CI. Never allowlist a real secret: fix the commit instead.
+title = "kimoko"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented fake values only"
+paths = [
+  # Only placeholders and /run/secrets paths, no secret values (DEPLOYMENT.md §8).
+  '''infra/compose/\.env\.example''',
+  # Lock files contain integrity hashes, not secrets.
+  '''backend/uv\.lock''',
+  '''frontend/pnpm-lock\.yaml''',
+]

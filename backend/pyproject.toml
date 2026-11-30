@@ -1,0 +1,141 @@
+[project]
+name = "kimoko"
+version = "0.1.0"
+description = "Kimoko : plateforme de mémoire, de recherche et de connaissances (API, workers, API publique)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "Proprietary" }
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    "procrastinate>=2.15",
+    "typer>=0.15",
+    "structlog>=24.4",
+    "opentelemetry-api>=1.28",
+    "opentelemetry-sdk>=1.28",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.28",
+    "babel>=2.16",
+    "aioboto3>=13.2",
+    "prometheus-client>=0.21",
+]
+
+[project.scripts]
+kimoko = "kimoko.cli:main"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "hypothesis>=6.119",
+    "testcontainers[postgres,minio]>=4.8",
+    "import-linter>=2.1",
+    "httpx>=0.28",
+    "pre-commit>=4.0",
+    "pip-audit>=2.7",
+    "pyyaml>=6.0",
+    "types-pyyaml>=6.0",
+    "types-aioboto3[s3]>=13.2",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kimoko"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+# --- ruff ------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+extend-exclude = ["migrations/*/versions/__pycache__"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "S", "C4", "SIM", "RUF", "PT", "DTZ", "TID", "ANN", "ASYNC"]
+ignore = [
+    "S101",   # assert is fine in tests (enforced per-file below)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S108", "S603", "S607", "ANN"]
+"scripts/**" = ["S603", "S607"]
+"migrations/**" = ["ANN"]
+
+[tool.ruff.lint.isort]
+required-imports = ["from __future__ import annotations"]
+known-first-party = ["kimoko"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# CLAUDE.md §9.2: time and identifiers only through core.clock / core.ids.
+"datetime.datetime.now".msg = "Use kimoko.core.clock (CLAUDE.md §9.2)."
+"datetime.datetime.utcnow".msg = "Use kimoko.core.clock (CLAUDE.md §9.2)."
+"datetime.date.today".msg = "Use kimoko.core.clock (CLAUDE.md §9.2)."
+"time.time".msg = "Use kimoko.core.clock (CLAUDE.md §9.2)."
+"uuid.uuid4".msg = "Use kimoko.core.ids (CLAUDE.md §9.2)."
+"uuid.uuid1".msg = "Use kimoko.core.ids (CLAUDE.md §9.2)."
+
+# --- mypy ------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["kimoko"]
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["procrastinate.*", "testcontainers.*"]
+ignore_missing_imports = true
+
+# --- pytest ----------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+addopts = "-ra --strict-markers"
+markers = [
+    "slow: real OCR / transcription / antivirus, excluded from the fast suite",
+    "docker: needs a Docker daemon (Testcontainers)",
+]
+filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
+
+# --- import-linter (ARCHITECTURE.md §5.2–5.3) -------------------------------
+[tool.importlinter]
+root_packages = ["kimoko"]
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+id = "public-api-isolation"
+name = "Le service public n'importe jamais les modules privés"
+type = "forbidden"
+source_modules = ["kimoko.public_api", "kimoko.main_public_api"]
+forbidden_modules = ["kimoko.modules"]
+
+[[tool.importlinter.contracts]]
+id = "layers"
+name = "Couches"
+type = "layers"
+containers = ["kimoko"]
+layers = [
+    "modules.laboratory | modules.transmission | modules.watch",
+    "modules.immersion",
+    "modules.admin",
+    "modules.knowledge | modules.publication | modules.search",
+    "modules.archiving | modules.ingestion",
+    "modules.documents",
+    "modules.provenance | modules.storage | modules.identity",
+    "modules.ai",
+    "core",
+]
