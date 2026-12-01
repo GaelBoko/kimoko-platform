@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 
 import pytest
 import structlog
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 
 from kimoko.core import clock
@@ -138,6 +138,28 @@ def test_request_id_and_access_log_without_query(json_logs: io.StringIO):
     access = next(line for line in lines if line["event"] == "http_request")
     assert access["path"] == "/api/v1/pages/{page_id}"
     assert access["status"] == 200
+
+
+def test_access_log_restores_the_prefix_of_included_routers(json_logs: io.StringIO):
+    router = APIRouter()
+
+    @router.get("/pages/{page_id}")
+    async def page(page_id: str) -> dict[str, str]:
+        return {"id": page_id}
+
+    @router.get("/health")
+    async def health() -> dict[str, str]:
+        return {}
+
+    app = FastAPI()
+    app.include_router(router, prefix="/api/v1")
+    client = TestClient(CorrelationMiddleware(app))
+    client.get(f"/api/v1/pages/{CANARY}")
+    client.get("/api/v1/health")
+    client.get(f"/api/v1/unknown?q={CANARY}")
+
+    paths = [line["path"] for line in _lines(json_logs) if line["event"] == "http_request"]
+    assert paths == ["/api/v1/pages/{page_id}", "/api/v1/health", "/api/v1/unknown"]
 
 
 def test_uvicorn_access_log_is_disabled(json_logs: io.StringIO):
