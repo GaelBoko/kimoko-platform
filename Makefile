@@ -114,8 +114,7 @@ build: ## Build the frontend applications
 
 images: ## Build the four images locally (DEPLOYMENT.md §4)
 	docker build -f backend/Dockerfile -t kimoko-backend:$(VERSION) backend
-	docker build -f backend/Dockerfile.ingest --build-arg BASE_IMAGE=kimoko-backend:$(VERSION) \
-		-t kimoko-backend-ingest:$(VERSION) backend
+	docker build -f backend/Dockerfile.ingest -t kimoko-backend-ingest:$(VERSION) backend
 	docker build -f frontend/apps/web/Dockerfile -t kimoko-web:$(VERSION) frontend
 	docker build -f frontend/apps/portal/Dockerfile -t kimoko-portal:$(VERSION) frontend
 
