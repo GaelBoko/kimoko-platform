@@ -1,6 +1,6 @@
 # 0011 — Socle `core` : écarts et précisions pendant E0.3
 
-- Statut : proposé
+- Statut : accepté (par Gael le 01/12/2026)
 - Date : 01/12/2026
 - Tâche : E0.3
 - Règles concernées : DEP-07, DEP-08, H-16, INV-4, INV-5, DB-04

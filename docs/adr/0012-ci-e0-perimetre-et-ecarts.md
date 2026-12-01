@@ -1,6 +1,6 @@
 # 0012 — CI d'E0 : périmètre livré et écarts à `DEPLOYMENT.md` §4 et §14.1
 
-- Statut : proposé
+- Statut : accepté (par Gael le 01/12/2026)
 - Date : 01/12/2026
 - Tâche : E0.4
 - Règles concernées : SEC-14 ; DEP-03, DEP-15 ; `DEPLOYMENT.md` §4, §14.1 ; `CLAUDE.md` §9.3, §11
