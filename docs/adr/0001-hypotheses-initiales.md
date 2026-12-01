@@ -1,6 +1,6 @@
 # 0001 — Hypothèses initiales H-01 à H-24
 
-- Statut : proposé (H-14 est acceptée, voir ADR 0002)
+- Statut : accepté (par Gael le 01/12/2026 ; H-14 déjà acceptée, voir ADR 0002)
 - Date : 30/11/2026
 - Tâche : E0.5
 - Règles concernées : H-01 à H-24 ; INV-1, INV-3, INV-7, INV-12 ; R3, R7, R14–R18, R21

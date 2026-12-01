@@ -14,10 +14,10 @@
 
 | N° | Titre | Statut | Epic | Fichier |
 |---|---|---|---|---|
-| 0001 | Hypothèses initiales H-01 à H-24 | proposé | E0.5 | [0001-hypotheses-initiales.md](0001-hypotheses-initiales.md) |
+| 0001 | Hypothèses initiales H-01 à H-24 | accepté | E0.5 | [0001-hypotheses-initiales.md](0001-hypotheses-initiales.md) |
 | 0002 | Stack technique : Python 3.12 (FastAPI) et TypeScript (React) | accepté | E0.5 | [0002-stack.md](0002-stack.md) |
-| 0003 | Séparation physique des zones privée et publique, publisher seule passerelle | proposé | E0.5 | [0003-separation-privee-publique.md](0003-separation-privee-publique.md) |
-| 0004 | Monolithe modulaire, façades `api.py`, contrats d'import | proposé | E0 | [0004-monolithe-modulaire.md](0004-monolithe-modulaire.md) |
+| 0003 | Séparation physique des zones privée et publique, publisher seule passerelle | accepté | E0.5 | [0003-separation-privee-publique.md](0003-separation-privee-publique.md) |
+| 0004 | Monolithe modulaire, façades `api.py`, contrats d'import | accepté | E0 | [0004-monolithe-modulaire.md](0004-monolithe-modulaire.md) |
 | 0005 | Outbox transactionnelle + Procrastinate, handlers idempotents | à rédiger | E2.8 | — |
 | 0006 | Adressage par contenu, enveloppe par page, effacement cryptographique, orphelins | à rédiger | E3.7 | — |
 | 0007 | Signalements publics en ajout seul | à rédiger | E12.2 | — |
