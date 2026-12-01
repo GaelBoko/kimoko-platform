@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import urllib.request
+from pathlib import Path
 from typing import Annotated, Final, Protocol
 from urllib.parse import urlsplit
 
@@ -159,6 +160,43 @@ def seed_dev() -> None:
     # Organisations, users of every role, documents and canaries arrive with their tables
     # (E1 onwards, DATABASE_DESIGN.md seeds): nothing to seed in E0.
     _log.info("seed_dev_done", seeded=[])
+
+
+CONTRACT_FILES: Final = {
+    "private": "openapi-private.json",
+    "public": "openapi-public.json",
+}
+
+
+def openapi_documents() -> dict[str, str]:
+    """The two OpenAPI contracts, keyed by file name, as stable JSON text (CLAUDE.md §9.5).
+
+    The applications are built around an engine that never connects: `create_async_engine` is
+    lazy and no request is served, so no database, secret or configuration is needed.
+    """
+    import json
+
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from kimoko import main_api, main_public_api
+
+    documents: dict[str, str] = {}
+    for key, factory in (("private", main_api.build_app), ("public", main_public_api.build_app)):
+        engine = create_async_engine("postgresql+asyncpg://openapi.invalid/none")
+        schema = factory(engine).openapi()
+        documents[CONTRACT_FILES[key]] = json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
+    return documents
+
+
+@app.command("openapi")
+def openapi(
+    output: Annotated[Path, typer.Option(help="Directory receiving the contracts.")],
+) -> None:
+    """Write contracts/openapi-private.json and openapi-public.json."""
+    output.mkdir(parents=True, exist_ok=True)
+    for name, text in openapi_documents().items():
+        (output / name).write_text(text, encoding="utf-8", newline="\n")
+        typer.echo(f"{output / name}")
 
 
 @app.command("healthcheck")
