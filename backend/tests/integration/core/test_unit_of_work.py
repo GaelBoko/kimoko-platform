@@ -64,30 +64,38 @@ def sessions(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return session_factory(engine)
 
 
-async def _settings(session: AsyncSession) -> tuple[str, str, str]:
+async def _settings(session: AsyncSession) -> tuple[str, str, str, str]:
     row = (
         await session.execute(
             text(
                 "SELECT current_setting('app.current_org_id', true),"
                 " current_setting('app.current_user_id', true),"
-                " current_setting('app.platform_scope', true)"
+                " current_setting('app.platform_scope', true),"
+                " current_setting('app.user_scope', true)"
             )
         )
     ).one()
-    return (row[0] or "", row[1] or "", row[2] or "")
+    return (row[0] or "", row[1] or "", row[2] or "", row[3] or "")
 
 
 async def test_scope_is_transaction_local(sessions: async_sessionmaker[AsyncSession]):
     async with UnitOfWork(sessions, DbScope.for_organization(ORG_A, USER)) as uow:
-        assert await _settings(uow.session) == (str(ORG_A), str(USER), "")
+        assert await _settings(uow.session) == (str(ORG_A), str(USER), "", "")
     # pool_size=1: the same connection is reused and must carry nothing.
     async with sessions() as session:
-        assert await _settings(session) == ("", "", "")
+        assert await _settings(session) == ("", "", "", "")
 
 
 async def test_platform_scope_has_no_organization(sessions: async_sessionmaker[AsyncSession]):
     async with UnitOfWork(sessions, DbScope.for_platform()) as uow:
-        assert await _settings(uow.session) == ("", "", "on")
+        assert await _settings(uow.session) == ("", "", "on", "")
+
+
+async def test_personal_scope_has_no_organization(sessions: async_sessionmaker[AsyncSession]):
+    async with UnitOfWork(sessions, DbScope.for_user(USER)) as uow:
+        assert await _settings(uow.session) == ("", str(USER), "", "on")
+    async with UnitOfWork(sessions, DbScope.for_user(None)) as uow:
+        assert await _settings(uow.session) == ("", "", "", "on")
 
 
 async def test_commit_and_rollback(sessions: async_sessionmaker[AsyncSession]):
@@ -129,6 +137,10 @@ def test_scope_rules():
         DbScope(organization_id=ORG_A, user_id=None, platform=True)
     with pytest.raises(ValueError, match="INV-5"):
         DbScope(organization_id=None, user_id=USER)
+    with pytest.raises(ValueError, match="H-25"):
+        DbScope(organization_id=ORG_A, user_id=USER, personal=True)
+    with pytest.raises(ValueError, match="not both"):
+        DbScope(organization_id=None, user_id=USER, platform=True, personal=True)
 
 
 def test_database_url_uses_asyncpg_and_secret_password():

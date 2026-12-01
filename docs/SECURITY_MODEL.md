@@ -291,6 +291,7 @@ Une tâche agit avec l'acteur qui l'a déclenchée (utilisateur) ou un acteur sy
 | Stockage | Clés d'objet préfixées par `organization_id` ; KEK par organisation ; URL présignées émises seulement après autorisation |
 | Recherche | Index privé dans la base soumise à RLS |
 | Plateforme | Contexte `app.platform_scope` **sans** organisation : aucune table de contenu visible ; agrégats via fonctions dédiées (DB-04, DB §15.3) |
+| Périmètre personnel | Contexte `app.user_scope` **sans** organisation : l'utilisateur lit ses seules adhésions et leurs rôles (authentification, `/me`, choix de l'organisation active), en lecture seule ; aucune table de contenu (H-25, ADR 0013) |
 | Réponses | 404 identique pour « autre organisation » et « inexistant » (test de parité) |
 
 Détails : `DATABASE_DESIGN.md` §4.
