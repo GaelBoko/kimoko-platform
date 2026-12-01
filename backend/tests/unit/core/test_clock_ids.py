@@ -34,14 +34,15 @@ def test_frozen_clock_refuses_naive_or_non_utc():
 
 
 def test_new_id_is_uuid7_with_clock_timestamp():
-    with clock.use_clock(clock.FrozenClock(T0)):
+    # A fresh generator: the shared one never goes back in time (monotonic by design).
+    with clock.use_clock(clock.FrozenClock(T0)), ids.use_id_generator(ids.SecureIdGenerator()):
         value = ids.new_id()
     assert ids.is_uuid7(value)
     assert value.int >> 80 == int(T0.timestamp() * 1000)
 
 
 def test_ids_strictly_increase_within_one_millisecond():
-    with clock.use_clock(clock.FrozenClock(T0)):
+    with clock.use_clock(clock.FrozenClock(T0)), ids.use_id_generator(ids.SecureIdGenerator()):
         values = [ids.new_id() for _ in range(5000)]  # beyond the 12-bit counter
     assert values == sorted(values)
     assert len(set(values)) == len(values)
