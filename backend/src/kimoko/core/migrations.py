@@ -9,8 +9,11 @@ Migrations are written in SQL with fully qualified names; there is no ORM metada
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import Final
 
+from alembic import command
+from alembic.config import Config
 from alembic.runtime.environment import EnvironmentContext
 from sqlalchemy import Connection, pool
 from sqlalchemy.engine import URL
@@ -23,6 +26,10 @@ TREE_DATABASES: Final[dict[str, str]] = {
     "private": "kimoko_private",
     "public": "kimoko_public",
 }
+
+# backend/alembic.ini, next to `src/`: the package is installed in editable mode, in the
+# repository as in the image (backend/Dockerfile), so the file is found from this module.
+ALEMBIC_INI: Final = Path(__file__).resolve().parents[3] / "alembic.ini"
 
 TOUCH_UPDATED_AT_TRIGGER: Final = "trg_z_touch_updated_at"
 """DB-24: PostgreSQL fires same-moment triggers in name order. Immutability triggers are named
@@ -66,6 +73,21 @@ async def _run_online(context: EnvironmentContext, url: URL) -> None:
             await connection.run_sync(lambda sync: _configure_and_run(context, sync))
     finally:
         await engine.dispose()
+
+
+def upgrade_all(config_path: Path = ALEMBIC_INI, revision: str = "head") -> list[str]:
+    """`alembic -n <tree> upgrade <revision>` on every tree, private first (`kimoko migrate`).
+
+    Runs synchronously: each tree's environment starts its own event loop. Returns the trees
+    upgraded, in order; the first failure stops the run.
+    """
+    if not config_path.is_file():
+        raise ConfigurationError(f"alembic configuration not found: {config_path}")
+    done = []
+    for tree in TREE_DATABASES:
+        command.upgrade(Config(str(config_path), ini_section=tree), revision)
+        done.append(tree)
+    return done
 
 
 def run_environment(context: EnvironmentContext) -> None:
