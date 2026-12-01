@@ -1,0 +1,189 @@
+"""`kimoko` commands and the two FastAPI applications, without any database (E0.7)."""
+
+from __future__ import annotations
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import create_async_engine
+from typer.testing import CliRunner
+
+from kimoko import cli, main_api, main_public_api, worker
+from kimoko.core.config import ConfigurationError, PublisherSettings, WorkerSettings
+
+runner = CliRunner()
+
+
+@pytest.fixture(autouse=True)
+def _no_global_logging(monkeypatch):
+    # The commands configure the root logger on the runner's temporary stdout; keep the
+    # process-wide configuration of the other tests untouched.
+    monkeypatch.setattr(cli, "configure_logging", lambda *a, **k: None)
+    monkeypatch.setattr(cli, "configure_tracing", lambda *a, **k: None)
+
+
+# --- seed-dev (DEP-19) ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("environment", ["test", "staging", "prod"])
+def test_seed_dev_refused_outside_dev(monkeypatch, environment):
+    monkeypatch.setenv("KIMOKO_ENVIRONMENT", environment)
+    result = runner.invoke(cli.app, ["seed-dev"])
+    assert result.exit_code == 1
+
+
+def test_seed_dev_refused_without_environment(monkeypatch):
+    monkeypatch.delenv("KIMOKO_ENVIRONMENT", raising=False)
+    result = runner.invoke(cli.app, ["seed-dev"])
+    assert result.exit_code == cli.CONFIGURATION_EXIT_CODE
+
+
+def test_seed_dev_runs_in_dev(monkeypatch):
+    monkeypatch.setenv("KIMOKO_ENVIRONMENT", "dev")
+    result = runner.invoke(cli.app, ["seed-dev"])
+    assert result.exit_code == 0
+
+
+# --- process commands refuse an incomplete configuration --------------------------------
+
+
+@pytest.mark.parametrize("command", ["api", "public-api", "migrate"])
+def test_process_refuses_missing_configuration(monkeypatch, command):
+    monkeypatch.setenv("KIMOKO_ENVIRONMENT", "test")
+    served = []
+    monkeypatch.setattr(cli, "_serve", lambda *a: served.append(a))
+    result = runner.invoke(cli.app, [command])
+    assert result.exit_code == cli.CONFIGURATION_EXIT_CODE
+    assert served == []
+
+
+def test_cli_lists_every_command():
+    result = runner.invoke(cli.app, ["--help"])
+    for command in ("api", "public-api", "worker", "migrate", "seed-dev", "healthcheck"):
+        assert command in result.output
+
+
+# --- healthcheck ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "url", ["https://127.0.0.1:8000/api/v1/ready", "http://example.org/api/v1/ready", "file:///etc"]
+)
+def test_healthcheck_probes_local_http_only(url):
+    result = runner.invoke(cli.app, ["healthcheck", "--url", url])
+    assert result.exit_code == 2
+
+
+def test_healthcheck_fails_when_nothing_listens():
+    result = runner.invoke(
+        cli.app, ["healthcheck", "--url", "http://127.0.0.1:9/api/v1/ready", "--timeout", "0.5"]
+    )
+    assert result.exit_code == 1
+
+
+# --- worker queues -------------------------------------------------------------------------
+
+
+def test_queues_are_split_and_deduplicated():
+    assert worker.parse_queues(["default,outbox", "fixity", "outbox"]) == (
+        "default",
+        "outbox",
+        "fixity",
+    )
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        ([], "at least one queue"),
+        (["default,mail"], "unknown queues: mail"),
+        (["default,publication"], "publication must run alone"),
+        (["ingest,fixity"], "ingest must run alone"),
+    ],
+)
+def test_invalid_queue_sets_are_refused(raw, message):
+    with pytest.raises(ConfigurationError, match=message):
+        worker.parse_queues(raw)
+
+
+class _FakeWorkerSettings:
+    def __init__(self, present: set[str]):
+        self.present = present
+        self.required: list[str] = []
+
+    def require(self, *fields: str) -> None:
+        self.required.extend(fields)
+        missing = [f for f in fields if f not in self.present]
+        if missing:
+            raise ConfigurationError(f"missing variables for this worker: {missing}")
+
+
+@pytest.mark.parametrize(
+    ("queues", "service", "settings_class"),
+    [
+        (["publication"], "worker-publisher", PublisherSettings),
+        (["ingest"], "worker-ingest", WorkerSettings),
+        (["default,outbox,fixity"], "worker-default", WorkerSettings),
+    ],
+)
+def test_each_queue_set_loads_its_container_configuration(
+    monkeypatch, queues, service, settings_class
+):
+    loaded = []
+    fake = _FakeWorkerSettings(
+        {
+            "smtp_host",
+            "smtp_port",
+            "smtp_user",
+            "smtp_password_file",
+            "mail_from",
+            "clamav_host",
+            "clamav_port",
+        }
+    )
+
+    def load(cls):
+        loaded.append(cls)
+        return fake
+
+    monkeypatch.setattr(worker, "load", load)
+    plan = worker.plan(queues)
+    assert (plan.service, loaded) == (service, [settings_class])
+
+
+def test_ingest_worker_needs_antivirus(monkeypatch):
+    monkeypatch.setattr(worker, "load", lambda cls: _FakeWorkerSettings(set()))
+    with pytest.raises(ConfigurationError, match="missing variables"):
+        worker.plan(["ingest"])
+
+
+def test_queue_without_smtp_does_not_require_it(monkeypatch):
+    fake = _FakeWorkerSettings(set())
+    monkeypatch.setattr(worker, "load", lambda cls: fake)
+    assert worker.plan(["fixity"]).service == "worker-default"
+    assert fake.required == []
+
+
+# --- applications --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("module", "prefix"), [(main_api, "/api/v1"), (main_public_api, "/public/v1")]
+)
+async def test_application_routes_and_middlewares(module, prefix):
+    # Nothing listens on port 9: the database probe fails, the liveness route does not.
+    engine = create_async_engine("postgresql+asyncpg://nobody@127.0.0.1:9/none")
+    app = module.build_app(engine)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        health = await client.get(f"{prefix}/health", headers={"X-Request-Id": "req-test-0001"})
+        ready = await client.get(f"{prefix}/ready")
+        missing = await client.get(f"{prefix}/does-not-exist")
+        schema = await client.get("/openapi.json")
+    await engine.dispose()
+    assert health.status_code == 200
+    assert health.headers["X-Request-Id"] == "req-test-0001"
+    assert ready.status_code == 503
+    assert missing.status_code == 404
+    assert missing.headers["content-type"] == "application/problem+json"
+    assert missing.json()["code"] == "NOT_FOUND"
+    assert schema.status_code == 404  # contract published in contracts/, not served

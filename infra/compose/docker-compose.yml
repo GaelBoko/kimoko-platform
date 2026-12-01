@@ -256,6 +256,144 @@ services:
       resources:
         limits: { cpus: "1", memory: 3g }
 
+  # --- Kimoko backend (image kimoko-backend, DEPLOYMENT.md §4-§5) ---------------------------
+  # Each service lists exactly the variables of its configuration class (kimoko.core.config).
+  # The workers join the stack with the outbox (E2.3).
+  api:
+    <<: *hardening
+    build: &backend-build
+      context: ../../backend
+      dockerfile: Dockerfile
+    image: kimoko-backend:dev
+    container_name: kimoko-api
+    command: ["api"]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      KIMOKO_ENVIRONMENT: ${KIMOKO_ENVIRONMENT:?}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      KIMOKO_PUBLIC_URL: ${KIMOKO_PUBLIC_URL:?}
+      KIMOKO_APP_URL: ${KIMOKO_APP_URL:?}
+      KIMOKO_API_URL: ${KIMOKO_API_URL:?}
+      PRIVATE_DATABASE_URL: ${PRIVATE_DATABASE_URL:?}
+      PRIVATE_DATABASE_PASSWORD_FILE: ${PRIVATE_DATABASE_PASSWORD_FILE:?}
+      S3_ENDPOINT: ${S3_ENDPOINT:?}
+      S3_PRESIGN_ENDPOINT: ${S3_PRESIGN_ENDPOINT:?}
+      KIMOKO_STORAGE_BUCKET_WORKING: ${KIMOKO_STORAGE_BUCKET_WORKING:?}
+      KIMOKO_STORAGE_BUCKET_ARCHIVE: ${KIMOKO_STORAGE_BUCKET_ARCHIVE:?}
+      KIMOKO_STORAGE_BUCKET_DERIVATIVES: ${KIMOKO_STORAGE_BUCKET_DERIVATIVES:?}
+      S3_PRIVATE_ACCESS_KEY_FILE: ${S3_PRIVATE_ACCESS_KEY_FILE:?}
+      S3_PRIVATE_SECRET_KEY_FILE: ${S3_PRIVATE_SECRET_KEY_FILE:?}
+      KEY_PROVIDER: ${KEY_PROVIDER:?}
+      OPENBAO_ADDR: ${OPENBAO_ADDR:?}
+      OPENBAO_TOKEN_FILE: ${OPENBAO_TOKEN_FILE:?}
+      LOCAL_MASTER_KEY_FILE: ${LOCAL_MASTER_KEY_FILE:?}
+      OIDC_ISSUER: ${OIDC_ISSUER:?}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:?}
+      OIDC_JWKS_CACHE_SECONDS: ${OIDC_JWKS_CACHE_SECONDS:-300}
+      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:?}
+      KEYCLOAK_ADMIN_CLIENT_SECRET_FILE: ${KEYCLOAK_ADMIN_CLIENT_SECRET_FILE:?}
+      ACTION_TOKEN_HMAC_KEY_FILE: ${ACTION_TOKEN_HMAC_KEY_FILE:?}
+      CURSOR_HMAC_KEY_FILE: ${CURSOR_HMAC_KEY_FILE:?}
+      SMTP_HOST: ${SMTP_HOST:?}
+      SMTP_PORT: ${SMTP_PORT:?}
+      SMTP_USER: ${SMTP_USER:?}
+      SMTP_PASSWORD_FILE: ${SMTP_PASSWORD_FILE:?}
+      MAIL_FROM: ${MAIL_FROM:?}
+      UPLOAD_LIMITS: ${UPLOAD_LIMITS:?}
+      RATE_LIMITS: ${RATE_LIMITS:?}
+      PREVIEW_POOL_SIZE: ${PREVIEW_POOL_SIZE:-2}
+      PREVIEW_TIMEOUT_SECONDS: ${PREVIEW_TIMEOUT_SECONDS:-10}
+    secrets:
+      - private_database_password
+      - s3_private_access_key
+      - s3_private_secret_key
+      - openbao_token
+      - local_master_key
+      - keycloak_admin_client_secret
+      - action_token_hmac_key
+      - smtp_password
+      # Distinct cursor key per service, mounted under the common name (.env.example).
+      - { source: cursor_hmac_key_api, target: cursor_hmac_key }
+    networks: [edge, private]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "kimoko", "healthcheck", "--url", "http://127.0.0.1:8000/api/v1/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 1g }
+
+  public-api:
+    <<: *hardening
+    build: *backend-build
+    image: kimoko-backend:dev
+    container_name: kimoko-public-api
+    command: ["public-api"]
+    read_only: true
+    tmpfs: [/tmp]
+    # No private variable, secret or network (INV-3, ADR 0003; test_compose_isolation.py).
+    environment:
+      KIMOKO_ENVIRONMENT: ${KIMOKO_ENVIRONMENT:?}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      KIMOKO_PUBLIC_URL: ${KIMOKO_PUBLIC_URL:?}
+      KIMOKO_APP_URL: ${KIMOKO_APP_URL:?}
+      PUBLIC_DATABASE_READER_URL: ${PUBLIC_DATABASE_READER_URL:?}
+      PUBLIC_DATABASE_READER_PASSWORD_FILE: ${PUBLIC_DATABASE_READER_PASSWORD_FILE:?}
+      S3_ENDPOINT: ${S3_ENDPOINT:?}
+      S3_PRESIGN_ENDPOINT: ${S3_PRESIGN_ENDPOINT:?}
+      KIMOKO_STORAGE_BUCKET_PUBLIC: ${KIMOKO_STORAGE_BUCKET_PUBLIC:?}
+      S3_PUBLIC_READER_ACCESS_KEY_FILE: ${S3_PUBLIC_READER_ACCESS_KEY_FILE:?}
+      S3_PUBLIC_READER_SECRET_KEY_FILE: ${S3_PUBLIC_READER_SECRET_KEY_FILE:?}
+      CURSOR_HMAC_KEY_FILE: ${CURSOR_HMAC_KEY_FILE:?}
+      RATE_LIMITS: ${RATE_LIMITS:?}
+    secrets:
+      - public_database_reader_password
+      - s3_public_reader_access_key
+      - s3_public_reader_secret_key
+      - { source: cursor_hmac_key_public_api, target: cursor_hmac_key }
+    networks: [edge, public]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "kimoko", "healthcheck", "--url", "http://127.0.0.1:8000/public/v1/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 512m }
+
+  # One-shot `alembic upgrade head` on both databases (`make migrate`). Profile `tools`: not
+  # started by `make dev`; `docker compose run migrate` enables it.
+  migrate:
+    <<: *one-shot
+    build: *backend-build
+    image: kimoko-backend:dev
+    container_name: kimoko-migrate
+    command: ["migrate"]
+    profiles: [tools]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      KIMOKO_ENVIRONMENT: ${KIMOKO_ENVIRONMENT:?}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?}
+      MIGRATION_DATABASE_PASSWORD_FILE: ${MIGRATION_DATABASE_PASSWORD_FILE:?}
+    secrets: [migration_database_password]
+    networks: [private, public]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      disable: true
+
   # --- Proxy: the only service with host ports (DEPLOYMENT.md §10) -------------------------
   proxy:
     <<: *hardening

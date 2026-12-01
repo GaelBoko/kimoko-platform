@@ -43,10 +43,22 @@ pour `clamav`).
 | `openbao-init` | Active le moteur `transit` | private |
 | `freshclam` | Mise à jour des signatures ClamAV, **seul** service avec une sortie Internet (DEP-05) | egress |
 | `clamav` | `clamd`, sans sortie | private-internal |
+| `api` | API privée (`kimoko api`, image `kimoko-backend` de `backend/Dockerfile`) ; santé `GET /api/v1/ready` | edge, private |
+| `public-api` | API publique en lecture seule (`kimoko public-api`), aucune variable ni réseau privé (INV-3) ; santé `GET /public/v1/ready` | edge, public |
+| `migrate` | `kimoko migrate` : `alembic upgrade head` sur les deux bases (rôle `app_owner`). Profil `tools` : lancé par `make migrate`, jamais par `make dev` | private, public |
 | `proxy` | Caddy : **seul** service qui publie des ports sur l'hôte | ingress, edge |
 
-Les services `api`, `public-api`, les workers, `web` et `portal` rejoignent la stack avec les
-epics qui les créent.
+Les workers, `web` et `portal` rejoignent la stack avec les epics qui les créent (E2.3, E4, E11).
+Chaque service backend reçoit exactement les variables de sa classe de configuration
+(`kimoko.core.config`), ce que vérifie aussi `test_compose_isolation.py`.
+
+Après `make dev` : `make migrate`, puis `make seed` (`kimoko seed-dev`, refusé hors `dev` ; rien
+à créer avant E1). Santé, à travers le proxy :
+
+```bash
+curl -k https://app.kimoko.localhost/api/v1/health
+curl -k https://portail.kimoko.localhost/public/v1/health
+```
 
 Les règles d'isolation (variables `[UNIQUEMENT x]`, zone publique, ports, images épinglées,
 `cap_drop: [ALL]`, réseaux sans sortie) sont vérifiées par

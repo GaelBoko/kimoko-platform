@@ -220,6 +220,25 @@ def configure_tracing(service: str, endpoint: str | None) -> TracerProvider:
     return provider
 
 
+def route_template(scope: Scope) -> str | None:
+    """Route template when routed (`/api/v1/pages/{page_id}`), never the query string.
+
+    Included routers keep their routes' paths relative to the router prefix: the prefix is
+    restored from the leading segments of the request path, which are literal. Unrouted
+    requests (404) log the raw path, without its query string.
+    """
+    path = scope.get("path")
+    template = getattr(scope.get("route"), "path", None)
+    if not isinstance(template, str) or not template.startswith("/") or not path:
+        return path
+    if ":path}" in template:
+        # A path convertor spans several segments: the prefix cannot be located.
+        return template
+    parts = str(path).split("/")
+    prefix = "/".join(parts[: max(len(parts) - template.count("/"), 0)])
+    return prefix + template
+
+
 class CorrelationMiddleware:
     """ASGI middleware: `X-Request-Id` accepted or generated, bound, returned, access log."""
 
@@ -251,12 +270,10 @@ class CorrelationMiddleware:
         try:
             await self.app(scope, receive, send_with_id)
         finally:
-            # Route template when routed (`/api/v1/pages/{page_id}`), never the query string.
-            route = scope.get("route")
             self._log.info(
                 "http_request",
                 method=scope.get("method"),
-                path=getattr(route, "path", None) or scope.get("path"),
+                path=route_template(scope),
                 status=status,
                 duration_ms=round((time.perf_counter() - started) * 1000, 1),
             )

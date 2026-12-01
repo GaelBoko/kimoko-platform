@@ -255,6 +255,13 @@ class MigrateSettings(_Settings):
     migration_database_password_file: SecretFile
 
 
+class EnvironmentSettings(_Settings):
+    """Environment and logging only: commands guarded by the environment (`seed-dev`, DEP-19).
+
+    Not a process: it reads a subset of every process's variables.
+    """
+
+
 PROCESS_SETTINGS: Final[dict[str, type[_Settings]]] = {
     "api": ApiSettings,
     "worker-default": WorkerSettings,
