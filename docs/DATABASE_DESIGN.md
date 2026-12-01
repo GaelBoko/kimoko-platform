@@ -157,7 +157,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE app_owner IN SCHEMA pub
 
 - **Toutes** les tables portant `organization_id` ont `ENABLE ROW LEVEL SECURITY` **et** `FORCE ROW LEVEL SECURITY`.
 - Chaque transaction applicative commence par `SET LOCAL app.current_org_id = '<uuid>'` et `SET LOCAL app.current_user_id = '<uuid>'` (`UnitOfWork`).
-- Sans organisation fixée, une requête sur une table de contenu ne voit **aucune ligne** (et ne peut rien insérer).
+- Sans organisation fixée, une requête sur une table de contenu ne voit **aucune ligne** (et ne peut rien insérer). Seule exception, en lecture : dans le périmètre personnel (`app.user_scope = 'on'`), un utilisateur voit ses propres adhésions (§4.4, H-25).
 - La RLS garantit **l'isolation entre organisations** (INV-5). Les règles plus fines (brouillons visibles de leur seul auteur R1, `internal_visibility` H-21, quarantaine H-02) sont appliquées par `AccessPolicy.filter_query()` **dans la requête SQL** (INV-4), pas par la RLS 🔷 DB-02.
 
 ### 4.2 Fonction d'aide et politique type
@@ -210,6 +210,13 @@ CREATE POLICY audit_tenant ON app.audit_log
          OR (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on'))
   WITH CHECK (organization_id = app.current_org()
          OR (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on'));
+
+-- Périmètre personnel (H-25, ADR 0013, proposé) : sans organisation et avec app.user_scope = 'on',
+-- un utilisateur lit ses propres adhésions dans toutes les organisations. Lecture seule.
+CREATE POLICY own_membership ON app.membership FOR SELECT
+  USING (app.current_org() IS NULL AND current_setting('app.user_scope', true) = 'on'
+         AND app.current_app_user() IS NOT NULL AND user_id = app.current_app_user());
+-- Même condition sur app.membership_role, par EXISTS sur app.membership.
 ```
 
 🔷 **DB-04** — Les opérations de plateforme (règles globales, chaîne d'audit `platform`, supervision) s'exécutent avec `SET LOCAL app.platform_scope = 'on'` **et sans** `app.current_org_id` : elles ne voient donc aucune table de contenu. Seul le service de plateforme (permissions `central_supervisor`, `platform_operator`) peut ouvrir ce contexte.
@@ -348,7 +355,7 @@ CREATE TABLE app.processing_register (       -- registre des traitements
 CREATE INDEX ix_processing_register_organization_id ON app.processing_register (organization_id);
 ```
 
-RLS : `membership`, `membership_role`, `processing_register` (créée dès la migration `20261201_E1_1_identity`, §20.2). `trg_z_touch_updated_at` sur `organization` et `processing_register`. Les contraintes portent les noms de §2 (`pk_`, `fk_`, `uq_`, `ck_`) dans la migration. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
+RLS : `membership`, `membership_role`, `processing_register` (créée dès la migration `20261201_E1_1_identity`, §20.2). Politique en lecture seule `own_membership` sur `membership` et `membership_role` pour le périmètre personnel (migration `20261201_E1_2_own_membership`, H-25, ADR 0013, §4.4). `trg_z_touch_updated_at` sur `organization` et `processing_register`. Les contraintes portent les noms de §2 (`pk_`, `fk_`, `uq_`, `ck_`) dans la migration. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
 
 ---
 
