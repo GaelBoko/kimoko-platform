@@ -351,7 +351,7 @@ flowchart LR
 
 | Composant | Responsabilité | Utilisé par |
 |---|---|---|
-| `core.config` | Paramètres (Pydantic Settings), lecture des secrets `*_FILE`, une classe de configuration par processus (`ApiSettings`, `WorkerSettings`, `PublisherSettings`, `PublicApiSettings`) | Tous |
+| `core.config` | Paramètres (Pydantic Settings), lecture des secrets `*_FILE`, une classe de configuration par processus (`ApiSettings`, `WorkerSettings`, `PublisherSettings`, `PublicApiSettings`, `MigrateSettings`) ; variables propres à une file facultatives dans `WorkerSettings`, exigées au démarrage par la file (ADR 0011) | Tous |
 | `core.db` | Moteurs SQLAlchemy asynchrones, `UnitOfWork` (une transaction par requête ou par tâche), `SET LOCAL app.current_org_id` / `app.current_user_id` | Dépôts, services |
 | `core.tenancy` | `TenantContext` (organisation active, utilisateur, rôles, contexte d'acteur système pour les tâches) ; erreur si absent | Services, `AccessPolicy` |
 | `core.security` | Validation JWT (JWKS, `aud`, `exp`), `AccessPolicy.require()` / `filter_query()`, registre des politiques des modules, signature HMAC des jetons d'action (ex. `archive_token`) | Services |
@@ -361,7 +361,7 @@ flowchart LR
 | `core.ids` | UUIDv7 (déterministes en test) | Tous |
 | `core.clock` | Horloge injectable ; seule source de l'heure | Tous |
 | `core.errors` | Exceptions métier typées → `application/problem+json`, codes stables | Tous |
-| `core.i18n` | Catalogues de messages (gettext, `fr` par défaut) | Routeurs, erreurs |
+| `core.i18n` | Catalogues de messages par clés en JSON (`core/locales/fr.json`, `en.json`), mêmes clés que `frontend/packages/i18n`, `fr` par défaut et en repli (ADR 0011) | Routeurs, erreurs |
 | `core.pagination` | Curseurs opaques signés | Dépôts, routeurs |
 | `core.idempotency` | Stockage et rejeu des réponses par `Idempotency-Key` | Routeurs d'action, synchronisation |
 | `core.observability` 🔷 ARCH-03 | Configuration `structlog`, OpenTelemetry, identifiant de corrélation, filtre de journaux qui refuse les champs de contenu | Tous les processus |

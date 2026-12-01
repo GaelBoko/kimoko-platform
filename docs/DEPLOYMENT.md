@@ -145,6 +145,7 @@ Estimation du volume archivé : 10 000 pages × ~25 Mo en moyenne (originaux hau
 Règles de construction :
 - Images de base **épinglées par empreinte** (`python:3.12-slim@sha256:…`, `node:22-slim@sha256:…`), reconstruites au moins mensuellement.
 - Constructions **multi-étapes** : aucun outil de compilation dans l'image finale.
+- `backend/Dockerfile.ingest` est **autonome** : il reprend la construction de `backend/Dockerfile` depuis les mêmes images de base épinglées, au lieu de `FROM kimoko-backend:<version>` (étiquette locale mutable) ; les deux fichiers sont à garder alignés (ADR 0012).
 - Utilisateur **non root** (UID fixe 10001) ; `HEALTHCHECK` défini ; `ENTRYPOINT ["kimoko"]` pour les images backend.
 - Aucun secret, aucune donnée, aucun fichier `.env` dans une image ; `.dockerignore` strict.
 - Les modèles (Tesseract, Whisper, spaCy) sont téléchargés **à la construction** depuis des sources vérifiées (empreinte), jamais à l'exécution.
@@ -228,7 +229,7 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 
 ### 8.1 Principes
 
-- Configuration lue par `core.config` (Pydantic Settings), une classe par processus : `ApiSettings`, `WorkerSettings`, `PublisherSettings`, `PublicApiSettings`. Une variable inattendue pour un processus n'est **pas** lue ; une variable obligatoire absente empêche le démarrage.
+- Configuration lue par `core.config` (Pydantic Settings), une classe par processus : `ApiSettings`, `WorkerSettings`, `PublisherSettings`, `PublicApiSettings`, `MigrateSettings` (processus `migrate`, seul à lire `MIGRATION_DATABASE_*`, ADR 0011). Dans `WorkerSettings`, les variables propres à une file (SMTP et `orphan_sweep` pour `worker-default`, ClamAV pour `worker-ingest`) sont facultatives et exigées au démarrage par la file qui en a besoin. Une variable inattendue pour un processus n'est **pas** lue ; une variable obligatoire absente empêche le démarrage.
 - Tout secret est fourni par **fichier monté** (`<NOM>_FILE`), jamais par variable en clair en `staging`/`prod` 🔷 DEP-07.
 - `infra/compose/.env.example` documente **toutes** les variables avec des valeurs factices ; il est vérifié en CI contre les classes de configuration (aucune variable manquante ou orpheline).
 - Les paramètres métier par organisation sont en base (`organization.settings`), pas dans l'environnement.
@@ -396,12 +397,14 @@ Alerte à 70 % d'occupation, critique à 85 % ; l'extension de capacité ne néc
 | `backend.yml` | PR, branche principale | `uv sync --frozen` ; `ruff` ; `mypy --strict` ; `import-linter` ; `check_module_boundaries.py` ; tests unitaires ; tests d'intégration, d'invariants et de sécurité (Testcontainers) ; migrations `upgrade head` → `downgrade base` → `upgrade head` sur les deux bases ; snapshot OpenAPI ; Schemathesis |
 | `frontend.yml` | PR, branche principale | `pnpm install --frozen-lockfile` ; ESLint ; Prettier ; `tsc` ; Vitest ; construction de `web` et `portal` ; axe-core sur les composants |
 | `e2e.yml` | Nuit + avant fusion d'un epic | Compose complet ; Playwright parcours P1–P12 ; canaris de bout en bout |
+| `images.yml` | PR | `make images` : construction des quatre images, sans publication (ADR 0012) |
 | `security.yml` | PR + quotidien | `pip-audit`, `pnpm audit`, gitleaks, Trivy (dépendances et images), vérification `.env.example` ↔ configuration |
 | `release.yml` | Étiquette `v*` | Construction des 4 images, SBOM, analyse Trivy, signature des images (cosign) 🔷 DEP-15, publication dans le registre, notes de version |
 
 Règles :
 - La branche principale est protégée : fusion seulement si tous les contrôles obligatoires sont verts et après revue.
 - Aucune étape de CI n'accède aux environnements `staging` / `prod` ni à des données réelles.
+- Étapes reportées par l'ADR 0012 et ajoutées par la tâche qui crée leur objet : Schemathesis (E1), axe-core (E4.7), `e2e.yml` (E4), Trivy (tâche de durcissement des images, au plus tard E15), SBOM et cosign (`release.yml`, E15).
 - Les modèles lourds (Whisper, Tesseract) utilisent des versions « tiny » en CI ; les tests réels sont marqués `slow` et exécutés la nuit.
 
 ### 14.2 Registre d'images

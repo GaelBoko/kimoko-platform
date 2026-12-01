@@ -1,6 +1,6 @@
 # 0008 — Observabilité et filtrage des journaux
 
-- Statut : proposé
+- Statut : accepté (par Gael le 01/12/2026)
 - Date : 01/12/2026
 - Tâche : E0.3
 - Règles concernées : ARCH-03, SEC-06, DEP-10, §10.5 de `CLAUDE.md`

@@ -1,6 +1,6 @@
 # 0010 — Stack Compose de développement : écarts au pack pendant E0.2
 
-- Statut : proposé
+- Statut : accepté (par Gael le 01/12/2026)
 - Date : 30/11/2026
 - Tâche : E0.2
 - Règles concernées : INV-1, INV-3, DEP-02, DEP-05, DEP-07, DEP-11, DEP-20

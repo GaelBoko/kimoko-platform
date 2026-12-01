@@ -118,7 +118,7 @@ Format RFC 9457 `application/problem+json`, enrichi :
 
 ```json
 {
-  "type": "https://kimoko.example/problems/page-sealed",
+  "type": "/problems/page-sealed",
   "title": "La page est archivée et ne peut plus être modifiée",
   "status": 409,
   "code": "PAGE_SEALED",
@@ -131,7 +131,7 @@ Format RFC 9457 `application/problem+json`, enrichi :
 
 | Champ | Règle |
 |---|---|
-| `type` | URI stable dérivée du code (`/problems/<code-en-kebab>`) |
+| `type` | URI relative stable dérivée du code (`/problems/<code-en-kebab>`), permise par la RFC 9457 §3.1.1 (ADR 0011) |
 | `title` | Libellé court traduit, stable pour un code |
 | `status` | Code HTTP |
 | `code` | Code métier stable (§13) ; **c'est lui que le client teste**, jamais `title` ni `detail` |
