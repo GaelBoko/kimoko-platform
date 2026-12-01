@@ -274,9 +274,9 @@ CREATE TABLE app.organization (
   slug               text NOT NULL CHECK (slug ~ '^[a-z0-9-]{2,64}$'),
   name               text NOT NULL,
   is_main            boolean NOT NULL DEFAULT false,           -- organisation principale ✅
-  hosting_country    char(2) NOT NULL,                         -- ISO 3166-1 alpha-2
-  settings           jsonb NOT NULL DEFAULT '{}'::jsonb,       -- DOMAIN_MODEL §14
-  public_profile     jsonb NOT NULL DEFAULT '{}'::jsonb,       -- présentation sur le portail
+  hosting_country    char(2) NOT NULL CHECK (hosting_country ~ '^[A-Z]{2}$'),  -- ISO 3166-1 alpha-2
+  settings           jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(settings) = 'object'),  -- DOMAIN_MODEL §14
+  public_profile     jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(public_profile) = 'object'),  -- portail
   created_at         timestamptz NOT NULL DEFAULT now(),
   updated_at         timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT uq_organization_slug UNIQUE (slug)
@@ -308,17 +308,23 @@ CREATE TABLE app.membership (
   user_id            uuid NOT NULL REFERENCES app.app_user(id),
   created_at         timestamptz NOT NULL DEFAULT now(),
   revoked_at         timestamptz,
-  CONSTRAINT uq_membership_org_user UNIQUE (organization_id, user_id)
+  CONSTRAINT uq_membership_org_user UNIQUE (organization_id, user_id),
+  CONSTRAINT uq_membership_id_organization_id UNIQUE (id, organization_id)  -- cible de DB-08
 );
+CREATE INDEX ix_membership_user_id ON app.membership (user_id);
 
 CREATE TABLE app.membership_role (
-  membership_id      uuid NOT NULL REFERENCES app.membership(id),
+  membership_id      uuid NOT NULL,
   organization_id    uuid NOT NULL REFERENCES app.organization(id),   -- DB-08 : pour la RLS
   role_code          text NOT NULL REFERENCES app.role(code),
   granted_by         uuid REFERENCES app.app_user(id),
   granted_at         timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (membership_id, role_code)
+  PRIMARY KEY (membership_id, role_code),
+  -- DB-08 : organization_id ne peut pas diverger de celle de l'adhésion
+  CONSTRAINT fk_membership_role_membership FOREIGN KEY (membership_id, organization_id)
+    REFERENCES app.membership (id, organization_id)
 );
+CREATE INDEX ix_membership_role_organization_id_role_code ON app.membership_role (organization_id, role_code);
 
 CREATE TABLE app.platform_role (             -- central_supervisor, platform_operator (sans RLS)
   user_id            uuid NOT NULL REFERENCES app.app_user(id),
@@ -339,9 +345,10 @@ CREATE TABLE app.processing_register (       -- registre des traitements
   updated_at         timestamptz NOT NULL DEFAULT now(),
   updated_by         uuid REFERENCES app.app_user(id)
 );
+CREATE INDEX ix_processing_register_organization_id ON app.processing_register (organization_id);
 ```
 
-RLS : `membership`, `membership_role`, `processing_register`. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
+RLS : `membership`, `membership_role`, `processing_register` (créée dès la migration `20261201_E1_1_identity`, §20.2). `trg_z_touch_updated_at` sur `organization` et `processing_register`. Les contraintes portent les noms de §2 (`pk_`, `fk_`, `uq_`, `ck_`) dans la migration. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
 
 ---
 
