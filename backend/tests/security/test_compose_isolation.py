@@ -505,3 +505,19 @@ def test_network_rule_detects_egress() -> None:
         "keycloak: rattaché au réseau avec sortie ingress",
         "orphan: aucun réseau déclaré (réseau par défaut avec sortie)",
     ]
+
+
+# --- Backend services receive exactly their configuration class (least privilege) ----------
+
+
+@pytest.mark.parametrize(
+    ("service", "process"), [("api", "api"), ("public-api", "public-api"), ("migrate", "migrate")]
+)
+def test_backend_service_receives_exactly_its_settings(compose: Compose, service, process):
+    from kimoko.core.config import PROCESS_SETTINGS, environment_variables
+
+    expected = environment_variables(PROCESS_SETTINGS[process])
+    received = _environment_keys(_services(compose)[service])
+    # OTEL export is optional for the one-shot migration and absent from its service.
+    assert received - expected == set()
+    assert expected - received <= {"OTEL_EXPORTER_OTLP_ENDPOINT"}
