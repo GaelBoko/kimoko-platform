@@ -1,0 +1,21 @@
+# kimoko-backend-ingest: worker-ingest (DEPLOYMENT.md §4).
+# Build from backend/, on top of the backend image built first (`make images`):
+#   docker build -f backend/Dockerfile.ingest --build-arg BASE_IMAGE=kimoko-backend:<version> \
+#     -t kimoko-backend-ingest:<version> backend
+#
+# E0 skeleton: the image only re-labels the backend image and starts the `ingest` queue. The
+# document tools (LibreOffice headless, OCRmyPDF/Tesseract, Ghostscript, qpdf, ffmpeg,
+# faster-whisper and its embedded models, exiftool, mat2) arrive with the ingestion tasks (E6),
+# downloaded at build time from verified sources (digest), never at run time.
+
+ARG BASE_IMAGE=kimoko-backend:dev
+FROM ${BASE_IMAGE}
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="kimoko-backend-ingest" \
+      org.opencontainers.image.version="${VERSION}"
+USER 10001:10001
+# A worker serves no HTTP: the backend probe (/api/v1/ready) does not apply. The worker liveness
+# probe arrives with the worker-ingest service in Compose (E6).
+HEALTHCHECK NONE
+ENTRYPOINT ["kimoko"]
+CMD ["worker", "--queue", "ingest"]
