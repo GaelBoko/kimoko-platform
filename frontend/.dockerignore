@@ -1,0 +1,15 @@
+# Build context of the web and portal images (DEPLOYMENT.md §4): sources and lock file only,
+# no dependency tree, build output, secret or local file.
+**/node_modules
+**/dist
+**/dev-dist
+**/.next
+**/out
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+**/.eslintcache
+e2e/test-results
+e2e/playwright-report
+e2e/.auth

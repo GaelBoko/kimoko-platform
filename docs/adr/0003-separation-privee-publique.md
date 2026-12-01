@@ -1,6 +1,6 @@
 # 0003 — Séparation physique des zones privée et publique, publisher seule passerelle
 
-- Statut : proposé
+- Statut : accepté (par Gael le 01/12/2026)
 - Date : 30/11/2026
 - Tâche : E0.5
 - Règles concernées : INV-3, INV-4, INV-5, INV-9 ; R14, R16, R21 ; H-12, H-23

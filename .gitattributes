@@ -1,0 +1,19 @@
+# Line endings: LF everywhere (shell scripts and SQL run inside Linux containers).
+* text=auto eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.tif binary
+*.tiff binary
+*.wav binary
+*.flac binary
+*.mp3 binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.mo binary

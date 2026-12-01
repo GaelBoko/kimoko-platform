@@ -1,6 +1,6 @@
 # 0004 — Monolithe modulaire, façades `api.py`, contrats d'import
 
-- Statut : proposé
+- Statut : accepté (par Gael le 01/12/2026)
 - Date : 30/11/2026
 - Tâche : E0 (E0.1, E0.5)
 - Règles concernées : décision ✅ « application unique découpée en modules » ; précisions ARCH-01, ARCH-02

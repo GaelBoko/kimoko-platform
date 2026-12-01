@@ -86,7 +86,7 @@ Les DDL ci-dessous sont écrits avec `SET search_path = app` (base privée) ; le
 | `publisher_writer` | connexion | `worker-publisher` uniquement | `LOGIN NOBYPASSRLS`. Droits d'écriture sur `pub` ; **aucun** droit sur `kimoko_private`. |
 | `public_reader` | connexion | `public-api` uniquement | `LOGIN`. `SELECT` sur `pub` + `INSERT` sur `pub.incoming_report` seulement (ARCH-07). **Aucun** droit sur `kimoko_private`. |
 
-Script d'initialisation : `infra/postgres/init/01-roles.sql`, `02-databases.sql`. Les mots de passe viennent de secrets montés ; jamais en clair dans le dépôt.
+Script d'initialisation : `infra/postgres/init/00-init.sh`, qui applique `init/sql/01-roles.sql` et `init/sql/02-databases.sql` (ADR 0010). Les mots de passe viennent de secrets montés ; jamais en clair dans le dépôt.
 
 Règles de base de données :
 
@@ -1321,7 +1321,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 
 | Élément | Règle |
 |---|---|
-| Outil | Alembic, deux arbres : `backend/migrations/private/versions/` (`kimoko_private`) et `backend/migrations/public/versions/` (`kimoko_public`) ; `alembic -n private` / `-n public` |
+| Outil | Alembic, deux arbres : `backend/migrations/private/versions/` (`kimoko_private`) et `backend/migrations/public/versions/` (`kimoko_public`) ; `alembic -n private` / `-n public` (sections de `backend/alembic.ini`). Environnement commun `kimoko.core.migrations` : connexion `MIGRATION_DATABASE_*` (`app_owner`), la section choisit la base. Table `alembic_version` dans le schéma `public` de chaque base (le `downgrade base` peut ainsi supprimer `app` et `pub`). |
 | Exécution | Conteneur `migrate` (rôle `app_owner`) avant le démarrage de l'API ; jamais par l'API elle-même |
 | Granularité | Une migration par tâche du plan qui change le schéma ; nom : `<AAAAMMJJ>_<epic-tâche>_<objet>.py` (ex. `20261205_E5_4_page_seal.py`) |
 | Contenu obligatoire | Tables, contraintes, index, **triggers**, **RLS** (`ENABLE` + `FORCE` + politique), **droits** (`GRANT`/`REVOKE`), données de référence |
@@ -1378,7 +1378,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 
 | Epic | Objets créés |
 |---|---|
-| E0 | Rôles, bases, extensions, schémas, configurations FTS, fonctions `current_org()` / `current_app_user()`, `trg_z_touch_updated_at` |
+| E0 | Rôles, bases (scripts `infra/postgres/init`) ; puis migration `20261201_E0_6_foundation` dans chaque arbre : extensions (schéma `public`), schémas `app`, `procrastinate` (vide, rempli par Procrastinate) et `pub` avec les privilèges par défaut de §3.3, configurations FTS, fonctions `current_org()` / `current_app_user()` (`EXECUTE` à `app_rw` seul), fonction `app.touch_updated_at()` à attacher sous le nom `trg_z_touch_updated_at` (aide `kimoko.core.migrations.touch_updated_at_trigger`) |
 | E1 | `organization`, `app_user`, `role` (+ données), `membership`, `membership_role`, `platform_role`, `processing_register` |
 | E2 | `audit_log`, `outbox_event`, `processed_event`, `idempotency_key`, `notification`, triggers d'ajout seul et de notification |
 | E3 | Types fichiers, `file_object`, `upload`, `fixity_check` |

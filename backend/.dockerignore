@@ -1,0 +1,10 @@
+# Strict allow-list: only what backend/Dockerfile copies (DEPLOYMENT.md §4, no secret or data).
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!alembic.ini
+!src/
+!migrations/
+**/__pycache__
+**/*.pyc

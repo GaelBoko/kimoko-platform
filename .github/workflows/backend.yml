@@ -1,0 +1,68 @@
+# Backend: lint, types, import contracts, tests (Testcontainers), migrations up/down on both
+# databases (DEPLOYMENT.md §14.1, ROADMAP.md E0.4). No step reaches staging, prod or real data.
+name: backend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  lint:
+    name: lint, types, import contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --frozen
+      - name: ruff
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: mypy --strict
+        run: uv run mypy
+      - name: import-linter (layers, public-api isolation)
+        run: uv run lint-imports
+      - name: module boundaries (api.py only)
+        run: uv run python scripts/check_module_boundaries.py
+      - name: forbidden product name
+        run: uv run python scripts/check_forbidden_names.py
+
+  test:
+    name: tests and migrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --frozen
+      # Unit, integration, invariant, security and contract tests (OpenAPI snapshot); the
+      # Docker daemon of the runner hosts the Testcontainers. Real OCR / transcription are `slow`
+      # and run at night (DEPLOYMENT.md §14.1).
+      - name: tests (not slow)
+        run: uv run pytest -m "not slow" --ignore=tests/integration/migrations
+      - name: migrations upgrade head -> downgrade base -> upgrade head (both databases)
+        working-directory: .
+        run: make migrations-check
