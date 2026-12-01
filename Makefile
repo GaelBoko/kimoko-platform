@@ -26,8 +26,8 @@ help: ## List the targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
 
 install: ## Install backend (uv) and frontend (pnpm) dependencies from the lock files
-	cd backend && uv sync --frozen
-	cd frontend && pnpm install --frozen-lockfile
+	(cd backend && uv sync --frozen)
+	(cd frontend && pnpm install --frozen-lockfile)
 
 # --- Development stack -------------------------------------------------------
 
@@ -96,12 +96,12 @@ lint-frontend:
 	pnpm -r typecheck
 
 format: ## ruff format + prettier --write
-	cd backend && uv run ruff format . && uv run ruff check --fix .
-	cd frontend && pnpm exec prettier --write .
+	(cd backend && uv run ruff format . && uv run ruff check --fix .)
+	(cd frontend && pnpm exec prettier --write .)
 
 openapi: ## Regenerate contracts/*.json and the TS clients (packages/api-*)
-	cd backend && uv run kimoko openapi --output ../contracts
-	cd frontend && pnpm --filter "@kimoko/api-*" generate
+	(cd backend && uv run kimoko openapi --output ../contracts)
+	(cd frontend && pnpm --filter "@kimoko/api-*" generate)
 
 e2e: ## Playwright on the full stack
 	if [ -f frontend/e2e/package.json ]; then cd frontend && pnpm --filter @kimoko/e2e test; \
@@ -114,8 +114,7 @@ build: ## Build the frontend applications
 
 images: ## Build the four images locally (DEPLOYMENT.md §4)
 	docker build -f backend/Dockerfile -t kimoko-backend:$(VERSION) backend
-	docker build -f backend/Dockerfile.ingest --build-arg BASE_IMAGE=kimoko-backend:$(VERSION) \
-		-t kimoko-backend-ingest:$(VERSION) backend
+	docker build -f backend/Dockerfile.ingest -t kimoko-backend-ingest:$(VERSION) backend
 	docker build -f frontend/apps/web/Dockerfile -t kimoko-web:$(VERSION) frontend
 	docker build -f frontend/apps/portal/Dockerfile -t kimoko-portal:$(VERSION) frontend
 

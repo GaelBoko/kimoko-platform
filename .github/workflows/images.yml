@@ -1,0 +1,25 @@
+# Build of the four images on every PR (ROADMAP.md E0.4, DEPLOYMENT.md §4). Nothing is pushed:
+# signature, SBOM, Trivy scan and publication belong to release.yml (E15, DEP-15, DEP-16).
+name: images
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  images:
+    name: build kimoko-backend, -backend-ingest, -web, -portal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: make images
+        run: make images VERSION="ci-${GITHUB_SHA::7}"
