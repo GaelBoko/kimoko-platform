@@ -131,8 +131,7 @@
       "Edit(./**/.env)",
       "Edit(./**/secrets/**)",
       "Edit(./contracts/**)",
-      "Edit(./frontend/packages/api-private/**)",
-      "Edit(./frontend/packages/api-public/**)"
+      "Edit(./frontend/packages/api-*/src/schema.d.ts)"
     ]
   }
 }
