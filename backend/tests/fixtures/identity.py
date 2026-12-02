@@ -1,4 +1,4 @@
-"""Fixtures of the `identity` integration tests: real PostgreSQL, application role `app_rw`.
+"""Fixtures of the tests that go through `identity` services: real PostgreSQL, role `app_rw`.
 
 Services commit, so the rows a test creates are removed by `app_owner` afterwards: the database
 is shared with the other tests.
@@ -33,6 +33,7 @@ async def _clean(pg: KimokoPostgres) -> None:
                 await conn.execute("SELECT set_config('app.current_org_id', $1, true)", str(org))
                 await conn.execute("DELETE FROM app.membership_role")
                 await conn.execute("DELETE FROM app.membership")
+                await conn.execute("DELETE FROM app.processing_register")
             await conn.execute("DELETE FROM app.app_user")
             await conn.execute("DELETE FROM app.organization")
     finally:

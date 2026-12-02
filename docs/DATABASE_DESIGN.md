@@ -163,9 +163,11 @@ ALTER DEFAULT PRIVILEGES FOR ROLE app_owner IN SCHEMA pub
 ### 4.2 Fonction d'aide et politique type
 
 ```sql
+-- E1.4 (DB-04) : NULL en contexte de plateforme, même si une organisation a été fixée par erreur.
 CREATE FUNCTION app.current_org() RETURNS uuid
   LANGUAGE sql STABLE PARALLEL SAFE
-  AS $$ SELECT NULLIF(current_setting('app.current_org_id', true), '')::uuid $$;
+  AS $$ SELECT CASE WHEN current_setting('app.platform_scope', true) = 'on' THEN NULL
+                    ELSE NULLIF(current_setting('app.current_org_id', true), '')::uuid END $$;
 
 CREATE FUNCTION app.current_app_user() RETURNS uuid
   LANGUAGE sql STABLE PARALLEL SAFE
@@ -180,6 +182,8 @@ CREATE POLICY tenant_isolation ON app.page
 ```
 
 `current_setting(..., true)` renvoie `NULL` si la variable n'est pas fixée : la condition est alors fausse, aucune ligne n'est visible.
+
+Les migrations appliquent la politique type par l'aide `kimoko.core.migrations.enable_tenant_rls(table)` (ENABLE, FORCE, `tenant_isolation`), au SQL figé. `tests/security/test_rls_tenant_tables.py` lit le catalogue : toute table de `app` portant `organization_id` doit avoir ENABLE, FORCE, `tenant_isolation` sous cette forme exacte et une graine dans `tests/fixtures/tenants.py` ; toute autre table doit figurer parmi les tables globales de §4.3 ; une politique supplémentaire n'est admise qu'en lecture et listée (H-25).
 
 ### 4.3 Tables globales (sans RLS)
 
@@ -219,7 +223,7 @@ CREATE POLICY own_membership ON app.membership FOR SELECT
 -- Même condition sur app.membership_role, par EXISTS sur app.membership.
 ```
 
-🔷 **DB-04** — Les opérations de plateforme (règles globales, chaîne d'audit `platform`, supervision) s'exécutent avec `SET LOCAL app.platform_scope = 'on'` **et sans** `app.current_org_id` : elles ne voient donc aucune table de contenu. Seul le service de plateforme (permissions `central_supervisor`, `platform_operator`) peut ouvrir ce contexte.
+🔷 **DB-04** — Les opérations de plateforme (règles globales, chaîne d'audit `platform`, supervision) s'exécutent avec `SET LOCAL app.platform_scope = 'on'` **et sans** `app.current_org_id` : elles ne voient donc aucune table de contenu. Seul le service de plateforme (permissions `central_supervisor`, `platform_operator`) peut ouvrir ce contexte. Double garantie (E1.4) : `DbScope` interdit organisation et plateforme ensemble, et `app.current_org()` renvoie `NULL` dès que `app.platform_scope = 'on'` (migration `20261202_E1_4_platform_scope`).
 
 ### 4.5 Tâches qui traversent les organisations
 
@@ -1377,7 +1381,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | Test | Emplacement | Vérifie |
 |---|---|---|
 | Un test par trigger d'immutabilité | `tests/invariants/` | Refus **en SQL direct** avec `app_rw` (et refus métier par l'API, test jumeau) |
-| Isolation RLS | `tests/security/test_rls_*.py` | Avec `app.current_org_id = A`, **aucune** ligne de B dans **toutes** les tables à RLS (test généré à partir de la liste des tables portant `organization_id`) ; sans organisation fixée, aucune ligne |
+| Isolation RLS | `tests/security/test_rls_tenant_tables.py` (généré depuis le catalogue), `test_rls_user_scope.py` ; `tests/invariants/test_inv_05_tenant_isolation.py` (SQL direct et API) | Avec `app.current_org_id = A`, **aucune** ligne de B dans **toutes** les tables à RLS (test généré à partir de la liste des tables portant `organization_id`) ; sans organisation fixée, aucune ligne |
 | Couverture RLS | `tests/security/test_rls_coverage.py` | Toute table du schéma `app` qui a `organization_id` a `relrowsecurity` **et** `relforcerowsecurity` ; toute table sans RLS figure dans la liste §4.3 |
 | Droits | `tests/security/test_grants.py` | `app_rw` n'a ni `UPDATE` ni `DELETE` sur les tables d'ajout seul ; `public_reader` n'a que `SELECT` (+ `INSERT` sur `incoming_report`) ; aucun rôle applicatif n'a `BYPASSRLS` ; aucun `SECURITY DEFINER` hors liste §15.3 |
 | Séparation des bases | `tests/security/test_database_separation.py` | `app_rw` ne peut pas se connecter à `kimoko_public` ; `public_reader` et `publisher_writer` ne peuvent pas se connecter à `kimoko_private` |

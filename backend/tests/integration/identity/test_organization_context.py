@@ -28,8 +28,8 @@ from kimoko.modules.identity.api import (
     access_policy,
     organization_context,
 )
+from tests.fixtures.identity import owner_connection
 from tests.fixtures.postgres import KimokoPostgres
-from tests.integration.identity.conftest import owner_connection
 
 pytestmark = pytest.mark.docker
 

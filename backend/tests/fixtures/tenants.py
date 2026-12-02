@@ -1,0 +1,135 @@
+"""Two organisations with one row in every tenant table (DATABASE_DESIGN.md §4, §22; INV-5).
+
+`SEEDERS` holds, for each private table that carries `organization_id`, how to insert one row of
+an organisation, in dependency order. `tests/security/test_rls_tenant_tables.py` fails when a
+tenant table has no seeder: a migration that adds a tenant table adds its seeder here.
+
+Identifiers are fixed (UUIDv5 of the table and the organisation): tests stay deterministic.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from typing import Final
+from uuid import UUID, uuid5
+
+import asyncpg
+
+ORG_A: Final = UUID("0193a1b2-0000-7000-8000-0000000004a1")
+ORG_B: Final = UUID("0193a1b2-0000-7000-8000-0000000004b1")
+USERS: Final = {
+    ORG_A: UUID("0193a1b2-0000-7000-8000-0000000004a2"),
+    ORG_B: UUID("0193a1b2-0000-7000-8000-0000000004b2"),
+}
+_NAMESPACE: Final = UUID("0193a1b2-0000-7000-8000-000000000400")
+
+# Tables without `organization_id`, readable across organisations by design (DATABASE_DESIGN.md
+# §4.3). A new global table is a deliberate decision: add it here and to §4.3.
+GLOBAL_TABLES: Final = frozenset({"organization", "app_user", "role", "platform_role"})
+# Read-only policies allowed next to `tenant_isolation` (H-25, ADR 0013), per table.
+EXTRA_READ_POLICIES: Final = {
+    "membership": frozenset({"own_membership"}),
+    "membership_role": frozenset({"own_membership"}),
+}
+
+
+def row_id(table: str, org: UUID) -> UUID:
+    return uuid5(_NAMESPACE, f"{table}:{org}")
+
+
+Seeder = Callable[[asyncpg.Connection, UUID], Awaitable[None]]
+
+
+async def _membership(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.membership (id, organization_id, user_id) VALUES ($1, $2, $3)",
+        row_id("membership", org),
+        org,
+        USERS[org],
+    )
+
+
+async def _membership_role(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.membership_role (membership_id, organization_id, role_code)"
+        " VALUES ($1, $2, 'author')",
+        row_id("membership", org),
+        org,
+    )
+
+
+async def _processing_register(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.processing_register"
+        " (id, organization_id, name, purpose, legal_basis, data_categories, retention)"
+        " VALUES ($1, $2, 'Comptes', 'Gestion des comptes', 'Intérêt légitime',"
+        " ARRAY['identité'], '3 ans')",
+        row_id("processing_register", org),
+        org,
+    )
+
+
+SEEDERS: Final[dict[str, Seeder]] = {
+    "membership": _membership,
+    "membership_role": _membership_role,
+    "processing_register": _processing_register,
+}
+
+
+async def set_scope(
+    conn: asyncpg.Connection,
+    *,
+    org: UUID | None = None,
+    user: UUID | None = None,
+    platform: bool = False,
+    personal: bool = False,
+) -> None:
+    """Same variables as `UnitOfWork`, transaction-local."""
+    await conn.execute(
+        "SELECT set_config('app.current_org_id', $1, true),"
+        " set_config('app.current_user_id', $2, true),"
+        " set_config('app.platform_scope', $3, true),"
+        " set_config('app.user_scope', $4, true)",
+        "" if org is None else str(org),
+        "" if user is None else str(user),
+        "on" if platform else "",
+        "on" if personal else "",
+    )
+
+
+async def tenant_tables(conn: asyncpg.Connection) -> set[str]:
+    """Tables of schema `app` that carry `organization_id`, from the catalogue."""
+    rows = await conn.fetch(
+        "SELECT c.relname FROM pg_class c"
+        " JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'organization_id'"
+        "   AND NOT a.attisdropped"
+        " WHERE n.nspname = 'app' AND c.relkind IN ('r', 'p')"
+    )
+    return {row[0] for row in rows}
+
+
+async def seed_two_organizations(conn: asyncpg.Connection) -> None:
+    """Organisations A and B, one member each, one row per tenant table and organisation.
+
+    Run as `app_rw` inside a transaction that the caller rolls back.
+    """
+    await conn.execute(
+        "INSERT INTO app.organization (id, slug, name, hosting_country)"
+        " VALUES ($1, 'rls-a', 'Organisation A', 'CG'), ($2, 'rls-b', 'Organisation B', 'CD')",
+        ORG_A,
+        ORG_B,
+    )
+    for org, user in USERS.items():
+        await conn.execute(
+            "INSERT INTO app.app_user (id, keycloak_sub, display_name, email)"
+            " VALUES ($1, $2, 'Membre fictif', $3)",
+            user,
+            f"sub-rls-{org}",
+            f"rls-{org}@example.org",
+        )
+    for org in USERS:
+        await set_scope(conn, org=org)
+        for seeder in SEEDERS.values():
+            await seeder(conn, org)
+    await set_scope(conn)
