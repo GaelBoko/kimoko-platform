@@ -160,6 +160,7 @@ Documents complémentaires :
 | Glossaire officiel | `docs/glossary.md` | Copie dans le dépôt du glossaire officiel (document global §8) : termes d'interface et noms techniques. |
 | ADR | `docs/adr/NNNN-titre.md` | Décisions d'architecture et hypothèses, y compris celles prises pendant l'implémentation. Index et statuts : `docs/adr/README.md` (0001 à 0004 et 0009 rédigés ; 0005 à 0008 à rédiger à leur epic). |
 | Runbooks | `docs/runbooks/` | Procédures d'exploitation (restauration, rotation de clés, incident d'intégrité). Index et format : `docs/runbooks/README.md`. |
+| Fiches de recette | `docs/recette/` | Scénarios de test manuel de A à Z pour éprouver chaque version sur `make dev`. Index et modèle : `docs/recette/README.md`. |
 | README | racine | Présentation humaine du projet et démarrage rapide. |
 | Variables d'environnement | `infra/compose/.env.example` | Toutes les variables, avec des valeurs factices (`DEPLOYMENT.md` §8). |
 | Permissions Claude Code | `.claude/settings.json` | Commandes autorisées, soumises à confirmation ou refusées pour Claude Code, partagées par l'équipe. Réglages personnels : `.claude/settings.local.json` (non versionné). |
@@ -319,6 +320,7 @@ kimoko-platform/
 │   ├── adr/                      # README.md (index), 0001-hypotheses-initiales.md, 0002-stack.md,
 │   │                             # 0003-separation-privee-publique.md, 0004-monolithe-modulaire.md, 0009-nom-du-produit-kimoko.md, ...
 │   ├── runbooks/                 # README.md (index et format), puis un fichier par procédure
+│   ├── recette/                  # fiches de recette manuelle, une par scénario (README.md : index et modèle)
 │   ├── storage-format.md         # créé en E3.2
 │   └── glossary.md               # glossaire officiel
 ├── backend/
@@ -698,6 +700,7 @@ Une tâche est terminée **seulement si tous les points s'appliquant sont vrais*
 - [ ] Textes d'interface en français via i18n (aucun texte en dur).
 - [ ] Contrat OpenAPI régénéré (`make openapi`) et clients TS à jour si l'API change.
 - [ ] Documentation à jour : fichier du pack concerné si un contrat, une table ou une règle change ; ADR si une décision a été prise.
+- [ ] Fiche de recette ajoutée ou mise à jour dans `docs/recette/` si la tâche livre un comportement observable (écran, endpoint, commande, règle visible), et index de `docs/recette/README.md` à jour.
 - [ ] Aucun secret, aucune donnée réelle, aucun contenu documentaire dans les journaux.
 - [ ] PR < 600 lignes hors fichiers générés, décrite selon §9.6.
 
