@@ -19,6 +19,7 @@ from kimoko.core.config import ApiSettings
 from kimoko.core.health import ReadinessProbe, database_probe, health_router
 from kimoko.core.observability import CorrelationMiddleware
 from kimoko.core.problem_handlers import install_problem_handlers
+from kimoko.core.security.access import PolicyRegistry
 from kimoko.core.security.tokens import TokenSettings, TokenVerifier
 
 SERVICE: Final = "api"
@@ -58,6 +59,8 @@ def build_app(
     install_problem_handlers(app)
     app.add_middleware(CorrelationMiddleware)
     app.state.sessions = db.session_factory(engine)  # authenticated_user (identity, E1.2c)
+    # Rules of the modules (`policies.py`), registered as their epics arrive (E1.3).
+    app.state.policies = PolicyRegistry()
     probes = [database_probe(engine)]
     if verifier is not None:
         app.state.token_verifier = verifier

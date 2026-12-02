@@ -1,19 +1,30 @@
 """Facade of module `identity`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
-`authenticated_user` is the FastAPI dependency of every authenticated route (API_SPECIFICATION.md
-§3.1): it verifies the bearer token with `app.state.token_verifier` (E1.2b) and resolves the
-member with `app.state.sessions`, both set by `main_api.build_app`. It checks no permission
-(CLAUDE.md §10.1): that is `AccessPolicy` (E1.3), which calls `require_second_factor` (SEC-01).
+FastAPI dependencies of the private API (API_SPECIFICATION.md §3.1, ARCHITECTURE.md §8.1):
+
+- `authenticated_user`: verifies the bearer token with `app.state.token_verifier` (E1.2b) and
+  resolves the member with `app.state.sessions`, both set by `main_api.build_app`;
+- `organization_context`: the `TenantContext` of the active organisation (`X-Organization-Id`,
+  E1.3), with the member's roles read in the database;
+- `access_policy`: the request's `AccessPolicy`, with the module rules of `app.state.policies`
+  and the second factor of sensitive roles (`require_second_factor`, SEC-01).
+
+None of them checks a permission (CLAUDE.md §10.1): services call `AccessPolicy`.
 """
 
 from __future__ import annotations
 
-from typing import Annotated
+from collections.abc import Iterable
+from typing import Annotated, Final
+from uuid import UUID
 
-from fastapi import Header, Request
+from fastapi import Depends, Header, Request
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core.errors import ErrorCode, KimokoError
+from kimoko.core.security.access import AccessPolicy, PolicyRegistry, SecondFactorPolicy
 from kimoko.core.security.tokens import TokenVerifier, bearer_token
+from kimoko.core.tenancy import TenantContext
 from kimoko.modules.identity.domain.second_factor import (
     SENSITIVE_ROLES,
     require_second_factor,
@@ -23,6 +34,29 @@ from kimoko.modules.identity.services.authentication import (
     AuthenticatedUser,
     AuthenticationService,
 )
+from kimoko.modules.identity.services.tenancy import TenancyService
+
+ORGANIZATION_HEADER: Final = "X-Organization-Id"
+
+
+class _SensitiveRoles:
+    """`SecondFactorPolicy` of `AccessPolicy`, backed by the rule of this module (SEC-01)."""
+
+    def requires(self, role_codes: Iterable[str]) -> bool:
+        return requires_second_factor(role_codes)
+
+    def require(self, role_codes: Iterable[str], *, mfa: bool) -> None:
+        require_second_factor(role_codes, mfa=mfa)
+
+
+SECOND_FACTOR: Final[SecondFactorPolicy] = _SensitiveRoles()
+
+
+def _sessions(request: Request) -> async_sessionmaker[AsyncSession]:
+    sessions = getattr(request.app.state, "sessions", None)
+    if not isinstance(sessions, async_sessionmaker):
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    return sessions
 
 
 async def authenticated_user(
@@ -38,11 +72,33 @@ async def authenticated_user(
     return await AuthenticationService(sessions).authenticate(verified)
 
 
+async def organization_context(
+    request: Request,
+    user: Annotated[AuthenticatedUser, Depends(authenticated_user)],
+    organization_id: Annotated[UUID | None, Header(alias=ORGANIZATION_HEADER)] = None,
+) -> TenantContext:
+    return await TenancyService(_sessions(request)).organization_context(user, organization_id)
+
+
+async def access_policy(
+    request: Request, context: Annotated[TenantContext, Depends(organization_context)]
+) -> AccessPolicy:
+    registry = getattr(request.app.state, "policies", None)
+    if not isinstance(registry, PolicyRegistry):
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    return AccessPolicy(context, registry, SECOND_FACTOR)
+
+
 __all__ = (
+    "ORGANIZATION_HEADER",
+    "SECOND_FACTOR",
     "SENSITIVE_ROLES",
     "AuthenticatedUser",
     "AuthenticationService",
+    "TenancyService",
+    "access_policy",
     "authenticated_user",
+    "organization_context",
     "require_second_factor",
     "requires_second_factor",
 )
