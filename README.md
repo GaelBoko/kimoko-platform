@@ -72,6 +72,7 @@ Arborescence de référence : [`CLAUDE.md`](CLAUDE.md) §6.
 | [`docs/glossary.md`](docs/glossary.md) | Glossaire officiel (termes d'interface et noms techniques) |
 | [`docs/adr/`](docs/adr/README.md) | Décisions d'architecture |
 | [`docs/runbooks/`](docs/runbooks/README.md) | Procédures d'exploitation |
+| [`docs/recette/`](docs/recette/README.md) | Fiches de recette : chaque scénario de test manuel, de A à Z, pour éprouver une version |
 
 ## Travailler avec Claude Code
 
