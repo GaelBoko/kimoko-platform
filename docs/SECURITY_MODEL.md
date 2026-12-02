@@ -259,6 +259,13 @@ Notes :
 | `filter_query(perm, query)` | Ajoute à une requête SQLAlchemy le prédicat de droits correspondant (jointures `document`, `document_member`, `page.state`, `internal_visibility`) **avant** tout tri, limite ou comptage |
 | `can(perm, resource) -> bool` | Calcul de l'objet `can` des réponses (API-04) ; jamais utilisé pour autoriser |
 
+Règles de décision (E1.3) :
+
+- La matrice §5.3 est codée en données (`core.security.permissions`) et comparée cellule par cellule à ce tableau par un test : les deux changent dans la même PR.
+- Seuls comptent les rôles de la portée du contexte : rôles d'organisation et de document (`guest_contributor`, décidé sur le document) dans une organisation, rôles de plateforme dans le contexte de plateforme. Un rôle de plateforme n'agit jamais dans une organisation (INV-5).
+- Une portée qualifiée (`own`, `inv`, `inst`, `agg`…) n'accorde rien tant que le module propriétaire de la ressource n'a pas enregistré sa règle (refus par défaut).
+- Second facteur (SEC-01) : un rôle sensible ne compte qu'avec un jeton qui l'atteste. Permission accordée seulement par des rôles sensibles → `403 MFA_REQUIRED` (aussi pour la lecture : la ressource existe pour cet utilisateur). `filter_query` répond `MFA_REQUIRED` dès qu'un rôle sensible bloqué élargirait le résultat, plutôt que de le restreindre en silence. `can` ignore le second facteur : l'interface propose l'action et l'API demande la reconnexion.
+
 Chaque module déclare ses règles dans `policies.py` (fonctions pures du `TenantContext` et de la ressource) et les enregistre au démarrage. **Aucune** vérification de droits n'est écrite dans un endpoint, un dépôt ou une tâche hors de ces règles.
 
 ### 6.2 Ordre de vérification dans un service

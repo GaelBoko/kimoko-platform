@@ -171,7 +171,7 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 |---|---|---|
 | E1.1 | Tables `organization`, `app_user`, `role` (+ données), `membership`, `membership_role`, `platform_role`, `processing_register` | `DATABASE_DESIGN.md` §23 (E1) ; DB-08 |
 | E1.2 | Validation JWT Keycloak (PKCE côté front), provisionnement juste à temps, rattachement à l'organisation principale comme `visitor` ; contrôle MFA applicatif (`acr`/`amr`) pour les rôles sensibles | `SECURITY_MODEL.md` (authentification) ; SEC-01 ; DEP-14 |
-| E1.3 | `TenantContext`, en-tête `X-Organization-Id`, `AccessPolicy` + matrice de permissions (34 permissions × 7 rôles) ; objet `can` dans les réponses | `SECURITY_MODEL.md` (matrice, AccessPolicy) ; API-04 |
+| E1.3 | `TenantContext`, en-tête `X-Organization-Id`, `AccessPolicy` + matrice de permissions (33 permissions × 7 rôles, SECURITY_MODEL §5.3) ; objet `can` dans les réponses | `SECURITY_MODEL.md` (matrice, AccessPolicy) ; API-04 |
 | E1.4 | RLS sur toutes les tables avec `organization_id` (`enable_tenant_rls(table)`), contexte de plateforme `app.platform_scope` | `DATABASE_DESIGN.md` (RLS) ; DB-02, DB-04 |
 | E1.5 | Endpoints `/me`, membres, invitations, rôles ; protection du dernier administrateur ; commande `kimoko bootstrap` | `API_SPECIFICATION.md` (identité) ; API-02, API-05 |
 | E1.6 | Front : connexion, choix de l'organisation active, écran « Membres » minimal | `ARCHITECTURE.md` (front-end) |
