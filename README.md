@@ -78,7 +78,7 @@ Arborescence de référence : [`CLAUDE.md`](CLAUDE.md) §6.
 
 1. Claude Code lit `CLAUDE.md` à chaque session ; les procédures répétitives sont des skills (`/realiser-tache-roadmap`, `/ajouter-endpoint-api`, `/ecrire-migration`…, liste dans `CLAUDE.md` §2.4).
 2. Une tâche de la roadmap = une branche = une PR, relue par une personne avant la suivante.
-3. `.claude/settings.json` fixe les permissions partagées : les commandes de développement (`make`, `uv run pytest`, `pnpm`, git local) sont autorisées ; ajout de dépendance, destruction de volumes, `git reset`, accès réseau et commandes `kimoko` demandent une confirmation ; `git push`, `gh`, les commandes vers la production, les sauvegardes, les secrets et l'édition des fichiers générés sont refusés. Les réglages personnels vont dans `.claude/settings.local.json` (ignoré par git).
+3. `.claude/settings.json` fixe les permissions partagées : les commandes de développement (`make`, `uv run pytest`, `pnpm`, git local) sont autorisées ; ajout de dépendance, destruction de volumes, `git reset`, accès réseau et commandes `kimoko` demandent une confirmation ; `git push` vers `origin` demande une confirmation (forcé ou suppression de branche refusés) ; `gh`, les commandes vers la production, les sauvegardes, les secrets et l'édition des fichiers générés sont refusés. Les réglages personnels vont dans `.claude/settings.local.json` (ignoré par git).
 
 Prompt type :
 
