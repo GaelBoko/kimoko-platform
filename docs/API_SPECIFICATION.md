@@ -102,7 +102,7 @@ Règles structurantes :
 - `Authorization: Bearer <jwt>` émis par Keycloak (Authorization Code + PKCE côté PWA). Le serveur vérifie la signature (JWKS mis en cache), `iss`, `aud`, `exp`, `nbf`.
 - Les **rôles ne sont pas lus dans le jeton** : l'API charge l'utilisateur et ses adhésions en base à chaque requête (cache court par requête).
 - Premier appel d'un utilisateur inconnu : provisionnement juste à temps (`USER_PROVISIONED`) et adhésion `visitor` à l'organisation principale ✅.
-- `X-Organization-Id: <uuid>` **obligatoire** sur toutes les routes d'organisation (tout sauf `/me`, `/health`, `/platform/*`). Il doit correspondre à une adhésion active, sinon `404` (organisation inconnue pour cet utilisateur). Absent → `400 ORGANIZATION_REQUIRED`.
+- `X-Organization-Id: <uuid>` **obligatoire** sur toutes les routes d'organisation (tout sauf `/me`, `/health`, `/platform/*`). Il doit correspondre à une adhésion active, sinon `404` (organisation inconnue pour cet utilisateur, adhésion révoquée ou autre organisation : même corps). Absent → `400 ORGANIZATION_REQUIRED` ; mal formé → `422 VALIDATION_ERROR`. L'authentification est vérifiée avant l'en-tête (`401` d'abord). Une adhésion active sans rôle donne un contexte sans aucune permission.
 - Les routes `/api/v1/platform/*` exigent un rôle de plateforme et **refusent** l'en-tête `X-Organization-Id` (contexte de plateforme, DB-04).
 - Jeton expiré → `401` avec `WWW-Authenticate: Bearer error="invalid_token"` ; la PWA rafraîchit et rejoue.
 
