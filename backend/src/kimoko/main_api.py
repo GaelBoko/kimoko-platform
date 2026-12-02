@@ -57,6 +57,7 @@ def build_app(
     )
     install_problem_handlers(app)
     app.add_middleware(CorrelationMiddleware)
+    app.state.sessions = db.session_factory(engine)  # authenticated_user (identity, E1.2c)
     probes = [database_probe(engine)]
     if verifier is not None:
         app.state.token_verifier = verifier
