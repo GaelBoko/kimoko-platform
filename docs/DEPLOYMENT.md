@@ -252,7 +252,7 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 | `S3_PUBLIC_READER_ACCESS_KEY_FILE`, `…_SECRET_KEY_FILE` | **public-api uniquement** | Lecture du bucket `public` |
 | `S3_ORPHAN_SWEEPER_ACCESS_KEY_FILE`, `…_SECRET_KEY_FILE` | **worker-default** (tâche `storage.orphan_sweep` seulement) | Seul compte autorisé à contourner la rétention, pour les objets jamais référencés |
 | `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` (adresse interne), `OIDC_JWKS_CACHE_SECONDS`, `OIDC_MFA_ACR_VALUES` (JSON, H-26) | api | Validation des jetons, second facteur (SEC-01) |
-| `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_SECRET_FILE` | api | Invitations (droits limités) |
+| `KEYCLOAK_ADMIN_URL` (adresse interne), `KEYCLOAK_ADMIN_REALM`, `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_SECRET_FILE` | api | Création de comptes, e-mail d'activation, groupe `mfa-required` (droits limités, E1.5c) |
 | `KEY_PROVIDER` (`openbao` \| `local`), `OPENBAO_ADDR`, `OPENBAO_TOKEN_FILE` / `LOCAL_MASTER_KEY_FILE` | api, workers | Fournisseur de clés (SEC-05) |
 | `ACTION_TOKEN_HMAC_KEY_FILE` | api | Signature des jetons d'archivage |
 | `CURSOR_HMAC_KEY_FILE` | api, public-api | Signature des curseurs de pagination (clés distinctes par service) |

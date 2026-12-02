@@ -21,6 +21,11 @@ from kimoko.core.observability import CorrelationMiddleware
 from kimoko.core.problem_handlers import install_problem_handlers
 from kimoko.core.security.access import PolicyRegistry
 from kimoko.core.security.tokens import TokenSettings, TokenVerifier
+from kimoko.modules.identity.api import (
+    IdentityProvider,
+    KeycloakAdminClient,
+    KeycloakAdminSettings,
+)
 
 SERVICE: Final = "api"
 PREFIX: Final = "/api/v1"
@@ -31,6 +36,7 @@ def build_app(
     *,
     verifier: TokenVerifier | None = None,
     http: httpx.AsyncClient | None = None,
+    identity_provider: IdentityProvider | None = None,
 ) -> FastAPI:
     """Application around an existing engine and, once wired, the token verifier.
 
@@ -61,6 +67,8 @@ def build_app(
     app.state.sessions = db.session_factory(engine)  # authenticated_user (identity, E1.2c)
     # Rules of the modules (`policies.py`), registered as their epics arrive (E1.3).
     app.state.policies = PolicyRegistry()
+    if identity_provider is not None:  # accounts and mfa-required group (identity, E1.5c)
+        app.state.identity_provider = identity_provider
     probes = [database_probe(engine)]
     if verifier is not None:
         app.state.token_verifier = verifier
@@ -86,4 +94,13 @@ def create_app(settings: ApiSettings) -> FastAPI:
         ),
         http,
     )
-    return build_app(engine, verifier=verifier, http=http)
+    keycloak = KeycloakAdminClient(
+        KeycloakAdminSettings(
+            base_url=str(settings.keycloak_admin_url),
+            realm=settings.keycloak_admin_realm,
+            client_id=settings.keycloak_admin_client_id,
+            client_secret=settings.keycloak_admin_client_secret_file,
+        ),
+        http,
+    )
+    return build_app(engine, verifier=verifier, http=http, identity_provider=keycloak)
