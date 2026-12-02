@@ -200,3 +200,56 @@ async def test_updated_at_is_touched(owner: asyncpg.Connection):
     assert await owner.fetchval(
         "SELECT updated_at = now() FROM app.organization WHERE id = $1", ORG_A
     )
+
+
+@pytest.mark.parametrize(
+    "role_code", ["central_supervisor", "platform_operator", "guest_contributor"]
+)
+async def test_membership_role_refuses_roles_of_another_scope(
+    owner: asyncpg.Connection, role_code: str
+):
+    # E1.5a: an organisation membership only holds organisation roles (SECURITY_MODEL §5.1).
+    await _seed(owner)
+    await _as_org(owner, ORG_A)
+    await owner.execute(
+        "INSERT INTO app.membership (id, organization_id, user_id) VALUES ($1, $2, $3)",
+        MEMBERSHIP,
+        ORG_A,
+        USER,
+    )
+    with pytest.raises(asyncpg.ForeignKeyViolationError) as error:
+        async with owner.transaction():
+            await owner.execute(
+                "INSERT INTO app.membership_role (membership_id, organization_id, role_code)"
+                " VALUES ($1, $2, $3)",
+                MEMBERSHIP,
+                ORG_A,
+                role_code,
+            )
+    assert error.value.constraint_name == "fk_membership_role_role_scope"
+
+
+@pytest.mark.parametrize("role_code", ["org_admin", "author", "visitor", "guest_contributor"])
+async def test_platform_role_refuses_roles_of_another_scope(
+    owner: asyncpg.Connection, role_code: str
+):
+    await _seed(owner)
+    with pytest.raises(asyncpg.ForeignKeyViolationError) as error:
+        async with owner.transaction():
+            await owner.execute(
+                "INSERT INTO app.platform_role (user_id, role_code) VALUES ($1, $2)",
+                USER,
+                role_code,
+            )
+    assert error.value.constraint_name == "fk_platform_role_role_scope"
+
+
+async def test_platform_role_accepts_platform_roles(owner: asyncpg.Connection):
+    await _seed(owner)
+    await owner.execute(
+        "INSERT INTO app.platform_role (user_id, role_code)"
+        " VALUES ($1, 'central_supervisor'), ($1, 'platform_operator')",
+        USER,
+    )
+    scopes = await owner.fetch("SELECT DISTINCT role_scope FROM app.platform_role")
+    assert [row["role_scope"] for row in scopes] == ["platform"]

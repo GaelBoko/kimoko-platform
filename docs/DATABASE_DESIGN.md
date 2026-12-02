@@ -310,7 +310,8 @@ CREATE TABLE app.role (
                                                -- org_admin, central_supervisor, platform_operator
   label_fr           text NOT NULL,
   scope              text NOT NULL CHECK (scope IN ('organization', 'document', 'platform')),
-  available_from_phase smallint NOT NULL DEFAULT 1
+  available_from_phase smallint NOT NULL DEFAULT 1,
+  CONSTRAINT uq_role_code_scope UNIQUE (code, scope)            -- cible des clés de portée (E1.5a)
 );
 
 CREATE TABLE app.membership (
@@ -327,10 +328,14 @@ CREATE INDEX ix_membership_user_id ON app.membership (user_id);
 CREATE TABLE app.membership_role (
   membership_id      uuid NOT NULL,
   organization_id    uuid NOT NULL REFERENCES app.organization(id),   -- DB-08 : pour la RLS
-  role_code          text NOT NULL REFERENCES app.role(code),
+  role_code          text NOT NULL,
+  role_scope         text NOT NULL GENERATED ALWAYS AS ('organization') STORED,  -- E1.5a
   granted_by         uuid REFERENCES app.app_user(id),
   granted_at         timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (membership_id, role_code),
+  -- E1.5a : seuls les rôles de portée organisation (ni plateforme, ni guest_contributor)
+  CONSTRAINT fk_membership_role_role_scope FOREIGN KEY (role_code, role_scope)
+    REFERENCES app.role (code, scope),
   -- DB-08 : organization_id ne peut pas diverger de celle de l'adhésion
   CONSTRAINT fk_membership_role_membership FOREIGN KEY (membership_id, organization_id)
     REFERENCES app.membership (id, organization_id)
@@ -339,10 +344,13 @@ CREATE INDEX ix_membership_role_organization_id_role_code ON app.membership_role
 
 CREATE TABLE app.platform_role (             -- central_supervisor, platform_operator (sans RLS)
   user_id            uuid NOT NULL REFERENCES app.app_user(id),
-  role_code          text NOT NULL REFERENCES app.role(code),
+  role_code          text NOT NULL,
+  role_scope         text NOT NULL GENERATED ALWAYS AS ('platform') STORED,      -- E1.5a
   granted_by         uuid REFERENCES app.app_user(id),
   granted_at         timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (user_id, role_code)
+  PRIMARY KEY (user_id, role_code),
+  CONSTRAINT fk_platform_role_role_scope FOREIGN KEY (role_code, role_scope)
+    REFERENCES app.role (code, scope)
 );
 
 CREATE TABLE app.processing_register (       -- registre des traitements
