@@ -18,8 +18,8 @@ from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.problem_handlers import install_problem_handlers
 from kimoko.core.security.tokens import TokenSettings, TokenVerifier, VerifiedToken
 from kimoko.modules.identity.api import AuthenticatedUser, AuthenticationService, authenticated_user
+from tests.fixtures.identity import owner_connection as _owner
 from tests.fixtures.postgres import KimokoPostgres
-from tests.integration.identity.conftest import owner_connection as _owner
 
 pytestmark = pytest.mark.docker
 

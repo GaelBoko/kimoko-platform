@@ -18,7 +18,7 @@ Partir éventuellement de `uv run alembic -n private revision --autogenerate -m 
 
 - noms : tables au singulier `snake_case`, `id uuid` (UUIDv7), `timestamptz` UTC, contraintes `ix_`, `uq_`, `fk_`, `ck_`, `trg_` (`CLAUDE.md` §9.4, `DATABASE_DESIGN.md` §2) ;
 - types énumérés conformes à §5 ;
-- toute table de contenu : `organization_id uuid NOT NULL`, RLS `ENABLE` + `FORCE` + politique `tenant_isolation` (§4.2). Une table globale sans RLS doit figurer dans la liste §4.3 ;
+- toute table de contenu : `organization_id uuid NOT NULL`, RLS `ENABLE` + `FORCE` + politique `tenant_isolation` par `kimoko.core.migrations.enable_tenant_rls(table)` (§4.2), et une graine dans `tests/fixtures/tenants.py`. Une table globale sans RLS doit figurer dans la liste §4.3 et dans `GLOBAL_TABLES` de la même fixture ;
 - `GRANT` explicites pour `app_rw`, y compris par colonne, aucun droit à `PUBLIC` (§3.2) ; `REVOKE UPDATE, DELETE` sur les tables d'ajout seul ;
 - triggers en PL/pgSQL `SECURITY INVOKER`, message = code stable (`RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = '<code>'`) traduit par `core.errors` (§14) ;
 - données de référence par migration (§18.1) ;
@@ -34,7 +34,7 @@ Partir éventuellement de `uv run alembic -n private revision --autogenerate -m 
 ## 4. Vérifier
 
 - `uv run alembic -n <arbre> upgrade head`, puis `downgrade -1`, puis `upgrade head`. La CI joue `upgrade head` → `downgrade base` → `upgrade head` sur les deux bases. Une exception à la réversibilité exige un commentaire dans la migration **et** un ADR (§20.1).
-- Tests de base (§22) : un test par trigger d'immutabilité en SQL direct avec `app_rw` + test jumeau par l'API ; `test_rls_*`, `test_rls_coverage.py`, `test_grants.py` à jour.
+- Tests de base (§22) : un test par trigger d'immutabilité en SQL direct avec `app_rw` + test jumeau par l'API ; `test_rls_tenant_tables.py` (généré depuis le catalogue), `test_grants.py` à jour.
 
 ## Terminé quand
 

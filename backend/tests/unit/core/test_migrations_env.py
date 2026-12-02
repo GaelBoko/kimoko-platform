@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from kimoko.core.config import ConfigurationError, MigrateSettings
-from kimoko.core.migrations import touch_updated_at_trigger, tree_url
+from kimoko.core.migrations import enable_tenant_rls, touch_updated_at_trigger, tree_url
 
 
 @pytest.fixture
@@ -47,3 +47,19 @@ def test_touch_trigger_is_named_to_fire_last():
         "CREATE TRIGGER trg_z_touch_updated_at BEFORE UPDATE ON app.document"
         " FOR EACH ROW EXECUTE FUNCTION app.touch_updated_at()"
     )
+
+
+def test_tenant_rls_enables_forces_and_isolates():
+    assert enable_tenant_rls("page") == (
+        "ALTER TABLE app.page ENABLE ROW LEVEL SECURITY",
+        "ALTER TABLE app.page FORCE ROW LEVEL SECURITY",
+        "CREATE POLICY tenant_isolation ON app.page"
+        " USING (organization_id = app.current_org())"
+        " WITH CHECK (organization_id = app.current_org())",
+    )
+
+
+@pytest.mark.parametrize("table", ["", "Page", "page; DROP TABLE x", "app.page", "1page"])
+def test_tenant_rls_refuses_odd_table_names(table: str):
+    with pytest.raises(ValueError, match="invalid table name"):
+        enable_tenant_rls(table)
