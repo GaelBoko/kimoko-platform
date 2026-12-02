@@ -1,0 +1,78 @@
+# Fiches de recette de Kimoko
+
+Ces fiches permettent à une personne de **tester elle-même chaque version** de Kimoko sur la
+stack de développement (`make dev`), sans lire le code. Chaque fiche décrit un scénario de A à
+Z : ce qu'il faut préparer, chaque action, et ce qu'on doit observer.
+
+Elles complètent les tests automatiques (`make ci`) sans les remplacer : un test automatique
+vérifie une règle, une fiche vérifie qu'un parcours réel fonctionne de bout en bout.
+
+## Comment jouer une fiche
+
+1. Préparer le poste une fois : [RCT-00](RCT-00-preparer-le-poste.md).
+2. Se placer sur la version à tester (branche ou étiquette indiquée dans la fiche), puis
+   relancer la stack comme le demande la section « Prérequis » de la fiche.
+3. Suivre les étapes **dans l'ordre**. Pour chacune, comparer avec le « Résultat attendu » et
+   cocher **OK** ou **KO**.
+4. Au premier **KO** : noter ce qui a été observé (capture d'écran, heure, message affiché) dans
+   la colonne « Observé » et continuer si les étapes suivantes restent jouables.
+5. Reporter le résultat global dans le tableau « Historique » en bas de la fiche (date, version,
+   testeur, OK/KO).
+
+Les comptes, mots de passe et données utilisés sont **fictifs** et n'existent que sur la stack de
+développement. Ne jamais jouer une fiche avec des données réelles du pilote.
+
+## Index
+
+État : **jouable** = la fiche peut être jouée sur la version indiquée ; **à venir** = la fiche
+sera écrite avec la tâche qui livre le comportement.
+
+| Fiche | Scénario | Tâche | Depuis | État |
+|---|---|---|---|---|
+| [RCT-00](RCT-00-preparer-le-poste.md) | Préparer le poste de recette | E0 | E0 | jouable |
+| [RCT-E0-01](RCT-E0-01-stack-et-sante.md) | Démarrer la stack et vérifier la santé des services | E0 | E0 | jouable |
+| [RCT-E1-01](RCT-E1-01-connexion-et-second-facteur.md) | Se connecter à Kimoko, second facteur des comptes sensibles | E1.2 | E1.2d | jouable |
+| RCT-E1-02 | Amorcer une installation (`kimoko bootstrap`) et se connecter comme premier administrateur | E1.5f | — | à venir |
+| RCT-E1-03 | Consulter son profil (`/me`) et le modifier | E1.5b | — | à venir |
+| RCT-E1-04 | Se connecter à l'application et choisir l'organisation active | E1.6 | — | à venir |
+| RCT-E1-05 | Gérer les membres : rôles, retrait, dernier administrateur protégé | E1.5d | — | à venir |
+| RCT-E1-06 | Inviter un membre, accepter l'invitation | E1.5e | — | à venir |
+| RCT-E1-07 | Démonstration de l'epic E1 : isolation entre deux organisations | E1 | — | à venir |
+
+## Écrire une fiche
+
+Toute tâche qui livre un comportement observable (écran, endpoint, commande, règle visible)
+ajoute ou met à jour sa fiche dans la même PR (`CLAUDE.md` §13). Nom de fichier :
+`RCT-E<epic>-<NN>-<objet>.md`. Modèle :
+
+```markdown
+# RCT-E<n>-<NN> — <Titre du scénario>
+
+| | |
+|---|---|
+| Tâche | E<n>.<m> |
+| Version minimale | <commit, branche ou étiquette> |
+| Durée | ~<n> min |
+| Règles vérifiées | INV-x, Rxx, SEC-xx, parcours Px |
+
+## Objectif
+Ce que la fiche démontre, en une ou deux phrases.
+
+## Prérequis
+- État de la stack, commandes à lancer avant, comptes nécessaires.
+
+## Données
+Comptes, fichiers ou valeurs utilisés (fictifs).
+
+## Étapes
+| N° | Action | Résultat attendu | OK/KO | Observé |
+|---|---|---|---|---|
+| 1 | … | … | | |
+
+## Remise en état
+Comment revenir à l'état initial pour rejouer la fiche.
+
+## Historique
+| Date | Version | Testeur | Résultat | Remarques |
+|---|---|---|---|---|
+```

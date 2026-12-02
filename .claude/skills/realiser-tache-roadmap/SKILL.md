@@ -45,7 +45,8 @@ Rester dans le périmètre : aucune refactorisation opportuniste. Si le périmè
 
 1. Dérouler la définition de « terminé » point par point (`CLAUDE.md` §13), puis le skill `verifier-invariants`.
 2. Branche `task/E<n>.<m>-<objet>`, titre de PR `[E<n>.<m>] <résumé en français>`, description en français : objectif, tâche, invariants et hypothèses, migrations, tests ajoutés, divergences (`CLAUDE.md` §9.6, §12.4).
-3. Fin d'epic : jouer la démonstration 🎬 sur `make dev` + `make seed` et vérifier chaque critère ⛔ ; le signaler dans la PR (`ROADMAP.md` §1 point 4).
+3. Si la tâche livre un comportement observable : écrire ou mettre à jour sa fiche dans `docs/recette/` (modèle et index dans `docs/recette/README.md`), en jouer soi-même ce qui peut l'être sur la stack et le noter dans l'« Historique » de la fiche ; donner le lien de la fiche dans le compte rendu.
+4. Fin d'epic : jouer la démonstration 🎬 sur `make dev` + `make seed` et vérifier chaque critère ⛔ ; le signaler dans la PR (`ROADMAP.md` §1 point 4).
 
 ## Arrêts obligatoires
 
