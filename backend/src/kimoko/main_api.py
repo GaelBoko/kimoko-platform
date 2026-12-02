@@ -94,7 +94,14 @@ def create_app(settings: ApiSettings) -> FastAPI:
         ),
         http,
     )
-    keycloak = KeycloakAdminClient(
+    return build_app(
+        engine, verifier=verifier, http=http, identity_provider=keycloak_admin(settings, http)
+    )
+
+
+def keycloak_admin(settings: ApiSettings, http: httpx.AsyncClient) -> KeycloakAdminClient:
+    """The identity provider of the API and of `kimoko bootstrap` (E1.5c)."""
+    return KeycloakAdminClient(
         KeycloakAdminSettings(
             base_url=str(settings.keycloak_admin_url),
             realm=settings.keycloak_admin_realm,
@@ -103,4 +110,3 @@ def create_app(settings: ApiSettings) -> FastAPI:
         ),
         http,
     )
-    return build_app(engine, verifier=verifier, http=http, identity_provider=keycloak)

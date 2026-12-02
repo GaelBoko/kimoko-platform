@@ -32,7 +32,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-00](RCT-00-preparer-le-poste.md) | Préparer le poste de recette | E0 | E0 | jouable |
 | [RCT-E0-01](RCT-E0-01-stack-et-sante.md) | Démarrer la stack et vérifier la santé des services | E0 | E0 | jouable |
 | [RCT-E1-01](RCT-E1-01-connexion-et-second-facteur.md) | Se connecter à Kimoko, second facteur des comptes sensibles | E1.2 | E1.2d | jouable |
-| RCT-E1-02 | Amorcer une installation (`kimoko bootstrap`) et se connecter comme premier administrateur | E1.5f | — | à venir |
+| [RCT-E1-02](RCT-E1-02-amorcer-installation.md) | Amorcer une installation (`kimoko bootstrap`) et se connecter comme premier administrateur | E1.5f | E1.5f | jouable |
 | RCT-E1-03 | Consulter son profil (`/me`) et le modifier | E1.5b | — | à venir |
 | RCT-E1-04 | Se connecter à l'application et choisir l'organisation active | E1.6 | — | à venir |
 | RCT-E1-05 | Gérer les membres : rôles, retrait, dernier administrateur protégé | E1.5d | — | à venir |

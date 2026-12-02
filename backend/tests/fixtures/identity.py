@@ -34,6 +34,7 @@ async def _clean(pg: KimokoPostgres) -> None:
                 await conn.execute("DELETE FROM app.membership_role")
                 await conn.execute("DELETE FROM app.membership")
                 await conn.execute("DELETE FROM app.processing_register")
+            await conn.execute("DELETE FROM app.platform_role")
             await conn.execute("DELETE FROM app.app_user")
             await conn.execute("DELETE FROM app.organization")
     finally:

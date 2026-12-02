@@ -297,7 +297,7 @@ Ordre à respecter (script `infra/bootstrap.sh` ou procédure manuelle document�
 | 7 | Exécuter `migrate` (deux bases) | `alembic current` = `head` sur les deux arbres |
 | 8 | Démarrer `clamav` (et `freshclam`) | Signatures à jour |
 | 9 | Démarrer `api`, workers, `public-api`, `portal`, `web`, `proxy` | `ready` sur toutes les sondes |
-| 10 | `kimoko bootstrap --main-org-slug … --admin-email …` : organisation principale, premier `org_admin`, premier `platform_operator`, entrée de la chaîne `platform` | Connexion de l'administrateur, MFA demandée |
+| 10 | `kimoko bootstrap --main-org-slug … --admin-email … --hosting-country …` (`--main-org-name` facultatif) : organisation principale, premier `org_admin` (et `visitor`), premier `platform_operator`, compte Keycloak créé ou relié par e-mail et placé dans `mfa-required`, entrée de la chaîne `platform` (à partir d'E2). Idempotente ; code 1 si une autre organisation principale existe | Connexion de l'administrateur, MFA demandée |
 | 11 | `kimoko bootstrap-canary` (prod) : organisation canari et ses chaînes (SEC-19) | Sonde canari verte |
 | 12 | Configurer la réplication MinIO vers le site secondaire, pgBackRest, restic ; première sauvegarde complète | Rapport de sauvegarde, test de restauration à blanc |
 | 13 | Démarrer la supervision ; vérifier les alertes (envoi d'une alerte de test) | Alerte reçue |
