@@ -30,3 +30,12 @@ for account in visitor author guest archivist admin supervisor operator; do
     echo "compte de développement créé : $email"
   fi
 done
+
+# DEP-14: the accounts aimed at a sensitive role (SEC-01) must present a second factor at login.
+# In the application, E1.5 adds a member to this group when it grants a sensitive role.
+group_id="$("$kcadm" get groups -r kimoko -q search=mfa-required -q exact=true --fields id --format csv --noquotes)"
+for account in archivist admin supervisor operator; do
+  user_id="$("$kcadm" get users -r kimoko -q "email=${account}@dev.local" -q exact=true --fields id --format csv --noquotes)"
+  membership="users/$user_id/groups/$group_id"
+  "$kcadm" update "$membership" -r kimoko -s realm=kimoko -s "userId=$user_id" -s "groupId=$group_id" -n
+done

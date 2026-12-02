@@ -126,6 +126,11 @@ Créés par `keycloak-dev-users` dans le realm `kimoko`, **uniquement** quand
 | `supervisor@dev.local` | `central_supervisor` |
 | `operator@dev.local` | `platform_operator` |
 
+Les comptes `archivist`, `admin`, `supervisor` et `operator` sont dans le groupe `mfa-required`
+(DEP-14, ADR 0015) : à la première connexion, Keycloak fait enrôler une application TOTP ; les
+connexions suivantes demandent le code. Le realm est importé seulement s'il n'existe pas : après
+une modification de `realm-kimoko.json`, `make reset-dev`.
+
 Keycloak ne porte que l'identité : les rôles sont attribués par organisation dans la base de
 l'application, par `make seed` (`kimoko seed-dev`), jamais lus depuis le jeton (CLAUDE.md §10.1).
 
