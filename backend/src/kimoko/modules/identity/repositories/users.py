@@ -1,0 +1,83 @@
+"""Users, the main organization and visitor memberships (DATABASE_DESIGN.md §6)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Final
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kimoko.modules.identity.domain.profile import NewUserProfile
+
+VISITOR: Final = "visitor"
+
+
+@dataclass(frozen=True, slots=True)
+class UserRecord:
+    id: UUID
+    display_name: str
+    locale: str
+    disabled_at: datetime | None
+
+
+_FIND_BY_SUBJECT = text(
+    "SELECT id, display_name, locale, disabled_at FROM app.app_user WHERE keycloak_sub = :sub"
+)
+_MAIN_ORGANIZATION = text("SELECT id FROM app.organization WHERE is_main")
+# ON CONFLICT: a concurrent first call of the same subject waits for the other transaction and
+# inserts nothing; the caller then reads the winner's row.
+_INSERT_USER = text(
+    "INSERT INTO app.app_user (id, keycloak_sub, display_name, email, locale)"
+    " VALUES (:id, :sub, :display_name, :email, :locale)"
+    " ON CONFLICT (keycloak_sub) DO NOTHING RETURNING id"
+)
+_INSERT_MEMBERSHIP = text(
+    "INSERT INTO app.membership (id, organization_id, user_id) VALUES (:id, :org, :user)"
+)
+_INSERT_MEMBERSHIP_ROLE = text(
+    "INSERT INTO app.membership_role (membership_id, organization_id, role_code)"
+    " VALUES (:membership, :org, :role)"
+)
+
+
+async def find_by_subject(session: AsyncSession, subject: str) -> UserRecord | None:
+    row = (await session.execute(_FIND_BY_SUBJECT, {"sub": subject})).one_or_none()
+    if row is None:
+        return None
+    return UserRecord(
+        id=row.id, display_name=row.display_name, locale=row.locale, disabled_at=row.disabled_at
+    )
+
+
+async def main_organization_id(session: AsyncSession) -> UUID | None:
+    value = (await session.execute(_MAIN_ORGANIZATION)).scalar_one_or_none()
+    return value if isinstance(value, UUID) else None
+
+
+async def insert_user(session: AsyncSession, user_id: UUID, profile: NewUserProfile) -> bool:
+    """True when this call created the user, False when the subject already existed."""
+    created = await session.execute(
+        _INSERT_USER,
+        {
+            "id": user_id,
+            "sub": profile.keycloak_sub,
+            "display_name": profile.display_name,
+            "email": profile.email,
+            "locale": profile.locale,
+        },
+    )
+    return created.scalar_one_or_none() is not None
+
+
+async def add_visitor_membership(
+    session: AsyncSession, membership_id: UUID, organization_id: UUID, user_id: UUID
+) -> None:
+    params = {"id": membership_id, "org": organization_id, "user": user_id}
+    await session.execute(_INSERT_MEMBERSHIP, params)
+    await session.execute(
+        _INSERT_MEMBERSHIP_ROLE,
+        {"membership": membership_id, "org": organization_id, "role": VISITOR},
+    )
