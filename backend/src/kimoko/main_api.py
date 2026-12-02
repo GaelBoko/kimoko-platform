@@ -10,21 +10,31 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Final
 
+import httpx
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from kimoko.core import db
 from kimoko.core.config import ApiSettings
-from kimoko.core.health import database_probe, health_router
+from kimoko.core.health import ReadinessProbe, database_probe, health_router
 from kimoko.core.observability import CorrelationMiddleware
 from kimoko.core.problem_handlers import install_problem_handlers
+from kimoko.core.security.tokens import TokenSettings, TokenVerifier
 
 SERVICE: Final = "api"
 PREFIX: Final = "/api/v1"
 
 
-def build_app(engine: AsyncEngine) -> FastAPI:
-    """Application around an existing engine (disposed when the application stops)."""
+def build_app(
+    engine: AsyncEngine,
+    *,
+    verifier: TokenVerifier | None = None,
+    http: httpx.AsyncClient | None = None,
+) -> FastAPI:
+    """Application around an existing engine and, once wired, the token verifier.
+
+    The engine and the HTTP client of the verifier are closed when the application stops.
+    """
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -32,6 +42,8 @@ def build_app(engine: AsyncEngine) -> FastAPI:
             yield
         finally:
             await engine.dispose()
+            if http is not None:
+                await http.aclose()
 
     # No interactive documentation or schema endpoint: the contract is published in
     # contracts/openapi-private.json (`kimoko openapi`).
@@ -45,7 +57,11 @@ def build_app(engine: AsyncEngine) -> FastAPI:
     )
     install_problem_handlers(app)
     app.add_middleware(CorrelationMiddleware)
-    app.include_router(health_router([database_probe(engine)]), prefix=PREFIX)
+    probes = [database_probe(engine)]
+    if verifier is not None:
+        app.state.token_verifier = verifier
+        probes.append(ReadinessProbe("jwks", verifier.ensure_keys))
+    app.include_router(health_router(probes), prefix=PREFIX)
     return app
 
 
@@ -55,4 +71,15 @@ def create_app(settings: ApiSettings) -> FastAPI:
         settings.private_database_password_file,
         application_name="kimoko-api",
     )
-    return build_app(engine)
+    http = httpx.AsyncClient(follow_redirects=False)
+    verifier = TokenVerifier(
+        TokenSettings(
+            issuer=str(settings.oidc_issuer).rstrip("/"),
+            audience=settings.oidc_audience,
+            jwks_url=str(settings.oidc_jwks_url),
+            jwks_cache_seconds=settings.oidc_jwks_cache_seconds,
+            mfa_acr_values=settings.oidc_mfa_acr_values,
+        ),
+        http,
+    )
+    return build_app(engine, verifier=verifier, http=http)

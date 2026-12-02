@@ -143,7 +143,8 @@ Attaquant contrôlant l'hôte physique ou l'hyperviseur ; compromission simultan
 | Jeton d'accès | JWT signé (RS256/ES256), durée **5 minutes**, audience `kimoko-api` |
 | Jeton de rafraîchissement | Rotation à chaque usage, durée d'inactivité 12 h, durée maximale 7 jours ; réutilisation d'un ancien jeton → révocation de la session |
 | Stockage côté PWA | Jeton d'accès **en mémoire** ; jeton de rafraîchissement géré par la bibliothèque OIDC (stockage de session) — jamais dans IndexedDB avec les brouillons |
-| Validation côté API | Signature (JWKS en cache, rotation de clés prise en charge), `iss`, `aud`, `exp`, `nbf`, horloge tolérée ± 30 s |
+| Validation côté API | Signature (JWKS en cache, rotation de clés prise en charge, `RS256`/`ES256` seulement), `iss`, `aud`, `exp`, `nbf`, horloge tolérée ± 30 s ; jeu de clés lu à l'adresse interne `OIDC_JWKS_URL` ; tout échec → `401 UNAUTHENTICATED` (ADR 0014) |
+| Second facteur | `acr` ∈ `OIDC_MFA_ACR_VALUES` ou `amr` contenant `mfa`, `otp`, `hwk`, `swk` ou `sms` (H-26, ADR 0014) |
 | Rôles | **Jamais lus dans le jeton** : chargés en base à chaque requête |
 | Déconnexion | Révocation Keycloak + purge des données locales (§16) |
 | Cookies | Aucun cookie d'authentification sur l'API → pas de CSRF possible sur l'API privée |
