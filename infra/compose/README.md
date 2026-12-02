@@ -19,7 +19,8 @@ make reset-dev  # détruit volumes et secrets de dev (refusé si KIMOKO_ENVIRONM
 
 `make dev` :
 
-1. copie `.env.example` en `.env` s'il n'existe pas (valeurs factices) ;
+1. crée `.env` à partir de `.env.example` (valeurs factices), ou le complète avec les variables
+   ajoutées depuis par une nouvelle version, sans jamais modifier une valeur existante ;
 2. génère les secrets locaux dans `secrets/` (ignoré par git), un fichier par secret, jamais écrasé ;
 3. démarre les services longs et attend qu'ils soient sains ;
 4. lance les services d'initialisation ponctuels (`minio-init`, `openbao-init`,

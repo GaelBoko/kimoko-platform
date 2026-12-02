@@ -31,8 +31,8 @@ install: ## Install backend (uv) and frontend (pnpm) dependencies from the lock 
 
 # --- Development stack -------------------------------------------------------
 
-env: ## Create infra/compose/.env (fake values) and the local dev secrets if missing
-	[ -f $(COMPOSE_DIR)/.env ] || cp $(COMPOSE_DIR)/.env.example $(COMPOSE_DIR)/.env
+env: ## Create or complete infra/compose/.env (fake values, never overwritten) and the local dev secrets
+	bash $(COMPOSE_DIR)/scripts/sync-dev-env.sh
 	bash $(COMPOSE_DIR)/scripts/gen-dev-secrets.sh
 
 # One-shot initialisation services: `up --wait` treats their normal exit as a failure, so the

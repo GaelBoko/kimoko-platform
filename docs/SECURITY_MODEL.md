@@ -156,6 +156,7 @@ Attaquant contrôlant l'hôte physique ou l'hyperviseur ; compromission simultan
 - Invitation par un `org_admin` : compte créé dans Keycloak avec actions requises (vérification de l'e-mail, mot de passe, MFA selon le rôle) ; les rôles sont attribués **dans l'application**, à l'acceptation.
 - Rôle sensible attribué : l'application place le compte dans le groupe Keycloak `mfa-required`, que le flux de connexion utilise pour exiger le second facteur (H-27, ADR 0015, E1.5). La première connexion enrôle TOTP sans attester un second facteur : l'API répond `403 MFA_REQUIRED` jusqu'à la reconnexion.
 - L'organisation active est choisie par l'utilisateur (`X-Organization-Id`) et vérifiée contre ses adhésions actives.
+- Passerelle d'administration (E1.5c) : `identity.providers.keycloak` (interface `IdentityProvider`), client `kimoko-admin` par `client_credentials`, adresse interne `KEYCLOAK_ADMIN_URL`. Opérations idempotentes : trouver ou créer un compte (sans rôle, actions `VERIFY_EMAIL` et `UPDATE_PASSWORD`, adresse en minuscules), envoyer l'e-mail d'activation (lien valable 3 jours), entrer ou sortir du groupe `mfa-required`. Toute panne de Keycloak donne `503 SERVICE_UNAVAILABLE`, journalisée sans e-mail ni jeton (SEC-06). Le compte de service ne peut ni modifier le realm, ni créer de client ou de rôle, ni lire les flux (vérifié sur un Keycloak jetable).
 
 ---
 

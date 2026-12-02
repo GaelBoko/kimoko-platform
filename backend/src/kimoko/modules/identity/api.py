@@ -7,7 +7,9 @@ FastAPI dependencies of the private API (API_SPECIFICATION.md §3.1, ARCHITECTUR
 - `organization_context`: the `TenantContext` of the active organisation (`X-Organization-Id`,
   E1.3), with the member's roles read in the database;
 - `access_policy`: the request's `AccessPolicy`, with the module rules of `app.state.policies`
-  and the second factor of sensitive roles (`require_second_factor`, SEC-01).
+  and the second factor of sensitive roles (`require_second_factor`, SEC-01);
+- `identity_provider`: the Keycloak administration client of `app.state.identity_provider`
+  (E1.5c), for the use cases that create accounts or change the `mfa-required` group.
 
 None of them checks a permission (CLAUDE.md §10.1): services call `AccessPolicy`.
 """
@@ -30,10 +32,12 @@ from kimoko.modules.identity.domain.second_factor import (
     require_second_factor,
     requires_second_factor,
 )
+from kimoko.modules.identity.providers.keycloak import KeycloakAdminClient, KeycloakAdminSettings
 from kimoko.modules.identity.services.authentication import (
     AuthenticatedUser,
     AuthenticationService,
 )
+from kimoko.modules.identity.services.identity_provider import IdentityAccount, IdentityProvider
 from kimoko.modules.identity.services.tenancy import TenancyService
 
 ORGANIZATION_HEADER: Final = "X-Organization-Id"
@@ -89,15 +93,27 @@ async def access_policy(
     return AccessPolicy(context, registry, SECOND_FACTOR)
 
 
+def identity_provider(request: Request) -> IdentityProvider:
+    provider = getattr(request.app.state, "identity_provider", None)
+    if provider is None:
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    return provider  # type: ignore[no-any-return]  # set by main_api.build_app
+
+
 __all__ = (
     "ORGANIZATION_HEADER",
     "SECOND_FACTOR",
     "SENSITIVE_ROLES",
     "AuthenticatedUser",
     "AuthenticationService",
+    "IdentityAccount",
+    "IdentityProvider",
+    "KeycloakAdminClient",
+    "KeycloakAdminSettings",
     "TenancyService",
     "access_policy",
     "authenticated_user",
+    "identity_provider",
     "organization_context",
     "require_second_factor",
     "requires_second_factor",
