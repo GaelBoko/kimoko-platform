@@ -187,3 +187,20 @@ async def test_application_routes_and_middlewares(module, prefix):
     assert missing.headers["content-type"] == "application/problem+json"
     assert missing.json()["code"] == "NOT_FOUND"
     assert schema.status_code == 404  # contract published in contracts/, not served
+
+
+async def test_private_api_readiness_checks_the_key_set():
+    from kimoko.core.security.tokens import TokenSettings, TokenVerifier
+
+    keycloak = httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(503)))
+    settings = TokenSettings(
+        "https://auth.test/realms/kimoko", "kimoko-api", "http://kc/certs", 300, frozenset({"mfa"})
+    )
+    engine = create_async_engine("postgresql+asyncpg://nobody@127.0.0.1:9/none")
+    app = main_api.build_app(engine, verifier=TokenVerifier(settings, keycloak), http=keycloak)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        ready = await client.get("/api/v1/ready")
+    await engine.dispose()
+    assert ready.status_code == 503
+    assert ready.json()["checks"] == {"database": "unavailable", "jwks": "unavailable"}

@@ -180,7 +180,11 @@ class ApiSettings(
     kimoko_api_url: AnyHttpUrl
     oidc_issuer: AnyHttpUrl
     oidc_audience: str
+    # Internal address of the realm key set (the issuer URL is public, behind the proxy).
+    oidc_jwks_url: AnyHttpUrl
     oidc_jwks_cache_seconds: PositiveInt = 300
+    # H-26 (ADR 0014): `acr` values attesting a second factor (Keycloak LoA names, DEP-14).
+    oidc_mfa_acr_values: frozenset[str] = frozenset({"mfa"})
     keycloak_admin_client_id: str
     keycloak_admin_client_secret_file: SecretFile
     action_token_hmac_key_file: SecretFile
