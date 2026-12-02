@@ -374,7 +374,7 @@ Alerte à 70 % d'occupation, critique à 85 % ; l'extension de capacité ne néc
 
 - Realm `kimoko` versionné dans `infra/keycloak/realm-kimoko.json` (sans secrets ; secrets injectés à l'import).
 - Clients : `kimoko-web` (public, PKCE, URI de redirection exactes), `kimoko-api` (bearer-only), `kimoko-admin` (confidentiel, rôles d'administration Keycloak limités à `manage-users` restreint).
-- Flux : vérification de l'e-mail, politique de mot de passe, protection contre la force brute, MFA (TOTP, WebAuthn) **requise** par flux conditionnel pour les groupes correspondant aux rôles sensibles 🔷 DEP-14 (la vérification finale reste applicative, SEC-01).
+- Flux : vérification de l'e-mail, politique de mot de passe, protection contre la force brute, MFA (TOTP, WebAuthn) **requise** par flux conditionnel pour les groupes correspondant aux rôles sensibles 🔷 DEP-14 (la vérification finale reste applicative, SEC-01). Mise en œuvre (H-27, ADR 0015) : flux `kimoko browser`, niveaux `acr.loa.map` `pwd` = 1 et `mfa` = 2, groupe `mfa-required` (rôle de realm de même nom, sans permission), WebAuthn s'il est enregistré sinon OTP enrôlé à la connexion, mappeur `amr` sur `kimoko-web`.
 - Fournisseurs d'identité des établissements ajoutés par configuration (procédure `docs/runbooks/ajout-idp.md`).
 - Console d'administration non exposée publiquement.
 - Base `keycloak` sauvegardée avec PostgreSQL.

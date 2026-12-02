@@ -154,6 +154,7 @@ Attaquant contrôlant l'hôte physique ou l'hyperviseur ; compromission simultan
 - Premier appel d'un sujet inconnu : création `app_user` + adhésion `visitor` à l'organisation principale (`USER_PROVISIONED`).
   Recherche par `keycloak_sub` dans le périmètre personnel sans utilisateur (H-25), puis création dans une transaction dont `app.current_org_id` = organisation principale ; idempotent en concurrence (le perdant relit l'utilisateur créé). Jeton sans e-mail → `401` ; compte désactivé (`disabled_at`) → `401` ; organisation principale absente (installation non amorcée) → `503`.
 - Invitation par un `org_admin` : compte créé dans Keycloak avec actions requises (vérification de l'e-mail, mot de passe, MFA selon le rôle) ; les rôles sont attribués **dans l'application**, à l'acceptation.
+- Rôle sensible attribué : l'application place le compte dans le groupe Keycloak `mfa-required`, que le flux de connexion utilise pour exiger le second facteur (H-27, ADR 0015, E1.5). La première connexion enrôle TOTP sans attester un second facteur : l'API répond `403 MFA_REQUIRED` jusqu'à la reconnexion.
 - L'organisation active est choisie par l'utilisateur (`X-Organization-Id`) et vérifiée contre ses adhésions actives.
 
 ---
