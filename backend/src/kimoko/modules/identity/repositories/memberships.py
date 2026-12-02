@@ -1,4 +1,4 @@
-"""Active memberships and their roles (DATABASE_DESIGN.md §6), read under the RLS of the
+"""Memberships and roles (DATABASE_DESIGN.md §6), read and written under the RLS of the
 organisation they belong to."""
 
 from __future__ import annotations
@@ -25,3 +25,56 @@ async def active_roles(
     if not rows:
         return None
     return frozenset(row.role_code for row in rows if row.role_code is not None)
+
+
+# Reactivates a revoked membership: `kimoko bootstrap` is also the recovery path of the first
+# administrator.
+_ENSURE_MEMBERSHIP = text(
+    "INSERT INTO app.membership (id, organization_id, user_id) VALUES (:id, :org, :user)"
+    " ON CONFLICT (organization_id, user_id) DO UPDATE SET revoked_at = NULL"
+    " RETURNING id"
+)
+_GRANT_ROLE = text(
+    "INSERT INTO app.membership_role (membership_id, organization_id, role_code, granted_by)"
+    " VALUES (:membership, :org, :role, :granted_by) ON CONFLICT DO NOTHING RETURNING role_code"
+)
+_GRANT_PLATFORM_ROLE = text(
+    "INSERT INTO app.platform_role (user_id, role_code, granted_by)"
+    " VALUES (:user, :role, :granted_by) ON CONFLICT DO NOTHING RETURNING role_code"
+)
+
+
+async def ensure_membership(
+    session: AsyncSession, membership_id: UUID, organization_id: UUID, user_id: UUID
+) -> UUID:
+    """Id of the user's active membership, created or reactivated if needed."""
+    params = {"id": membership_id, "org": organization_id, "user": user_id}
+    value = (await session.execute(_ENSURE_MEMBERSHIP, params)).scalar_one()
+    if not isinstance(value, UUID):  # pragma: no cover - RETURNING id of a uuid column
+        raise TypeError("membership id")
+    return value
+
+
+async def grant_role(
+    session: AsyncSession,
+    membership_id: UUID,
+    organization_id: UUID,
+    role_code: str,
+    *,
+    granted_by: UUID | None,
+) -> bool:
+    """True when the role was granted by this call, False when the member already held it."""
+    params = {
+        "membership": membership_id,
+        "org": organization_id,
+        "role": role_code,
+        "granted_by": granted_by,
+    }
+    return (await session.execute(_GRANT_ROLE, params)).scalar_one_or_none() is not None
+
+
+async def grant_platform_role(
+    session: AsyncSession, user_id: UUID, role_code: str, *, granted_by: UUID | None
+) -> bool:
+    params = {"user": user_id, "role": role_code, "granted_by": granted_by}
+    return (await session.execute(_GRANT_PLATFORM_ROLE, params)).scalar_one_or_none() is not None

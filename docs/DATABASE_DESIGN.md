@@ -1313,7 +1313,7 @@ Une donnée de référence ne se modifie que par une **nouvelle migration** (nou
 
 ### 18.2 Par la commande `kimoko bootstrap`
 
-Organisation principale (`is_main = true`) avec ses paramètres par défaut, premier `org_admin`, premier `platform_operator`, entrée de journal de la chaîne `platform`. Idempotente.
+Organisation principale (`is_main = true`) avec ses paramètres par défaut (`settings` vide : les défauts de `DOMAIN_MODEL.md` §14 s'appliquent quand une valeur est absente), premier `org_admin` (avec `visitor`, comme tout compte), premier `platform_operator`, entrée de journal de la chaîne `platform` (E2). Idempotente ; une adhésion révoquée du premier administrateur est réactivée.
 
 ### 18.3 Données de développement
 

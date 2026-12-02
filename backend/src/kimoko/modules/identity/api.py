@@ -37,6 +37,12 @@ from kimoko.modules.identity.services.authentication import (
     AuthenticatedUser,
     AuthenticationService,
 )
+from kimoko.modules.identity.services.bootstrap import (
+    BootstrapRequest,
+    BootstrapResult,
+    BootstrapService,
+    MainOrganizationConflictError,
+)
 from kimoko.modules.identity.services.identity_provider import IdentityAccount, IdentityProvider
 from kimoko.modules.identity.services.tenancy import TenancyService
 
@@ -106,10 +112,14 @@ __all__ = (
     "SENSITIVE_ROLES",
     "AuthenticatedUser",
     "AuthenticationService",
+    "BootstrapRequest",
+    "BootstrapResult",
+    "BootstrapService",
     "IdentityAccount",
     "IdentityProvider",
     "KeycloakAdminClient",
     "KeycloakAdminSettings",
+    "MainOrganizationConflictError",
     "TenancyService",
     "access_policy",
     "authenticated_user",
