@@ -1,6 +1,6 @@
 # 0019 — Boîte de réception de développement (Mailpit)
 
-- Statut : proposé
+- Statut : accepté (par Gael le 03/12/2026)
 - Date : 03/12/2026
 - Tâche : E1.5e (E1.5e0)
 - Règles concernées : DEP-06, DEP-20, ADR 0010
