@@ -176,6 +176,7 @@ Le projet Compose s'appelle `kimoko` (`name: kimoko`). Chaque service applicatif
 | `keycloak` | keycloak (épinglée) | `start --optimized` | edge, private | 1 | 2 CPU, 2 Go | `/health/ready` | postgres (base `keycloak` dédiée) |
 | `openbao` | openbao (épinglée) | `server` | private | 1 | 0,5 CPU, 512 Mo | `/v1/sys/health` | — |
 | `clamav` | clamav (épinglée) | `clamd` | private-internal | 1 | 1 CPU, 3 Go | `clamdscan --ping` | — |
+| `smtp-relay` (**dev seulement**, ADR 0019) | mailpit (épinglée) | — | edge, private | — | 0,5 CPU, 128 Mo | `mailpit readyz` | — |
 | `migrate` | kimoko-backend | `migrate` (`alembic upgrade head` sur les deux bases) | private, public | exécution unique | — | code de sortie | postgres |
 | `prometheus`, `alertmanager`, `grafana`, `loki`, `promtail` | images épinglées | — | monitoring | 1 | selon charge | natifs | — |
 | `pgbackrest` | image dédiée | planifié | private, backup | — | — | — | postgres |
@@ -196,8 +197,8 @@ Règles communes à tous les services :
 |---|---|---|---|
 | `ingress` | proxy seul | oui (ports 80/443 publiés ; ACME) | Seul réseau non interne avec `egress` (ADR 0010) |
 | `egress` | freshclam seul | oui | Mise à jour des signatures ClamAV 🔷 DEP-05 |
-| `edge` | proxy, api, public-api, portal, web, keycloak, minio (URL présignées, `files.<domaine>`) | via proxy uniquement (`internal: true`, ADR 0010) | Entrée des requêtes |
-| `private` | api, worker-default, worker-publisher, postgres, minio, keycloak, openbao, pgbackrest | non (sauf envoi SMTP depuis `api` / `worker-default` vers le relais de messagerie) 🔷 DEP-06 | Zone privée |
+| `edge` | proxy, api, public-api, portal, web, keycloak, minio (URL présignées, `files.<domaine>`), smtp-relay (dev seulement, ADR 0019) | via proxy uniquement (`internal: true`, ADR 0010) | Entrée des requêtes |
+| `private` | api, worker-default, worker-publisher, postgres, minio, keycloak, openbao, pgbackrest | non (sauf envoi SMTP depuis `api` / `worker-default` / `keycloak` vers le relais de messagerie ; en dev, le relais est la boîte locale `smtp-relay`, ADR 0019) 🔷 DEP-06 | Zone privée |
 | `private-internal` | worker-ingest, clamav, et accès à postgres, minio, openbao via des alias dédiés | **aucune** (`internal: true`) | Traitements de fichiers isolés |
 | `public` | public-api, worker-publisher, postgres, minio | non | Zone publique |
 | `monitoring` | prometheus, grafana, loki, promtail, alertmanager + cibles `/metrics` | non (sauf envoi des alertes) | Supervision |
@@ -251,8 +252,8 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 | `S3_PUBLIC_WRITER_ACCESS_KEY_FILE`, `…_SECRET_KEY_FILE` | **worker-publisher uniquement** | Écriture du bucket `public` |
 | `S3_PUBLIC_READER_ACCESS_KEY_FILE`, `…_SECRET_KEY_FILE` | **public-api uniquement** | Lecture du bucket `public` |
 | `S3_ORPHAN_SWEEPER_ACCESS_KEY_FILE`, `…_SECRET_KEY_FILE` | **worker-default** (tâche `storage.orphan_sweep` seulement) | Seul compte autorisé à contourner la rétention, pour les objets jamais référencés |
-| `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_CACHE_SECONDS` | api | Validation des jetons |
-| `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_SECRET_FILE` | api | Invitations (droits limités) |
+| `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` (adresse interne), `OIDC_JWKS_CACHE_SECONDS`, `OIDC_MFA_ACR_VALUES` (JSON, H-26) | api | Validation des jetons, second facteur (SEC-01) |
+| `KEYCLOAK_ADMIN_URL` (adresse interne), `KEYCLOAK_ADMIN_REALM`, `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_SECRET_FILE` | api | Création de comptes, e-mail d'activation, groupe `mfa-required` (droits limités, E1.5c) |
 | `KEY_PROVIDER` (`openbao` \| `local`), `OPENBAO_ADDR`, `OPENBAO_TOKEN_FILE` / `LOCAL_MASTER_KEY_FILE` | api, workers | Fournisseur de clés (SEC-05) |
 | `ACTION_TOKEN_HMAC_KEY_FILE` | api | Signature des jetons d'archivage |
 | `CURSOR_HMAC_KEY_FILE` | api, public-api | Signature des curseurs de pagination (clés distinctes par service) |
@@ -297,7 +298,7 @@ Ordre à respecter (script `infra/bootstrap.sh` ou procédure manuelle document�
 | 7 | Exécuter `migrate` (deux bases) | `alembic current` = `head` sur les deux arbres |
 | 8 | Démarrer `clamav` (et `freshclam`) | Signatures à jour |
 | 9 | Démarrer `api`, workers, `public-api`, `portal`, `web`, `proxy` | `ready` sur toutes les sondes |
-| 10 | `kimoko bootstrap --main-org-slug … --admin-email …` : organisation principale, premier `org_admin`, premier `platform_operator`, entrée de la chaîne `platform` | Connexion de l'administrateur, MFA demandée |
+| 10 | `kimoko bootstrap --main-org-slug … --admin-email … --hosting-country …` (`--main-org-name` facultatif) : organisation principale, premier `org_admin` (et `visitor`), premier `platform_operator`, compte Keycloak créé ou relié par e-mail et placé dans `mfa-required`, entrée de la chaîne `platform` (à partir d'E2). Idempotente ; code 1 si une autre organisation principale existe | Connexion de l'administrateur, MFA demandée |
 | 11 | `kimoko bootstrap-canary` (prod) : organisation canari et ses chaînes (SEC-19) | Sonde canari verte |
 | 12 | Configurer la réplication MinIO vers le site secondaire, pgBackRest, restic ; première sauvegarde complète | Rapport de sauvegarde, test de restauration à blanc |
 | 13 | Démarrer la supervision ; vérifier les alertes (envoi d'une alerte de test) | Alerte reçue |
@@ -374,7 +375,7 @@ Alerte à 70 % d'occupation, critique à 85 % ; l'extension de capacité ne néc
 
 - Realm `kimoko` versionné dans `infra/keycloak/realm-kimoko.json` (sans secrets ; secrets injectés à l'import).
 - Clients : `kimoko-web` (public, PKCE, URI de redirection exactes), `kimoko-api` (bearer-only), `kimoko-admin` (confidentiel, rôles d'administration Keycloak limités à `manage-users` restreint).
-- Flux : vérification de l'e-mail, politique de mot de passe, protection contre la force brute, MFA (TOTP, WebAuthn) **requise** par flux conditionnel pour les groupes correspondant aux rôles sensibles 🔷 DEP-14 (la vérification finale reste applicative, SEC-01).
+- Flux : vérification de l'e-mail, politique de mot de passe, protection contre la force brute, MFA (TOTP, WebAuthn) **requise** par flux conditionnel pour les groupes correspondant aux rôles sensibles 🔷 DEP-14 (la vérification finale reste applicative, SEC-01). Mise en œuvre (H-27, ADR 0015) : flux `kimoko browser`, niveaux `acr.loa.map` `pwd` = 1 et `mfa` = 2, groupe `mfa-required` (rôle de realm de même nom, sans permission), WebAuthn s'il est enregistré sinon OTP enrôlé à la connexion, mappeur `amr` sur `kimoko-web`.
 - Fournisseurs d'identité des établissements ajoutés par configuration (procédure `docs/runbooks/ajout-idp.md`).
 - Console d'administration non exposée publiquement.
 - Base `keycloak` sauvegardée avec PostgreSQL.
@@ -604,6 +605,8 @@ Docker et Docker Compose récents, `make`, `uv`, Node.js 22 et `pnpm`. Aucune au
 ### 21.3 Comptes de développement
 
 Le realm de développement contient un compte par rôle (`author@dev.local`, `archivist@dev.local`, …) avec mot de passe documenté dans `infra/compose/README.md` ; ces comptes n'existent **que** dans le realm de développement (import distinct de celui de production) 🔷 DEP-20.
+
+Les e-mails envoyés en développement (liens de première connexion des comptes invités) arrivent dans la boîte locale `smtp-relay` (Mailpit), lisible sur `https://mail.kimoko.localhost` ; ils ne sortent jamais du poste (ADR 0019).
 
 ---
 

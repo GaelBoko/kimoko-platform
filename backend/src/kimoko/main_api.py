@@ -10,21 +10,41 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Final
 
+import httpx
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from kimoko.core import db
-from kimoko.core.config import ApiSettings
-from kimoko.core.health import database_probe, health_router
+from kimoko.core.config import ApiSettings, secret_lines
+from kimoko.core.health import ReadinessProbe, database_probe, health_router
 from kimoko.core.observability import CorrelationMiddleware
+from kimoko.core.pagination import CursorCodec
 from kimoko.core.problem_handlers import install_problem_handlers
+from kimoko.core.security.access import PolicyRegistry
+from kimoko.core.security.tokens import TokenSettings, TokenVerifier
+from kimoko.modules.identity.api import (
+    IdentityProvider,
+    KeycloakAdminClient,
+    KeycloakAdminSettings,
+)
+from kimoko.modules.identity.router import router as identity_router
 
 SERVICE: Final = "api"
 PREFIX: Final = "/api/v1"
 
 
-def build_app(engine: AsyncEngine) -> FastAPI:
-    """Application around an existing engine (disposed when the application stops)."""
+def build_app(
+    engine: AsyncEngine,
+    *,
+    verifier: TokenVerifier | None = None,
+    http: httpx.AsyncClient | None = None,
+    identity_provider: IdentityProvider | None = None,
+    cursors: CursorCodec | None = None,
+) -> FastAPI:
+    """Application around an existing engine and, once wired, the token verifier.
+
+    The engine and the HTTP client of the verifier are closed when the application stops.
+    """
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -32,6 +52,8 @@ def build_app(engine: AsyncEngine) -> FastAPI:
             yield
         finally:
             await engine.dispose()
+            if http is not None:
+                await http.aclose()
 
     # No interactive documentation or schema endpoint: the contract is published in
     # contracts/openapi-private.json (`kimoko openapi`).
@@ -45,7 +67,19 @@ def build_app(engine: AsyncEngine) -> FastAPI:
     )
     install_problem_handlers(app)
     app.add_middleware(CorrelationMiddleware)
-    app.include_router(health_router([database_probe(engine)]), prefix=PREFIX)
+    app.state.sessions = db.session_factory(engine)  # authenticated_user (identity, E1.2c)
+    # Rules of the modules (`policies.py`), registered as their epics arrive (E1.3).
+    app.state.policies = PolicyRegistry()
+    if cursors is not None:  # signed pagination cursors (API_SPECIFICATION.md §6)
+        app.state.cursors = cursors
+    if identity_provider is not None:  # accounts and mfa-required group (identity, E1.5c)
+        app.state.identity_provider = identity_provider
+    probes = [database_probe(engine)]
+    if verifier is not None:
+        app.state.token_verifier = verifier
+        probes.append(ReadinessProbe("jwks", verifier.ensure_keys))
+    app.include_router(health_router(probes), prefix=PREFIX)
+    app.include_router(identity_router, prefix=PREFIX)  # /me, /organizations (E1.5)
     return app
 
 
@@ -55,4 +89,34 @@ def create_app(settings: ApiSettings) -> FastAPI:
         settings.private_database_password_file,
         application_name="kimoko-api",
     )
-    return build_app(engine)
+    http = httpx.AsyncClient(follow_redirects=False)
+    verifier = TokenVerifier(
+        TokenSettings(
+            issuer=str(settings.oidc_issuer).rstrip("/"),
+            audience=settings.oidc_audience,
+            jwks_url=str(settings.oidc_jwks_url),
+            jwks_cache_seconds=settings.oidc_jwks_cache_seconds,
+            mfa_acr_values=settings.oidc_mfa_acr_values,
+        ),
+        http,
+    )
+    return build_app(
+        engine,
+        verifier=verifier,
+        http=http,
+        identity_provider=keycloak_admin(settings, http),
+        cursors=CursorCodec(secret_lines(settings.cursor_hmac_key_file)),
+    )
+
+
+def keycloak_admin(settings: ApiSettings, http: httpx.AsyncClient) -> KeycloakAdminClient:
+    """The identity provider of the API and of `kimoko bootstrap` (E1.5c)."""
+    return KeycloakAdminClient(
+        KeycloakAdminSettings(
+            base_url=str(settings.keycloak_admin_url),
+            realm=settings.keycloak_admin_realm,
+            client_id=settings.keycloak_admin_client_id,
+            client_secret=settings.keycloak_admin_client_secret_file,
+        ),
+        http,
+    )

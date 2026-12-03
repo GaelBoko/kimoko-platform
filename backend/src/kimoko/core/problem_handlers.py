@@ -46,6 +46,9 @@ def problem_response(
     retry_after = error.extensions.get("retry_after")
     if retry_after is not None:
         headers["Retry-After"] = str(retry_after)
+    if error.code is ErrorCode.UNAUTHENTICATED:
+        # API_SPECIFICATION §3.1 (RFC 6750 §3): the PWA refreshes its token and replays.
+        headers["WWW-Authenticate"] = 'Bearer error="invalid_token"'
     return JSONResponse(
         body, status_code=int(str(body["status"])), media_type=PROBLEM_CONTENT_TYPE, headers=headers
     )

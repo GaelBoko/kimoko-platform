@@ -26,6 +26,13 @@
 | 0010 | Stack Compose de développement : MinIO depuis les sources, `svc-orphan-sweeper` en E3, scripts PostgreSQL, réseaux `ingress`/`edge` | accepté | E0.2 | [0010-stack-compose-de-developpement.md](0010-stack-compose-de-developpement.md) |
 | 0011 | Socle `core` : `MigrateSettings`, variables par file, catalogues i18n par clés, rotation HMAC, URI de problème relative | accepté | E0.3 | [0011-socle-core-choix-e0-3.md](0011-socle-core-choix-e0-3.md) |
 | 0012 | CI d'E0 : périmètre livré, étapes reportées (Trivy, Schemathesis, axe-core, e2e), `images.yml`, `Dockerfile.ingest` autonome | accepté | E0.4 | [0012-ci-e0-perimetre-et-ecarts.md](0012-ci-e0-perimetre-et-ecarts.md) |
+| 0013 | Périmètre personnel : lire ses propres adhésions sans organisation active (H-25) | accepté | E1.2 | [0013-perimetre-personnel-adhesions.md](0013-perimetre-personnel-adhesions.md) |
+| 0014 | Validation des jetons d'accès (PyJWT, adresse interne des clés) et attestation du second facteur (H-26) | accepté | E1.2 | [0014-validation-jetons-et-second-facteur.md](0014-validation-jetons-et-second-facteur.md) |
+| 0015 | Flux de connexion Keycloak avec second facteur conditionnel, groupe `mfa-required` (H-27) | accepté | E1.2 | [0015-flux-mfa-keycloak.md](0015-flux-mfa-keycloak.md) |
+| 0016 | Invitations : table `invitation` et acceptation explicite (H-28) | accepté | E1.5e | [0016-invitations-acceptation-explicite.md](0016-invitations-acceptation-explicite.md) |
+| 0017 | Organisation par défaut d'un membre, calculée (H-29) | accepté | E1.5b | [0017-organisation-par-defaut.md](0017-organisation-par-defaut.md) |
+| 0018 | Le groupe `mfa-required` n'est pas retiré automatiquement (H-30) | accepté | E1.5d | [0018-groupe-mfa-required-non-retire.md](0018-groupe-mfa-required-non-retire.md) |
+| 0019 | Boîte de réception de développement (Mailpit, service `smtp-relay`) | accepté | E1.5e | [0019-boite-de-reception-de-developpement.md](0019-boite-de-reception-de-developpement.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

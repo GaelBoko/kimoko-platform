@@ -1,5 +1,83 @@
 {
   "app": {
     "name": "Kimoko"
+  },
+  "auth": {
+    "loading": "Loading…",
+    "welcome": "Welcome to {{name}}",
+    "intro": "Sign in to reach your documents and your organization.",
+    "login": "Sign in",
+    "logout": "Sign out",
+    "callbackError": "Sign-in did not complete. You can try again.",
+    "sessionExpired": "Your session has expired. Sign in again to continue."
+  },
+  "mfa": {
+    "required": "This action requires a second authentication factor (security key or one-time code).",
+    "reconnect": "Sign in again with a second factor"
+  },
+  "session": {
+    "greeting": "Hello {{name}}",
+    "activeOrganization": "Active organization",
+    "noMembership": "You are not a member of any organization yet.",
+    "loadError": "Your profile could not be loaded. Try again in a moment.",
+    "retry": "Try again",
+    "myRoles": "My roles in this organization",
+    "mainOrganization": "Main organization",
+    "hostingCountry": "Hosting country: {{country}}",
+    "organizationError": "This organization could not be loaded."
+  },
+  "roles": {
+    "visitor": "Visitor",
+    "author": "Author",
+    "guest_contributor": "Guest contributor",
+    "archivist": "Referent archivist",
+    "org_admin": "Organization administrator",
+    "central_supervisor": "Central supervision",
+    "platform_operator": "Technical operator"
+  },
+  "members": {
+    "open": "Manage members",
+    "back": "Back to home",
+    "title": "Members of {{organization}}",
+    "roles": "Roles",
+    "joined": "Member since {{date}}",
+    "save": "Save roles",
+    "saved": "Roles saved.",
+    "remove": "Remove from the organization",
+    "confirmRemove": "Remove {{name}} from the organization? Their roles there will be deleted.",
+    "more": "Show more members",
+    "errors": {
+      "LAST_ORG_ADMIN": "The organization must keep at least one administrator: appoint another one first.",
+      "VALIDATION_ERROR": "One of the chosen roles cannot be granted in this organization.",
+      "generic": "The operation did not complete. Try again in a moment.",
+      "FORBIDDEN_ACTION": "You are not allowed to manage the members of this organization."
+    }
+  },
+  "invitations": {
+    "invite": {
+      "title": "Invite someone",
+      "email": "E-mail address",
+      "roles": "Proposed roles",
+      "submit": "Send the invitation",
+      "sent": "Invitation recorded for {{email}}, valid until {{date}}. The roles will be granted when the person accepts it.",
+      "errors": {
+        "MEMBER_ALREADY_EXISTS": "This person is already a member of the organization: change their roles in the list.",
+        "VALIDATION_ERROR": "Check the e-mail address and the chosen roles.",
+        "FORBIDDEN_ACTION": "You are not allowed to invite people into this organization.",
+        "generic": "The invitation did not complete. Try again in a moment."
+      }
+    },
+    "pending": {
+      "title": "Pending invitations",
+      "item": "{{organization}} invites you",
+      "roles": "Proposed roles: {{roles}}",
+      "noRole": "No role proposed",
+      "expires": "Valid until {{date}}",
+      "accept": "Accept the invitation of {{organization}}",
+      "errors": {
+        "NOT_FOUND": "This invitation is no longer valid: ask for a new one.",
+        "generic": "The acceptance did not complete. Try again in a moment."
+      }
+    }
   }
 }

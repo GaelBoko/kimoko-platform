@@ -143,7 +143,8 @@ Attaquant contrôlant l'hôte physique ou l'hyperviseur ; compromission simultan
 | Jeton d'accès | JWT signé (RS256/ES256), durée **5 minutes**, audience `kimoko-api` |
 | Jeton de rafraîchissement | Rotation à chaque usage, durée d'inactivité 12 h, durée maximale 7 jours ; réutilisation d'un ancien jeton → révocation de la session |
 | Stockage côté PWA | Jeton d'accès **en mémoire** ; jeton de rafraîchissement géré par la bibliothèque OIDC (stockage de session) — jamais dans IndexedDB avec les brouillons |
-| Validation côté API | Signature (JWKS en cache, rotation de clés prise en charge), `iss`, `aud`, `exp`, `nbf`, horloge tolérée ± 30 s |
+| Validation côté API | Signature (JWKS en cache, rotation de clés prise en charge, `RS256`/`ES256` seulement), `iss`, `aud`, `exp`, `nbf`, horloge tolérée ± 30 s ; jeu de clés lu à l'adresse interne `OIDC_JWKS_URL` ; tout échec → `401 UNAUTHENTICATED` (ADR 0014) |
+| Second facteur | `acr` ∈ `OIDC_MFA_ACR_VALUES` ou `amr` contenant `mfa`, `otp`, `hwk`, `swk` ou `sms` (H-26, ADR 0014) |
 | Rôles | **Jamais lus dans le jeton** : chargés en base à chaque requête |
 | Déconnexion | Révocation Keycloak + purge des données locales (§16) |
 | Cookies | Aucun cookie d'authentification sur l'API → pas de CSRF possible sur l'API privée |
@@ -151,8 +152,11 @@ Attaquant contrôlant l'hôte physique ou l'hyperviseur ; compromission simultan
 ### 4.4 Provisionnement et invitations
 
 - Premier appel d'un sujet inconnu : création `app_user` + adhésion `visitor` à l'organisation principale (`USER_PROVISIONED`).
-- Invitation par un `org_admin` : compte créé dans Keycloak avec actions requises (vérification de l'e-mail, mot de passe, MFA selon le rôle) ; les rôles sont attribués **dans l'application**, à l'acceptation.
+  Recherche par `keycloak_sub` dans le périmètre personnel sans utilisateur (H-25), puis création dans une transaction dont `app.current_org_id` = organisation principale ; idempotent en concurrence (le perdant relit l'utilisateur créé). Jeton sans e-mail → `401` ; compte désactivé (`disabled_at`) → `401` ; organisation principale absente (installation non amorcée) → `503`.
+- Invitation par un `org_admin` : compte créé dans Keycloak avec actions requises (vérification de l'e-mail, mot de passe, MFA selon le rôle) ; les rôles sont attribués **dans l'application**, à l'acceptation. Mise en œuvre (E1.5e, H-28, ADR 0016) : table `invitation` sous RLS d'organisation ; la personne invitée lit ses invitations dans son périmètre personnel (politique `own_invitation`, par son identifiant Keycloak) et les accepte explicitement (`POST /me/invitations/{id}:accept`) ; un compte déjà actif ne reçoit jamais de lien de réinitialisation.
+- Rôle sensible attribué : l'application place le compte dans le groupe Keycloak `mfa-required`, que le flux de connexion utilise pour exiger le second facteur (H-27, ADR 0015, E1.5). La première connexion enrôle TOTP sans attester un second facteur : l'API répond `403 MFA_REQUIRED` jusqu'à la reconnexion.
 - L'organisation active est choisie par l'utilisateur (`X-Organization-Id`) et vérifiée contre ses adhésions actives.
+- Passerelle d'administration (E1.5c) : `identity.providers.keycloak` (interface `IdentityProvider`), client `kimoko-admin` par `client_credentials`, adresse interne `KEYCLOAK_ADMIN_URL`. Opérations idempotentes : trouver ou créer un compte (sans rôle, actions `VERIFY_EMAIL` et `UPDATE_PASSWORD`, adresse en minuscules), envoyer l'e-mail d'activation (lien valable 3 jours), entrer ou sortir du groupe `mfa-required`. Toute panne de Keycloak donne `503 SERVICE_UNAVAILABLE`, journalisée sans e-mail ni jeton (SEC-06). Le compte de service ne peut ni modifier le realm, ni créer de client ou de rôle, ni lire les flux (vérifié sur un Keycloak jetable).
 
 ---
 
@@ -256,6 +260,13 @@ Notes :
 | `filter_query(perm, query)` | Ajoute à une requête SQLAlchemy le prédicat de droits correspondant (jointures `document`, `document_member`, `page.state`, `internal_visibility`) **avant** tout tri, limite ou comptage |
 | `can(perm, resource) -> bool` | Calcul de l'objet `can` des réponses (API-04) ; jamais utilisé pour autoriser |
 
+Règles de décision (E1.3) :
+
+- La matrice §5.3 est codée en données (`core.security.permissions`) et comparée cellule par cellule à ce tableau par un test : les deux changent dans la même PR.
+- Seuls comptent les rôles de la portée du contexte : rôles d'organisation et de document (`guest_contributor`, décidé sur le document) dans une organisation, rôles de plateforme dans le contexte de plateforme. Un rôle de plateforme n'agit jamais dans une organisation (INV-5).
+- Une portée qualifiée (`own`, `inv`, `inst`, `agg`…) n'accorde rien tant que le module propriétaire de la ressource n'a pas enregistré sa règle (refus par défaut).
+- Second facteur (SEC-01) : un rôle sensible ne compte qu'avec un jeton qui l'atteste. Permission accordée seulement par des rôles sensibles → `403 MFA_REQUIRED` (aussi pour la lecture : la ressource existe pour cet utilisateur). `filter_query` répond `MFA_REQUIRED` dès qu'un rôle sensible bloqué élargirait le résultat, plutôt que de le restreindre en silence. `can` ignore le second facteur : l'interface propose l'action et l'API demande la reconnexion.
+
 Chaque module déclare ses règles dans `policies.py` (fonctions pures du `TenantContext` et de la ressource) et les enregistre au démarrage. **Aucune** vérification de droits n'est écrite dans un endpoint, un dépôt ou une tâche hors de ces règles.
 
 ### 6.2 Ordre de vérification dans un service
@@ -291,6 +302,7 @@ Une tâche agit avec l'acteur qui l'a déclenchée (utilisateur) ou un acteur sy
 | Stockage | Clés d'objet préfixées par `organization_id` ; KEK par organisation ; URL présignées émises seulement après autorisation |
 | Recherche | Index privé dans la base soumise à RLS |
 | Plateforme | Contexte `app.platform_scope` **sans** organisation : aucune table de contenu visible ; agrégats via fonctions dédiées (DB-04, DB §15.3) |
+| Périmètre personnel | Contexte `app.user_scope` **sans** organisation : l'utilisateur lit ses seules adhésions et leurs rôles (authentification, `/me`, choix de l'organisation active), en lecture seule ; aucune table de contenu (H-25, ADR 0013) |
 | Réponses | 404 identique pour « autre organisation » et « inexistant » (test de parité) |
 
 Détails : `DATABASE_DESIGN.md` §4.

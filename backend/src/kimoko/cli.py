@@ -11,16 +11,19 @@ interface, so it carries no translated text.
 from __future__ import annotations
 
 import asyncio
+import re
 import urllib.request
 from pathlib import Path
 from typing import Annotated, Final, Protocol
 from urllib.parse import urlsplit
 
+import httpx
 import structlog
 import typer
 import uvicorn
 from pydantic import AnyHttpUrl
 
+from kimoko.core import db
 from kimoko.core.config import (
     ApiSettings,
     ConfigurationError,
@@ -144,6 +147,75 @@ def migrate() -> None:
     _start("migrate", settings)
     trees = upgrade_all()
     _log.info("migrations_applied", trees=trees)
+
+
+_SLUG = re.compile(r"^[a-z0-9-]{2,64}$")
+_COUNTRY = re.compile(r"^[A-Z]{2}$")
+_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+@app.command("bootstrap")
+def bootstrap(
+    main_org_slug: Annotated[str, typer.Option(help="Slug of the main organisation")],
+    admin_email: Annotated[str, typer.Option(help="E-mail of the first administrator")],
+    hosting_country: Annotated[str, typer.Option(help="ISO 3166-1 alpha-2, e.g. CG")],
+    main_org_name: Annotated[str | None, typer.Option(help="Name (default: the slug)")] = None,
+) -> None:
+    """Main organisation, first org_admin and platform_operator (DATABASE_DESIGN §18.2).
+
+    Idempotent. Exit code 1 when an argument is invalid or another main organisation exists.
+    """
+    from kimoko.main_api import keycloak_admin
+    from kimoko.modules.identity.api import (
+        BootstrapRequest,
+        BootstrapService,
+        MainOrganizationConflictError,
+    )
+
+    try:
+        settings = load(ApiSettings)
+    except ConfigurationError as exc:
+        raise _configuration_error("bootstrap", exc) from None
+    _start("bootstrap", settings)
+    invalid = [
+        name
+        for name, value, pattern in (
+            ("main-org-slug", main_org_slug, _SLUG),
+            ("hosting-country", hosting_country, _COUNTRY),
+            ("admin-email", admin_email, _EMAIL),
+        )
+        if not pattern.fullmatch(value)
+    ]
+    if invalid:
+        _log.error("bootstrap_invalid_arguments", arguments=invalid)
+        raise typer.Exit(1)
+    request = BootstrapRequest(
+        slug=main_org_slug,
+        name=main_org_name or main_org_slug,
+        hosting_country=hosting_country,
+        admin_email=admin_email,
+    )
+
+    async def run() -> None:
+        engine = db.create_engine(
+            settings.private_database_url,
+            settings.private_database_password_file,
+            application_name="kimoko-bootstrap",
+        )
+        try:
+            async with httpx.AsyncClient(follow_redirects=False) as http:
+                service = BootstrapService(
+                    db.session_factory(engine), keycloak_admin(settings, http)
+                )
+                await service.run(request)
+        finally:
+            await engine.dispose()
+
+    try:
+        asyncio.run(run())
+    except MainOrganizationConflictError:
+        _log.error("bootstrap_main_organization_conflict", slug=main_org_slug)
+        raise typer.Exit(1) from None
 
 
 @app.command("seed-dev")

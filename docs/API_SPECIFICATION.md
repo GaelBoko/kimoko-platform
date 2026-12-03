@@ -102,7 +102,7 @@ Règles structurantes :
 - `Authorization: Bearer <jwt>` émis par Keycloak (Authorization Code + PKCE côté PWA). Le serveur vérifie la signature (JWKS mis en cache), `iss`, `aud`, `exp`, `nbf`.
 - Les **rôles ne sont pas lus dans le jeton** : l'API charge l'utilisateur et ses adhésions en base à chaque requête (cache court par requête).
 - Premier appel d'un utilisateur inconnu : provisionnement juste à temps (`USER_PROVISIONED`) et adhésion `visitor` à l'organisation principale ✅.
-- `X-Organization-Id: <uuid>` **obligatoire** sur toutes les routes d'organisation (tout sauf `/me`, `/health`, `/platform/*`). Il doit correspondre à une adhésion active, sinon `404` (organisation inconnue pour cet utilisateur). Absent → `400 ORGANIZATION_REQUIRED`.
+- `X-Organization-Id: <uuid>` **obligatoire** sur toutes les routes d'organisation (tout sauf `/me`, `/health`, `/platform/*`). Il doit correspondre à une adhésion active, sinon `404` (organisation inconnue pour cet utilisateur, adhésion révoquée ou autre organisation : même corps). Absent → `400 ORGANIZATION_REQUIRED` ; mal formé → `422 VALIDATION_ERROR`. L'authentification est vérifiée avant l'en-tête (`401` d'abord). Une adhésion active sans rôle donne un contexte sans aucune permission.
 - Les routes `/api/v1/platform/*` exigent un rôle de plateforme et **refusent** l'en-tête `X-Organization-Id` (contexte de plateforme, DB-04).
 - Jeton expiré → `401` avec `WWW-Authenticate: Bearer error="invalid_token"` ; la PWA rafraîchit et rejoue.
 
@@ -286,10 +286,28 @@ Colonnes : **Permission** (voir `SECURITY_MODEL.md`) · **Idem.** = `Idempotency
 | PATCH | `/organizations/{org_id}` | `org_admin` | | 200 | `412` | `settings`, profil public (If-Match) ; `ORG_SETTINGS_UPDATED` |
 | GET | `/organizations/{org_id}/members` | `org.members.manage` | | 200 | | Membres et rôles (curseur) |
 | POST | `/organizations/{org_id}/invitations` | `org.members.manage` | A | 201 | `MEMBER_ALREADY_EXISTS` | `{ "email", "roles": [...] }` → compte d'identité + e-mail d'invitation |
+| POST | `/me/invitations/{id}:accept` | destinataire | A | 200 | | Accepte une invitation : adhésion et rôles (H-28) |
 | PUT | `/organizations/{org_id}/members/{user_id}/roles` | `org.members.manage` | | 200 | `LAST_ORG_ADMIN` 🔷 API-05 | Remplace les rôles |
 | DELETE | `/organizations/{org_id}/members/{user_id}` | `org.members.manage` | | 204 | `LAST_ORG_ADMIN` | Révoque l'adhésion |
 | GET | `/notifications?unread=true` | authentifié | | 200 | | Notifications de l'organisation active (DB-20) |
 | POST | `/notifications/{id}/read` | destinataire | | 204 | | Marque comme lue |
+
+Précisions (E1.5b) :
+
+- `GET /me` est lu dans le périmètre personnel (H-25) : `id`, `display_name`, `email`, `orcid`, `locale`, `memberships` (adhésions **actives**, les plus anciennes d'abord : `organization {id, slug, name, is_main}` et `roles`), `default_organization_id`, `platform_roles`. `pending_invitations` : invitations en attente adressées au compte, non expirées, les plus anciennes d'abord (`id`, `organization {id, slug, name, is_main}`, `roles`, `expires_at`), E1.5e.
+- `default_organization_id` (🟡 H-29, ADR 0017) : aucune préférence n'est enregistrée en phase 1 ; c'est la plus ancienne adhésion active **avec au moins un rôle** hors organisation principale, sinon l'organisation principale, sinon `null`.
+- `PATCH /me` ne modifie que les champs envoyés ; `display_name` est normalisé (espaces) et compris entre 1 et 200 caractères, `orcid` est vérifié (format et clé ISO 7064, `null` le retire), `locale` ∈ {`fr`, `en`} (H-16). `email` n'est pas modifiable (il vient de Keycloak). Champ inconnu ou `null` sur `display_name`/`locale` → `422`. Pas d'`If-Match` : le profil n'est pas une ressource partagée. Opération `USER_PROFILE_UPDATED` (journalisée dès E2).
+- `GET /organizations/{org_id}` exige `X-Organization-Id` = `org_id` (une requête, un contexte) : toute autre organisation, même dont l'utilisateur est membre, répond `404`. `settings` vaut `null` sauf si `org.settings.manage` est exercée **avec** second facteur (SEC-01) ; la réponse porte `can {manage_members, manage_settings}` (API-04).
+
+Précisions (E1.5d) :
+
+- `GET /organizations/{org_id}/members` exige `X-Organization-Id` = `org_id` (sinon `404`) puis `org.members.manage` exercée **avec** second facteur (`403 MFA_REQUIRED` sinon, `403 FORBIDDEN_ACTION` pour un membre sans la permission). Adhésions **actives** seulement, triées par date d'adhésion puis identifiant ; chaque élément : `user_id`, `display_name`, `email`, `roles` (codes techniques), `joined_at`. `?limit=` (défaut 50, maximum 200) et `?cursor=` ; le curseur est lié à l'organisation (rejoué ailleurs : `400 INVALID_CURSOR`).
+- `PUT …/members/{user_id}/roles` et `DELETE …/members/{user_id}` : mêmes contrôles que la liste ; membre inconnu, révoqué ou d'une autre organisation → `404`. Corps du `PUT` : `{ "roles": [...] }` (au plus 16 codes, doublons ignorés, liste vide admise) ; il **remplace** les rôles et renvoie le membre. Rôles admis : portée `organization` de la table `role`, phase courante (`validator` refusé en phase 1), `visitor` dans l'organisation principale seulement ; sinon `422` sur `roles`. `DELETE` pose `revoked_at` et supprime les rôles de l'adhésion (une invitation ultérieure repart sans rôle). Les deux opérations prennent un verrou consultatif par organisation : l'organisation garde toujours au moins un `org_admin` actif (`409 LAST_ORG_ADMIN`, API-05), y compris quand deux administrateurs se retirent en même temps. Accorder un rôle sensible place le compte dans le groupe Keycloak `mfa-required` avant la validation (`503` sans écriture si Keycloak ne répond pas) ; le compte n'en est jamais retiré automatiquement (🟡 H-30, ADR 0018). Opérations `ROLE_GRANTED`, `ROLE_REVOKED`, `MEMBERSHIP_REVOKED` (journalisées dès E2).
+
+Précisions (E1.5e, 🟡 H-28, ADR 0016) :
+
+- `POST /organizations/{org_id}/invitations` : mêmes contrôles que la liste des membres (`404` si `org_id` n'est pas l'organisation active, `403 MFA_REQUIRED` ou `FORBIDDEN_ACTION`) et mêmes règles de rôles que `PUT …/roles` (`422` sur `roles`). `email` est ramenée en minuscules (`422` sur `email` si ce n'est pas une adresse). Un membre actif, reconnu par son compte Keycloak ou son adresse, donne `409 MEMBER_ALREADY_EXISTS`. Le compte Keycloak est trouvé ou créé avant toute écriture (`503` sans écriture si Keycloak ne répond pas) ; un rôle sensible le place aussitôt dans le groupe `mfa-required`. Réinviter la même adresse met à jour l'invitation en attente, même expirée (nouvelle échéance), et renvoie le **même** `id`. L'e-mail de première connexion (lien valable 3 jours) part après la validation, et seulement si le compte n'a pas terminé sa configuration. Réponse `201` : `id`, `email`, `roles`, `expires_at` (14 jours par défaut, paramètre `invitation.ttl_days`). Opération `USER_INVITED`.
+- `POST /me/invitations/{id}:accept` : lu dans le périmètre personnel, sans `X-Organization-Id`. Une invitation inconnue, expirée, déjà acceptée ou destinée à un autre compte donne `404`. L'adhésion est créée ou réactivée, et les rôles de l'invitation sont accordés. Réponse `200` : l'adhésion, au format d'un élément de `memberships` de `GET /me`. Opération `INVITATION_ACCEPTED`.
 
 ### 8.2 Documents
 

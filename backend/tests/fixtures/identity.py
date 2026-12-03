@@ -1,0 +1,76 @@
+"""Fixtures of the tests that go through `identity` services: real PostgreSQL, role `app_rw`.
+
+Services commit, so the rows a test creates are removed by `app_owner` afterwards: the database
+is shared with the other tests.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from uuid import UUID
+
+import asyncpg
+import pytest
+from pydantic import SecretStr
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from kimoko.core.db import create_engine, session_factory
+from tests.fixtures.postgres import KimokoPostgres
+
+MAIN_ORG = UUID("0193a1b2-0000-7000-8000-0000000002a1")
+
+
+async def owner_connection(pg: KimokoPostgres) -> asyncpg.Connection:
+    return await asyncpg.connect(pg.dsn("app_owner", "kimoko_private"))
+
+
+async def _clean(pg: KimokoPostgres) -> None:
+    conn = await owner_connection(pg)
+    try:
+        async with conn.transaction():
+            # FORCE ROW LEVEL SECURITY applies to the owner too: one organization at a time.
+            for (org,) in await conn.fetch("SELECT id FROM app.organization"):
+                await conn.execute("SELECT set_config('app.current_org_id', $1, true)", str(org))
+                await conn.execute("DELETE FROM app.invitation")
+                await conn.execute("DELETE FROM app.membership_role")
+                await conn.execute("DELETE FROM app.membership")
+                await conn.execute("DELETE FROM app.processing_register")
+            await conn.execute("DELETE FROM app.platform_role")
+            await conn.execute("DELETE FROM app.app_user")
+            await conn.execute("DELETE FROM app.organization")
+    finally:
+        await conn.close()
+
+
+@pytest.fixture
+async def sessions(
+    kimoko_postgres_at_head: KimokoPostgres,
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    pg = kimoko_postgres_at_head
+    engine = create_engine(
+        pg.dsn("app_rw", "kimoko_private"),
+        SecretStr(pg.passwords["app_rw"]),
+        application_name="kimoko-test",
+        pool_size=5,
+    )
+    try:
+        yield session_factory(engine)
+    finally:
+        await engine.dispose()
+        await _clean(pg)
+
+
+@pytest.fixture
+async def main_org(
+    kimoko_postgres_at_head: KimokoPostgres, sessions: async_sessionmaker[AsyncSession]
+) -> UUID:
+    conn = await owner_connection(kimoko_postgres_at_head)
+    try:
+        await conn.execute(
+            "INSERT INTO app.organization (id, slug, name, is_main, hosting_country)"
+            " VALUES ($1, 'plateforme', 'Organisation principale', true, 'CG')",
+            MAIN_ORG,
+        )
+    finally:
+        await conn.close()
+    return MAIN_ORG

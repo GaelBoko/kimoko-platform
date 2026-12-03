@@ -77,3 +77,11 @@ def alembic(pg: KimokoPostgres, tree: str, action: str, revision: str) -> None:
         env.setenv("MIGRATION_DATABASE_PASSWORD_FILE", str(pg.password_files["app_owner"]))
         config = Config(str(ALEMBIC_INI), ini_section=tree)
         getattr(command, action)(config, revision)
+
+
+@pytest.fixture
+def kimoko_postgres_at_head(kimoko_postgres: KimokoPostgres) -> KimokoPostgres:
+    """Both trees at head; cheap when they already are (other tests may downgrade them)."""
+    for tree in ("private", "public"):
+        alembic(kimoko_postgres, tree, "upgrade", "head")
+    return kimoko_postgres

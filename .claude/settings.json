@@ -66,6 +66,13 @@
       "Bash(wc:*)"
     ],
     "ask": [
+      "Bash(git remote add origin https://github.com/GaelBoko/kimoko-platform.git)",
+      "Bash(git push -u origin main)",
+      "Bash(git push -u origin epic/:*)",
+      "Bash(git push origin main)",
+      "Bash(git push origin epic/:*)",
+      "Bash(git push origin task/:*)",
+      "Bash(git push -u origin task/:*)",
       "Bash(make reset-dev)",
       "Bash(uv add:*)",
       "Bash(uv remove:*)",
@@ -90,8 +97,10 @@
       "Bash(wget:*)"
     ],
     "deny": [
-      "Bash(git push:*)",
-      "Bash(git remote add:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --delete:*)",
+      "Bash(git push --mirror:*)",
       "Bash(git remote set-url:*)",
       "Bash(git config --global:*)",
       "Bash(gh:*)",

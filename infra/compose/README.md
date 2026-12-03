@@ -19,7 +19,8 @@ make reset-dev  # détruit volumes et secrets de dev (refusé si KIMOKO_ENVIRONM
 
 `make dev` :
 
-1. copie `.env.example` en `.env` s'il n'existe pas (valeurs factices) ;
+1. crée `.env` à partir de `.env.example` (valeurs factices), ou le complète avec les variables
+   ajoutées depuis par une nouvelle version, sans jamais modifier une valeur existante ;
 2. génère les secrets locaux dans `secrets/` (ignoré par git), un fichier par secret, jamais écrasé ;
 3. démarre les services longs et attend qu'ils soient sains ;
 4. lance les services d'initialisation ponctuels (`minio-init`, `openbao-init`,
@@ -74,6 +75,7 @@ Le proxy sert quatre sites sous `KIMOKO_DOMAIN` (par défaut `kimoko.localhost`)
 | `https://portail.kimoko.localhost` | Portail public ; API publique sous `/public/v1`, OAI-PMH sous `/oai` |
 | `https://auth.kimoko.localhost` | Keycloak : seulement `/realms/kimoko/*` et `/resources/*` (console d'administration jamais exposée) |
 | `https://files.kimoko.localhost` | MinIO, pour les URL présignées seulement (la racine renvoie 403) |
+| `https://mail.kimoko.localhost` | Boîte de réception de développement (Mailpit) : e-mails envoyés par Keycloak et l'application, jamais relayés (ADR 0019) |
 
 Les navigateurs résolvent `*.localhost` vers `127.0.0.1` sans configuration. Pour `curl`, ajouter
 au besoin `--resolve app.kimoko.localhost:443:127.0.0.1`.
@@ -125,6 +127,11 @@ Créés par `keycloak-dev-users` dans le realm `kimoko`, **uniquement** quand
 | `admin@dev.local` | `org_admin` |
 | `supervisor@dev.local` | `central_supervisor` |
 | `operator@dev.local` | `platform_operator` |
+
+Les comptes `archivist`, `admin`, `supervisor` et `operator` sont dans le groupe `mfa-required`
+(DEP-14, ADR 0015) : à la première connexion, Keycloak fait enrôler une application TOTP ; les
+connexions suivantes demandent le code. Le realm est importé seulement s'il n'existe pas : après
+une modification de `realm-kimoko.json`, `make reset-dev`.
 
 Keycloak ne porte que l'identité : les rôles sont attribués par organisation dans la base de
 l'application, par `make seed` (`kimoko seed-dev`), jamais lus depuis le jeton (CLAUDE.md §10.1).

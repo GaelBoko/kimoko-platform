@@ -18,7 +18,7 @@ COMPOSE := docker compose --project-directory $(COMPOSE_DIR) -f $(COMPOSE_DIR)/d
 PYTEST_MARK ?= not slow
 VERSION ?= dev
 
-.PHONY: help install env dev down migrate seed reset-dev \
+.PHONY: help install env dev down migrate bootstrap seed reset-dev \
         test test-backend test-frontend test-fast test-invariants migrations-check \
         lint lint-backend lint-frontend format openapi e2e build images ci
 
@@ -31,8 +31,8 @@ install: ## Install backend (uv) and frontend (pnpm) dependencies from the lock 
 
 # --- Development stack -------------------------------------------------------
 
-env: ## Create infra/compose/.env (fake values) and the local dev secrets if missing
-	[ -f $(COMPOSE_DIR)/.env ] || cp $(COMPOSE_DIR)/.env.example $(COMPOSE_DIR)/.env
+env: ## Create or complete infra/compose/.env (fake values, never overwritten) and the local dev secrets
+	bash $(COMPOSE_DIR)/scripts/sync-dev-env.sh
 	bash $(COMPOSE_DIR)/scripts/gen-dev-secrets.sh
 
 # One-shot initialisation services: `up --wait` treats their normal exit as a failure, so the
@@ -50,6 +50,13 @@ down: ## Stop the stack (volumes are kept)
 
 migrate: env ## alembic upgrade head on the private and public databases
 	$(COMPOSE) run --rm migrate
+
+# Development values by default; override with `make bootstrap ORG=... EMAIL=... COUNTRY=...`.
+ORG ?= plateforme
+EMAIL ?= admin@dev.local
+COUNTRY ?= CG
+bootstrap: env ## kimoko bootstrap: main organisation, first org_admin and platform_operator (ORG, EMAIL, COUNTRY)
+	$(COMPOSE) run --rm --no-deps api bootstrap --main-org-slug $(ORG) --admin-email $(EMAIL) --hosting-country $(COUNTRY)
 
 seed: env ## kimoko seed-dev: fake data (refused outside dev)
 	$(COMPOSE) run --rm --no-deps api seed-dev

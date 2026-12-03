@@ -17,8 +17,13 @@ export HOME="$(mktemp -d)"
   --user "${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}" \
   --password "$(tr -d '\r\n' < /run/secrets/keycloak_bootstrap_admin_password)" >/dev/null
 
-# No mail relay in development: e-mail verification is disabled in the dev realm only.
+# The test accounts below have no mailbox: e-mail verification at self-registration is disabled
+# in the dev realm only. Invited accounts still get VERIFY_EMAIL as a required action (E1.5e).
 "$kcadm" update realms/kimoko -s verifyEmail=false
+# Mail relay of the dev realm: the local inbox smtp-relay (Mailpit, ADR 0019), read at
+# https://mail.kimoko.localhost. Set here so that an existing stack gets it without reset-dev.
+"$kcadm" update realms/kimoko -s smtpServer.host=smtp-relay -s smtpServer.port=1025 \
+  -s smtpServer.from=no-reply@kimoko.localhost -s smtpServer.fromDisplayName=Kimoko
 
 password="${KIMOKO_DEV_USERS_PASSWORD:-kimoko-dev-password}"
 for account in visitor author guest archivist admin supervisor operator; do
@@ -29,4 +34,13 @@ for account in visitor author guest archivist admin supervisor operator; do
     "$kcadm" set-password -r kimoko --username "$email" --new-password "$password"
     echo "compte de développement créé : $email"
   fi
+done
+
+# DEP-14: the accounts aimed at a sensitive role (SEC-01) must present a second factor at login.
+# In the application, E1.5 adds a member to this group when it grants a sensitive role.
+group_id="$("$kcadm" get groups -r kimoko -q search=mfa-required -q exact=true --fields id --format csv --noquotes)"
+for account in archivist admin supervisor operator; do
+  user_id="$("$kcadm" get users -r kimoko -q "email=${account}@dev.local" -q exact=true --fields id --format csv --noquotes)"
+  membership="users/$user_id/groups/$group_id"
+  "$kcadm" update "$membership" -r kimoko -s realm=kimoko -s "userId=$user_id" -s "groupId=$group_id" -n
 done

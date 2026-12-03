@@ -9,6 +9,7 @@ Migrations are written in SQL with fully qualified names; there is no ORM metada
 from __future__ import annotations
 
 import asyncio
+import re
 from pathlib import Path
 from typing import Final
 
@@ -41,6 +42,28 @@ def touch_updated_at_trigger(table: str) -> str:
     return (
         f"CREATE TRIGGER {TOUCH_UPDATED_AT_TRIGGER} BEFORE UPDATE ON app.{table}"
         " FOR EACH ROW EXECUTE FUNCTION app.touch_updated_at()"
+    )
+
+
+_TABLE_NAME: Final = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def enable_tenant_rls(table: str) -> tuple[str, ...]:
+    """SQL isolating a private table that carries `organization_id` (DATABASE_DESIGN.md §4.2).
+
+    ENABLE and FORCE (the owner `app_owner` is subject to it too) and the policy
+    `tenant_isolation` on every command, USING and WITH CHECK. `tests/security/
+    test_rls_tenant_tables.py` checks this exact shape on every such table at head.
+    Frozen: migrations replay this text, so a change needs a new function, never an edit.
+    """
+    if not _TABLE_NAME.fullmatch(table):
+        raise ValueError(f"invalid table name: {table!r}")
+    return (
+        f"ALTER TABLE app.{table} ENABLE ROW LEVEL SECURITY",
+        f"ALTER TABLE app.{table} FORCE ROW LEVEL SECURITY",
+        f"CREATE POLICY tenant_isolation ON app.{table}"
+        " USING (organization_id = app.current_org())"
+        " WITH CHECK (organization_id = app.current_org())",
     )
 
 

@@ -1,5 +1,83 @@
 {
   "app": {
     "name": "Kimoko"
+  },
+  "auth": {
+    "loading": "Chargement…",
+    "welcome": "Bienvenue sur {{name}}",
+    "intro": "Connectez-vous pour accéder à vos documents et à votre organisation.",
+    "login": "Se connecter",
+    "logout": "Se déconnecter",
+    "callbackError": "La connexion n'a pas abouti. Vous pouvez réessayer.",
+    "sessionExpired": "Votre session a expiré. Reconnectez-vous pour continuer."
+  },
+  "mfa": {
+    "required": "Cette action demande un second facteur d'authentification (clé de sécurité ou code à usage unique).",
+    "reconnect": "Se reconnecter avec un second facteur"
+  },
+  "session": {
+    "greeting": "Bonjour {{name}}",
+    "activeOrganization": "Organisation active",
+    "noMembership": "Vous n'êtes membre d'aucune organisation pour le moment.",
+    "loadError": "Impossible de charger votre profil. Réessayez dans un instant.",
+    "retry": "Réessayer",
+    "myRoles": "Mes rôles dans cette organisation",
+    "mainOrganization": "Organisation principale",
+    "hostingCountry": "Pays d'hébergement : {{country}}",
+    "organizationError": "Impossible de charger cette organisation."
+  },
+  "roles": {
+    "visitor": "Visiteur",
+    "author": "Auteur",
+    "guest_contributor": "Contributeur invité",
+    "archivist": "Archiviste référent",
+    "org_admin": "Administrateur d'organisation",
+    "central_supervisor": "Supervision centrale",
+    "platform_operator": "Exploitant technique"
+  },
+  "members": {
+    "open": "Gérer les membres",
+    "back": "Retour à l'accueil",
+    "title": "Membres de {{organization}}",
+    "roles": "Rôles",
+    "joined": "Membre depuis le {{date}}",
+    "save": "Enregistrer les rôles",
+    "saved": "Rôles enregistrés.",
+    "remove": "Retirer de l'organisation",
+    "confirmRemove": "Retirer {{name}} de l'organisation ? Ses rôles y seront supprimés.",
+    "more": "Afficher plus de membres",
+    "errors": {
+      "LAST_ORG_ADMIN": "L'organisation doit garder au moins un administrateur : nommez-en un autre avant.",
+      "VALIDATION_ERROR": "Un des rôles choisis ne peut pas être attribué dans cette organisation.",
+      "generic": "L'opération n'a pas abouti. Réessayez dans un instant.",
+      "FORBIDDEN_ACTION": "Vous n'avez pas le droit de gérer les membres de cette organisation."
+    }
+  },
+  "invitations": {
+    "invite": {
+      "title": "Inviter une personne",
+      "email": "Adresse e-mail",
+      "roles": "Rôles proposés",
+      "submit": "Envoyer l'invitation",
+      "sent": "Invitation enregistrée pour {{email}}, valable jusqu'au {{date}}. Les rôles seront accordés quand la personne l'acceptera.",
+      "errors": {
+        "MEMBER_ALREADY_EXISTS": "Cette personne est déjà membre de l'organisation : modifiez ses rôles dans la liste.",
+        "VALIDATION_ERROR": "Vérifiez l'adresse e-mail et les rôles choisis.",
+        "FORBIDDEN_ACTION": "Vous n'avez pas le droit d'inviter dans cette organisation.",
+        "generic": "L'invitation n'a pas abouti. Réessayez dans un instant."
+      }
+    },
+    "pending": {
+      "title": "Invitations en attente",
+      "item": "{{organization}} vous invite",
+      "roles": "Rôles proposés : {{roles}}",
+      "noRole": "Aucun rôle proposé",
+      "expires": "Valable jusqu'au {{date}}",
+      "accept": "Accepter l'invitation de {{organization}}",
+      "errors": {
+        "NOT_FOUND": "Cette invitation n'est plus valable : demandez-en une nouvelle.",
+        "generic": "L'acceptation n'a pas abouti. Réessayez dans un instant."
+      }
+    }
   }
 }

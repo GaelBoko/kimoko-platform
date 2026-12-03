@@ -1,0 +1,7 @@
+# DEVELOPMENT ONLY (ADR 0019): web interface of the local inbox (service smtp-relay, Mailpit).
+# Mounted by docker-compose.yml, removed by docker-compose.prod.yml.
+mail.{$KIMOKO_DOMAIN:kimoko.localhost} {
+	import security_headers
+	import access_log
+	reverse_proxy smtp-relay:8025
+}

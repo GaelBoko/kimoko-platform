@@ -38,7 +38,16 @@ services:
       # Sealed or uninitialised returns a non-2xx status: the service is reported unhealthy.
       test: ["CMD-SHELL", "wget -qO- --no-check-certificate https://127.0.0.1:8200/v1/sys/health >/dev/null"]
 
+  # DEVELOPMENT ONLY: the local inbox (ADR 0019). SMTP_HOST names the operator's relay (DEP-06).
+  smtp-relay:
+    profiles: [development-only]
+
   proxy:
+    # Without the development-only sites (mail inbox, ADR 0019).
+    volumes: !override
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
     environment:
       # Replaces `local_certs` (development) in the Caddyfile global options: ACME certificates.
       CADDY_TLS_OPTION: "email ${KIMOKO_ACME_EMAIL:?KIMOKO_ACME_EMAIL est requis hors développement}"

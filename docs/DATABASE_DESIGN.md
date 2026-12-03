@@ -132,6 +132,7 @@ Par défaut **aucun** droit ; chaque migration qui crée une table accorde expli
 | `idempotency_key` | ✔ | ✔ | — | ✔ (purge > 7 j) | |
 | `fixity_check` | ✔ | ✔ | — | — | Ajout seul |
 | `processing_register` | ✔ | ✔ | ✔ | — | |
+| `invitation` | ✔ | ✔ | ✔ | — | Purge des expirées en E2 (`identity.cleanup_invitations`) |
 | `notification` | ✔ | ✔ | colonne `read_at` | ✔ (purge) | |
 
 Les droits par colonne s'écrivent `GRANT UPDATE (col1, col2) ON table TO app_rw;`.
@@ -157,15 +158,17 @@ ALTER DEFAULT PRIVILEGES FOR ROLE app_owner IN SCHEMA pub
 
 - **Toutes** les tables portant `organization_id` ont `ENABLE ROW LEVEL SECURITY` **et** `FORCE ROW LEVEL SECURITY`.
 - Chaque transaction applicative commence par `SET LOCAL app.current_org_id = '<uuid>'` et `SET LOCAL app.current_user_id = '<uuid>'` (`UnitOfWork`).
-- Sans organisation fixée, une requête sur une table de contenu ne voit **aucune ligne** (et ne peut rien insérer).
+- Sans organisation fixée, une requête sur une table de contenu ne voit **aucune ligne** (et ne peut rien insérer). Seule exception, en lecture : dans le périmètre personnel (`app.user_scope = 'on'`), un utilisateur voit ses propres adhésions (§4.4, H-25).
 - La RLS garantit **l'isolation entre organisations** (INV-5). Les règles plus fines (brouillons visibles de leur seul auteur R1, `internal_visibility` H-21, quarantaine H-02) sont appliquées par `AccessPolicy.filter_query()` **dans la requête SQL** (INV-4), pas par la RLS 🔷 DB-02.
 
 ### 4.2 Fonction d'aide et politique type
 
 ```sql
+-- E1.4 (DB-04) : NULL en contexte de plateforme, même si une organisation a été fixée par erreur.
 CREATE FUNCTION app.current_org() RETURNS uuid
   LANGUAGE sql STABLE PARALLEL SAFE
-  AS $$ SELECT NULLIF(current_setting('app.current_org_id', true), '')::uuid $$;
+  AS $$ SELECT CASE WHEN current_setting('app.platform_scope', true) = 'on' THEN NULL
+                    ELSE NULLIF(current_setting('app.current_org_id', true), '')::uuid END $$;
 
 CREATE FUNCTION app.current_app_user() RETURNS uuid
   LANGUAGE sql STABLE PARALLEL SAFE
@@ -180,6 +183,8 @@ CREATE POLICY tenant_isolation ON app.page
 ```
 
 `current_setting(..., true)` renvoie `NULL` si la variable n'est pas fixée : la condition est alors fausse, aucune ligne n'est visible.
+
+Les migrations appliquent la politique type par l'aide `kimoko.core.migrations.enable_tenant_rls(table)` (ENABLE, FORCE, `tenant_isolation`), au SQL figé. `tests/security/test_rls_tenant_tables.py` lit le catalogue : toute table de `app` portant `organization_id` doit avoir ENABLE, FORCE, `tenant_isolation` sous cette forme exacte et une graine dans `tests/fixtures/tenants.py` ; toute autre table doit figurer parmi les tables globales de §4.3 ; une politique supplémentaire n'est admise qu'en lecture et listée (H-25).
 
 ### 4.3 Tables globales (sans RLS)
 
@@ -210,9 +215,16 @@ CREATE POLICY audit_tenant ON app.audit_log
          OR (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on'))
   WITH CHECK (organization_id = app.current_org()
          OR (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on'));
+
+-- Périmètre personnel (H-25, ADR 0013) : sans organisation et avec app.user_scope = 'on',
+-- un utilisateur lit ses propres adhésions dans toutes les organisations. Lecture seule.
+CREATE POLICY own_membership ON app.membership FOR SELECT
+  USING (app.current_org() IS NULL AND current_setting('app.user_scope', true) = 'on'
+         AND app.current_app_user() IS NOT NULL AND user_id = app.current_app_user());
+-- Même condition sur app.membership_role, par EXISTS sur app.membership.
 ```
 
-🔷 **DB-04** — Les opérations de plateforme (règles globales, chaîne d'audit `platform`, supervision) s'exécutent avec `SET LOCAL app.platform_scope = 'on'` **et sans** `app.current_org_id` : elles ne voient donc aucune table de contenu. Seul le service de plateforme (permissions `central_supervisor`, `platform_operator`) peut ouvrir ce contexte.
+🔷 **DB-04** — Les opérations de plateforme (règles globales, chaîne d'audit `platform`, supervision) s'exécutent avec `SET LOCAL app.platform_scope = 'on'` **et sans** `app.current_org_id` : elles ne voient donc aucune table de contenu. Seul le service de plateforme (permissions `central_supervisor`, `platform_operator`) peut ouvrir ce contexte. Double garantie (E1.4) : `DbScope` interdit organisation et plateforme ensemble, et `app.current_org()` renvoie `NULL` dès que `app.platform_scope = 'on'` (migration `20261202_E1_4_platform_scope`).
 
 ### 4.5 Tâches qui traversent les organisations
 
@@ -274,9 +286,9 @@ CREATE TABLE app.organization (
   slug               text NOT NULL CHECK (slug ~ '^[a-z0-9-]{2,64}$'),
   name               text NOT NULL,
   is_main            boolean NOT NULL DEFAULT false,           -- organisation principale ✅
-  hosting_country    char(2) NOT NULL,                         -- ISO 3166-1 alpha-2
-  settings           jsonb NOT NULL DEFAULT '{}'::jsonb,       -- DOMAIN_MODEL §14
-  public_profile     jsonb NOT NULL DEFAULT '{}'::jsonb,       -- présentation sur le portail
+  hosting_country    char(2) NOT NULL CHECK (hosting_country ~ '^[A-Z]{2}$'),  -- ISO 3166-1 alpha-2
+  settings           jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(settings) = 'object'),  -- DOMAIN_MODEL §14
+  public_profile     jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(public_profile) = 'object'),  -- portail
   created_at         timestamptz NOT NULL DEFAULT now(),
   updated_at         timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT uq_organization_slug UNIQUE (slug)
@@ -299,7 +311,8 @@ CREATE TABLE app.role (
                                                -- org_admin, central_supervisor, platform_operator
   label_fr           text NOT NULL,
   scope              text NOT NULL CHECK (scope IN ('organization', 'document', 'platform')),
-  available_from_phase smallint NOT NULL DEFAULT 1
+  available_from_phase smallint NOT NULL DEFAULT 1,
+  CONSTRAINT uq_role_code_scope UNIQUE (code, scope)            -- cible des clés de portée (E1.5a)
 );
 
 CREATE TABLE app.membership (
@@ -308,24 +321,37 @@ CREATE TABLE app.membership (
   user_id            uuid NOT NULL REFERENCES app.app_user(id),
   created_at         timestamptz NOT NULL DEFAULT now(),
   revoked_at         timestamptz,
-  CONSTRAINT uq_membership_org_user UNIQUE (organization_id, user_id)
+  CONSTRAINT uq_membership_org_user UNIQUE (organization_id, user_id),
+  CONSTRAINT uq_membership_id_organization_id UNIQUE (id, organization_id)  -- cible de DB-08
 );
+CREATE INDEX ix_membership_user_id ON app.membership (user_id);
 
 CREATE TABLE app.membership_role (
-  membership_id      uuid NOT NULL REFERENCES app.membership(id),
+  membership_id      uuid NOT NULL,
   organization_id    uuid NOT NULL REFERENCES app.organization(id),   -- DB-08 : pour la RLS
-  role_code          text NOT NULL REFERENCES app.role(code),
+  role_code          text NOT NULL,
+  role_scope         text NOT NULL GENERATED ALWAYS AS ('organization') STORED,  -- E1.5a
   granted_by         uuid REFERENCES app.app_user(id),
   granted_at         timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (membership_id, role_code)
+  PRIMARY KEY (membership_id, role_code),
+  -- E1.5a : seuls les rôles de portée organisation (ni plateforme, ni guest_contributor)
+  CONSTRAINT fk_membership_role_role_scope FOREIGN KEY (role_code, role_scope)
+    REFERENCES app.role (code, scope),
+  -- DB-08 : organization_id ne peut pas diverger de celle de l'adhésion
+  CONSTRAINT fk_membership_role_membership FOREIGN KEY (membership_id, organization_id)
+    REFERENCES app.membership (id, organization_id)
 );
+CREATE INDEX ix_membership_role_organization_id_role_code ON app.membership_role (organization_id, role_code);
 
 CREATE TABLE app.platform_role (             -- central_supervisor, platform_operator (sans RLS)
   user_id            uuid NOT NULL REFERENCES app.app_user(id),
-  role_code          text NOT NULL REFERENCES app.role(code),
+  role_code          text NOT NULL,
+  role_scope         text NOT NULL GENERATED ALWAYS AS ('platform') STORED,      -- E1.5a
   granted_by         uuid REFERENCES app.app_user(id),
   granted_at         timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (user_id, role_code)
+  PRIMARY KEY (user_id, role_code),
+  CONSTRAINT fk_platform_role_role_scope FOREIGN KEY (role_code, role_scope)
+    REFERENCES app.role (code, scope)
 );
 
 CREATE TABLE app.processing_register (       -- registre des traitements
@@ -339,9 +365,29 @@ CREATE TABLE app.processing_register (       -- registre des traitements
   updated_at         timestamptz NOT NULL DEFAULT now(),
   updated_by         uuid REFERENCES app.app_user(id)
 );
+CREATE INDEX ix_processing_register_organization_id ON app.processing_register (organization_id);
+
+CREATE TABLE app.invitation (                -- E1.5e, H-28, ADR 0016
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  email              text NOT NULL CHECK (email = lower(email) AND email LIKE '_%@_%'),
+  subject            text NOT NULL CHECK (subject <> ''),   -- keycloak_sub du compte invité
+  roles              text[] NOT NULL CHECK (cardinality(roles) <= 16),  -- accordés à l'acceptation
+  status             text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted')),
+  invited_by         uuid REFERENCES app.app_user(id),
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now(),
+  expires_at         timestamptz NOT NULL,                  -- organization.settings invitation.ttl_days
+  accepted_at        timestamptz,
+  accepted_by        uuid REFERENCES app.app_user(id),
+  CHECK ((status = 'accepted') = (accepted_at IS NOT NULL AND accepted_by IS NOT NULL)),
+  CHECK (expires_at > created_at)
+);
+CREATE UNIQUE INDEX uq_invitation_pending_email ON app.invitation (organization_id, email) WHERE status = 'pending';
+CREATE INDEX ix_invitation_subject ON app.invitation (subject) WHERE status = 'pending';
 ```
 
-RLS : `membership`, `membership_role`, `processing_register`. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
+RLS : `membership`, `membership_role`, `processing_register`, `invitation` (créée dès la migration `20261201_E1_1_identity`, §20.2). Politique en lecture seule `own_membership` sur `membership` et `membership_role` pour le périmètre personnel (migration `20261201_E1_2_own_membership`, H-25, ADR 0013, §4.4). Politique en lecture seule `own_invitation` sur `invitation` : dans le même périmètre personnel, les invitations dont `subject` est le `keycloak_sub` de l'utilisateur courant (migration `20261203_E1_5_invitation`, H-28, ADR 0016). `trg_z_touch_updated_at` sur `organization`, `processing_register` et `invitation`. Les contraintes portent les noms de §2 (`pk_`, `fk_`, `uq_`, `ck_`) dans la migration. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
 
 ---
 
@@ -1287,7 +1333,7 @@ Une donnée de référence ne se modifie que par une **nouvelle migration** (nou
 
 ### 18.2 Par la commande `kimoko bootstrap`
 
-Organisation principale (`is_main = true`) avec ses paramètres par défaut, premier `org_admin`, premier `platform_operator`, entrée de journal de la chaîne `platform`. Idempotente.
+Organisation principale (`is_main = true`) avec ses paramètres par défaut (`settings` vide : les défauts de `DOMAIN_MODEL.md` §14 s'appliquent quand une valeur est absente), premier `org_admin` (avec `visitor`, comme tout compte), premier `platform_operator`, entrée de journal de la chaîne `platform` (E2). Idempotente ; une adhésion révoquée du premier administrateur est réactivée.
 
 ### 18.3 Données de développement
 
@@ -1363,7 +1409,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | Test | Emplacement | Vérifie |
 |---|---|---|
 | Un test par trigger d'immutabilité | `tests/invariants/` | Refus **en SQL direct** avec `app_rw` (et refus métier par l'API, test jumeau) |
-| Isolation RLS | `tests/security/test_rls_*.py` | Avec `app.current_org_id = A`, **aucune** ligne de B dans **toutes** les tables à RLS (test généré à partir de la liste des tables portant `organization_id`) ; sans organisation fixée, aucune ligne |
+| Isolation RLS | `tests/security/test_rls_tenant_tables.py` (généré depuis le catalogue), `test_rls_user_scope.py` ; `tests/invariants/test_inv_05_tenant_isolation.py` (SQL direct et API) | Avec `app.current_org_id = A`, **aucune** ligne de B dans **toutes** les tables à RLS (test généré à partir de la liste des tables portant `organization_id`) ; sans organisation fixée, aucune ligne |
 | Couverture RLS | `tests/security/test_rls_coverage.py` | Toute table du schéma `app` qui a `organization_id` a `relrowsecurity` **et** `relforcerowsecurity` ; toute table sans RLS figure dans la liste §4.3 |
 | Droits | `tests/security/test_grants.py` | `app_rw` n'a ni `UPDATE` ni `DELETE` sur les tables d'ajout seul ; `public_reader` n'a que `SELECT` (+ `INSERT` sur `incoming_report`) ; aucun rôle applicatif n'a `BYPASSRLS` ; aucun `SECURITY DEFINER` hors liste §15.3 |
 | Séparation des bases | `tests/security/test_database_separation.py` | `app_rw` ne peut pas se connecter à `kimoko_public` ; `public_reader` et `publisher_writer` ne peuvent pas se connecter à `kimoko_private` |

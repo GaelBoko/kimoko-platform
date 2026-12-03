@@ -177,6 +177,30 @@ services:
     depends_on:
       keycloak: { condition: service_healthy }
 
+  # DEVELOPMENT ONLY (ADR 0019): local inbox standing for the mail relay of DEP-06. It keeps the
+  # messages (setup links of invitations) in memory and never relays them; its web interface is
+  # served by the proxy at mail.<domain>. Production points SMTP_HOST at the operator's relay.
+  smtp-relay:
+    <<: *hardening
+    image: axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_MAX_MESSAGES: "500"
+    # private: senders (Keycloak, api, worker-default); edge: web interface behind the proxy.
+    networks: [edge, private]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128m }
+
   # --- OpenBao: transit keys (SEC-05), dev mode in development -------------------------------
   openbao:
     <<: *hardening
@@ -291,7 +315,11 @@ services:
       LOCAL_MASTER_KEY_FILE: ${LOCAL_MASTER_KEY_FILE:?}
       OIDC_ISSUER: ${OIDC_ISSUER:?}
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:?}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:?}
       OIDC_JWKS_CACHE_SECONDS: ${OIDC_JWKS_CACHE_SECONDS:-300}
+      OIDC_MFA_ACR_VALUES: ${OIDC_MFA_ACR_VALUES:-["mfa"]}
+      KEYCLOAK_ADMIN_URL: ${KEYCLOAK_ADMIN_URL:-http://keycloak:8080}
+      KEYCLOAK_ADMIN_REALM: ${KEYCLOAK_ADMIN_REALM:-kimoko}
       KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:?}
       KEYCLOAK_ADMIN_CLIENT_SECRET_FILE: ${KEYCLOAK_ADMIN_CLIENT_SECRET_FILE:?}
       ACTION_TOKEN_HMAC_KEY_FILE: ${ACTION_TOKEN_HMAC_KEY_FILE:?}
@@ -371,6 +399,22 @@ services:
       resources:
         limits: { cpus: "1", memory: 512m }
 
+  # --- Private application (PWA): static files, no variable nor secret (DEPLOYMENT.md §4) ----
+  # The identity service address is derived from the page address (frontend/apps/web/src/auth).
+  web:
+    <<: *hardening
+    build:
+      context: ../../frontend
+      dockerfile: apps/web/Dockerfile
+    image: kimoko-web:dev
+    container_name: kimoko-web
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [edge]
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128m }
+
   # One-shot `alembic upgrade head` on both databases (`make migrate`). Profile `tools`: not
   # started by `make dev`; `docker compose run migrate` enables it.
   migrate:
@@ -406,6 +450,8 @@ services:
       - "${KIMOKO_PROXY_HTTPS_PORT:-443}:443"
     volumes:
       - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Development-only sites (mail inbox, ADR 0019); removed by docker-compose.prod.yml.
+      - ../caddy/dev:/etc/caddy/dev:ro
       - caddy-data:/data
       - caddy-config:/config
     # ingress: host ports only (the one non-internal network besides egress); edge: upstreams.

@@ -4,9 +4,9 @@ References: ARCHITECTURE.md §7, §8; DATABASE_DESIGN.md §4.
 
 One business transaction = one `UnitOfWork`. On entry it sets, **transaction-locally**, the
 variables read by the RLS policies (`app.current_org()`, `app.current_user_id`, DB-04
-`app.platform_scope`); they disappear at COMMIT or ROLLBACK, so a pooled connection never carries
-the scope of a previous transaction. Audit entries, outbox events and idempotent responses are
-written through the same session, hence in the same transaction (INV-6).
+`app.platform_scope`, H-25 `app.user_scope`); they disappear at COMMIT or ROLLBACK, so a pooled
+connection never carries the scope of a previous transaction. Audit entries, outbox events and
+idempotent responses are written through the same session, hence in the same transaction (INV-6).
 
 The scope is built from the `TenantContext` (E1.3); this module only knows identifiers.
 """
@@ -37,22 +37,34 @@ _log = structlog.get_logger("kimoko.db")
 _SET_SCOPE = text(
     "SELECT set_config('app.current_org_id', :org, true),"
     " set_config('app.current_user_id', :user, true),"
-    " set_config('app.platform_scope', :platform, true)"
+    " set_config('app.platform_scope', :platform, true),"
+    " set_config('app.user_scope', :personal, true)"
 )
 
 
 @dataclass(frozen=True, slots=True)
 class DbScope:
-    """Who the transaction acts for. Exactly one of: an organisation, or the platform (DB-04)."""
+    """Who the transaction acts for. Exactly one of: an organisation, the platform (DB-04), or
+    a user without organisation (H-25).
+
+    The personal scope sees the global tables and, with a user, only that user's own memberships
+    (policy `own_membership`, read-only); without a user it sees the global tables only, which is
+    what authentication needs before the user is known (E1.2).
+    """
 
     organization_id: UUID | None
     user_id: UUID | None  # None for a named system actor (e.g. `system:publisher`)
     platform: bool = False
+    personal: bool = False
 
     def __post_init__(self) -> None:
+        if self.platform and self.personal:
+            raise ValueError("A scope is either the platform or a user, not both (DB-04, H-25)")
         if self.platform and self.organization_id is not None:
             raise ValueError("A platform scope never carries an organisation (DB-04)")
-        if not self.platform and self.organization_id is None:
+        if self.personal and self.organization_id is not None:
+            raise ValueError("A personal scope never carries an organisation (H-25)")
+        if not (self.platform or self.personal) and self.organization_id is None:
             raise ValueError("A transaction needs an organisation or the platform scope (INV-5)")
 
     @classmethod
@@ -62,6 +74,11 @@ class DbScope:
     @classmethod
     def for_platform(cls, user_id: UUID | None = None) -> Self:
         return cls(organization_id=None, user_id=user_id, platform=True)
+
+    @classmethod
+    def for_user(cls, user_id: UUID | None) -> Self:
+        """No organisation: global tables, plus the user's own memberships (H-25, ADR 0013)."""
+        return cls(organization_id=None, user_id=user_id, personal=True)
 
 
 def database_url(url: str, password: SecretStr) -> URL:
@@ -133,6 +150,7 @@ class UnitOfWork:
                     "org": str(self.scope.organization_id or ""),
                     "user": str(self.scope.user_id or ""),
                     "platform": "on" if self.scope.platform else "",
+                    "personal": "on" if self.scope.personal else "",
                 },
             )
         except BaseException:
