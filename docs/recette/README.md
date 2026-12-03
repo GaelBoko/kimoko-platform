@@ -40,6 +40,7 @@ sera écrite avec la tâche qui livre le comportement.
 | RCT-E1-07 | Démonstration de l'epic E1 : isolation entre deux organisations | E1 | — | à venir |
 | [RCT-E2-01](RCT-E2-01-verifier-le-journal.md) | Vérifier la chaîne du journal et détecter une altération (`kimoko audit verify`) | E2.2a | E2.2a | jouable (non jouée) |
 | [RCT-E2-02](RCT-E2-02-distribuer-les-evenements.md) | Distribuer les événements de l'outbox (`worker-default`) | E2.3b | E2.3b | jouable (partielle) |
+| [RCT-E2-03](RCT-E2-03-purger-les-invitations.md) | Purger les invitations expirées (`identity.cleanup_invitations`) | E2.4b | E2.4b | jouable (non jouée) |
 
 ## Écrire une fiche
 

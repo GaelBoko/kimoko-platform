@@ -1,8 +1,8 @@
 """Invitations (DATABASE_DESIGN.md §6; H-28, ADR 0016).
 
 Written under the RLS of the inviting organisation; read by the invited person in their
-personal scope (policy `own_invitation`, H-25). Expired invitations are never returned: they
-stay in the table until `identity.cleanup_invitations` (E2).
+personal scope (policy `own_invitation`, H-25). Expired invitations are never returned; the
+daily `identity.cleanup_invitations` deletes the pending ones past their deadline (E2.4b).
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Row, text
+from sqlalchemy import CursorResult, Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -72,6 +72,13 @@ _LOCK_PENDING = text(
 _MARK_ACCEPTED = text(
     "UPDATE app.invitation SET status = 'accepted', accepted_at = :at, accepted_by = :user"
     " WHERE id = :id AND organization_id = :org"
+)
+
+# Pending and past the deadline only: `trg_invitation_purge_only` refuses anything else, and
+# compares with the database time: both bounds keep a skewed application clock harmless.
+_DELETE_EXPIRED = text(
+    "DELETE FROM app.invitation WHERE organization_id = :org AND status = 'pending'"
+    "   AND expires_at < :now AND expires_at < statement_timestamp()"
 )
 
 
@@ -152,3 +159,10 @@ async def mark_accepted(
 ) -> None:
     params = {"id": invitation_id, "org": organization_id, "user": user_id, "at": at}
     await session.execute(_MARK_ACCEPTED, params)
+
+
+async def delete_expired(session: AsyncSession, organization_id: UUID, now: datetime) -> int:
+    """Delete the organisation's expired pending invitations; returns how many."""
+    result = await session.execute(_DELETE_EXPIRED, {"org": organization_id, "now": now})
+    assert isinstance(result, CursorResult)  # a DELETE
+    return result.rowcount

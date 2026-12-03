@@ -11,9 +11,9 @@ Queues (ARCH-05) and the container that runs them:
 would otherwise receive credentials or network access it must not have.
 
 Every worker registers every task (the core tasks of `core.dispatcher` and the `blueprint` of each
-module's `handlers.py`, ARCH-02) but only runs the jobs of its queues. The worker serving `outbox`
-also listens to `NOTIFY outbox` to wake the dispatcher. Successful jobs are deleted on
-completion; failed ones stay visible to supervision.
+module's `handlers.py`, ARCH-02, and `tasks.py`) but only runs the jobs of its queues. The worker
+serving `outbox` also listens to `NOTIFY outbox` to wake the dispatcher. Successful jobs are
+deleted on completion; failed ones stay visible to supervision.
 """
 
 from __future__ import annotations
@@ -95,16 +95,19 @@ def plan(raw_queues: Sequence[str]) -> WorkerPlan:
 
 
 def module_blueprints() -> Iterator[procrastinate.Blueprint]:
-    """The `blueprint` of every `kimoko.modules.<m>.handlers` (ARCH-02); importing a handlers
-    module also registers its subscriptions (`core.events.subscribe`)."""
+    """The `blueprint` of every `kimoko.modules.<m>.handlers` (ARCH-02) and `.tasks`; importing a
+    handlers module also registers its subscriptions (`core.events.subscribe`)."""
     for module in pkgutil.iter_modules(kimoko.modules.__path__):
-        name = f"kimoko.modules.{module.name}.handlers"
-        if importlib.util.find_spec(name) is None:
-            continue
-        found = getattr(importlib.import_module(name), "blueprint", None)
-        if not isinstance(found, procrastinate.Blueprint):
-            raise ConfigurationError(f"{name} must define a procrastinate Blueprint `blueprint`")
-        yield found
+        for part in ("handlers", "tasks"):
+            name = f"kimoko.modules.{module.name}.{part}"
+            if importlib.util.find_spec(name) is None:
+                continue
+            found = getattr(importlib.import_module(name), "blueprint", None)
+            if not isinstance(found, procrastinate.Blueprint):
+                raise ConfigurationError(
+                    f"{name} must define a procrastinate Blueprint `blueprint`"
+                )
+            yield found
 
 
 def create_app(settings: WorkerSettings | PublisherSettings, *, service: str) -> procrastinate.App:

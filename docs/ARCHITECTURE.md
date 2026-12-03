@@ -465,7 +465,7 @@ sequenceDiagram
 
 Mise en œuvre (`core.dispatcher`, E2.3b) :
 
-- **Abonnements** : `core.events.subscribe(Evenement, handler="<module>.<nom>", queue=…)`, appelé à l'import du `handlers.py` d'un module ; ce fichier expose un `Blueprint` Procrastinate nommé `blueprint`. Le worker charge le `blueprint` de chaque module qui a un `handlers.py` et enregistre **toutes** les tâches dans chaque worker ; chacun n'exécute que les jobs de ses files.
+- **Abonnements** : `core.events.subscribe(Evenement, handler="<module>.<nom>", queue=…)`, appelé à l'import du `handlers.py` d'un module ; ce fichier expose un `Blueprint` Procrastinate nommé `blueprint`, comme le `tasks.py` du module (tâches planifiées ou différées, chargées de la même façon, E2.4b). Le worker charge le `blueprint` de chaque module qui a un `handlers.py` et enregistre **toutes** les tâches dans chaque worker ; chacun n'exécute que les jobs de ses files.
 - **Job d'un handler** : arguments `event_id`, `event_type`, `organization_id` (identifiants seulement) ; le handler relit l'événement dans l'outbox (E2.4).
 - **Distribution** : lots de 100, `FOR UPDATE SKIP LOCKED`, appel de `procrastinate.procrastinate_defer_jobs_v2` dans la transaction qui pose `dispatched_at` (portée plateforme, sans RLS : DB-03). Chaque événement passe dans un point de sauvegarde : un échec incrémente `attempts` et inscrit le **type** de l'erreur dans `last_error`, sans bloquer les autres ; un passage s'arrête au premier échec (repris au réveil suivant). Au-delà de 10 tentatives, l'événement reste en attente, visible ; la commande de rejeu et l'alerte viennent avec la supervision (E2.7, E13).
 - **Réveil** : le worker qui sert la file `outbox` écoute `LISTEN outbox` (`OutboxListener`, reconnexion automatique) et diffère `core.dispatch_outbox` à chaque notification et à son démarrage ; la tâche est aussi périodique (`* * * * * */2`). Un verrou de file d'attente (`queueing_lock`) garde au plus un passage en attente, un verrou (`lock`) au plus un en cours.
@@ -540,7 +540,7 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | `storage.orphan_sweep` | fixity | Quotidienne | Purge les objets `archive` jamais référencés depuis 24 h |
 | `storage.replication_monitor` | fixity | Horaire | Retard de réplication, âge de la dernière sauvegarde |
 | `audit.verify_chain` | default | Quotidienne (plateforme) | Recalcule chaque chaîne, alerte en cas de rupture |
-| `identity.cleanup_invitations` | default | Quotidienne | Expire les invitations |
+| `identity.cleanup_invitations` | default | Quotidienne, 01:00 | Supprime les invitations en attente dont l'échéance est passée, organisation par organisation (E2.4b) ; les acceptées restent |
 
 Les tâches des phases 2+ (`knowledge.segment_page`, `knowledge.embed_passages`, `knowledge.extract_entities`, `knowledge.propose_relations`, ancrage RFC 3161…) **ne sont pas déclarées** en phase 1.
 
