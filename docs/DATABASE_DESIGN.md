@@ -1036,6 +1036,8 @@ Mise en œuvre (migration `20261203_E2_3_outbox`, E2.3a) :
 - **Réveil** : `trg_outbox_notify` appelle `app.notify_outbox()` ; la notification n'est délivrée qu'au COMMIT, une seule par transaction.
 - `processed_event` : `ck_processed_event_handler_name` (`<module>.<nom>`), `ix_processed_event_processed_at` (purge), `app_rw` : `SELECT`, `INSERT`, `DELETE` ; pas de clé étrangère vers `outbox_event` (purges indépendantes ; en phase 4, les événements peuvent venir d'un bus).
 - Les deux tables sont globales sans RLS (§4.3, DB-03) ; `outbox_event` porte `organization_id` sans politique, par décision : `tests/fixtures/tenants.py` (`UNSCOPED_TABLES`) l'écarte du test RLS généralisé.
+- **File de tâches** (migration `20261203_E2_3b_procrastinate`, E2.3b) : le schéma `procrastinate` reçoit les objets de Procrastinate 3.12.0 depuis une copie versionnée (`backend/migrations/private/sql/procrastinate-3.12.0-schema.sql`, comparée à la bibliothèque installée par `tests/unit/core/test_jobs.py` : une montée de version de Procrastinate exige une migration qui applique ses propres scripts) ; chaque fonction reçoit `SET search_path = procrastinate, pg_catalog` (le dispatcher les appelle depuis une session `app_rw` dont le chemin ne contient pas ce schéma) ; `app_rw` : `SELECT`, `INSERT`, `UPDATE`, `DELETE` sur les tables, `USAGE` sur les séquences, `EXECUTE` sur les fonctions ; rien pour `PUBLIC` ; pas de RLS (identifiants seulement, comme DB-03). La connexion Procrastinate des workers fixe `search_path=procrastinate`.
+- Distribution : `core.dispatcher` (E2.3b, `ARCHITECTURE.md` §9.2).
 - Écriture : `core.events.Outbox.add(uow, actor, event)`, dans la transaction du `UnitOfWork` (organisation ou plateforme, jamais le périmètre personnel) ; `organization_id` = portée de la transaction, `correlation_id` = identifiant de la requête ou de la tâche courante, `occurred_at` = `core.clock`. La charge utile suit les règles de `details` du journal (clés `snake_case`, aucune clé interdite par SEC-06, pas de nombre à virgule), dans la limite de 64 Kio.
 
 ### 13.3 Idempotence des requêtes
@@ -1098,11 +1100,13 @@ Seules ces suppressions physiques existent dans la base privée, toutes par tâc
 | Table | Règle |
 |---|---|
 | `idempotency_key` | Plus de 7 jours |
-| `processed_event` | Plus de 90 jours (l'outbox correspondante est dispatchée) |
+| `processed_event` | Plus de 90 jours (l'outbox correspondante est dispatchée) ; `core.purge_processed_events` |
 | `notification` | Lues depuis plus de 180 jours |
-| `outbox_event` | Dispatchés depuis plus de 90 jours 🔷 DB-21 (avec `UPDATE` interdit hors colonnes de suivi, et `DELETE` réservé à cette purge) |
+| `outbox_event` | Dispatchés depuis plus de 90 jours 🔷 DB-21 (avec `UPDATE` interdit hors colonnes de suivi, et `DELETE` réservé à cette purge) ; `core.purge_outbox` |
 | `page`, `block`, `block_source` | **Brouillons seulement**, à la demande de l'utilisateur (trigger) |
 | `upload` | Expirés et non complétés, après 7 jours |
+
+Hors schéma `app` : les workers suppriment les jobs Procrastinate **réussis** (`procrastinate.procrastinate_jobs`, schéma géré par la file de tâches) ; les jobs en échec sont conservés.
 
 Aucune autre suppression. En particulier jamais sur `audit_log`, `page_seal`, `status_change`, `publication_history`, `fixity_check`, ni sur une page non `draft`.
 
@@ -1445,7 +1449,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 |---|---|
 | E0 | Rôles, bases (scripts `infra/postgres/init`) ; puis migration `20261201_E0_6_foundation` dans chaque arbre : extensions (schéma `public`), schémas `app`, `procrastinate` (vide, rempli par Procrastinate) et `pub` avec les privilèges par défaut de §3.3, configurations FTS, fonctions `current_org()` / `current_app_user()` (`EXECUTE` à `app_rw` seul), fonction `app.touch_updated_at()` à attacher sous le nom `trg_z_touch_updated_at` (aide `kimoko.core.migrations.touch_updated_at_trigger`) |
 | E1 | `organization`, `app_user`, `role` (+ données), `membership`, `membership_role`, `platform_role`, `processing_register` |
-| E2 | `audit_log`, `outbox_event`, `processed_event`, `idempotency_key`, `notification`, triggers d'ajout seul et de notification |
+| E2 | `audit_log`, `outbox_event`, `processed_event`, objets du schéma `procrastinate`, `idempotency_key`, `notification`, triggers d'ajout seul et de notification |
 | E3 | Types fichiers, `file_object`, `upload`, `fixity_check` |
 | E4 | `document`, `document_member`, `page`, `block`, `source_type` (+ données), `source`, `block_source`, `status_change`, `validation_transition_rule` (+ données), `consent`, triggers de documents et de brouillons |
 | E5 | `page_seal`, `page_key`, triggers d'immutabilité complets, `trg_documented_fact_requires_source` |

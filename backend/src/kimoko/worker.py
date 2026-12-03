@@ -10,27 +10,36 @@ Queues (ARCH-05) and the container that runs them:
 `ingest` and `publication` are never combined with another queue: a container serving them
 would otherwise receive credentials or network access it must not have.
 
-The Procrastinate schema and the tasks arrive with the outbox (E2.3); until then the worker
-only validates its configuration.
+Every worker registers every task (the core tasks of `core.dispatcher` and the `blueprint` of each
+module's `handlers.py`, ARCH-02) but only runs the jobs of its queues. The worker serving `outbox`
+also listens to `NOTIFY outbox` to wake the dispatcher. Successful jobs are deleted on
+completion; failed ones stay visible to supervision.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import asyncio
+import contextlib
+import importlib
+import importlib.util
+import pkgutil
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Final
 
 import procrastinate
-from sqlalchemy import make_url
 
+import kimoko.modules
+from kimoko.core import db, dispatcher, jobs
 from kimoko.core.config import (
     ConfigurationError,
     PublisherSettings,
     WorkerSettings,
     load,
 )
+from kimoko.core.jobs import QUEUES
 
-QUEUES: Final = ("default", "outbox", "fixity", "ingest", "publication")
+__all__ = ["QUEUES", "WorkerPlan", "create_app", "parse_queues", "plan", "run"]
 ISOLATED_QUEUES: Final = frozenset({"ingest", "publication"})
 _DEFAULT_REQUIRES: Final = (
     "smtp_host",
@@ -84,22 +93,59 @@ def plan(raw_queues: Sequence[str]) -> WorkerPlan:
     return WorkerPlan("worker-default", queues, settings)
 
 
+def module_blueprints() -> Iterator[procrastinate.Blueprint]:
+    """The `blueprint` of every `kimoko.modules.<m>.handlers` (ARCH-02); importing a handlers
+    module also registers its subscriptions (`core.events.subscribe`)."""
+    for module in pkgutil.iter_modules(kimoko.modules.__path__):
+        name = f"kimoko.modules.{module.name}.handlers"
+        if importlib.util.find_spec(name) is None:
+            continue
+        found = getattr(importlib.import_module(name), "blueprint", None)
+        if not isinstance(found, procrastinate.Blueprint):
+            raise ConfigurationError(f"{name} must define a procrastinate Blueprint `blueprint`")
+        yield found
+
+
 def create_app(settings: WorkerSettings | PublisherSettings, *, service: str) -> procrastinate.App:
     """Procrastinate application on `kimoko_private` (schema `procrastinate`, role `app_rw`)."""
-    url = make_url(settings.private_database_url).set(drivername="postgresql", password=None)
-    connector = procrastinate.PsycopgConnector(
-        conninfo=url.render_as_string(hide_password=False),
-        kwargs={
-            "password": settings.private_database_password_file.get_secret_value(),
-            "application_name": f"kimoko-{service}",
-        },
+    app = procrastinate.App(
+        connector=jobs.connector(
+            settings.private_database_url,
+            settings.private_database_password_file,
+            application_name=f"kimoko-{service}",
+        )
     )
-    return procrastinate.App(connector=connector)
+    # Task names are already qualified (`<module>.<name>`): no Procrastinate namespace.
+    for blueprint in (dispatcher.blueprint, *module_blueprints()):
+        app.add_tasks_from(blueprint, namespace="")
+    return app
 
 
 async def run(worker: WorkerPlan) -> None:
-    app = create_app(worker.settings, service=worker.service)
-    async with app.open_async():
-        await app.run_worker_async(
-            queues=list(worker.queues), concurrency=worker.settings.worker_concurrency
-        )
+    settings = worker.settings
+    engine = db.create_engine(
+        settings.private_database_url,
+        settings.private_database_password_file,
+        application_name=f"kimoko-{worker.service}",
+        pool_size=settings.worker_concurrency + 1,
+    )
+    app = create_app(settings, service=worker.service)
+    listener: asyncio.Task[None] | None = None
+    try:
+        async with app.open_async():
+            if "outbox" in worker.queues:
+                listener = asyncio.create_task(dispatcher.OutboxListener(app).listen())
+            await app.run_worker_async(
+                queues=list(worker.queues),
+                concurrency=settings.worker_concurrency,
+                delete_jobs="successful",
+                additional_context=jobs.additional_context(
+                    jobs.JobResources(db.session_factory(engine))
+                ),
+            )
+    finally:
+        if listener is not None:
+            listener.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await listener
+        await engine.dispose()

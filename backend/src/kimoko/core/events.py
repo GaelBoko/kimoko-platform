@@ -10,8 +10,12 @@
   `organization_id` (the scope of the transaction, NULL for the platform), the actor and the
   `correlation_id` of the current request or task. The payload holds the specific fields.
 
-The dispatcher and the subscriptions arrive with E2.3b; idempotent handlers (`processed_event`)
-with E2.4. The tables belong to `core.events`: their SQL lives here.
+- A subscription (`subscribe`) binds an event type to a handler task (`<module>.<name>`) and the
+  queue it runs on; the dispatcher (`core.dispatcher`, E2.3b) defers one job per subscription.
+  Modules subscribe from their `handlers.py` (ARCH-02), loaded by the worker. Idempotent
+  handlers (`processed_event`) arrive with E2.4.
+
+The tables belong to `core.events`: their SQL lives here and in `core.dispatcher`.
 """
 
 from __future__ import annotations
@@ -30,6 +34,7 @@ from kimoko.core import clock, correlation, ids
 from kimoko.core.audit import AuditActor, InvalidAuditEntryError, check_details
 from kimoko.core.db import UnitOfWork
 from kimoko.core.hashing import JsonValue
+from kimoko.core.jobs import HANDLER_NAME, QUEUES
 
 _EVENT_TYPE: Final = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 _AGGREGATE_TYPE: Final = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -37,6 +42,7 @@ _AGGREGATE_TYPE: Final = re.compile(r"^[a-z][a-z0-9_]*$")
 MAX_PAYLOAD_BYTES: Final = 65536
 
 _REGISTRY: dict[str, type[DomainEvent]] = {}
+_SUBSCRIPTIONS: dict[str, tuple[Subscription, ...]] = {}
 
 
 class InvalidEventError(ValueError):
@@ -112,6 +118,49 @@ def event_class(event_type: str) -> type[DomainEvent]:
 
 def event_types() -> Mapping[str, type[DomainEvent]]:
     return dict(_REGISTRY)
+
+
+@dataclass(frozen=True, slots=True)
+class Subscription:
+    """Handler task `handler` reacts to `event_type`, on `queue` (ARCHITECTURE.md §10.1, §11)."""
+
+    event_type: str
+    handler: str
+    queue: str
+
+
+def subscribe(event: type[DomainEvent], *, handler: str, queue: str) -> Subscription:
+    """Declare that `handler` reacts to `event` (called at import by a module's `handlers.py`).
+
+    Registering the same subscription again is harmless (module reloaded); the same handler on
+    another queue is a defect.
+    """
+    event_type = getattr(event, "event_type", None)
+    if event_type is None or _REGISTRY.get(event_type) is not event:
+        raise InvalidEventError(f"subscription to an undeclared event: {event.__name__}")
+    if not HANDLER_NAME.fullmatch(handler):
+        raise InvalidEventError(f"handler names are <module>.<name>: {handler!r}")
+    if queue not in QUEUES:
+        raise InvalidEventError(f"unknown queue: {queue!r}")
+    subscription = Subscription(event_type, handler, queue)
+    known = _SUBSCRIPTIONS.get(event_type, ())
+    for existing in known:
+        if existing.handler == handler:
+            if existing != subscription:
+                raise InvalidEventError(f"{handler} already subscribed on {existing.queue}")
+            return existing
+    _SUBSCRIPTIONS[event_type] = (*known, subscription)
+    return subscription
+
+
+def subscriptions_for(event_type: str) -> tuple[Subscription, ...]:
+    """Subscriptions to `event_type`, in declaration order (none for an unknown type)."""
+    return _SUBSCRIPTIONS.get(event_type, ())
+
+
+def unsubscribe_all(event: type[DomainEvent]) -> None:
+    """Forget the subscriptions to `event` (tests only: the registry is process-wide)."""
+    _SUBSCRIPTIONS.pop(event.event_type, None)
 
 
 _INSERT = text(

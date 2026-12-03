@@ -538,7 +538,7 @@ Planifiées par Procrastinate (tâches périodiques) dans les workers, en heure 
 
 | Tâche | Fréquence | Worker |
 |---|---|---|
-| `core.dispatch_outbox` | Toutes les 2 s + `NOTIFY` | default |
+| `core.dispatch_outbox` | Toutes les 2 s + `NOTIFY` | default (file `outbox`) |
 | `audit.verify_chain` | Quotidienne, 02:00 | default |
 | `storage.fixity_sweep` | Quotidienne, 03:00 (fraction ~1/30) | default (file `fixity`) |
 | `storage.orphan_sweep` | Quotidienne, 04:00 | default (file `fixity`) |
@@ -546,7 +546,8 @@ Planifiées par Procrastinate (tâches périodiques) dans les workers, en heure 
 | `publication.expire_due` | Quotidienne, 00:15 | publisher |
 | `publication.collect_incoming_reports` | Toutes les 5 min (ARCH-07) | publisher |
 | `identity.cleanup_invitations` | Quotidienne | default |
-| Purges (`idempotency_key`, `processed_event`, `outbox_event`, `notification`, `upload`) | Quotidiennes | default |
+| `core.purge_outbox`, `core.purge_processed_events` | Quotidiennes, 01:30 et 01:45 | default |
+| Purges (`idempotency_key`, `notification`, `upload`) | Quotidiennes | default |
 | Sonde canari (SEC-19) | Quotidienne + après chaque mise à jour | default |
 
 Tâches d'infrastructure (hors application, planifiées par leurs outils) : pgBackRest, restic, `freshclam`, renouvellement des certificats, instantanés OpenBao.

@@ -463,6 +463,14 @@ sequenceDiagram
 - Événement en échec après le nombre maximal de tentatives : reste visible dans la supervision (`attempts`, dernière erreur), alerte, rejouable par commande.
 - Remplaçabilité : le dispatcher est le seul composant à changer pour publier vers un bus (Kafka) en phase 4.
 
+Mise en œuvre (`core.dispatcher`, E2.3b) :
+
+- **Abonnements** : `core.events.subscribe(Evenement, handler="<module>.<nom>", queue=…)`, appelé à l'import du `handlers.py` d'un module ; ce fichier expose un `Blueprint` Procrastinate nommé `blueprint`. Le worker charge le `blueprint` de chaque module qui a un `handlers.py` et enregistre **toutes** les tâches dans chaque worker ; chacun n'exécute que les jobs de ses files.
+- **Job d'un handler** : arguments `event_id`, `event_type`, `organization_id` (identifiants seulement) ; le handler relit l'événement dans l'outbox (E2.4).
+- **Distribution** : lots de 100, `FOR UPDATE SKIP LOCKED`, appel de `procrastinate.procrastinate_defer_jobs_v2` dans la transaction qui pose `dispatched_at` (portée plateforme, sans RLS : DB-03). Chaque événement passe dans un point de sauvegarde : un échec incrémente `attempts` et inscrit le **type** de l'erreur dans `last_error`, sans bloquer les autres ; un passage s'arrête au premier échec (repris au réveil suivant). Au-delà de 10 tentatives, l'événement reste en attente, visible ; la commande de rejeu et l'alerte viennent avec la supervision (E2.7, E13).
+- **Réveil** : le worker qui sert la file `outbox` écoute `LISTEN outbox` (`OutboxListener`, reconnexion automatique) et diffère `core.dispatch_outbox` à chaque notification et à son démarrage ; la tâche est aussi périodique (`*/2 * * * * *`). Un verrou de file d'attente (`queueing_lock`) garde au plus un passage en attente, un verrou (`lock`) au plus un en cours.
+- **Jobs terminés** : les workers suppriment les jobs réussis (`delete_jobs="successful"`) ; les jobs en échec restent dans `procrastinate.procrastinate_jobs` pour la supervision.
+
 ### 9.3 Concurrence
 
 | Situation | Mécanisme |
@@ -504,6 +512,8 @@ sequenceDiagram
 | Tâche | File | Déclencheur | Effet |
 |---|---|---|---|
 | `core.dispatch_outbox` | outbox | NOTIFY + toutes les 2 s | Distribue les événements |
+| `core.purge_outbox` | default | Quotidienne, 01:30 | Supprime les événements distribués depuis plus de 90 jours (DB-21) |
+| `core.purge_processed_events` | default | Quotidienne, 01:45 | Supprime les marques `processed_event` de plus de 90 jours |
 | `ingestion.scan_upload` | ingest | `UploadCompleted` | Antivirus + type réel → `file_object.scan_state` |
 | `ingestion.convert_import` | ingest | `ImportUploaded` | Conversion, découpe en pages, PDF/A, aperçus → `ImportConverted` |
 | `ingestion.recognize_page` | ingest | `PageArchived` | OCR / transcription / texte natif → `page_text` → `PageTextUpdated` |
@@ -550,7 +560,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 
 🔷 **ARCH-06** — Les événements `UploadCompleted`, `ImportUploaded`, `ImportConverted`, `PageTextUpdated`, `PublicationPublished`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` et `FixityFailed` complètent la liste du dossier technique (qui nommait `PageArchived`, `PublicationAuthorized`, `PublicationWithdrawn`, `DocumentSealed`, `PageWithdrawn`, `ConsentRevoked`). Ils formalisent des enchaînements qui y étaient décrits.
 
-Un module qui émet un événement le déclare dans `core.events` (classe : dataclass figée dérivant de `DomainEvent`, avec `event_type`, `version`, `aggregate_type`, `aggregate_field`, enregistrée à la déclaration ; E2.3a) dans l'epic qui l'émet pour la première fois, et dans son `README.md` ; un module qui l'écoute l'enregistre dans son `handlers.py`. Un événement n'est jamais utilisé pour une requête synchrone (pas de « demande-réponse » par événement).
+Un module qui émet un événement le déclare dans `core.events` (classe : dataclass figée dérivant de `DomainEvent`, avec `event_type`, `version`, `aggregate_type`, `aggregate_field`, enregistrée à la déclaration ; E2.3a) dans l'epic qui l'émet pour la première fois, et dans son `README.md` ; un module qui l'écoute l'enregistre dans son `handlers.py` (`subscribe`, `blueprint` : §9.2). Un événement n'est jamais utilisé pour une requête synchrone (pas de « demande-réponse » par événement).
 
 ---
 
