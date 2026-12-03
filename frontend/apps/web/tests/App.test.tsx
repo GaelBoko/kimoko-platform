@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { User } from "oidc-client-ts";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -283,7 +283,10 @@ describe("members (E1.6b)", () => {
     );
     renderApp(fakeClient(signedIn()));
     await openMembers();
-    const archivist = await screen.findByRole("checkbox", { name: "Archiviste référent" });
+    await screen.findByText("ben@dev.local");
+    // The invitation form offers the same roles: look inside the member list.
+    const list = within(screen.getByRole("list"));
+    const archivist = list.getByRole("checkbox", { name: "Archiviste référent" });
     const save = screen.getByRole("button", { name: "Enregistrer les rôles" });
     expect(save).toHaveProperty("disabled", true);
     fireEvent.click(archivist);
@@ -342,5 +345,128 @@ describe("members (E1.6b)", () => {
     ).toBeTruthy();
     // The banner says it all: no second, generic error message.
     expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+});
+
+describe("invitations (E1.5e)", () => {
+  const INVITATION = "0193a000-0000-7000-8000-0000000000c3";
+  const THIRD = "0193a000-0000-7000-8000-00000000000c";
+  const pending = {
+    id: INVITATION,
+    organization: { id: THIRD, slug: "archives", name: "Archives du Kouilou", is_main: false },
+    roles: ["author"],
+    expires_at: "2026-12-17T12:00:00Z",
+  };
+
+  /** Administrator of OTHER; `invitations` answers POST .../invitations. */
+  function inviteApi(invitations: (request: Request) => Response): Api {
+    return (request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith("/invitations")) return invitations(request);
+      if (path.endsWith("/members")) return json({ items: [], next_cursor: null });
+      if (path === `/api/v1/organizations/${OTHER}`) {
+        return json({ ...organization(OTHER), can: { manage_members: true } });
+      }
+      return defaultApi(request);
+    };
+  }
+
+  async function invite(email: string, role: string) {
+    fireEvent.click(await screen.findByRole("button", { name: "Gérer les membres" }));
+    fireEvent.change(await screen.findByLabelText("Adresse e-mail"), {
+      target: { value: email },
+    });
+    const roles = screen.getByRole("group", { name: "Rôles proposés" });
+    fireEvent.click(within(roles).getByRole("checkbox", { name: role }));
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer l'invitation" }));
+  }
+
+  it("invites an address with the chosen roles", async () => {
+    const fetch = serve(
+      inviteApi(() =>
+        json(
+          {
+            id: INVITATION,
+            email: "zoe@example.org",
+            roles: ["author"],
+            expires_at: pending.expires_at,
+          },
+          201,
+        ),
+      ),
+    );
+    renderApp(fakeClient(signedIn()));
+    await invite("Zoe@Example.org", "Auteur");
+    expect(await screen.findByText(/^Invitation enregistrée pour zoe@example\.org/)).toBeTruthy();
+    const post = fetch.mock.calls.map(([r]) => r).find((r) => r.method === "POST");
+    expect(post?.url).toContain(`/organizations/${OTHER}/invitations`);
+    expect(await post?.json()).toEqual({ email: "Zoe@Example.org", roles: ["author"] });
+  });
+
+  it("says when the person is already a member", async () => {
+    serve(inviteApi(() => json({ status: 409, code: "MEMBER_ALREADY_EXISTS" }, 409)));
+    renderApp(fakeClient(signedIn()));
+    await invite("ben@dev.local", "Archiviste référent");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Cette personne est déjà membre de l'organisation : modifiez ses rôles dans la liste.",
+    );
+  });
+
+  it("shows my pending invitations and accepts one", async () => {
+    let accepted = false;
+    const joined = {
+      organization: pending.organization,
+      roles: ["author"],
+    };
+    const fetch = serve((request) => {
+      const path = new URL(request.url).pathname;
+      if (path === `/api/v1/me/invitations/${INVITATION}:accept`) {
+        accepted = true;
+        return json(joined);
+      }
+      if (path === "/api/v1/me") {
+        return json(
+          accepted
+            ? { ...me, memberships: [...me.memberships, joined], pending_invitations: [] }
+            : { ...me, pending_invitations: [pending] },
+        );
+      }
+      if (path === `/api/v1/organizations/${THIRD}`) {
+        return json({
+          ...joined.organization,
+          hosting_country: "CG",
+          public_profile: {},
+          settings: null,
+          can: {},
+        });
+      }
+      return defaultApi(request);
+    });
+    renderApp(fakeClient(signedIn()));
+    expect(await screen.findByText("Archives du Kouilou vous invite")).toBeTruthy();
+    expect(screen.getByText("Rôles proposés : Auteur")).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Accepter l'invitation de Archives du Kouilou" }),
+    );
+    await waitFor(() => expect(activeOrganization().value).toBe(THIRD));
+    expect(screen.queryByText("Archives du Kouilou vous invite")).toBeNull();
+    const post = fetch.mock.calls.map(([r]) => r).find((r) => r.method === "POST");
+    expect(post?.url).toContain(`/me/invitations/${INVITATION}:accept`);
+  });
+
+  it("says when an invitation is no longer valid", async () => {
+    serve((request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith(":accept")) return json({ status: 404, code: "NOT_FOUND" }, 404);
+      if (path === "/api/v1/me") return json({ ...me, pending_invitations: [pending] });
+      return defaultApi(request);
+    });
+    renderApp(fakeClient(signedIn()));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Accepter l'invitation de Archives du Kouilou" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Cette invitation n'est plus valable : demandez-en une nouvelle.",
+    );
   });
 });

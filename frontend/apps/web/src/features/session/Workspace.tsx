@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError, ORGANIZATION_HEADER } from "../../api/client";
 import { useAuth } from "../../auth/AuthProvider";
+import { PendingInvitations } from "../invitations/PendingInvitations";
 import { MembersScreen } from "../members/MembersScreen";
 import { findMembership, type Me } from "./activeOrganization";
 import { useSession } from "./SessionProvider";
@@ -34,6 +35,7 @@ export function Workspace() {
         <SecondFactorBanner />
         <h1>{t("session.greeting", { name: me.data.display_name })}</h1>
         {me.data.memberships.length === 0 && <p>{t("session.noMembership")}</p>}
+        {view === "home" && <PendingInvitations invitations={me.data.pending_invitations} />}
         {membership !== undefined && view === "members" ? (
           <MembersScreen organization={membership.organization} onBack={() => setView("home")} />
         ) : (

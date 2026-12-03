@@ -52,5 +52,32 @@
       "generic": "The operation did not complete. Try again in a moment.",
       "FORBIDDEN_ACTION": "You are not allowed to manage the members of this organization."
     }
+  },
+  "invitations": {
+    "invite": {
+      "title": "Invite someone",
+      "email": "E-mail address",
+      "roles": "Proposed roles",
+      "submit": "Send the invitation",
+      "sent": "Invitation recorded for {{email}}, valid until {{date}}. The roles will be granted when the person accepts it.",
+      "errors": {
+        "MEMBER_ALREADY_EXISTS": "This person is already a member of the organization: change their roles in the list.",
+        "VALIDATION_ERROR": "Check the e-mail address and the chosen roles.",
+        "FORBIDDEN_ACTION": "You are not allowed to invite people into this organization.",
+        "generic": "The invitation did not complete. Try again in a moment."
+      }
+    },
+    "pending": {
+      "title": "Pending invitations",
+      "item": "{{organization}} invites you",
+      "roles": "Proposed roles: {{roles}}",
+      "noRole": "No role proposed",
+      "expires": "Valid until {{date}}",
+      "accept": "Accept the invitation of {{organization}}",
+      "errors": {
+        "NOT_FOUND": "This invitation is no longer valid: ask for a new one.",
+        "generic": "The acceptance did not complete. Try again in a moment."
+      }
+    }
   }
 }
