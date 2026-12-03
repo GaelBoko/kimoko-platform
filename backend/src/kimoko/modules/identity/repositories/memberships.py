@@ -129,3 +129,57 @@ async def own_memberships(session: AsyncSession, user_id: UUID) -> list[OwnMembe
 async def platform_roles(session: AsyncSession, user_id: UUID) -> tuple[str, ...]:
     rows = (await session.execute(_PLATFORM_ROLES, {"user": user_id})).scalars().all()
     return tuple(str(role) for role in rows)
+
+
+@dataclass(frozen=True, slots=True)
+class MemberRecord:
+    user_id: UUID
+    display_name: str
+    email: str
+    joined_at: datetime
+    roles: tuple[str, ...]
+
+
+# Members of the active organisation (E1.5d), under its RLS: rights are applied in the query,
+# before the keyset condition and the limit (INV-4). Keyset on (joined_at, user_id).
+_MEMBERS = text(
+    "SELECT m.user_id, u.display_name, u.email, m.created_at AS joined_at,"
+    " COALESCE(array_agg(r.role_code ORDER BY r.role_code)"
+    "   FILTER (WHERE r.role_code IS NOT NULL), '{}') AS roles"
+    " FROM app.membership m"
+    " JOIN app.app_user u ON u.id = m.user_id"
+    " LEFT JOIN app.membership_role r"
+    "   ON r.membership_id = m.id AND r.organization_id = m.organization_id"
+    " WHERE m.organization_id = :org AND m.revoked_at IS NULL"
+    "   AND (CAST(:after_at AS timestamptz) IS NULL"
+    "        OR (m.created_at, m.user_id) > (CAST(:after_at AS timestamptz), :after_user))"
+    " GROUP BY m.id, m.user_id, u.display_name, u.email, m.created_at"
+    " ORDER BY m.created_at, m.user_id"
+    " LIMIT :limit"
+)
+
+
+async def members(
+    session: AsyncSession,
+    organization_id: UUID,
+    *,
+    after: tuple[datetime, UUID] | None,
+    limit: int,
+) -> list[MemberRecord]:
+    params = {
+        "org": organization_id,
+        "after_at": after[0] if after else None,
+        "after_user": after[1] if after else None,
+        "limit": limit,
+    }
+    rows = (await session.execute(_MEMBERS, params)).all()
+    return [
+        MemberRecord(
+            user_id=row.user_id,
+            display_name=row.display_name,
+            email=row.email,
+            joined_at=row.joined_at,
+            roles=tuple(row.roles),
+        )
+        for row in rows
+    ]

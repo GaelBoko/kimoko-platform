@@ -298,6 +298,10 @@ Précisions (E1.5b) :
 - `PATCH /me` ne modifie que les champs envoyés ; `display_name` est normalisé (espaces) et compris entre 1 et 200 caractères, `orcid` est vérifié (format et clé ISO 7064, `null` le retire), `locale` ∈ {`fr`, `en`} (H-16). `email` n'est pas modifiable (il vient de Keycloak). Champ inconnu ou `null` sur `display_name`/`locale` → `422`. Pas d'`If-Match` : le profil n'est pas une ressource partagée. Opération `USER_PROFILE_UPDATED` (journalisée dès E2).
 - `GET /organizations/{org_id}` exige `X-Organization-Id` = `org_id` (une requête, un contexte) : toute autre organisation, même dont l'utilisateur est membre, répond `404`. `settings` vaut `null` sauf si `org.settings.manage` est exercée **avec** second facteur (SEC-01) ; la réponse porte `can {manage_members, manage_settings}` (API-04).
 
+Précisions (E1.5d) :
+
+- `GET /organizations/{org_id}/members` exige `X-Organization-Id` = `org_id` (sinon `404`) puis `org.members.manage` exercée **avec** second facteur (`403 MFA_REQUIRED` sinon, `403 FORBIDDEN_ACTION` pour un membre sans la permission). Adhésions **actives** seulement, triées par date d'adhésion puis identifiant ; chaque élément : `user_id`, `display_name`, `email`, `roles` (codes techniques), `joined_at`. `?limit=` (défaut 50, maximum 200) et `?cursor=` ; le curseur est lié à l'organisation (rejoué ailleurs : `400 INVALID_CURSOR`).
+
 ### 8.2 Documents
 
 | Méthode | Chemin | Permission | Idem. | If-Match | Succès | Erreurs | Description |

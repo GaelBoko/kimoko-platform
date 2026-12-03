@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -97,3 +98,18 @@ class OrganizationOut(BaseModel):
         "second facteur ; `null` sinon."
     )
     can: OrganizationCan
+
+
+class MemberOut(BaseModel):
+    user_id: UUID
+    display_name: str
+    email: str
+    roles: list[str] = Field(description="Rôles dans l'organisation (codes techniques).")
+    joined_at: datetime
+
+
+class MemberPageOut(BaseModel):
+    """Page de membres (API_SPECIFICATION.md §6)."""
+
+    items: list[MemberOut]
+    next_cursor: str | None
