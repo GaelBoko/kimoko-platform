@@ -209,12 +209,15 @@ CREATE POLICY policy_write ON app.publication_policy FOR ALL
 -- Les règles globales sont créées par migration ou par le service de plateforme (voir DB-04).
 
 -- Journal : chaîne d'organisation isolée ; chaîne 'platform' (organization_id NULL) accessible
--- seulement quand le contexte de plateforme est explicitement fixé.
-CREATE POLICY audit_tenant ON app.audit_log
-  USING (organization_id = app.current_org()
-         OR (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on'))
-  WITH CHECK (organization_id = app.current_org()
-         OR (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on'));
+-- seulement quand le contexte de plateforme est explicitement fixé. Deux politiques permissives
+-- (combinées par OU) : `tenant_isolation`, de la forme commune à toutes les tables d'organisation,
+-- et `platform_chain` (migration 20261203_E2_1_audit_log).
+CREATE POLICY tenant_isolation ON app.audit_log
+  USING (organization_id = app.current_org())
+  WITH CHECK (organization_id = app.current_org());
+CREATE POLICY platform_chain ON app.audit_log
+  USING (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on')
+  WITH CHECK (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on');
 
 -- Périmètre personnel (H-25, ADR 0013) : sans organisation et avec app.user_scope = 'on',
 -- un utilisateur lit ses propres adhésions dans toutes les organisations. Lecture seule.
@@ -988,6 +991,8 @@ CREATE INDEX ix_audit_org_object ON app.audit_log (organization_id, object_type,
 REVOKE UPDATE, DELETE, TRUNCATE ON app.audit_log FROM PUBLIC, app_rw;
 ```
 
+Mise en œuvre (migration `20261203_E2_1_audit_log`, E2.1a) : contraintes de forme ajoutées au DDL ci-dessus (`ck_audit_seq`, `ck_audit_chain_id` : `chain_id` vaut `platform` ou `org:<organization_id>` ; `ck_audit_actor_system` : `system:<nom>` ; `ck_audit_operation` : code en majuscules ; `ck_audit_object_type` : `snake_case` ; `ck_audit_details` : objet JSON ; `ck_audit_prev_hash`, `ck_audit_entry_hash` : 64 caractères hexadécimaux minuscules ; `ck_audit_first_entry` : `prev_hash` nul si et seulement si `seq = 1`), index `ix_audit_log_actor_id` (clé étrangère). `app_rw` : `SELECT`, `INSERT` seulement. Triggers `trg_a_append_only` (BEFORE UPDATE OR DELETE, par ligne) et `trg_a_append_only_truncate` (BEFORE TRUNCATE) sur la fonction partagée `app.refuse_append_only()` (message `append_only`), qui s'appliquent aussi au propriétaire `app_owner`. La politique RLS `audit_tenant` de §4.4 est écrite en deux politiques équivalentes.
+
 Calcul (dans `core.audit`, pas en SQL) : `entry_hash = SHA-256(prev_hash || canonical_json({seq, occurred_at, organization_id, actor_id, actor_role, actor_system, operation, object_type, object_id, details}))`, JSON canonique RFC 8785, dates ISO 8601 UTC en microsecondes. Insertion sous `pg_advisory_xact_lock(hashtext('audit:' || chain_id))`, `seq = dernier seq de la chaîne + 1`.
 
 ### 13.2 Outbox et événements traités
@@ -1112,7 +1117,7 @@ RLS : `audit_log` (§4.4), `fixity_check`, `notification`, `upload`.
 | `trg_source_archived_page` | `source` BEFORE INSERT, UPDATE OF `archived_page_id` | La page référencée est `archived` (même organisation, par RLS). | `source_page_not_archived` | INV-7 |
 | `trg_consent_immutable` | `consent` BEFORE UPDATE, DELETE | `DELETE` interdit ; `UPDATE` limité à `revoked_at`, `revoked_by` (une seule fois). | `consent_immutable` | — |
 | `trg_page_seal_consistency` | `page_seal` BEFORE INSERT | `manifest_sha256 = page.sealed_hash` ; page `archived`. | `seal_mismatch` | INV-1 |
-| `trg_append_only` | `audit_log`, `page_seal`, `status_change`, `publication_history`, `fixity_check` BEFORE UPDATE, DELETE | Exception (double garantie avec `REVOKE`). | `append_only` | INV-6 |
+| `trg_a_append_only` (+ `trg_a_append_only_truncate`) | `audit_log`, `page_seal`, `status_change`, `publication_history`, `fixity_check` BEFORE UPDATE, DELETE (et BEFORE TRUNCATE) | Exception par la fonction partagée `app.refuse_append_only()`, propriétaire compris (double garantie avec `REVOKE`). | `append_only` | INV-6 |
 | `trg_page_key_shred_once` | `page_key` BEFORE UPDATE | Seule transition : `wrapped_dek` non NULL → NULL ; jamais l'inverse ; `kek_ref` immuable. | `page_key_immutable` | H-02 |
 | `trg_publication_scope_archived` | `publication_scope_item` BEFORE INSERT | Une cible `page` est `archived` ; une cible `block` appartient à une page `archived`. | `scope_not_archived` | INV-3 |
 | `trg_publication_page_number` | `publication_page` BEFORE INSERT | `public_number = page.number` de la page source ; page source `archived`. | `public_number_mismatch` | R6 |

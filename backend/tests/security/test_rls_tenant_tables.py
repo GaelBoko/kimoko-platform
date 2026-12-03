@@ -21,6 +21,7 @@ from tests.fixtures.tenants import (
     GLOBAL_TABLES,
     ORG_A,
     ORG_B,
+    PLATFORM_ROW_POLICIES,
     SEEDERS,
     USERS,
     seed_two_organizations,
@@ -90,6 +91,11 @@ async def test_rls_is_enabled_forced_and_isolating(app_rw: asyncpg.Connection, t
     isolation = policies.pop("tenant_isolation")
     assert isolation["polcmd"] == "*"  # every command
     assert isolation["using_expr"] == isolation["check_expr"] == ISOLATION
+    # A platform-row policy (DB-04) has its exact shape, on every command.
+    for name, expression in PLATFORM_ROW_POLICIES.get(table, {}).items():
+        platform = policies.pop(name)
+        assert platform["polcmd"] == "*"
+        assert platform["using_expr"] == platform["check_expr"] == expression
     # Any other policy is permissive, read-only and listed (H-25): it can widen reads, never
     # writes.
     assert set(policies) <= EXTRA_READ_POLICIES.get(table, frozenset())

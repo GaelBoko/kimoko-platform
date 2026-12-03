@@ -32,6 +32,14 @@ EXTRA_READ_POLICIES: Final = {
     "membership_role": frozenset({"own_membership"}),
     "invitation": frozenset({"own_invitation"}),
 }
+# Policies that open rows WITHOUT organisation in the platform context only (DB-04), with their
+# exact expression (USING = WITH CHECK). They never widen what an organisation sees.
+PLATFORM_ROW_POLICIES: Final = {
+    "audit_log": {
+        "platform_chain": "((organization_id IS NULL) AND"
+        " (current_setting('app.platform_scope'::text, true) = 'on'::text))"
+    },
+}
 
 
 def row_id(table: str, org: UUID) -> UUID:
@@ -82,11 +90,26 @@ async def _invitation(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _audit_log(conn: asyncpg.Connection, org: UUID) -> None:
+    # First entry of the organisation's chain; hashes are well-formed, not recomputed here.
+    await conn.execute(
+        "INSERT INTO app.audit_log (id, chain_id, seq, occurred_at, organization_id, actor_id,"
+        " operation, object_type, object_id, prev_hash, entry_hash)"
+        " VALUES ($1, $2, 1, now(), $3, $4, 'USER_PROVISIONED', 'app_user', $4,"
+        " repeat('0', 64), repeat('a', 64))",
+        row_id("audit_log", org),
+        f"org:{org}",
+        org,
+        USERS[org],
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
     "processing_register": _processing_register,
     "invitation": _invitation,
+    "audit_log": _audit_log,
 }
 
 
