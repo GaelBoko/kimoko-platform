@@ -90,6 +90,19 @@ def test_the_worker_app_registers_the_core_tasks_without_namespace(monkeypatch):
     assert set(dispatcher.blueprint.tasks) <= set(app.tasks)
     assert len(app.periodic_registry.periodic_tasks) >= 3
     assert "identity.cleanup_invitations" in app.tasks  # identity/tasks.py (E2.4b)
+    assert "audit.verify_chain" in app.tasks  # admin/tasks.py (E2.2b)
+
+
+def test_the_journal_chains_are_verified_daily_at_two():
+    from kimoko.modules.admin import tasks as admin_tasks
+
+    [periodic] = admin_tasks.blueprint.periodic_registry.periodic_tasks.values()
+    assert (periodic.task.name, periodic.cron, periodic.task.queue) == (
+        "audit.verify_chain",
+        "0 2 * * *",
+        "default",
+    )
+    assert periodic.task.lock == "audit.verify_chain"
 
 
 def test_the_safety_net_runs_every_two_seconds():
