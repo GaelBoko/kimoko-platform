@@ -45,6 +45,21 @@ from kimoko.modules.identity.services.identity_provider import IdentityProvider
 _ENDPOINT: Final = "GET /organizations/{org_id}/members"
 
 
+def require_member_management(policy: AccessPolicy, organization_id: UUID) -> None:
+    """The organisation of the path is the active one (else `404`, INV-5), and the caller holds
+    `org.members.manage` with its second factor (SEC-01)."""
+    if policy.context.organization_id != organization_id:
+        raise NotFoundError()
+    policy.require(Permission.ORG_MEMBERS_MANAGE)
+
+
+def invalid_roles_error() -> KimokoError:
+    return KimokoError(
+        ErrorCode.VALIDATION_ERROR,
+        field_errors=[FieldError("roles", "INVALID", i18n.translate("validation.INVALID"))],
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class MemberPage:
     items: list[MemberRecord]
@@ -57,9 +72,7 @@ class MemberService:
         self._cursors = cursors
 
     def _require(self, policy: AccessPolicy, organization_id: UUID) -> None:
-        if policy.context.organization_id != organization_id:
-            raise NotFoundError()
-        policy.require(Permission.ORG_MEMBERS_MANAGE)
+        require_member_management(policy, organization_id)
 
     async def set_roles(
         self,
@@ -79,12 +92,7 @@ class MemberService:
             main = organization is not None and organization.is_main
             refused = invalid_roles(sorted(roles), assignable, main_organization=main)
             if refused:
-                raise KimokoError(
-                    ErrorCode.VALIDATION_ERROR,
-                    field_errors=[
-                        FieldError("roles", "INVALID", i18n.translate("validation.INVALID"))
-                    ],
-                )
+                raise invalid_roles_error()
             target = await memberships.active_membership(session, organization_id, user_id)
             if target is None:
                 raise NotFoundError()

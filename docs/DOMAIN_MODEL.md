@@ -927,7 +927,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 
 | Domaine | Opérations |
 |---|---|
-| Identité | `USER_INVITED`, `USER_PROVISIONED`, `USER_PROFILE_UPDATED`, `ROLE_GRANTED`, `ROLE_REVOKED`, `MEMBERSHIP_REVOKED`, `GUEST_INVITED`, `GUEST_REVOKED` |
+| Identité | `USER_INVITED`, `USER_PROVISIONED`, `USER_PROFILE_UPDATED`, `ROLE_GRANTED`, `ROLE_REVOKED`, `MEMBERSHIP_REVOKED`, `INVITATION_ACCEPTED`, `GUEST_INVITED`, `GUEST_REVOKED` |
 | Documents | `DOCUMENT_CREATED`, `DOCUMENT_UPDATED`, `DOCUMENT_SEALED` |
 | Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED` |
 | Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
@@ -992,6 +992,7 @@ Les choix susceptibles de varier selon l'organisation sont des **paramètres**, 
 | `ai.provider` | `local` | Fournisseur IA |
 | `ai.allow_remote_provider` | `false` | Autorise l'envoi à un fournisseur distant |
 | `ai.monthly_quota_tokens` | `0` | Quota IA |
+| `invitation.ttl_days` | `14` | Durée de validité d'une invitation, de 1 à 90 jours (🟡 H-28, ADR 0016) |
 | `immersion.visitor_mode` | `true` | Immersion des visiteurs sur le contenu publié (H-05, phase 2) |
 
 Toute modification est journalisée (`ORG_SETTINGS_UPDATED`). Un paramètre ne peut **jamais** affaiblir un invariant (ex. aucun paramètre ne rend publiable un contenu `sacred` ni ne fait d'un `uncertain` un succès).

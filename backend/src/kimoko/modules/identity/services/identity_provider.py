@@ -25,6 +25,9 @@ class IdentityAccount:
 
     subject: str
     email: str
+    # True until the person has confirmed the address and chosen a password (E1.5e): only such
+    # an account gets the setup e-mail, an active account is never asked to reset its password.
+    needs_setup: bool = False
 
 
 class IdentityProvider(Protocol):

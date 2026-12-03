@@ -84,7 +84,9 @@ class InMemoryIdentityProvider:
     async def create_account(self, email: str) -> IdentityAccount:
         key = email.casefold()
         if key not in self.accounts:
-            self.accounts[key] = IdentityAccount(subject=str(ids.new_id()), email=email)
+            self.accounts[key] = IdentityAccount(
+                subject=str(ids.new_id()), email=email, needs_setup=True
+            )
         return self.accounts[key]
 
     async def send_setup_email(self, subject: str) -> None:

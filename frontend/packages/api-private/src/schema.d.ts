@@ -56,6 +56,26 @@ export interface paths {
         patch: operations["patch_me_api_v1_me_patch"];
         trace?: never;
     };
+    "/api/v1/me/invitations/{invitation_id}:accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accepter une invitation
+         * @description Crée ou réactive l'adhésion avec les rôles de l'invitation (H-28). Invitation inconnue, expirée, déjà acceptée ou destinée à un autre compte : 404.
+         */
+        post: operations["accept_invitation_api_v1_me_invitations__invitation_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{org_id}": {
         parameters: {
             query?: never;
@@ -84,6 +104,26 @@ export interface paths {
         get: operations["list_members_api_v1_organizations__org_id__members_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{org_id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inviter une personne dans l'organisation active
+         * @description Crée le compte d'identité si besoin et envoie l'e-mail de première connexion aux comptes qui ne l'ont pas terminée. Réinviter la même adresse met à jour l'invitation en attente (même identifiant).
+         */
+        post: operations["create_invitation_api_v1_organizations__org_id__invitations_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -141,6 +181,39 @@ export interface components {
              */
             status: "ok";
         };
+        /**
+         * InvitationIn
+         * @description Invitation d'une adresse avec des rôles, accordés quand la personne accepte (H-28).
+         */
+        InvitationIn: {
+            /** Email */
+            email: string;
+            /**
+             * Roles
+             * @description Codes techniques ; liste vide = membre sans rôle.
+             */
+            roles: string[];
+        };
+        /** InvitationOut */
+        InvitationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Email
+             * @description Adresse en minuscules.
+             */
+            email: string;
+            /** Roles */
+            roles: string[];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
         JsonValue: unknown;
         /** MeOut */
         MeOut: {
@@ -169,6 +242,11 @@ export interface components {
             default_organization_id: string | null;
             /** Platform Roles */
             platform_roles: string[];
+            /**
+             * Pending Invitations
+             * @description Invitations en attente, non expirées, les plus anciennes d'abord (H-28).
+             */
+            pending_invitations: components["schemas"]["PendingInvitationOut"][];
         };
         /**
          * MeUpdate
@@ -282,6 +360,25 @@ export interface components {
             name: string;
             /** Is Main */
             is_main: boolean;
+        };
+        /** PendingInvitationOut */
+        PendingInvitationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            organization: components["schemas"]["OrganizationSummary"];
+            /**
+             * Roles
+             * @description Rôles accordés à l'acceptation (codes techniques).
+             */
+            roles: string[];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
         };
         /** ReadinessStatus */
         ReadinessStatus: {
@@ -428,6 +525,37 @@ export interface operations {
             };
         };
     };
+    accept_invitation_api_v1_me_invitations__invitation_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_organization_api_v1_organizations__org_id__get: {
         parameters: {
             query?: never;
@@ -484,6 +612,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_invitation_api_v1_organizations__org_id__invitations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationOut"];
                 };
             };
             /** @description Validation Error */
