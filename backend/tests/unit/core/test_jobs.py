@@ -60,6 +60,7 @@ def test_core_tasks_run_on_their_queue_and_schedule():
         "core.dispatch_outbox": "outbox",
         "core.purge_outbox": "default",
         "core.purge_processed_events": "default",
+        "core.retry_stalled_jobs": "default",
     }
     assert all(jobs.TASK_NAME.fullmatch(name) for name in tasks)
     schedules = {
@@ -70,9 +71,10 @@ def test_core_tasks_run_on_their_queue_and_schedule():
         "core.dispatch_outbox": "* * * * * */2",
         "core.purge_outbox": "30 1 * * *",
         "core.purge_processed_events": "45 1 * * *",
+        "core.retry_stalled_jobs": "* * * * *",
     }
-    dispatch = tasks["core.dispatch_outbox"]
-    assert (dispatch.lock, dispatch.queueing_lock) == ("core.dispatch_outbox",) * 2
+    for name in ("core.dispatch_outbox", "core.retry_stalled_jobs"):
+        assert (tasks[name].lock, tasks[name].queueing_lock) == (name, name)
 
 
 def test_the_worker_app_registers_the_core_tasks_without_namespace(monkeypatch):

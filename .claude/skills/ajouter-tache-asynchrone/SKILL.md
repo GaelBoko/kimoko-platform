@@ -19,6 +19,7 @@ description: Ajouter une tâche Procrastinate, un événement de domaine ou un h
 ## Tâche ou handler
 
 - Tâche : `modules/<m>/tasks.py`, nom `<module>.<verbe>_<objet>` (`CLAUDE.md` §9.2). Handler d'événement : `modules/<m>/handlers.py` (ARCH-02, `ARCHITECTURE.md` §6.1).
+- Handler : toujours `core.handlers.event_handler` (idempotence `processed_event`, ARCH-04, `ARCHITECTURE.md` §9.2) ; l'effet s'écrit avec le `UnitOfWork` reçu, jamais dans une autre transaction.
 - Choisir la file et le worker selon `ARCHITECTURE.md` §10.1. Conversions et OCR uniquement dans `worker-ingest`, sans réseau sortant (`CLAUDE.md` §10.3, `SECURITY_MODEL.md` §12.4). Écriture dans la zone publique uniquement depuis le worker `publisher` (`CLAUDE.md` §7.1).
 - Respecter les règles communes de `ARCHITECTURE.md` §10.2 : idempotente, rejouable, porte `organization_id`.
 - Le worker fixe `app.current_org_id` depuis la charge utile et passe par un `UnitOfWork` (`CLAUDE.md` §10.1).

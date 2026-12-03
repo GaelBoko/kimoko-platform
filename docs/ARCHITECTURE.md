@@ -471,6 +471,12 @@ Mise en œuvre (`core.dispatcher`, E2.3b) :
 - **Réveil** : le worker qui sert la file `outbox` écoute `LISTEN outbox` (`OutboxListener`, reconnexion automatique) et diffère `core.dispatch_outbox` à chaque notification et à son démarrage ; la tâche est aussi périodique (`* * * * * */2`). Un verrou de file d'attente (`queueing_lock`) garde au plus un passage en attente, un verrou (`lock`) au plus un en cours.
 - **Jobs terminés** : les workers suppriment les jobs réussis (`delete_jobs="successful"`) ; les jobs en échec restent dans `procrastinate.procrastinate_jobs` pour la supervision.
 
+Handlers idempotents (`core.handlers`, E2.4) :
+
+- **Déclaration** : `@event_handler(blueprint, Evenement, name="<module>.<nom>", queue=…)` dans le `handlers.py` du module ; le décorateur appelle `subscribe` et déclare la tâche Procrastinate (reprise bornée à 5 tentatives, attente exponentielle). Le corps reçoit `(uow, received)` : le `UnitOfWork` du job et un `ReceivedEvent` (`event_id`, `organization_id`, acteur, `occurred_at`, `correlation_id`, `event` reconstruit par `DomainEvent.from_payload`).
+- **Exécution** (`run_handler`) : `UnitOfWork` dans l'organisation de l'événement (`organization_id` du job) ou en portée plateforme s'il n'en a pas ; insertion de `(event_id, handler_name)` dans `processed_event` (`ON CONFLICT DO NOTHING`) en premier : ligne déjà présente → fin sans effet ; deux jobs simultanés du même événement se sérialisent sur la clé primaire. Puis relecture de l'événement dans l'outbox et contrôle de cohérence avec les arguments (organisation, type, version : sinon `HandlerJobError`, sans marque), appel du corps. Marque et effet sont validés ensemble, ou aucun des deux.
+- **Worker tué** : la transaction en cours est annulée par PostgreSQL ; le job reste `doing`. `core.retry_stalled_jobs` (chaque minute, file `default`) remet en `todo` les jobs des workers sans battement de cœur depuis 30 s ; rejoué, le job trouve sa marque si l'effet avait été validé.
+
 ### 9.3 Concurrence
 
 | Situation | Mécanisme |
@@ -514,6 +520,7 @@ Mise en œuvre (`core.dispatcher`, E2.3b) :
 | `core.dispatch_outbox` | outbox | NOTIFY + toutes les 2 s | Distribue les événements |
 | `core.purge_outbox` | default | Quotidienne, 01:30 | Supprime les événements distribués depuis plus de 90 jours (DB-21) |
 | `core.purge_processed_events` | default | Quotidienne, 01:45 | Supprime les marques `processed_event` de plus de 90 jours |
+| `core.retry_stalled_jobs` | default | Chaque minute | Remet en `todo` les jobs laissés `doing` par un worker sans battement de cœur depuis 30 s (E2.4) |
 | `ingestion.scan_upload` | ingest | `UploadCompleted` | Antivirus + type réel → `file_object.scan_state` |
 | `ingestion.convert_import` | ingest | `ImportUploaded` | Conversion, découpe en pages, PDF/A, aperçus → `ImportConverted` |
 | `ingestion.recognize_page` | ingest | `PageArchived` | OCR / transcription / texte natif → `page_text` → `PageTextUpdated` |
