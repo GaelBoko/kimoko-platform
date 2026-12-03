@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import itertools
+from datetime import UTC, datetime
 from pathlib import Path
 
+import croniter
 import procrastinate
 import pytest
 from pydantic import SecretStr
@@ -64,7 +67,7 @@ def test_core_tasks_run_on_their_queue_and_schedule():
         for periodic in dispatcher.blueprint.periodic_registry.periodic_tasks.values()
     }
     assert schedules == {
-        "core.dispatch_outbox": "*/2 * * * * *",
+        "core.dispatch_outbox": "* * * * * */2",
         "core.purge_outbox": "30 1 * * *",
         "core.purge_processed_events": "45 1 * * *",
     }
@@ -85,3 +88,15 @@ def test_the_worker_app_registers_the_core_tasks_without_namespace(monkeypatch):
     assert set(dispatcher.blueprint.tasks) <= set(app.tasks)
     assert len(app.periodic_registry.periodic_tasks) >= 3
     assert list(worker.module_blueprints()) == []  # no module subscribes yet (E2.4+)
+
+
+def test_the_safety_net_runs_every_two_seconds():
+    # croniter reads seconds in the 6th field: "*/2 * * * * *" would mean every second.
+    [periodic] = [
+        p
+        for p in dispatcher.blueprint.periodic_registry.periodic_tasks.values()
+        if p.task.name == "core.dispatch_outbox"
+    ]
+    runs = croniter.croniter(periodic.cron, datetime(2026, 12, 3, tzinfo=UTC))
+    times = [runs.get_next(float) for _ in range(4)]
+    assert [b - a for a, b in itertools.pairwise(times)] == [2.0, 2.0, 2.0]

@@ -22,6 +22,7 @@ import asyncio
 import contextlib
 import importlib
 import importlib.util
+import logging
 import pkgutil
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -123,6 +124,9 @@ def create_app(settings: WorkerSettings | PublisherSettings, *, service: str) ->
 
 async def run(worker: WorkerPlan) -> None:
     settings = worker.settings
+    # Procrastinate logs three INFO lines per job, i.e. per dispatcher run (every 2 s):
+    # keep its warnings and errors only.
+    logging.getLogger("procrastinate").setLevel(logging.WARNING)
     engine = db.create_engine(
         settings.private_database_url,
         settings.private_database_password_file,
