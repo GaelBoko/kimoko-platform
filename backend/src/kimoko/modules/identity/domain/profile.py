@@ -1,14 +1,21 @@
-"""Profile of a user provisioned just in time (SECURITY_MODEL.md §4.4, DATABASE_DESIGN.md §6).
+"""Profile of a member (SECURITY_MODEL.md §4.4, §11.1; DATABASE_DESIGN.md §6).
 
-Built from the claims of a verified token only; roles never come from the token.
+A user provisioned just in time is built from the claims of a verified token only; roles never
+come from the token. The member then edits `display_name`, `orcid` and `locale` (`PATCH /me`).
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection
 from dataclasses import dataclass
+from typing import Final
 
 from kimoko.core.errors import ErrorCode, KimokoError
+
+# Same pattern as the CHECK of `app_user.orcid` (DATABASE_DESIGN.md §6).
+_ORCID: Final = re.compile(r"\d{4}-\d{4}-\d{4}-\d{3}[\dX]")
+DISPLAY_NAME_MAX_LENGTH: Final = 200
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,3 +47,23 @@ def new_user_profile(
         email=email,
         locale=primary if primary in supported_locales else default_locale,
     )
+
+
+def is_valid_orcid(value: str) -> bool:
+    """ORCID iD in its 16-character form with its ISO 7064 MOD 11-2 check character."""
+    if _ORCID.fullmatch(value) is None:
+        return False
+    digits = value.replace("-", "")
+    total = 0
+    for char in digits[:-1]:
+        total = (total + int(char)) * 2
+    check = (12 - total % 11) % 11
+    return digits[-1] == ("X" if check == 10 else str(check))
+
+
+def normalize_display_name(value: str) -> str | None:
+    """The display name without surrounding or repeated spaces, or None when it is unusable."""
+    name = " ".join(value.split())
+    if not name or len(name) > DISPLAY_NAME_MAX_LENGTH:
+        return None
+    return name

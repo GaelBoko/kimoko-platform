@@ -927,7 +927,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 
 | Domaine | Opérations |
 |---|---|
-| Identité | `USER_INVITED`, `USER_PROVISIONED`, `ROLE_GRANTED`, `ROLE_REVOKED`, `MEMBERSHIP_REVOKED`, `GUEST_INVITED`, `GUEST_REVOKED` |
+| Identité | `USER_INVITED`, `USER_PROVISIONED`, `USER_PROFILE_UPDATED`, `ROLE_GRANTED`, `ROLE_REVOKED`, `MEMBERSHIP_REVOKED`, `GUEST_INVITED`, `GUEST_REVOKED` |
 | Documents | `DOCUMENT_CREATED`, `DOCUMENT_UPDATED`, `DOCUMENT_SEALED` |
 | Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED` |
 | Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
@@ -938,7 +938,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 | Paramètres | `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` |
 | IA (phase 2) | `AI_CALL` (modèle, version, identifiants des passages envoyés) |
 
-🔷 **DOM-13** — Les codes `USER_PROVISIONED`, `MEMBERSHIP_REVOKED`, `GUEST_INVITED`, `GUEST_REVOKED`, `PAGE_REORDERED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_RESUMED`, `PUBLICATION_REPORT_HANDLED`, `AUDIT_CHAIN_VERIFIED`, `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` complètent l'extrait du dossier technique (§6.8), qui était annoncé « à compléter ».
+🔷 **DOM-13** — Les codes `USER_PROVISIONED`, `USER_PROFILE_UPDATED` (E1.5b), `MEMBERSHIP_REVOKED`, `GUEST_INVITED`, `GUEST_REVOKED`, `PAGE_REORDERED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_RESUMED`, `PUBLICATION_REPORT_HANDLED`, `AUDIT_CHAIN_VERIFIED`, `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` complètent l'extrait du dossier technique (§6.8), qui était annoncé « à compléter ».
 
 Le champ `details` d'une entrée contient des identifiants, des codes et des valeurs d'état ; **jamais** de titre, de texte de bloc, de nom de personne concernée ni de contenu de fichier.
 

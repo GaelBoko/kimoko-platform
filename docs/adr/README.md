@@ -29,6 +29,8 @@
 | 0013 | Périmètre personnel : lire ses propres adhésions sans organisation active (H-25) | proposé | E1.2 | [0013-perimetre-personnel-adhesions.md](0013-perimetre-personnel-adhesions.md) |
 | 0014 | Validation des jetons d'accès (PyJWT, adresse interne des clés) et attestation du second facteur (H-26) | proposé | E1.2 | [0014-validation-jetons-et-second-facteur.md](0014-validation-jetons-et-second-facteur.md) |
 | 0015 | Flux de connexion Keycloak avec second facteur conditionnel, groupe `mfa-required` (H-27) | proposé | E1.2 | [0015-flux-mfa-keycloak.md](0015-flux-mfa-keycloak.md) |
+| 0016 | Invitations : table `invitation` et acceptation explicite (H-28) | à rédiger | E1.5e | — |
+| 0017 | Organisation par défaut d'un membre, calculée (H-29) | proposé | E1.5b | [0017-organisation-par-defaut.md](0017-organisation-par-defaut.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

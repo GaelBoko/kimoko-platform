@@ -3,6 +3,8 @@ organisation they belong to."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import text
@@ -78,3 +80,52 @@ async def grant_platform_role(
 ) -> bool:
     params = {"user": user_id, "role": role_code, "granted_by": granted_by}
     return (await session.execute(_GRANT_PLATFORM_ROLE, params)).scalar_one_or_none() is not None
+
+
+@dataclass(frozen=True, slots=True)
+class OwnMembership:
+    organization_id: UUID
+    slug: str
+    name: str
+    is_main: bool
+    joined_at: datetime
+    roles: tuple[str, ...]
+
+
+# Read in the personal scope of the user (H-25, ADR 0013): the RLS policy `own_membership`
+# returns the user's memberships only; the explicit `user_id` filter keeps the intent visible.
+_OWN_MEMBERSHIPS = text(
+    "SELECT m.organization_id, o.slug, o.name, o.is_main, m.created_at AS joined_at,"
+    " COALESCE(array_agg(r.role_code ORDER BY r.role_code)"
+    "   FILTER (WHERE r.role_code IS NOT NULL), '{}') AS roles"
+    " FROM app.membership m"
+    " JOIN app.organization o ON o.id = m.organization_id"
+    " LEFT JOIN app.membership_role r"
+    "   ON r.membership_id = m.id AND r.organization_id = m.organization_id"
+    " WHERE m.user_id = :user AND m.revoked_at IS NULL"
+    " GROUP BY m.organization_id, o.slug, o.name, o.is_main, m.created_at"
+    " ORDER BY m.created_at, m.organization_id"
+)
+_PLATFORM_ROLES = text(
+    "SELECT role_code FROM app.platform_role WHERE user_id = :user ORDER BY role_code"
+)
+
+
+async def own_memberships(session: AsyncSession, user_id: UUID) -> list[OwnMembership]:
+    rows = (await session.execute(_OWN_MEMBERSHIPS, {"user": user_id})).all()
+    return [
+        OwnMembership(
+            organization_id=row.organization_id,
+            slug=row.slug,
+            name=row.name,
+            is_main=row.is_main,
+            joined_at=row.joined_at,
+            roles=tuple(row.roles),
+        )
+        for row in rows
+    ]
+
+
+async def platform_roles(session: AsyncSession, user_id: UUID) -> tuple[str, ...]:
+    rows = (await session.execute(_PLATFORM_ROLES, {"user": user_id})).scalars().all()
+    return tuple(str(role) for role in rows)

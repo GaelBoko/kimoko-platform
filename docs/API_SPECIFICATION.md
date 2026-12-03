@@ -291,6 +291,13 @@ Colonnes : **Permission** (voir `SECURITY_MODEL.md`) · **Idem.** = `Idempotency
 | GET | `/notifications?unread=true` | authentifié | | 200 | | Notifications de l'organisation active (DB-20) |
 | POST | `/notifications/{id}/read` | destinataire | | 204 | | Marque comme lue |
 
+Précisions (E1.5b) :
+
+- `GET /me` est lu dans le périmètre personnel (H-25) : `id`, `display_name`, `email`, `orcid`, `locale`, `memberships` (adhésions **actives**, les plus anciennes d'abord : `organization {id, slug, name, is_main}` et `roles`), `default_organization_id`, `platform_roles`. Les invitations en attente s'y ajouteront en E1.5e.
+- `default_organization_id` (🟡 H-29, ADR 0017) : aucune préférence n'est enregistrée en phase 1 ; c'est la plus ancienne adhésion active **avec au moins un rôle** hors organisation principale, sinon l'organisation principale, sinon `null`.
+- `PATCH /me` ne modifie que les champs envoyés ; `display_name` est normalisé (espaces) et compris entre 1 et 200 caractères, `orcid` est vérifié (format et clé ISO 7064, `null` le retire), `locale` ∈ {`fr`, `en`} (H-16). `email` n'est pas modifiable (il vient de Keycloak). Champ inconnu ou `null` sur `display_name`/`locale` → `422`. Pas d'`If-Match` : le profil n'est pas une ressource partagée. Opération `USER_PROFILE_UPDATED` (journalisée dès E2).
+- `GET /organizations/{org_id}` exige `X-Organization-Id` = `org_id` (une requête, un contexte) : toute autre organisation, même dont l'utilisateur est membre, répond `404`. `settings` vaut `null` sauf si `org.settings.manage` est exercée **avec** second facteur (SEC-01) ; la réponse porte `can {manage_members, manage_settings}` (API-04).
+
 ### 8.2 Documents
 
 | Méthode | Chemin | Permission | Idem. | If-Match | Succès | Erreurs | Description |

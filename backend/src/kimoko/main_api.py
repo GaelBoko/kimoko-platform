@@ -26,6 +26,7 @@ from kimoko.modules.identity.api import (
     KeycloakAdminClient,
     KeycloakAdminSettings,
 )
+from kimoko.modules.identity.router import router as identity_router
 
 SERVICE: Final = "api"
 PREFIX: Final = "/api/v1"
@@ -74,6 +75,7 @@ def build_app(
         app.state.token_verifier = verifier
         probes.append(ReadinessProbe("jwks", verifier.ensure_keys))
     app.include_router(health_router(probes), prefix=PREFIX)
+    app.include_router(identity_router, prefix=PREFIX)  # /me, /organizations (E1.5)
     return app
 
 

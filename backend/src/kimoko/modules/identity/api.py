@@ -8,6 +8,7 @@ FastAPI dependencies of the private API (API_SPECIFICATION.md §3.1, ARCHITECTUR
   E1.3), with the member's roles read in the database;
 - `access_policy`: the request's `AccessPolicy`, with the module rules of `app.state.policies`
   and the second factor of sensitive roles (`require_second_factor`, SEC-01);
+- `database_sessions`: the session factory of `app.state.sessions`, for the services;
 - `identity_provider`: the Keycloak administration client of `app.state.identity_provider`
   (E1.5c), for the use cases that create accounts or change the `mfa-required` group.
 
@@ -62,7 +63,8 @@ class _SensitiveRoles:
 SECOND_FACTOR: Final[SecondFactorPolicy] = _SensitiveRoles()
 
 
-def _sessions(request: Request) -> async_sessionmaker[AsyncSession]:
+def database_sessions(request: Request) -> async_sessionmaker[AsyncSession]:
+    """Session factory of the application (`app.state.sessions`), for the services."""
     sessions = getattr(request.app.state, "sessions", None)
     if not isinstance(sessions, async_sessionmaker):
         raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
@@ -87,7 +89,9 @@ async def organization_context(
     user: Annotated[AuthenticatedUser, Depends(authenticated_user)],
     organization_id: Annotated[UUID | None, Header(alias=ORGANIZATION_HEADER)] = None,
 ) -> TenantContext:
-    return await TenancyService(_sessions(request)).organization_context(user, organization_id)
+    return await TenancyService(database_sessions(request)).organization_context(
+        user, organization_id
+    )
 
 
 async def access_policy(
@@ -123,6 +127,7 @@ __all__ = (
     "TenancyService",
     "access_policy",
     "authenticated_user",
+    "database_sessions",
     "identity_provider",
     "organization_context",
     "require_second_factor",
