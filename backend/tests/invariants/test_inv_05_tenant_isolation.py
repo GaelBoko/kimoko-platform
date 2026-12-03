@@ -176,3 +176,21 @@ async def test_api_other_organization_is_not_found_like_an_unknown_one(
         k: v for k, v in unknown.json().items() if k not in volatile
     }
     assert str(REGISTER_B) not in other.text
+
+
+async def test_api_organization_of_b_is_not_found_for_a_member_of_a(
+    client: httpx.AsyncClient, main_org: UUID
+):
+    """`GET /organizations/{B}` (E1.5b) asked by a member of A only: 404, whatever the header."""
+    auth = {"Authorization": "Bearer sub-alice"}
+    own = await client.get(
+        f"{PREFIX}/organizations/{main_org}", headers={**auth, ORGANIZATION_HEADER: str(main_org)}
+    )
+    assert own.status_code == 200
+    for header in (OTHER_ORG, main_org):
+        response = await client.get(
+            f"{PREFIX}/organizations/{OTHER_ORG}",
+            headers={**auth, ORGANIZATION_HEADER: str(header)},
+        )
+        assert response.status_code == 404
+        assert "inv5-b" not in response.text

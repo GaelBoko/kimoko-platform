@@ -16,6 +16,26 @@ VISITOR: Final = "visitor"
 
 
 @dataclass(frozen=True, slots=True)
+class ProfileRecord:
+    id: UUID
+    display_name: str
+    email: str
+    orcid: str | None
+    locale: str
+
+
+@dataclass(frozen=True, slots=True)
+class ProfileUpdate:
+    """Fields of `PATCH /me`; a field left as `None` in `display_name` or `locale` is kept, and
+    `orcid` is written only when `set_orcid` (it may be cleared)."""
+
+    display_name: str | None = None
+    locale: str | None = None
+    orcid: str | None = None
+    set_orcid: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class UserRecord:
     id: UUID
     display_name: str
@@ -25,6 +45,14 @@ class UserRecord:
 
 _FIND_BY_SUBJECT = text(
     "SELECT id, display_name, locale, disabled_at FROM app.app_user WHERE keycloak_sub = :sub"
+)
+_PROFILE = text("SELECT id, display_name, email, orcid, locale FROM app.app_user WHERE id = :id")
+_UPDATE_PROFILE = text(
+    "UPDATE app.app_user SET"
+    " display_name = COALESCE(CAST(:display_name AS text), display_name),"
+    " locale = COALESCE(CAST(:locale AS text), locale),"
+    " orcid = CASE WHEN :set_orcid THEN CAST(:orcid AS text) ELSE orcid END"
+    " WHERE id = :id"
 )
 _MAIN_ORGANIZATION = text("SELECT id FROM app.organization WHERE is_main")
 # ON CONFLICT: a concurrent first call of the same subject waits for the other transaction and
@@ -80,4 +108,30 @@ async def add_visitor_membership(
     await session.execute(
         _INSERT_MEMBERSHIP_ROLE,
         {"membership": membership_id, "org": organization_id, "role": VISITOR},
+    )
+
+
+async def profile(session: AsyncSession, user_id: UUID) -> ProfileRecord | None:
+    row = (await session.execute(_PROFILE, {"id": user_id})).one_or_none()
+    if row is None:
+        return None
+    return ProfileRecord(
+        id=row.id,
+        display_name=row.display_name,
+        email=row.email,
+        orcid=row.orcid,
+        locale=row.locale,
+    )
+
+
+async def update_profile(session: AsyncSession, user_id: UUID, update: ProfileUpdate) -> None:
+    await session.execute(
+        _UPDATE_PROFILE,
+        {
+            "id": user_id,
+            "display_name": update.display_name,
+            "locale": update.locale,
+            "orcid": update.orcid,
+            "set_orcid": update.set_orcid,
+        },
     )

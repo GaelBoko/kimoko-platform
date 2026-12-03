@@ -1,0 +1,99 @@
+"""HTTP schemas of `identity` (API_SPECIFICATION.md §8.1)."""
+
+from __future__ import annotations
+
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
+
+from kimoko.modules.identity.domain.profile import (
+    DISPLAY_NAME_MAX_LENGTH,
+    is_valid_orcid,
+    normalize_display_name,
+)
+
+# H-16: languages of the interface (`core.i18n.SUPPORTED_LOCALES`).
+Locale = Literal["fr", "en"]
+
+
+class OrganizationSummary(BaseModel):
+    id: UUID
+    slug: str
+    name: str
+    is_main: bool
+
+
+class MembershipOut(BaseModel):
+    organization: OrganizationSummary
+    roles: list[str] = Field(description="Rôles dans cette organisation (codes techniques).")
+
+
+class MeOut(BaseModel):
+    id: UUID
+    display_name: str
+    email: str
+    orcid: str | None
+    locale: str
+    memberships: list[MembershipOut] = Field(
+        description="Adhésions actives, les plus anciennes d'abord."
+    )
+    default_organization_id: UUID | None = Field(
+        description="Organisation proposée comme organisation active (H-29)."
+    )
+    platform_roles: list[str]
+
+
+class MeUpdate(BaseModel):
+    """Only the fields present are changed; `orcid: null` removes the ORCID iD."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: str | None = Field(default=None, max_length=DISPLAY_NAME_MAX_LENGTH * 2)
+    orcid: str | None = None
+    locale: Locale | None = None
+
+    @field_validator("display_name", mode="before")
+    @classmethod
+    def _display_name(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("display_name cannot be null")
+        if isinstance(value, str):
+            name = normalize_display_name(value)
+            if name is None:
+                raise ValueError(f"display_name must be 1 to {DISPLAY_NAME_MAX_LENGTH} characters")
+            return name
+        return value
+
+    @field_validator("orcid")
+    @classmethod
+    def _orcid(cls, value: str | None) -> str | None:
+        if value is not None and not is_valid_orcid(value):
+            raise ValueError("orcid must be a valid ORCID iD (0000-0000-0000-000X)")
+        return value
+
+    @field_validator("locale", mode="before")
+    @classmethod
+    def _locale_not_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("locale cannot be null")
+        return value
+
+
+class OrganizationCan(BaseModel):
+    manage_members: bool
+    manage_settings: bool
+
+
+class OrganizationOut(BaseModel):
+    id: UUID
+    slug: str
+    name: str
+    is_main: bool
+    hosting_country: str
+    public_profile: dict[str, JsonValue]
+    settings: dict[str, JsonValue] | None = Field(
+        description="Paramètres de l'organisation, présents seulement pour `org_admin` avec "
+        "second facteur ; `null` sinon."
+    )
+    can: OrganizationCan

@@ -38,10 +38,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mon profil, mes adhésions et mes rôles */
+        get: operations["get_me_api_v1_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifier mon profil */
+        patch: operations["patch_me_api_v1_me_patch"];
+        trace?: never;
+    };
+    "/api/v1/organizations/{org_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détails de l'organisation active */
+        get: operations["get_organization_api_v1_organizations__org_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** HealthStatus */
         HealthStatus: {
             /**
@@ -49,6 +89,105 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        JsonValue: unknown;
+        /** MeOut */
+        MeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /** Orcid */
+            orcid: string | null;
+            /** Locale */
+            locale: string;
+            /**
+             * Memberships
+             * @description Adhésions actives, les plus anciennes d'abord.
+             */
+            memberships: components["schemas"]["MembershipOut"][];
+            /**
+             * Default Organization Id
+             * @description Organisation proposée comme organisation active (H-29).
+             */
+            default_organization_id: string | null;
+            /** Platform Roles */
+            platform_roles: string[];
+        };
+        /**
+         * MeUpdate
+         * @description Only the fields present are changed; `orcid: null` removes the ORCID iD.
+         */
+        MeUpdate: {
+            /** Display Name */
+            display_name?: string | null;
+            /** Orcid */
+            orcid?: string | null;
+            /** Locale */
+            locale?: ("fr" | "en") | null;
+        };
+        /** MembershipOut */
+        MembershipOut: {
+            organization: components["schemas"]["OrganizationSummary"];
+            /**
+             * Roles
+             * @description Rôles dans cette organisation (codes techniques).
+             */
+            roles: string[];
+        };
+        /** OrganizationCan */
+        OrganizationCan: {
+            /** Manage Members */
+            manage_members: boolean;
+            /** Manage Settings */
+            manage_settings: boolean;
+        };
+        /** OrganizationOut */
+        OrganizationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Is Main */
+            is_main: boolean;
+            /** Hosting Country */
+            hosting_country: string;
+            /** Public Profile */
+            public_profile: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /**
+             * Settings
+             * @description Paramètres de l'organisation, présents seulement pour `org_admin` avec second facteur ; `null` sinon.
+             */
+            settings: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
+            can: components["schemas"]["OrganizationCan"];
+        };
+        /** OrganizationSummary */
+        OrganizationSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Is Main */
+            is_main: boolean;
         };
         /** ReadinessStatus */
         ReadinessStatus: {
@@ -61,6 +200,19 @@ export interface components {
             checks: {
                 [key: string]: "ok" | "unavailable";
             };
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -116,6 +268,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadinessStatus"];
+                };
+            };
+        };
+    };
+    get_me_api_v1_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_me_api_v1_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_organization_api_v1_organizations__org_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
