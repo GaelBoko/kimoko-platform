@@ -104,6 +104,7 @@ beforeEach(() => window.localStorage.clear());
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("sign-in", () => {
@@ -204,5 +205,141 @@ describe("second factor (SEC-01)", () => {
       fireEvent.click(button);
     });
     expect(client.signinRedirect).toHaveBeenCalledWith({ acr_values: "mfa" });
+  });
+});
+
+describe("members (E1.6b)", () => {
+  const ADA = "0193a000-0000-7000-8000-0000000000a1";
+  const BEN = "0193a000-0000-7000-8000-0000000000b2";
+  const members = [
+    {
+      user_id: ADA,
+      display_name: "Ada",
+      email: "ada@dev.local",
+      roles: ["org_admin"],
+      joined_at: "2026-12-01T08:00:00Z",
+    },
+    {
+      user_id: BEN,
+      display_name: "Ben",
+      email: "ben@dev.local",
+      roles: ["author"],
+      joined_at: "2026-12-02T08:00:00Z",
+    },
+  ];
+
+  /** API of an administrator of OTHER; `answer` overrides the member routes. */
+  function adminApi(answer: (request: Request, path: string) => Response | null): Api {
+    return (request) => {
+      const path = new URL(request.url).pathname;
+      if (path.includes("/members")) {
+        const custom = answer(request, path);
+        if (custom !== null) return custom;
+      }
+      if (path === `/api/v1/organizations/${OTHER}`) {
+        return json({
+          ...organization(OTHER),
+          can: { manage_members: true, manage_settings: true },
+        });
+      }
+      return defaultApi(request);
+    };
+  }
+
+  async function openMembers() {
+    fireEvent.click(await screen.findByRole("button", { name: "Gérer les membres" }));
+  }
+
+  it("lists the members with their roles, page by page", async () => {
+    serve(
+      adminApi((request) => {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        return cursor === null
+          ? json({ items: [members[0]], next_cursor: "c1" })
+          : json({ items: [members[1]], next_cursor: null });
+      }),
+    );
+    renderApp(fakeClient(signedIn()));
+    await openMembers();
+    expect(await screen.findByRole("heading", { name: "Membres de Musée du fleuve" })).toBeTruthy();
+    expect(await screen.findByText("ada@dev.local")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Afficher plus de membres" }));
+    expect(await screen.findByText("ben@dev.local")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Afficher plus de membres" })).toBeNull();
+    // Not the main organization: no "Visiteur" role offered.
+    expect(screen.queryByRole("checkbox", { name: "Visiteur" })).toBeNull();
+  });
+
+  it("saves the roles of a member", async () => {
+    const bodies: unknown[] = [];
+    const fetch = serve(
+      adminApi((request, path) => {
+        if (request.method === "PUT") {
+          return json({ ...members[1], roles: ["archivist", "author"] });
+        }
+        return path.endsWith("/members") ? json({ items: [members[1]], next_cursor: null }) : null;
+      }),
+    );
+    renderApp(fakeClient(signedIn()));
+    await openMembers();
+    const archivist = await screen.findByRole("checkbox", { name: "Archiviste référent" });
+    const save = screen.getByRole("button", { name: "Enregistrer les rôles" });
+    expect(save).toHaveProperty("disabled", true);
+    fireEvent.click(archivist);
+    fireEvent.click(save);
+    await waitFor(() => expect(fetch.mock.calls.some(([r]) => r.method === "PUT")).toBe(true));
+    const put = fetch.mock.calls.map(([r]) => r).find((r) => r.method === "PUT");
+    bodies.push(await put?.json());
+    expect(put?.url).toContain(`/organizations/${OTHER}/members/${BEN}/roles`);
+    expect(bodies[0]).toEqual({ roles: ["archivist", "author"] });
+  });
+
+  it("explains why the last administrator cannot go", async () => {
+    serve(
+      adminApi((request, path) => {
+        if (request.method === "DELETE") return json({ status: 409, code: "LAST_ORG_ADMIN" }, 409);
+        return path.endsWith("/members") ? json({ items: [members[0]], next_cursor: null }) : null;
+      }),
+    );
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderApp(fakeClient(signedIn()));
+    await openMembers();
+    fireEvent.click(await screen.findByRole("button", { name: "Retirer de l'organisation" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "L'organisation doit garder au moins un administrateur : nommez-en un autre avant.",
+    );
+  });
+
+  it("says when I may not manage the members", async () => {
+    serve(adminApi(() => json({ status: 403, code: "FORBIDDEN_ACTION" }, 403)));
+    renderApp(fakeClient(signedIn()));
+    await openMembers();
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Vous n'avez pas le droit de gérer les membres de cette organisation.",
+    );
+  });
+
+  it("does nothing when the removal is not confirmed", async () => {
+    const fetch = serve(
+      adminApi((_, path) =>
+        path.endsWith("/members") ? json({ items: [members[1]], next_cursor: null }) : null,
+      ),
+    );
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderApp(fakeClient(signedIn()));
+    await openMembers();
+    fireEvent.click(await screen.findByRole("button", { name: "Retirer de l'organisation" }));
+    expect(fetch.mock.calls.some(([r]) => r.method === "DELETE")).toBe(false);
+  });
+
+  it("asks for the second factor when the list requires it", async () => {
+    serve(adminApi(() => json({ status: 403, code: "MFA_REQUIRED" }, 403)));
+    renderApp(fakeClient(signedIn()));
+    await openMembers();
+    expect(
+      await screen.findByRole("button", { name: "Se reconnecter avec un second facteur" }),
+    ).toBeTruthy();
+    // The banner says it all: no second, generic error message.
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 });

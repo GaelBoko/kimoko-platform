@@ -15,9 +15,21 @@ export interface ApiClientHooks {
 
 /** Unsuccessful answer of the API, kept by TanStack Query as the query error. */
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    /** Business `code` of the problem, when the body carries one. */
+    readonly code: string | null = null,
+  ) {
     super(`API answered ${status}`);
   }
+}
+
+/** `code` of a parsed problem body (openapi-fetch's `error`), if any. */
+export function codeOf(body: unknown): string | null {
+  if (typeof body === "object" && body !== null && "code" in body) {
+    return typeof body.code === "string" ? body.code : null;
+  }
+  return null;
 }
 
 /** Retry once a network failure or a 5xx; a 4xx answer does not change by retrying. */
@@ -30,14 +42,11 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
 export async function problemCode(response: Response): Promise<string | null> {
   if (!response.headers.get("content-type")?.includes("json")) return null;
   try {
-    const body: unknown = await response.clone().json();
-    if (typeof body === "object" && body !== null && "code" in body) {
-      return typeof body.code === "string" ? body.code : null;
-    }
+    return codeOf(await response.clone().json());
   } catch {
     // Unreadable body: no code.
+    return null;
   }
-  return null;
 }
 
 export function createApiClient(hooks: ApiClientHooks, baseUrl: string): PrivateApiClient {
