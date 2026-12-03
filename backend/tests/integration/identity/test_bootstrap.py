@@ -17,6 +17,7 @@ from kimoko.modules.identity.api import (
     MainOrganizationConflictError,
     TenancyService,
 )
+from tests.fixtures.audit import journal, operations
 from tests.fixtures.identity import owner_connection
 from tests.fixtures.keycloak import InMemoryIdentityProvider
 from tests.fixtures.postgres import KimokoPostgres
@@ -65,9 +66,25 @@ async def test_bootstrap_creates_the_main_organization_and_its_first_administrat
     assert context.roles == frozenset({"visitor", "org_admin"})
     assert await _platform_roles(kimoko_postgres_at_head, user.id) == {"platform_operator"}
 
+    # INV-6: the organisation's part in its chain, the platform role in the `platform` chain.
+    org_entries = await journal(kimoko_postgres_at_head, result.organization_id)
+    assert operations(org_entries) == ["USER_PROVISIONED", "ROLE_GRANTED", "ROLE_GRANTED"]
+    assert [e.details.get("role") for e in org_entries[1:]] == ["visitor", "org_admin"]
+    assert {(e.actor_id, e.actor_role, e.actor_system) for e in org_entries} == {
+        (None, None, "system:bootstrap")
+    }
+    [platform_entry] = await journal(kimoko_postgres_at_head, None)
+    assert (platform_entry.operation, platform_entry.object_id, platform_entry.details) == (
+        "ROLE_GRANTED",
+        user.id,
+        {"role": "platform_operator"},
+    )
+
 
 async def test_bootstrap_is_idempotent(
-    sessions: async_sessionmaker[AsyncSession], identity_provider: InMemoryIdentityProvider
+    kimoko_postgres_at_head: KimokoPostgres,
+    sessions: async_sessionmaker[AsyncSession],
+    identity_provider: InMemoryIdentityProvider,
 ):
     first = await BootstrapService(sessions, identity_provider).run(REQUEST)
     again = await BootstrapService(sessions, identity_provider).run(REQUEST)
@@ -77,9 +94,13 @@ async def test_bootstrap_is_idempotent(
     assert not again.setup_email_sent
     assert again.roles_granted == ()
     assert len(identity_provider.setup_emails) == 1
+    pg = kimoko_postgres_at_head
+    assert len(await journal(pg, first.organization_id)) == 3  # nothing new journalled
+    assert len(await journal(pg, None)) == 1
 
 
 async def test_bootstrap_links_an_existing_account_and_member(
+    kimoko_postgres_at_head: KimokoPostgres,
     sessions: async_sessionmaker[AsyncSession],
     identity_provider: InMemoryIdentityProvider,
     main_org: UUID,
@@ -102,6 +123,10 @@ async def test_bootstrap_links_an_existing_account_and_member(
     assert not result.account_created
     assert identity_provider.setup_emails == []
     assert set(result.roles_granted) == {"org_admin", "platform_operator"}
+    # The member was provisioned by their own sign-in; the bootstrap adds only its roles.
+    entries = await journal(kimoko_postgres_at_head, main_org)
+    assert operations(entries) == ["USER_PROVISIONED", "ROLE_GRANTED"]
+    assert (entries[0].actor_id, entries[1].actor_system) == (visitor.id, "system:bootstrap")
 
 
 async def test_another_main_organization_is_a_refusal(

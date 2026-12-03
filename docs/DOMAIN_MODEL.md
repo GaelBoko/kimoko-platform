@@ -942,6 +942,8 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 
 Le champ `details` d'une entrée contient des identifiants, des codes et des valeurs d'état ; **jamais** de titre, de texte de bloc, de nom de personne concernée ni de contenu de fichier.
 
+Opérations d'identité (E2.1c) : `USER_PROVISIONED` et `USER_PROFILE_UPDATED` (noms des champs modifiés, jamais leurs valeurs) s'inscrivent dans la chaîne de l'**organisation principale**, dont tout membre de Kimoko est visiteur (le périmètre personnel H-25 n'a pas de chaîne) ; `ROLE_GRANTED` et `ROLE_REVOKED` donnent **une entrée par rôle**, sur l'adhésion (`membership`), ou sur le membre (`app_user`) dans la chaîne `platform` pour un rôle de plateforme ; `MEMBERSHIP_REVOKED` porte les rôles retirés ; `USER_INVITED` et `INVITATION_ACCEPTED` portent sur l'invitation, avec les codes de rôle, jamais l'adresse. `kimoko bootstrap` agit comme acteur système `system:bootstrap`, en deux transactions (organisation, puis plateforme, DB-04).
+
 ---
 
 ## 13. Codes d'erreur métier

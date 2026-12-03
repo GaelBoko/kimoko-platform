@@ -21,6 +21,7 @@ from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.security.tokens import TokenSettings, TokenVerifier, VerifiedToken
 from kimoko.main_api import PREFIX, build_app
 from kimoko.modules.identity.api import ORGANIZATION_HEADER, AuthenticationService
+from tests.fixtures.audit import journal, operations
 from tests.fixtures.identity import owner_connection
 from tests.fixtures.postgres import KimokoPostgres
 
@@ -216,7 +217,9 @@ async def test_me_requires_authentication(client: httpx.AsyncClient):
 # --- PATCH /me -------------------------------------------------------------------------------
 
 
-async def test_patch_me_changes_only_the_fields_sent(client: httpx.AsyncClient):
+async def test_patch_me_changes_only_the_fields_sent(
+    client: httpx.AsyncClient, kimoko_postgres_at_head: KimokoPostgres, main_org: UUID
+):
     headers = _headers("sub-erin")
     first = await client.patch(
         f"{PREFIX}/me",
@@ -236,6 +239,18 @@ async def test_patch_me_changes_only_the_fields_sent(client: httpx.AsyncClient):
         "en",
     )
     assert (await client.get(f"{PREFIX}/me", headers=headers)).json() == second.json()
+    # INV-6: in the main organisation's chain, the names of the fields, never their values.
+    entries = await journal(kimoko_postgres_at_head, main_org)
+    assert operations(entries) == [
+        "USER_PROVISIONED",
+        "USER_PROFILE_UPDATED",
+        "USER_PROFILE_UPDATED",
+    ]
+    assert [e.details for e in entries[1:]] == [
+        {"fields": ["display_name", "locale", "orcid"]},
+        {"fields": ["orcid"]},
+    ]
+    assert "Erin" not in repr(entries)
 
 
 @pytest.mark.parametrize(

@@ -12,7 +12,8 @@ is read or changed; the organisation of the path must be the active one, otherwi
   the member holds in other organisations are out of sight here (RLS); a stricter account is
   the safe side.
 
-Operations `ROLE_GRANTED`, `ROLE_REVOKED`, `MEMBERSHIP_REVOKED`: journalled from E2.
+Operations `ROLE_GRANTED`, `ROLE_REVOKED` (one entry per role) and `MEMBERSHIP_REVOKED` are
+journalled in the same transaction (INV-6), on the membership, with identifiers and role codes.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core import clock, i18n
+from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, FieldError, KimokoError, NotFoundError
 from kimoko.core.pagination import CursorCodec, CursorPosition, query_scope
@@ -67,9 +69,15 @@ class MemberPage:
 
 
 class MemberService:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], cursors: CursorCodec) -> None:
+    def __init__(
+        self,
+        sessions: async_sessionmaker[AsyncSession],
+        cursors: CursorCodec,
+        audit: AuditLog | None = None,
+    ) -> None:
         self._sessions = sessions
         self._cursors = cursors
+        self._audit = audit or AuditLog()
 
     def _require(self, policy: AccessPolicy, organization_id: UUID) -> None:
         require_member_management(policy, organization_id)
@@ -100,12 +108,22 @@ class MemberService:
             if leaves_no_admin(admins, user_id, target_keeps_admin=ORG_ADMIN in roles):
                 raise KimokoError(ErrorCode.LAST_ORG_ADMIN)
             change = role_change(target.roles, roles)
+            actor = AuditActor.of(policy.context)
             if change.revoked:
                 await memberships.revoke_roles(session, target.id, organization_id, change.revoked)
+            for role in sorted(change.revoked):
+                await self._audit.append(
+                    uow, actor, AuditOperation.ROLE_REVOKED, "membership", target.id,
+                    {"user_id": str(user_id), "role": role},
+                )  # fmt: skip
             for role in sorted(change.granted):
                 await memberships.grant_role(
                     session, target.id, organization_id, role, granted_by=policy.context.user_id
                 )
+                await self._audit.append(
+                    uow, actor, AuditOperation.ROLE_GRANTED, "membership", target.id,
+                    {"user_id": str(user_id), "role": role},
+                )  # fmt: skip
             if requires_second_factor(change.granted):
                 subject = await users.subject(session, user_id)
                 await provider.require_second_factor(subject, required=True)
@@ -124,6 +142,14 @@ class MemberService:
             if leaves_no_admin(admins, user_id, target_keeps_admin=False):
                 raise KimokoError(ErrorCode.LAST_ORG_ADMIN)
             await memberships.revoke_membership(session, target.id, organization_id, clock.now())
+            await self._audit.append(
+                uow,
+                AuditActor.of(policy.context),
+                AuditOperation.MEMBERSHIP_REVOKED,
+                "membership",
+                target.id,
+                {"user_id": str(user_id), "roles": sorted(target.roles)},
+            )
 
     async def list(
         self, policy: AccessPolicy, organization_id: UUID, *, limit: int, cursor: str | None
