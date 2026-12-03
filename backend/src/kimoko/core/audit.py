@@ -13,6 +13,9 @@ ARCHITECTURE.md §7, §9.1.
   canonical RFC 8785 (`core.hashing`); `prev_hash` of the first entry is 64 zeros.
 - `details` carry identifiers, codes and states only: never content nor personal data. Keys that
   the technical-log filter forbids (SEC-06) are refused, as are floats.
+- `verify_chain` (pure) recomputes a chain in `seq` order and names the first broken `seq`;
+  `AuditChainVerifier` reads one chain in its own scope (one transaction per organisation,
+  DATABASE_DESIGN.md §4.5) and journals `AUDIT_CHAIN_VERIFIED` in that chain afterwards (E2.2a).
 
 The journal table belongs to `core.audit` (ARCHITECTURE.md §6.1): its SQL lives here.
 """
@@ -21,7 +24,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import AsyncIterator, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -29,9 +32,10 @@ from typing import Final, Self
 from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core import clock, ids
-from kimoko.core.db import UnitOfWork
+from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.core.hashing import JsonValue, canonical_json, sha256_hex
 from kimoko.core.observability import is_forbidden_key
 from kimoko.core.tenancy import TenantContext
@@ -308,3 +312,193 @@ class AuditLog:
             },
         )
         return entry
+
+
+# --- Verification (E2.2a) --------------------------------------------------------------------
+
+VERIFIER_ACTOR: Final = "system:audit-verify"
+_BATCH: Final = 1000
+
+
+class ChainBreak(StrEnum):
+    """Why a chain is broken, at the first `seq` where it is."""
+
+    SEQ_GAP = "seq_gap"  # an entry is missing (or out of order): `broken_seq` is the expected one
+    PREV_HASH_MISMATCH = "prev_hash_mismatch"  # the entry does not follow the previous hash
+    ENTRY_HASH_MISMATCH = "entry_hash_mismatch"  # the stored fields are not the hashed ones
+
+
+@dataclass(frozen=True, slots=True)
+class StoredEntry:
+    """An entry as read back: the hashed fields and the two stored hashes."""
+
+    record: AuditRecord
+    prev_hash: str
+    entry_hash: str
+
+
+@dataclass(frozen=True, slots=True)
+class ChainVerification:
+    chain_id: str
+    entries_checked: int  # entries found valid, before the break if any
+    last_seq: int  # last valid `seq` (0: none)
+    last_hash: str  # `entry_hash` of the last valid entry (ZERO_HASH: none)
+    broken_seq: int | None = None
+    reason: ChainBreak | None = None
+
+    @property
+    def valid(self) -> bool:
+        return self.reason is None
+
+    def details(self) -> dict[str, JsonValue]:
+        """`details` of `AUDIT_CHAIN_VERIFIED`: counts and codes only."""
+        details: dict[str, JsonValue] = {
+            "result": "valid" if self.valid else "broken",
+            "entries_checked": self.entries_checked,
+            "last_seq": self.last_seq,
+        }
+        if self.reason is not None:
+            details["broken_seq"] = self.broken_seq
+            details["reason"] = self.reason.value
+        return details
+
+
+class ChainVerifier:
+    """Incremental check of one chain, fed in `seq` order; stops at the first break."""
+
+    def __init__(self, chain_id: str) -> None:
+        self.chain_id = chain_id
+        self._count = 0
+        self._last_seq = 0
+        self._last_hash = ZERO_HASH
+        self._break: tuple[int, ChainBreak] | None = None
+
+    @property
+    def broken(self) -> bool:
+        return self._break is not None
+
+    def feed(self, entry: StoredEntry) -> bool:
+        """Check the next entry; False once the chain is broken (later entries are ignored)."""
+        if self._break is not None:
+            return False
+        expected = self._last_seq + 1
+        if entry.record.seq != expected:
+            self._break = (expected, ChainBreak.SEQ_GAP)
+        elif entry.prev_hash != self._last_hash:
+            self._break = (expected, ChainBreak.PREV_HASH_MISMATCH)
+        elif entry.entry_hash != entry_hash(entry.prev_hash, entry.record):
+            self._break = (expected, ChainBreak.ENTRY_HASH_MISMATCH)
+        else:
+            self._count += 1
+            self._last_seq = expected
+            self._last_hash = entry.entry_hash
+            return True
+        return False
+
+    def result(self) -> ChainVerification:
+        broken_seq, reason = self._break if self._break is not None else (None, None)
+        return ChainVerification(
+            chain_id=self.chain_id,
+            entries_checked=self._count,
+            last_seq=self._last_seq,
+            last_hash=self._last_hash,
+            broken_seq=broken_seq,
+            reason=reason,
+        )
+
+
+def verify_chain(chain_id: str, entries: Iterable[StoredEntry]) -> ChainVerification:
+    """Recompute a chain read in `seq` order (pure: no I/O).
+
+    Detects a modified entry (its hash, or the next `prev_hash` if the hash was recomputed too),
+    a removed or inserted entry (`seq` gap). Removing the last entries leaves a valid shorter
+    chain: the daily anchoring of the last hash (phase 2, H-17) closes that gap.
+    """
+    verifier = ChainVerifier(chain_id)
+    for entry in entries:
+        if not verifier.feed(entry):
+            break
+    return verifier.result()
+
+
+_READ_BATCH = text(
+    "SELECT seq, occurred_at, organization_id, actor_id, actor_role, actor_system, operation,"
+    " object_type, object_id, details, prev_hash, entry_hash FROM app.audit_log"
+    " WHERE chain_id = :chain AND seq > :after ORDER BY seq LIMIT :limit"
+)
+
+
+def _details(value: object) -> dict[str, JsonValue]:
+    loaded = json.loads(value) if isinstance(value, str) else value
+    if not isinstance(loaded, dict):
+        raise InvalidAuditEntryError("details are a JSON object")
+    return loaded
+
+
+async def _stored_entries(session: AsyncSession, chain: str) -> AsyncIterator[StoredEntry]:
+    after = 0
+    while True:
+        rows = (
+            await session.execute(_READ_BATCH, {"chain": chain, "after": after, "limit": _BATCH})
+        ).all()
+        for row in rows:
+            yield StoredEntry(
+                record=AuditRecord(
+                    seq=int(row.seq),
+                    occurred_at=row.occurred_at,
+                    organization_id=row.organization_id,
+                    actor_id=row.actor_id,
+                    actor_role=row.actor_role,
+                    actor_system=row.actor_system,
+                    operation=row.operation,
+                    object_type=row.object_type,
+                    object_id=row.object_id,
+                    details=_details(row.details),
+                ),
+                prev_hash=str(row.prev_hash),
+                entry_hash=str(row.entry_hash),
+            )
+        if len(rows) < _BATCH:
+            return
+        after = int(rows[-1].seq)
+
+
+class AuditChainVerifier:
+    """Verifies a stored chain, then journals `AUDIT_CHAIN_VERIFIED` in it (valid or broken).
+
+    The chain is read in its own scope (organisation, or platform for `platform`), never with
+    BYPASSRLS (DATABASE_DESIGN.md §4.5). Reading holds no journal lock: entries appended
+    meanwhile are verified next time. The result entry is appended in a second transaction, so
+    it never takes the chain's lock during the read.
+    """
+
+    def __init__(
+        self, sessions: async_sessionmaker[AsyncSession], audit: AuditLog | None = None
+    ) -> None:
+        self._sessions = sessions
+        self._audit = audit or AuditLog()
+
+    async def verify(self, organization_id: UUID | None) -> ChainVerification:
+        """The chain of the organisation; `None`: the `platform` chain."""
+        scope = (
+            DbScope.for_platform()
+            if organization_id is None
+            else DbScope.for_organization(organization_id)
+        )
+        chain = chain_id_for(organization_id)
+        verifier = ChainVerifier(chain)
+        async with UnitOfWork(self._sessions, scope) as uow:
+            async for entry in _stored_entries(uow.session, chain):
+                if not verifier.feed(entry):
+                    break
+        result = verifier.result()
+        async with UnitOfWork(self._sessions, scope) as uow:
+            await self._audit.append(
+                uow,
+                AuditActor.system_actor(VERIFIER_ACTOR),
+                AuditOperation.AUDIT_CHAIN_VERIFIED,
+                "audit_log",
+                None,
+                result.details(),
+            )
+        return result

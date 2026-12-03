@@ -263,6 +263,13 @@ class MigrateSettings(_Settings):
     migration_database_password_file: SecretFile
 
 
+class AuditSettings(_PrivateDatabase):
+    """`audit verify`: the private database as `app_rw`, nothing else (least privilege, E2.2a).
+
+    Not a process: an operator command run in the `api` container, which has these variables.
+    """
+
+
 class EnvironmentSettings(_Settings):
     """Environment and logging only: commands guarded by the environment (`seed-dev`, DEP-19).
 

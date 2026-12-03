@@ -431,6 +431,7 @@ make down           # arrête la stack (conserve les volumes)
 make migrate        # alembic upgrade head sur les bases privée et publique
 make bootstrap      # kimoko bootstrap : organisation principale et premier administrateur (ORG, EMAIL, COUNTRY ; défauts de dev)
 make seed           # kimoko seed-dev : données factices (refusé hors dev)
+make audit-verify   # kimoko audit verify : recalcule les chaînes du journal (AUDIT_ARGS, défaut --all)
 make reset-dev      # détruit les volumes de dev et réinitialise (refusé si KIMOKO_ENVIRONMENT ≠ dev, DEP-19)
 make test           # backend (pytest) + frontend (vitest)
 make test-fast      # tests unitaires seulement (< 30 s)
@@ -456,7 +457,7 @@ uv run alembic -n private revision --autogenerate -m "<message>"   # puis RELIRE
 uv run alembic -n private downgrade -1          # vérifier la réversibilité
 uv run kimoko api | worker | public-api       # lancer un processus seul
 uv run kimoko bootstrap --main-org-slug plateforme --admin-email admin@example.org --hosting-country CG
-uv run kimoko audit verify --org <slug>       # vérifier la chaîne du journal
+uv run kimoko audit verify --org <slug>       # vérifier la chaîne du journal (--platform, --all ; code 1 si rompue)
 uv run kimoko publisher rebuild --org <slug>  # reconstruire la copie publique d'une organisation
 ```
 
