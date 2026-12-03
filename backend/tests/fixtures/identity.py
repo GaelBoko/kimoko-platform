@@ -32,6 +32,12 @@ async def _clean(pg: KimokoPostgres) -> None:
             # so teardown lifts the trigger inside this transaction, as the E2 demonstration
             # does to simulate tampering. Never done outside tests.
             await conn.execute("ALTER TABLE app.audit_log DISABLE TRIGGER trg_a_append_only")
+            # A pending event cannot be deleted (DB-21): mark them dispatched first.
+            await conn.execute(
+                "UPDATE app.outbox_event SET dispatched_at = now() WHERE dispatched_at IS NULL"
+            )
+            await conn.execute("DELETE FROM app.outbox_event")
+            await conn.execute("DELETE FROM app.processed_event")
             await conn.execute("SELECT set_config('app.platform_scope', 'on', true)")
             await conn.execute("DELETE FROM app.audit_log")  # the `platform` chain
             await conn.execute("SELECT set_config('app.platform_scope', '', true)")

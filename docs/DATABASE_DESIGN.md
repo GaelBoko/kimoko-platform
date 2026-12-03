@@ -1028,6 +1028,16 @@ CREATE TABLE app.processed_event (           -- ARCH-04 : idempotence des handle
 
 Une notification `pg_notify('outbox', '')` est émise par un trigger `AFTER INSERT ... FOR EACH STATEMENT` sur `outbox_event` (réveil du dispatcher).
 
+Mise en œuvre (migration `20261203_E2_3_outbox`, E2.3a) :
+
+- **Acteur** : colonnes `actor_id uuid REFERENCES app.app_user(id)` et `actor_system text` ajoutées au DDL ci-dessus, avec `ck_outbox_event_actor` (l'un des deux) et `ck_outbox_event_actor_system` (`system:<nom>`), comme `audit_log`. L'acteur fait partie des champs communs de tout événement (`DOMAIN_MODEL.md` §11) et la ROADMAP (§2, E2) veut que l'outbox le porte ; le DDL de référence l'omettait.
+- **Forme** : `ck_outbox_event_type` (PascalCase), `ck_outbox_event_version` (≥ 1), `ck_outbox_event_aggregate_type` (`snake_case`), `ck_outbox_event_payload` (objet JSON), `ck_outbox_event_correlation_id` (≤ 128), `ck_outbox_event_attempts` (≥ 0), `ck_outbox_event_last_error` (≤ 200 caractères : type d'erreur ou code, jamais de contenu) ; clés étrangères vers `organization` et `app_user` et leurs index ; `ix_outbox_dispatched` (partiel, pour la purge DB-21).
+- **Droits** : `app_rw` a `SELECT`, `INSERT`, `DELETE`, et `UPDATE` sur les seules colonnes de suivi (`dispatched_at`, `attempts`, `last_error`) ; trigger `trg_outbox_keep_pending` (BEFORE DELETE, message `outbox_pending`) : un événement non distribué n'est jamais supprimé, seule la purge des événements distribués (E2.3b) supprime.
+- **Réveil** : `trg_outbox_notify` appelle `app.notify_outbox()` ; la notification n'est délivrée qu'au COMMIT, une seule par transaction.
+- `processed_event` : `ck_processed_event_handler_name` (`<module>.<nom>`), `ix_processed_event_processed_at` (purge), `app_rw` : `SELECT`, `INSERT`, `DELETE` ; pas de clé étrangère vers `outbox_event` (purges indépendantes ; en phase 4, les événements peuvent venir d'un bus).
+- Les deux tables sont globales sans RLS (§4.3, DB-03) ; `outbox_event` porte `organization_id` sans politique, par décision : `tests/fixtures/tenants.py` (`UNSCOPED_TABLES`) l'écarte du test RLS généralisé.
+- Écriture : `core.events.Outbox.add(uow, actor, event)`, dans la transaction du `UnitOfWork` (organisation ou plateforme, jamais le périmètre personnel) ; `organization_id` = portée de la transaction, `correlation_id` = identifiant de la requête ou de la tâche courante, `occurred_at` = `core.clock`. La charge utile suit les règles de `details` du journal (clés `snake_case`, aucune clé interdite par SEC-06, pas de nombre à virgule), dans la limite de 64 Kio.
+
 ### 13.3 Idempotence des requêtes
 
 ```sql
