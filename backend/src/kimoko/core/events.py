@@ -12,8 +12,9 @@
 
 - A subscription (`subscribe`) binds an event type to a handler task (`<module>.<name>`) and the
   queue it runs on; the dispatcher (`core.dispatcher`, E2.3b) defers one job per subscription.
-  Modules subscribe from their `handlers.py` (ARCH-02), loaded by the worker. Idempotent
-  handlers (`processed_event`) arrive with E2.4.
+  Modules subscribe from their `handlers.py` (ARCH-02), loaded by the worker, through
+  `core.handlers.event_handler`, which makes the handler idempotent (`processed_event`, E2.4)
+  and rebuilds the event from the outbox (`DomainEvent.from_payload`).
 
 The tables belong to `core.events`: their SQL lives here and in `core.dispatcher`.
 """
@@ -23,9 +24,11 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
+import types
+import typing
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import ClassVar, Final
+from typing import ClassVar, Final, Self
 from uuid import UUID
 
 from sqlalchemy import text
@@ -97,6 +100,21 @@ class DomainEvent:
             field.name: _json_value(getattr(self, field.name)) for field in dataclasses.fields(self)
         }
 
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, object]) -> Self:
+        """The event written by `payload()`, rebuilt from the outbox (handlers, E2.4)."""
+        hints = typing.get_type_hints(cls)
+        names = {field.name for field in dataclasses.fields(cls)}
+        if set(payload) != names:
+            raise InvalidEventError(f"{cls.event_type}: payload fields differ from the event's")
+        try:
+            values = {name: _from_json(hints[name], payload[name]) for name in names}
+            return cls(**values)
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise InvalidEventError(
+                f"{cls.event_type}: invalid payload ({type(exc).__name__})"
+            ) from None
+
 
 def _json_value(value: object) -> JsonValue:
     if isinstance(value, UUID):
@@ -106,6 +124,26 @@ def _json_value(value: object) -> JsonValue:
     if value is None or isinstance(value, (str, int, bool)):
         return value
     raise InvalidEventError(f"event fields are identifiers, codes and numbers: {type(value)}")
+
+
+def _from_json(hint: object, value: object) -> object:
+    """Inverse of `_json_value` for the declared type of a field."""
+    if value is None:
+        return None
+    origin = typing.get_origin(hint)
+    if origin in (typing.Union, types.UnionType):
+        options = [arg for arg in typing.get_args(hint) if arg is not type(None)]
+        return _from_json(options[0], value) if len(options) == 1 else value
+    if hint is UUID:
+        if not isinstance(value, str):
+            raise TypeError("a UUID is written as a string")
+        return UUID(value)
+    if origin in (tuple, frozenset):
+        if not isinstance(value, list):
+            raise TypeError("a collection is written as a list")
+        item = typing.get_args(hint)[0] if typing.get_args(hint) else object
+        return origin(_from_json(item, element) for element in value)
+    return value
 
 
 def event_class(event_type: str) -> type[DomainEvent]:

@@ -13,6 +13,11 @@ waiting run, a lock at most one running.
 
 Purges (DB-21, §13.6): dispatched events and processed-event marks older than 90 days, daily,
 by batches. The jobs a handler receives carry `event_id`, `event_type` and `organization_id`.
+
+Stalled jobs (E2.4): a worker killed while running a job leaves it `doing` for ever.
+`core.retry_stalled_jobs` puts back to `todo` the jobs of workers silent for `STALLED_AFTER`
+(Procrastinate heartbeats every 10 s); every task is idempotent (§10.2), and handlers skip an
+event already handled (`core.handlers`).
 """
 
 from __future__ import annotations
@@ -44,6 +49,8 @@ OUTBOX_RETENTION: Final = timedelta(days=90)  # DB-21
 PROCESSED_EVENT_RETENTION: Final = timedelta(days=90)  # DATABASE_DESIGN.md §13.6
 PURGE_BATCH: Final = 5000
 LISTEN_RETRY_SECONDS: Final = 5.0
+# Procrastinate's worker default (`stalled_worker_timeout`): three missed heartbeats.
+STALLED_AFTER: Final = timedelta(seconds=30)
 
 _log = structlog.get_logger(__name__)
 
@@ -180,6 +187,24 @@ class OutboxPurger:
                 return total
 
 
+class StalledJobs:
+    """Puts back to `todo` the jobs left `doing` by dead workers (every queue)."""
+
+    def __init__(self, app: procrastinate.App, *, after: timedelta = STALLED_AFTER) -> None:
+        self._app = app
+        self._after = after
+
+    async def retry(self) -> int:
+        manager = self._app.job_manager
+        stalled = list(
+            await manager.get_stalled_jobs(seconds_since_heartbeat=self._after.total_seconds())
+        )
+        for job in stalled:
+            _log.warning("job_stalled_retried", job_id=job.id, task=job.task_name)
+            await manager.retry_job(job)
+        return len(stalled)
+
+
 class OutboxListener:
     """Defers `core.dispatch_outbox` on each `NOTIFY outbox` (worker serving `outbox`)."""
 
@@ -239,3 +264,15 @@ async def purge_outbox(context: procrastinate.JobContext, timestamp: int) -> Non
 async def purge_processed_events(context: procrastinate.JobContext, timestamp: int) -> None:
     deleted = await OutboxPurger(resources(context).sessions).purge_processed_events()
     _log.info("processed_events_purged", deleted=deleted)
+
+
+@blueprint.periodic(cron="* * * * *")
+@blueprint.task(
+    name="core.retry_stalled_jobs",
+    queue="default",
+    pass_context=True,
+    lock="core.retry_stalled_jobs",
+    queueing_lock="core.retry_stalled_jobs",
+)
+async def retry_stalled_jobs(context: procrastinate.JobContext, timestamp: int) -> None:
+    await StalledJobs(context.app).retry()
