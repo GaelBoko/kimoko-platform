@@ -8,6 +8,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
+import { InviteForm } from "../invitations/InviteForm";
 import { useSession } from "../session/SessionProvider";
 
 type Member = components["schemas"]["MemberOut"];
@@ -60,6 +61,7 @@ export function MembersScreen({
         {t("members.back")}
       </button>
       <h2 id="members-title">{t("members.title", { organization: organization.name })}</h2>
+      <InviteForm organizationId={organization.id} roles={roles} />
       {members.isPending && <p role="status">{t("auth.loading")}</p>}
       {error !== null && <p role="alert">{t(error)}</p>}
       {members.data !== undefined && (

@@ -52,5 +52,32 @@
       "generic": "L'opération n'a pas abouti. Réessayez dans un instant.",
       "FORBIDDEN_ACTION": "Vous n'avez pas le droit de gérer les membres de cette organisation."
     }
+  },
+  "invitations": {
+    "invite": {
+      "title": "Inviter une personne",
+      "email": "Adresse e-mail",
+      "roles": "Rôles proposés",
+      "submit": "Envoyer l'invitation",
+      "sent": "Invitation enregistrée pour {{email}}, valable jusqu'au {{date}}. Les rôles seront accordés quand la personne l'acceptera.",
+      "errors": {
+        "MEMBER_ALREADY_EXISTS": "Cette personne est déjà membre de l'organisation : modifiez ses rôles dans la liste.",
+        "VALIDATION_ERROR": "Vérifiez l'adresse e-mail et les rôles choisis.",
+        "FORBIDDEN_ACTION": "Vous n'avez pas le droit d'inviter dans cette organisation.",
+        "generic": "L'invitation n'a pas abouti. Réessayez dans un instant."
+      }
+    },
+    "pending": {
+      "title": "Invitations en attente",
+      "item": "{{organization}} vous invite",
+      "roles": "Rôles proposés : {{roles}}",
+      "noRole": "Aucun rôle proposé",
+      "expires": "Valable jusqu'au {{date}}",
+      "accept": "Accepter l'invitation de {{organization}}",
+      "errors": {
+        "NOT_FOUND": "Cette invitation n'est plus valable : demandez-en une nouvelle.",
+        "generic": "L'acceptation n'a pas abouti. Réessayez dans un instant."
+      }
+    }
   }
 }
