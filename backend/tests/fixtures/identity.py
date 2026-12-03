@@ -32,6 +32,10 @@ async def _clean(pg: KimokoPostgres) -> None:
             # so teardown lifts the trigger inside this transaction, as the E2 demonstration
             # does to simulate tampering. Never done outside tests.
             await conn.execute("ALTER TABLE app.audit_log DISABLE TRIGGER trg_a_append_only")
+            # Same for the invitations still valid or accepted (E2.4b): the purge keeps them.
+            await conn.execute(
+                "ALTER TABLE app.invitation DISABLE TRIGGER trg_invitation_purge_only"
+            )
             # Jobs deferred by the dispatcher (E2.3b); periodic defers reference them.
             await conn.execute("DELETE FROM procrastinate.procrastinate_periodic_defers")
             await conn.execute("DELETE FROM procrastinate.procrastinate_jobs")
@@ -57,6 +61,9 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("DELETE FROM app.app_user")
             await conn.execute("DELETE FROM app.organization")
             await conn.execute("ALTER TABLE app.audit_log ENABLE TRIGGER trg_a_append_only")
+            await conn.execute(
+                "ALTER TABLE app.invitation ENABLE TRIGGER trg_invitation_purge_only"
+            )
     finally:
         await conn.close()
 

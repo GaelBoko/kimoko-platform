@@ -89,7 +89,7 @@ def test_the_worker_app_registers_the_core_tasks_without_namespace(monkeypatch):
     app = worker.create_app(settings, service="worker-default")  # type: ignore[arg-type]
     assert set(dispatcher.blueprint.tasks) <= set(app.tasks)
     assert len(app.periodic_registry.periodic_tasks) >= 3
-    assert list(worker.module_blueprints()) == []  # no module subscribes yet (E2.4+)
+    assert "identity.cleanup_invitations" in app.tasks  # identity/tasks.py (E2.4b)
 
 
 def test_the_safety_net_runs_every_two_seconds():

@@ -132,7 +132,7 @@ Par défaut **aucun** droit ; chaque migration qui crée une table accorde expli
 | `idempotency_key` | ✔ | ✔ | — | ✔ (purge > 7 j) | |
 | `fixity_check` | ✔ | ✔ | — | — | Ajout seul |
 | `processing_register` | ✔ | ✔ | ✔ | — | |
-| `invitation` | ✔ | ✔ | ✔ | — | Purge des expirées en E2 (`identity.cleanup_invitations`) |
+| `invitation` | ✔ | ✔ | ✔ | ✔ (purge des expirées) | `trg_invitation_purge_only` refuse de supprimer une invitation acceptée ou encore valide (E2.4b, `identity.cleanup_invitations`) |
 | `notification` | ✔ | ✔ | colonne `read_at` | ✔ (purge) | |
 
 Les droits par colonne s'écrivent `GRANT UPDATE (col1, col2) ON table TO app_rw;`.
@@ -390,7 +390,7 @@ CREATE UNIQUE INDEX uq_invitation_pending_email ON app.invitation (organization_
 CREATE INDEX ix_invitation_subject ON app.invitation (subject) WHERE status = 'pending';
 ```
 
-RLS : `membership`, `membership_role`, `processing_register`, `invitation` (créée dès la migration `20261201_E1_1_identity`, §20.2). Politique en lecture seule `own_membership` sur `membership` et `membership_role` pour le périmètre personnel (migration `20261201_E1_2_own_membership`, H-25, ADR 0013, §4.4). Politique en lecture seule `own_invitation` sur `invitation` : dans le même périmètre personnel, les invitations dont `subject` est le `keycloak_sub` de l'utilisateur courant (migration `20261203_E1_5_invitation`, H-28, ADR 0016). `trg_z_touch_updated_at` sur `organization`, `processing_register` et `invitation`. Les contraintes portent les noms de §2 (`pk_`, `fk_`, `uq_`, `ck_`) dans la migration. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
+RLS : `membership`, `membership_role`, `processing_register`, `invitation` (créée dès la migration `20261201_E1_1_identity`, §20.2). Politique en lecture seule `own_membership` sur `membership` et `membership_role` pour le périmètre personnel (migration `20261201_E1_2_own_membership`, H-25, ADR 0013, §4.4). Politique en lecture seule `own_invitation` sur `invitation` : dans le même périmètre personnel, les invitations dont `subject` est le `keycloak_sub` de l'utilisateur courant (migration `20261203_E1_5_invitation`, H-28, ADR 0016). `trg_z_touch_updated_at` sur `organization`, `processing_register` et `invitation`. Purge (migration `20261203_E2_4_invitation_purge`, E2.4b) : `app_rw` reçoit `DELETE` sur `invitation`, borné par `trg_invitation_purge_only` (BEFORE DELETE, message `invitation_not_expired`) qui n'accepte que les invitations `pending` dont `expires_at` est dépassée, et l'index partiel `ix_invitation_expires_at` (`status = 'pending'`) ; la tâche quotidienne `identity.cleanup_invitations` supprime organisation par organisation, sous RLS (§4.5). Les contraintes portent les noms de §2 (`pk_`, `fk_`, `uq_`, `ck_`) dans la migration. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
 
 ---
 
