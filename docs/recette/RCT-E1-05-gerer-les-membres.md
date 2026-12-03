@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Tâche | E1.5d (E1.5d1 liste, E1.5d2 rôles et retrait) |
-| Version minimale | `epic/E1-identity` après fusion d'E1.5d2 |
+| Tâche | E1.5d (E1.5d1 liste, E1.5d2 rôles et retrait), E1.6b (écran « Membres ») |
+| Version minimale | `epic/E1-identity` après fusion d'E1.5d2 (partie A), d'E1.6b (partie B) |
 | Durée | ~25 min |
 | Règles vérifiées | INV-5, API-02, API-05, SEC-01, DEP-14, H-30 (ADR 0018) |
 
@@ -15,8 +15,8 @@ administrateur (`409 LAST_ORG_ADMIN`) ; qu'un membre qui reçoit un rôle sensib
 présenter un second facteur (`403 MFA_REQUIRED` avec son ancien jeton, enrôlement à la
 connexion suivante).
 
-> L'écran « Membres » arrive avec E1.6b : en attendant, on appelle l'API avec `curl` et des
-> jetons copiés depuis l'application.
+> Partie A : l'API, avec `curl` et des jetons copiés depuis l'application (contrôles fins).
+> Partie B : le même parcours dans l'écran « Membres » de l'application (E1.6b).
 
 ## Prérequis
 
@@ -52,7 +52,7 @@ echo "org=$M author=$U visitor=$V admin=$D"
 
 `M` doit être l'identifiant de `plateforme`. Dans les étapes, `curl -s -H "Authorization: Bearer $TA" -H "X-Organization-Id: $M"` est abrégé en `curl-A` (même chose avec `$TU` : `curl-U`, `$TV` : `curl-V`).
 
-## Étapes
+## Partie A — par l'API
 
 | N° | Action | Résultat attendu | OK/KO | Observé |
 |---|---|---|---|---|
@@ -71,6 +71,24 @@ echo "org=$M author=$U visitor=$V admin=$D"
 | 13 | Rejouer la commande de l'étape 12 | `404 NOT_FOUND` : l'adhésion est déjà révoquée | | |
 | 14 | `curl-A -i -X DELETE $A/organizations/01a23763-0000-7000-8000-000000000000/members/$U` | `404 NOT_FOUND` : une autre organisation n'existe pas pour l'administrateur | | |
 
+## Partie B — dans l'écran « Membres »
+
+Rejouer d'abord la remise en état de la partie A si elle a été jouée. Chaque compte dans sa
+propre fenêtre privée.
+
+| N° | Action | Résultat attendu | OK/KO | Observé |
+|---|---|---|---|---|
+| B1 | Se connecter avec `author@dev.local` | Pas de bouton **Gérer les membres** sous « Mes rôles dans cette organisation » | | |
+| B2 | Se connecter avec `admin@dev.local` (mot de passe et code) | Bouton **Gérer les membres** visible ; le cliquer : « Membres de plateforme », une carte par membre (nom, adresse, « Membre depuis le … », cases des rôles cochées selon ses rôles) | | |
+| B3 | Sur la carte de `author@dev.local`, cocher **Auteur** | **Enregistrer les rôles** devient actif ; le cliquer : « Rôles enregistrés. » | | |
+| B4 | Sur sa propre carte (`admin@dev.local`), décocher **Administrateur d'organisation** puis **Enregistrer les rôles** | Message « L'organisation doit garder au moins un administrateur : nommez-en un autre avant. » ; la case reste à recocher, rien n'a changé en base | | |
+| B5 | Sur sa propre carte, **Retirer de l'organisation** puis confirmer | Même message : le dernier administrateur ne peut pas partir | | |
+| B6 | Se connecter avec `visitor@dev.local` dans une autre fenêtre privée (garder la fenêtre ouverte). Puis, côté administrateur, cocher **Administrateur d'organisation** sur sa carte et **Enregistrer les rôles** | « Rôles enregistrés. » | | |
+| B7 | Côté visiteur : recharger, **Se connecter** (sans ressaisie), puis **Gérer les membres** | Bandeau « Cette action demande un second facteur d'authentification… » avec le bouton **Se reconnecter avec un second facteur** | | |
+| B8 | Cliquer **Se reconnecter avec un second facteur** | Keycloak demande d'enrôler un code à usage unique (le compte est entré dans le groupe `mfa-required`) ; après enrôlement, retour à l'accueil de l'application ; **Gérer les membres** affiche maintenant la liste | | |
+| B9 | Côté administrateur : sur la carte de `visitor@dev.local`, décocher **Administrateur d'organisation**, enregistrer, puis **Retirer de l'organisation** et confirmer | La carte disparaît de la liste | | |
+| B10 | Sur la carte de `author@dev.local`, **Retirer de l'organisation** puis **Annuler** dans la fenêtre de confirmation | Rien ne se passe : l'auteur reste membre | | |
+
 ## Remise en état
 
 - Remettre l'auteur visiteur seulement : étape 4 avec `-d '{"roles":["visitor"]}'`.
@@ -82,4 +100,5 @@ echo "org=$M author=$U visitor=$V admin=$D"
 
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
+| 03/12/2026 | `task/E1.6b-members-screen` | Claude Code | Partie B : B1 OK ; écran affiché avec une liste simulée (navigateur piloté), refus de la vraie API pour l'auteur affiché « Vous n'avez pas le droit de gérer les membres de cette organisation. » | B2 à B10 demandent le code de `admin@dev.local` : à jouer par Gael ; couverts par les tests Vitest de l'écran |
 | 03/12/2026 | `task/E1.5d2-member-roles` | Claude Code | Étape 1 OK, plus le refus du `PUT` et du `DELETE` pour l'auteur (`403`) et le `404` d'une autre organisation | Les étapes avec `admin@dev.local` demandent son code à usage unique : à jouer par Gael. Les mêmes cas sont couverts par `tests/integration/identity/test_members_api.py` (22 tests, dont deux administrateurs qui se retirent en même temps) |

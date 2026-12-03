@@ -34,5 +34,23 @@
     "org_admin": "Administrateur d'organisation",
     "central_supervisor": "Supervision centrale",
     "platform_operator": "Exploitant technique"
+  },
+  "members": {
+    "open": "Gérer les membres",
+    "back": "Retour à l'accueil",
+    "title": "Membres de {{organization}}",
+    "roles": "Rôles",
+    "joined": "Membre depuis le {{date}}",
+    "save": "Enregistrer les rôles",
+    "saved": "Rôles enregistrés.",
+    "remove": "Retirer de l'organisation",
+    "confirmRemove": "Retirer {{name}} de l'organisation ? Ses rôles y seront supprimés.",
+    "more": "Afficher plus de membres",
+    "errors": {
+      "LAST_ORG_ADMIN": "L'organisation doit garder au moins un administrateur : nommez-en un autre avant.",
+      "VALIDATION_ERROR": "Un des rôles choisis ne peut pas être attribué dans cette organisation.",
+      "generic": "L'opération n'a pas abouti. Réessayez dans un instant.",
+      "FORBIDDEN_ACTION": "Vous n'avez pas le droit de gérer les membres de cette organisation."
+    }
   }
 }
