@@ -15,9 +15,10 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from kimoko.core import db
-from kimoko.core.config import ApiSettings
+from kimoko.core.config import ApiSettings, secret_lines
 from kimoko.core.health import ReadinessProbe, database_probe, health_router
 from kimoko.core.observability import CorrelationMiddleware
+from kimoko.core.pagination import CursorCodec
 from kimoko.core.problem_handlers import install_problem_handlers
 from kimoko.core.security.access import PolicyRegistry
 from kimoko.core.security.tokens import TokenSettings, TokenVerifier
@@ -38,6 +39,7 @@ def build_app(
     verifier: TokenVerifier | None = None,
     http: httpx.AsyncClient | None = None,
     identity_provider: IdentityProvider | None = None,
+    cursors: CursorCodec | None = None,
 ) -> FastAPI:
     """Application around an existing engine and, once wired, the token verifier.
 
@@ -68,6 +70,8 @@ def build_app(
     app.state.sessions = db.session_factory(engine)  # authenticated_user (identity, E1.2c)
     # Rules of the modules (`policies.py`), registered as their epics arrive (E1.3).
     app.state.policies = PolicyRegistry()
+    if cursors is not None:  # signed pagination cursors (API_SPECIFICATION.md §6)
+        app.state.cursors = cursors
     if identity_provider is not None:  # accounts and mfa-required group (identity, E1.5c)
         app.state.identity_provider = identity_provider
     probes = [database_probe(engine)]
@@ -97,7 +101,11 @@ def create_app(settings: ApiSettings) -> FastAPI:
         http,
     )
     return build_app(
-        engine, verifier=verifier, http=http, identity_provider=keycloak_admin(settings, http)
+        engine,
+        verifier=verifier,
+        http=http,
+        identity_provider=keycloak_admin(settings, http),
+        cursors=CursorCodec(secret_lines(settings.cursor_hmac_key_file)),
     )
 
 

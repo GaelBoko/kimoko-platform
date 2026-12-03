@@ -6,13 +6,16 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from kimoko.core.pagination import CursorCodec, clamp_limit, cursor_codec
 from kimoko.core.security.access import AccessPolicy
 from kimoko.modules.identity.api import access_policy, authenticated_user, database_sessions
 from kimoko.modules.identity.repositories.users import ProfileUpdate
 from kimoko.modules.identity.schemas import (
+    MemberOut,
+    MemberPageOut,
     MembershipOut,
     MeOut,
     MeUpdate,
@@ -20,6 +23,7 @@ from kimoko.modules.identity.schemas import (
     OrganizationSummary,
 )
 from kimoko.modules.identity.services.authentication import AuthenticatedUser
+from kimoko.modules.identity.services.members import MemberService
 from kimoko.modules.identity.services.organizations import OrganizationService
 from kimoko.modules.identity.services.profile import MemberProfile, ProfileService
 
@@ -88,4 +92,31 @@ async def get_organization(
             "settings": view.settings,
             "can": view.can,
         }
+    )
+
+
+@router.get("/organizations/{org_id}/members", summary="Membres de l'organisation active")
+async def list_members(
+    org_id: UUID,
+    policy: Annotated[AccessPolicy, Depends(access_policy)],
+    sessions: Sessions,
+    cursors: Annotated[CursorCodec, Depends(cursor_codec)],
+    limit: Annotated[int | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
+) -> MemberPageOut:
+    page = await MemberService(sessions, cursors).list(
+        policy, org_id, limit=clamp_limit(limit), cursor=cursor
+    )
+    return MemberPageOut(
+        items=[
+            MemberOut(
+                user_id=m.user_id,
+                display_name=m.display_name,
+                email=m.email,
+                roles=list(m.roles),
+                joined_at=m.joined_at,
+            )
+            for m in page.items
+        ],
+        next_cursor=page.next_cursor,
     )

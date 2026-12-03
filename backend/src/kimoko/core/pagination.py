@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Final
 
+from fastapi import Request
 from pydantic import BaseModel
 
 from kimoko.core import clock, i18n
@@ -117,3 +118,11 @@ def query_scope(endpoint: str, **parameters: JsonScalar) -> str:
     """Fingerprint binding a cursor to its endpoint, sort and filters (no raw values kept)."""
     canonical = json.dumps([endpoint, parameters], separators=(",", ":"), sort_keys=True)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:32]
+
+
+def cursor_codec(request: Request) -> CursorCodec:
+    """FastAPI dependency: the codec of the application (`app.state.cursors`)."""
+    codec = getattr(request.app.state, "cursors", None)
+    if not isinstance(codec, CursorCodec):
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    return codec
