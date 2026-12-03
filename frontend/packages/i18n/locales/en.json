@@ -1,5 +1,38 @@
 {
   "app": {
     "name": "Kimoko"
+  },
+  "auth": {
+    "loading": "Loading…",
+    "welcome": "Welcome to {{name}}",
+    "intro": "Sign in to reach your documents and your organization.",
+    "login": "Sign in",
+    "logout": "Sign out",
+    "callbackError": "Sign-in did not complete. You can try again.",
+    "sessionExpired": "Your session has expired. Sign in again to continue."
+  },
+  "mfa": {
+    "required": "This action requires a second authentication factor (security key or one-time code).",
+    "reconnect": "Sign in again with a second factor"
+  },
+  "session": {
+    "greeting": "Hello {{name}}",
+    "activeOrganization": "Active organization",
+    "noMembership": "You are not a member of any organization yet.",
+    "loadError": "Your profile could not be loaded. Try again in a moment.",
+    "retry": "Try again",
+    "myRoles": "My roles in this organization",
+    "mainOrganization": "Main organization",
+    "hostingCountry": "Hosting country: {{country}}",
+    "organizationError": "This organization could not be loaded."
+  },
+  "roles": {
+    "visitor": "Visitor",
+    "author": "Author",
+    "guest_contributor": "Guest contributor",
+    "archivist": "Referent archivist",
+    "org_admin": "Organization administrator",
+    "central_supervisor": "Central supervision",
+    "platform_operator": "Technical operator"
   }
 }

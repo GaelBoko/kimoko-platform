@@ -13,3 +13,10 @@ allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
+
+# next imports "react" types without declaring them: give it the portal's @types/react (19)
+# rather than whichever version pnpm hoists (the PWA uses React 18).
+packageExtensions:
+  next:
+    peerDependencies:
+      "@types/react": "*"

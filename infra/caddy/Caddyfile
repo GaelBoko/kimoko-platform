@@ -54,7 +54,7 @@ app.{$KIMOKO_DOMAIN:kimoko.localhost} {
 		reverse_proxy api:8000
 	}
 	handle {
-		# The PWA container (web) joins the stack with the first screens (E4).
+		# The PWA container (web), static files served by Nginx (E1.6).
 		reverse_proxy web:8080
 	}
 }

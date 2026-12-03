@@ -22,9 +22,7 @@ LABEL org.opencontainers.image.title="kimoko-web" \
       org.opencontainers.image.version="${VERSION}"
 RUN addgroup -S -g 10001 kimoko \
     && adduser -S -D -H -u 10001 -G kimoko -s /sbin/nologin kimoko \
-    && rm -f /etc/nginx/conf.d/default.conf \
-    && mkdir -p /tmp/nginx \
-    && chown -R 10001:10001 /tmp/nginx
+    && rm -f /etc/nginx/conf.d/default.conf
 COPY apps/web/nginx.conf /etc/nginx/nginx.conf
 COPY --from=build --chown=root:root /src/apps/web/dist /usr/share/nginx/html
 USER 10001:10001
