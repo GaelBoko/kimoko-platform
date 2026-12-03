@@ -18,6 +18,7 @@ from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.problem_handlers import install_problem_handlers
 from kimoko.core.security.tokens import TokenSettings, TokenVerifier, VerifiedToken
 from kimoko.modules.identity.api import AuthenticatedUser, AuthenticationService, authenticated_user
+from tests.fixtures.audit import journal, operations
 from tests.fixtures.identity import owner_connection as _owner
 from tests.fixtures.postgres import KimokoPostgres
 
@@ -67,6 +68,18 @@ async def test_unknown_subject_becomes_visitor_of_the_main_organization(
     assert again.id == user.id
     assert again.mfa is False
     assert await _memberships(kimoko_postgres_at_head, main_org) == [("sub-jit", "visitor")]
+    # INV-6: one entry, in the main organisation's chain, by the new member on their account.
+    [entry] = await journal(kimoko_postgres_at_head, main_org)
+    assert (entry.operation, entry.object_type, entry.object_id) == (
+        "USER_PROVISIONED",
+        "app_user",
+        user.id,
+    )
+    assert (entry.actor_id, entry.actor_role, entry.details["roles"]) == (
+        user.id,
+        None,
+        ["visitor"],
+    )
 
 
 async def test_concurrent_first_calls_provision_once(
@@ -78,6 +91,7 @@ async def test_concurrent_first_calls_provision_once(
     users = await asyncio.gather(*(service.authenticate(_token("sub-race")) for _ in range(8)))
     assert len({user.id for user in users}) == 1
     assert await _memberships(kimoko_postgres_at_head, main_org) == [("sub-race", "visitor")]
+    assert operations(await journal(kimoko_postgres_at_head, main_org)) == ["USER_PROVISIONED"]
 
 
 async def test_disabled_account_is_unauthenticated(

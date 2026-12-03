@@ -20,6 +20,7 @@ from kimoko.core.db import create_engine
 from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.pagination import CursorCodec
 from kimoko.main_api import PREFIX, build_app
+from tests.fixtures.audit import journal
 from tests.fixtures.keycloak import InMemoryIdentityProvider
 from tests.fixtures.postgres import KimokoPostgres
 from tests.integration.identity.test_me_api import (
@@ -197,6 +198,7 @@ def _roles_url(org: UUID, user: UUID) -> str:
 
 
 async def test_administrator_replaces_the_roles_of_a_member(
+    kimoko_postgres_at_head: KimokoPostgres,
     client: httpx.AsyncClient,
     org_b: dict[str, UUID],
     identity_provider: InMemoryIdentityProvider,
@@ -219,6 +221,15 @@ async def test_administrator_replaces_the_roles_of_a_member(
     assert demoted.json()["roles"] == []
     # H-30: never taken out of the group automatically.
     assert identity_provider.mfa_required == {"sub-ben"}
+    # INV-6: one entry per role, by the administrator, on the membership.
+    entries = await journal(kimoko_postgres_at_head, ORG_B)
+    assert [(e.operation, e.details) for e in entries] == [
+        ("ROLE_GRANTED", {"user_id": str(ben), "role": "archivist"}),
+        ("ROLE_REVOKED", {"user_id": str(ben), "role": "archivist"}),
+        ("ROLE_REVOKED", {"user_id": str(ben), "role": "author"}),
+    ]
+    assert {(e.actor_id, e.actor_role) for e in entries} == {(org_b["sub-ada"], "org_admin")}
+    assert len({e.object_id for e in entries}) == 1
 
 
 async def test_a_non_sensitive_role_does_not_touch_the_group(
@@ -251,7 +262,7 @@ async def test_roles_that_cannot_be_held_here_are_refused(
 
 
 async def test_the_last_administrator_keeps_the_role(
-    client: httpx.AsyncClient, org_b: dict[str, UUID]
+    kimoko_postgres_at_head: KimokoPostgres, client: httpx.AsyncClient, org_b: dict[str, UUID]
 ):
     ada = org_b["sub-ada"]
     response = await client.put(
@@ -259,6 +270,7 @@ async def test_the_last_administrator_keeps_the_role(
     )
     assert response.status_code == 409
     assert response.json()["code"] == "LAST_ORG_ADMIN"
+    assert await journal(kimoko_postgres_at_head, ORG_B) == []  # a refusal journals nothing
     # Once a second administrator exists, the first one may step down.
     await client.put(
         _roles_url(ORG_B, org_b["sub-ben"]),
@@ -316,7 +328,7 @@ def _member_url(org: UUID, user: UUID) -> str:
 
 
 async def test_administrator_revokes_a_membership(
-    client: httpx.AsyncClient, org_b: dict[str, UUID]
+    kimoko_postgres_at_head: KimokoPostgres, client: httpx.AsyncClient, org_b: dict[str, UUID]
 ):
     headers = _headers("sub-ada+mfa", ORG_B)
     response = await client.delete(_member_url(ORG_B, org_b["sub-cy"]), headers=headers)
@@ -328,6 +340,12 @@ async def test_administrator_revokes_a_membership(
     assert (await client.get(url, headers=_headers("sub-cy+mfa", ORG_B))).status_code == 404
     again = await client.delete(_member_url(ORG_B, org_b["sub-cy"]), headers=headers)
     assert again.status_code == 404
+    [entry] = await journal(kimoko_postgres_at_head, ORG_B)
+    assert (entry.operation, entry.object_type, entry.details) == (
+        "MEMBERSHIP_REVOKED",
+        "membership",
+        {"user_id": str(org_b["sub-cy"]), "roles": ["archivist", "author"]},
+    )
 
 
 async def test_the_last_administrator_cannot_be_removed(
