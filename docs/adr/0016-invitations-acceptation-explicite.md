@@ -1,6 +1,6 @@
 # 0016 — Invitations : table `invitation` et acceptation explicite
 
-- Statut : proposé
+- Statut : accepté (par Gael le 03/12/2026)
 - Date : 03/12/2026
 - Tâche : E1.5e (E1.5e1)
 - Règles concernées : INV-4, INV-5, SEC-01, DEP-14, H-25 (ADR 0013), H-30 (ADR 0018), **H-28** (nouvelle hypothèse)
