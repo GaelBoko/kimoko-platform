@@ -355,7 +355,7 @@ flowchart LR
 | `core.db` | Moteurs SQLAlchemy asynchrones, `UnitOfWork` (une transaction par requête ou par tâche), `SET LOCAL app.current_org_id` / `app.current_user_id` | Dépôts, services |
 | `core.tenancy` | `TenantContext` (organisation active, utilisateur, rôles, contexte d'acteur système pour les tâches) ; erreur si absent | Services, `AccessPolicy` |
 | `core.security` | Validation JWT (JWKS, `aud`, `exp`), `AccessPolicy.require()` / `filter_query()`, registre des politiques des modules, signature HMAC des jetons d'action (ex. `archive_token`) | Services |
-| `core.audit` | `AuditLog.append(operation, object, details)` : même transaction, verrou consultatif par chaîne, chaînage SHA-256 ; vérification de chaîne | Services, `admin` |
+| `core.audit` | `AuditLog.append(uow, actor, operation, object_type, object_id, details)` : même transaction (celle du `UnitOfWork`, dont la portée choisit la chaîne), verrou consultatif par chaîne, chaînage SHA-256 ; acteur `AuditActor.of(context)` ou acteur système ; catalogue `AuditOperation` ; vérification de chaîne | Services, `admin` |
 | `core.events` | Classes d'événements (dataclasses figées), `Outbox.add(event)`, dispatcher, registre des abonnements | Services, handlers |
 | `core.hashing` | SHA-256 en flux, JSON canonique RFC 8785 | `storage`, `archiving`, `core.audit`, `publication` |
 | `core.ids` | UUIDv7 (déterministes en test) | Tous |

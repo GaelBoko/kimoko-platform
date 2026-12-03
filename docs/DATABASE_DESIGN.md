@@ -995,6 +995,8 @@ Mise en œuvre (migration `20261203_E2_1_audit_log`, E2.1a) : contraintes de for
 
 Calcul (dans `core.audit`, pas en SQL) : `entry_hash = SHA-256(prev_hash || canonical_json({seq, occurred_at, organization_id, actor_id, actor_role, actor_system, operation, object_type, object_id, details}))`, JSON canonique RFC 8785, dates ISO 8601 UTC en microsecondes. Insertion sous `pg_advisory_xact_lock(hashtext('audit:' || chain_id))`, `seq = dernier seq de la chaîne + 1`.
 
+Précisions de mise en œuvre (`core.audit`, E2.1b) : `prev_hash` entre dans le calcul sous la forme de ses 64 caractères ASCII, suivis des octets du JSON canonique ; les identifiants sont des UUID en minuscules, les champs absents valent `null` ; `actor_role` = rôles du contexte de l'acteur, triés et séparés par une virgule (`author,visitor`), `NULL` pour un acteur système ; `occurred_at` est lu **après** le verrou, donc jamais décroissant dans une chaîne ; la chaîne est celle de la portée du `UnitOfWork` (organisation ou plateforme ; aucune chaîne dans le périmètre personnel H-25). `details` : clés en `snake_case`, aucune clé interdite par le filtre des journaux techniques (SEC-06), pas de nombre à virgule, entier dans l'intervalle sûr de RFC 8785, au plus 4 Kio canoniques.
+
 ### 13.2 Outbox et événements traités
 
 ```sql

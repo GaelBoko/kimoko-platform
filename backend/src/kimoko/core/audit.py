@@ -1,0 +1,310 @@
+"""Business journal: `AuditLog.append`, chained by hashes, in the caller's transaction (R20, INV-6).
+
+References: DATABASE_DESIGN.md §13.1; SECURITY_MODEL.md §11; DOMAIN_MODEL.md §12;
+ARCHITECTURE.md §7, §9.1.
+
+- One chain per organisation (`org:<uuid>`) and the `platform` chain; the chain is the one of the
+  `UnitOfWork` scope, so an entry is always written where the operation happened.
+- `pg_advisory_xact_lock(hashtext('audit:' || chain_id))` serialises the writers of a chain until
+  COMMIT or ROLLBACK: `seq` = last `seq` + 1 has no gap and no duplicate, and a rolled-back
+  operation leaves no entry.
+- `occurred_at` is read after the lock: it never goes backwards within a chain (one clock).
+- `entry_hash = SHA-256(prev_hash || canonical_json(payload))`, payload of `entry_payload`, JSON
+  canonical RFC 8785 (`core.hashing`); `prev_hash` of the first entry is 64 zeros.
+- `details` carry identifiers, codes and states only: never content nor personal data. Keys that
+  the technical-log filter forbids (SEC-06) are refused, as are floats.
+
+The journal table belongs to `core.audit` (ARCHITECTURE.md §6.1): its SQL lives here.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Final, Self
+from uuid import UUID
+
+from sqlalchemy import text
+
+from kimoko.core import clock, ids
+from kimoko.core.db import UnitOfWork
+from kimoko.core.hashing import JsonValue, canonical_json, sha256_hex
+from kimoko.core.observability import is_forbidden_key
+from kimoko.core.tenancy import TenantContext
+
+ZERO_HASH: Final = "0" * 64
+PLATFORM_CHAIN: Final = "platform"
+
+_SYSTEM_ACTOR: Final = re.compile(r"^system:[a-z][a-z0-9_-]*$")
+_OBJECT_TYPE: Final = re.compile(r"^[a-z][a-z0-9_]*$")
+_DETAIL_KEY: Final = re.compile(r"^[a-z][a-z0-9_]*$")
+_MAX_DETAILS_BYTES: Final = 4096
+
+
+class AuditOperation(StrEnum):
+    """Catalogue of the journalled operations of phase 1 (DOMAIN_MODEL.md §12, DOM-13)."""
+
+    # Identity
+    USER_INVITED = "USER_INVITED"
+    USER_PROVISIONED = "USER_PROVISIONED"
+    USER_PROFILE_UPDATED = "USER_PROFILE_UPDATED"
+    ROLE_GRANTED = "ROLE_GRANTED"
+    ROLE_REVOKED = "ROLE_REVOKED"
+    MEMBERSHIP_REVOKED = "MEMBERSHIP_REVOKED"
+    INVITATION_ACCEPTED = "INVITATION_ACCEPTED"
+    GUEST_INVITED = "GUEST_INVITED"
+    GUEST_REVOKED = "GUEST_REVOKED"
+    # Documents
+    DOCUMENT_CREATED = "DOCUMENT_CREATED"
+    DOCUMENT_UPDATED = "DOCUMENT_UPDATED"
+    DOCUMENT_SEALED = "DOCUMENT_SEALED"
+    # Pages
+    PAGE_CREATED = "PAGE_CREATED"
+    PAGE_DRAFT_UPDATED = "PAGE_DRAFT_UPDATED"
+    PAGE_REORDERED = "PAGE_REORDERED"
+    PAGE_DELETED_DRAFT = "PAGE_DELETED_DRAFT"
+    PAGE_ARCHIVED = "PAGE_ARCHIVED"
+    PAGE_ERRATUM_ADDED = "PAGE_ERRATUM_ADDED"
+    # Page withdrawal
+    PAGE_WITHDRAWAL_REQUESTED = "PAGE_WITHDRAWAL_REQUESTED"
+    PAGE_WITHDRAWAL_APPROVED = "PAGE_WITHDRAWAL_APPROVED"
+    PAGE_WITHDRAWN = "PAGE_WITHDRAWN"
+    PAGE_CRYPTO_SHREDDED = "PAGE_CRYPTO_SHREDDED"
+    # Import
+    IMPORT_UPLOADED = "IMPORT_UPLOADED"
+    IMPORT_ACCEPTED = "IMPORT_ACCEPTED"
+    IMPORT_REJECTED = "IMPORT_REJECTED"
+    # Provenance
+    SOURCE_TYPE_CONFIRMED = "SOURCE_TYPE_CONFIRMED"
+    STATUS_CHANGED = "STATUS_CHANGED"
+    CONSENT_RECORDED = "CONSENT_RECORDED"
+    CONSENT_REVOKED = "CONSENT_REVOKED"
+    # Publication
+    PUBLICATION_REQUESTED = "PUBLICATION_REQUESTED"
+    PUBLICATION_AUTHORIZED = "PUBLICATION_AUTHORIZED"
+    PUBLICATION_CHECKED = "PUBLICATION_CHECKED"
+    PUBLICATION_CHECK_OVERRIDDEN = "PUBLICATION_CHECK_OVERRIDDEN"
+    PUBLICATION_PUBLISHED = "PUBLICATION_PUBLISHED"
+    PUBLICATION_PAGE_ADDED = "PUBLICATION_PAGE_ADDED"
+    PUBLICATION_SUSPENDED = "PUBLICATION_SUSPENDED"
+    PUBLICATION_RESUMED = "PUBLICATION_RESUMED"
+    PUBLICATION_WITHDRAWN = "PUBLICATION_WITHDRAWN"
+    PUBLICATION_EXPIRED = "PUBLICATION_EXPIRED"
+    PUBLICATION_REPORT_HANDLED = "PUBLICATION_REPORT_HANDLED"
+    # Access and integrity
+    FILE_ACCESSED = "FILE_ACCESSED"
+    FIXITY_CHECKED = "FIXITY_CHECKED"
+    FIXITY_FAILED = "FIXITY_FAILED"
+    EXPORT_CREATED = "EXPORT_CREATED"
+    AUDIT_CHAIN_VERIFIED = "AUDIT_CHAIN_VERIFIED"
+    # Settings
+    ORG_SETTINGS_UPDATED = "ORG_SETTINGS_UPDATED"
+    POLICY_UPDATED = "POLICY_UPDATED"
+    PROCESSING_REGISTER_UPDATED = "PROCESSING_REGISTER_UPDATED"
+
+
+class InvalidAuditEntryError(ValueError):
+    """An entry the journal refuses: a defect in the calling code, never a user error."""
+
+
+@dataclass(frozen=True, slots=True)
+class AuditActor:
+    """Who performed the operation: a user (with the roles of its context) or a system actor."""
+
+    user_id: UUID | None = None
+    roles: frozenset[str] = field(default_factory=frozenset)
+    system: str | None = None
+
+    def __post_init__(self) -> None:
+        if (self.user_id is None) == (self.system is None):
+            raise InvalidAuditEntryError("An actor is either a user or a system actor")
+        if self.system is not None and (self.roles or not _SYSTEM_ACTOR.fullmatch(self.system)):
+            raise InvalidAuditEntryError("A system actor is `system:<name>`, without roles")
+
+    @classmethod
+    def of(cls, context: TenantContext) -> Self:
+        if context.system_actor is not None:
+            return cls(system=context.system_actor)
+        return cls(user_id=context.user_id, roles=context.roles)
+
+    @classmethod
+    def user(cls, user_id: UUID, roles: Iterable[str] = ()) -> Self:
+        return cls(user_id=user_id, roles=frozenset(roles))
+
+    @classmethod
+    def system_actor(cls, name: str) -> Self:
+        return cls(system=name)
+
+    @property
+    def role(self) -> str | None:
+        """`actor_role`: the roles of the context, sorted, comma-separated (validated, E2)."""
+        return ",".join(sorted(self.roles)) or None
+
+
+@dataclass(frozen=True, slots=True)
+class AuditRecord:
+    """The hashed fields of an entry, as stored."""
+
+    seq: int
+    occurred_at: datetime
+    organization_id: UUID | None
+    actor_id: UUID | None
+    actor_role: str | None
+    actor_system: str | None
+    operation: str
+    object_type: str
+    object_id: UUID | None
+    details: Mapping[str, JsonValue]
+
+
+@dataclass(frozen=True, slots=True)
+class AuditEntry:
+    id: UUID
+    chain_id: str
+    seq: int
+    occurred_at: datetime
+    prev_hash: str
+    entry_hash: str
+
+
+def chain_id_for(organization_id: UUID | None) -> str:
+    return PLATFORM_CHAIN if organization_id is None else f"org:{organization_id}"
+
+
+def format_instant(instant: datetime) -> str:
+    """ISO 8601 UTC with microseconds, the form hashed for `occurred_at`."""
+    if instant.tzinfo is None:
+        raise InvalidAuditEntryError("Journal instants are timezone-aware")
+    return instant.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def _uuid(value: UUID | None) -> str | None:
+    return None if value is None else str(value)
+
+
+def entry_payload(record: AuditRecord) -> dict[str, JsonValue]:
+    """The object hashed after `prev_hash` (DATABASE_DESIGN.md §13.1)."""
+    return {
+        "seq": record.seq,
+        "occurred_at": format_instant(record.occurred_at),
+        "organization_id": _uuid(record.organization_id),
+        "actor_id": _uuid(record.actor_id),
+        "actor_role": record.actor_role,
+        "actor_system": record.actor_system,
+        "operation": record.operation,
+        "object_type": record.object_type,
+        "object_id": _uuid(record.object_id),
+        "details": record.details,
+    }
+
+
+def entry_hash(prev_hash: str, record: AuditRecord) -> str:
+    """`SHA-256(prev_hash || canonical_json(payload))`, `prev_hash` as its 64 ASCII characters."""
+    return sha256_hex(prev_hash.encode("ascii") + canonical_json(entry_payload(record)))
+
+
+def check_details(details: Mapping[str, JsonValue]) -> None:
+    """Refuse what must never enter the journal (SECURITY_MODEL.md §11)."""
+
+    def walk(value: JsonValue, path: str) -> None:
+        if isinstance(value, Mapping):
+            for key, item in value.items():
+                if not _DETAIL_KEY.fullmatch(key) or is_forbidden_key(key):
+                    raise InvalidAuditEntryError(f"detail key not allowed: {path}{key}")
+                walk(item, f"{path}{key}.")
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                walk(item, path)
+
+    walk(details, "")
+    if len(canonical_json(details)) > _MAX_DETAILS_BYTES:
+        raise InvalidAuditEntryError("details are identifiers and codes: too large")
+
+
+_LOCK = text("SELECT pg_advisory_xact_lock(hashtext('audit:' || :chain))")
+_LAST = text(
+    "SELECT seq, entry_hash FROM app.audit_log WHERE chain_id = :chain ORDER BY seq DESC LIMIT 1"
+)
+_INSERT = text(
+    "INSERT INTO app.audit_log (id, chain_id, seq, occurred_at, organization_id, actor_id,"
+    " actor_role, actor_system, operation, object_type, object_id, details, prev_hash,"
+    " entry_hash) VALUES (:id, :chain, :seq, :occurred_at, :organization_id, :actor_id,"
+    " :actor_role, :actor_system, :operation, :object_type, :object_id,"
+    " CAST(:details AS jsonb), :prev_hash, :entry_hash)"
+)
+
+
+class AuditLog:
+    """Writes journal entries in the transaction of a `UnitOfWork` (stateless, injectable)."""
+
+    async def append(
+        self,
+        uow: UnitOfWork,
+        actor: AuditActor,
+        operation: AuditOperation,
+        object_type: str,
+        object_id: UUID | None,
+        details: Mapping[str, JsonValue] | None = None,
+    ) -> AuditEntry:
+        scope = uow.scope
+        if scope.personal:
+            raise InvalidAuditEntryError(
+                "No journal chain in the personal scope: open the organisation's transaction"
+            )
+        if actor.user_id is not None and scope.user_id not in (None, actor.user_id):
+            raise InvalidAuditEntryError("The actor is not the user of the transaction")
+        if not _OBJECT_TYPE.fullmatch(object_type):
+            raise InvalidAuditEntryError("object_type is a snake_case table or concept name")
+        operation = AuditOperation(operation)
+        details = dict(details or {})
+        check_details(details)
+
+        session = uow.session
+        chain = chain_id_for(scope.organization_id)
+        await session.execute(_LOCK, {"chain": chain})
+        last = (await session.execute(_LAST, {"chain": chain})).one_or_none()
+        prev_hash = ZERO_HASH if last is None else str(last.entry_hash)
+        record = AuditRecord(
+            seq=1 if last is None else int(last.seq) + 1,
+            occurred_at=clock.now(),
+            organization_id=scope.organization_id,
+            actor_id=actor.user_id,
+            actor_role=actor.role,
+            actor_system=actor.system,
+            operation=operation.value,
+            object_type=object_type,
+            object_id=object_id,
+            details=details,
+        )
+        entry = AuditEntry(
+            id=ids.new_id(),
+            chain_id=chain,
+            seq=record.seq,
+            occurred_at=record.occurred_at,
+            prev_hash=prev_hash,
+            entry_hash=entry_hash(prev_hash, record),
+        )
+        await session.execute(
+            _INSERT,
+            {
+                "id": entry.id,
+                "chain": chain,
+                "seq": entry.seq,
+                "occurred_at": record.occurred_at,
+                "organization_id": record.organization_id,
+                "actor_id": record.actor_id,
+                "actor_role": record.actor_role,
+                "actor_system": record.actor_system,
+                "operation": record.operation,
+                "object_type": object_type,
+                "object_id": object_id,
+                "details": json.dumps(details, ensure_ascii=False),
+                "prev_hash": prev_hash,
+                "entry_hash": entry.entry_hash,
+            },
+        )
+        return entry
