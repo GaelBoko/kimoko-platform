@@ -16,6 +16,7 @@ import urllib.request
 from pathlib import Path
 from typing import Annotated, Final, Protocol
 from urllib.parse import urlsplit
+from uuid import UUID
 
 import httpx
 import structlog
@@ -26,6 +27,7 @@ from pydantic import AnyHttpUrl
 from kimoko.core import db
 from kimoko.core.config import (
     ApiSettings,
+    AuditSettings,
     ConfigurationError,
     Environment,
     EnvironmentSettings,
@@ -36,6 +38,8 @@ from kimoko.core.config import (
 from kimoko.core.observability import configure_logging, configure_tracing
 
 app = typer.Typer(name="kimoko", no_args_is_help=True, add_completion=False)
+audit_app = typer.Typer(name="audit", no_args_is_help=True, help="Business journal.")
+app.add_typer(audit_app)
 
 _log = structlog.get_logger("kimoko.cli")
 
@@ -232,6 +236,84 @@ def seed_dev() -> None:
     # Organisations, users of every role, documents and canaries arrive with their tables
     # (E1 onwards, DATABASE_DESIGN.md seeds): nothing to seed in E0.
     _log.info("seed_dev_done", seeded=[])
+
+
+CHAIN_BROKEN_EXIT_CODE: Final = 1
+
+
+@audit_app.command("verify")
+def audit_verify(
+    org: Annotated[
+        list[str] | None, typer.Option(help="Slug of an organisation (repeatable).")
+    ] = None,
+    platform: Annotated[bool, typer.Option(help="Verify the `platform` chain.")] = False,
+    all_chains: Annotated[
+        bool, typer.Option("--all", help="Every organisation, then the `platform` chain.")
+    ] = False,
+) -> None:
+    """Recompute journal chains and journal `AUDIT_CHAIN_VERIFIED` in each (E2.2a, INV-6).
+
+    Exit code 0 when every chain is valid, 1 when one is broken (logged as `audit_chain_broken`,
+    with the first broken `seq`), 2 for a configuration error or an unknown slug.
+    """
+    from kimoko.core.audit import AuditChainVerifier, ChainVerification
+    from kimoko.modules.identity.api import OrganizationDirectory
+
+    slugs = list(org or [])
+    if all_chains == bool(slugs or platform):  # exactly one of: --all, or a list of chains
+        raise typer.BadParameter("give --org and/or --platform, or --all alone")
+    try:
+        settings = load(AuditSettings)
+    except ConfigurationError as exc:
+        raise _configuration_error("audit-verify", exc) from None
+    _start("audit-verify", settings)
+
+    async def run() -> list[ChainVerification]:
+        engine = db.create_engine(
+            settings.private_database_url,
+            settings.private_database_password_file,
+            application_name="kimoko-audit-verify",
+        )
+        try:
+            sessions = db.session_factory(engine)
+            directory = OrganizationDirectory(sessions)
+            if all_chains:
+                targets: list[UUID | None] = [o.id for o in await directory.all()]
+                targets.append(None)
+            else:
+                targets = []
+                for slug in slugs:
+                    found = await directory.by_slug(slug)
+                    if found is None:
+                        _log.error("audit_verify_unknown_organization", slug=slug)
+                        raise typer.Exit(CONFIGURATION_EXIT_CODE)
+                    targets.append(found.id)
+                if platform:
+                    targets.append(None)
+            verifier = AuditChainVerifier(sessions)
+            return [await verifier.verify(target) for target in targets]
+        finally:
+            await engine.dispose()
+
+    results = asyncio.run(run())
+    for result in results:
+        if result.valid:
+            _log.info(
+                "audit_chain_verified",
+                chain_id=result.chain_id,
+                entries_checked=result.entries_checked,
+                last_seq=result.last_seq,
+            )
+        else:
+            _log.error(
+                "audit_chain_broken",
+                chain_id=result.chain_id,
+                broken_seq=result.broken_seq,
+                reason=result.reason,
+                entries_checked=result.entries_checked,
+            )
+    if not all(result.valid for result in results):
+        raise typer.Exit(CHAIN_BROKEN_EXIT_CODE)
 
 
 CONTRACT_FILES: Final = {

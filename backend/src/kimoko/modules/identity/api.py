@@ -34,6 +34,7 @@ from kimoko.modules.identity.domain.second_factor import (
     requires_second_factor,
 )
 from kimoko.modules.identity.providers.keycloak import KeycloakAdminClient, KeycloakAdminSettings
+from kimoko.modules.identity.repositories.organizations import OrganizationRecord
 from kimoko.modules.identity.services.authentication import (
     AuthenticatedUser,
     AuthenticationService,
@@ -44,6 +45,7 @@ from kimoko.modules.identity.services.bootstrap import (
     BootstrapService,
     MainOrganizationConflictError,
 )
+from kimoko.modules.identity.services.directory import OrganizationDirectory
 from kimoko.modules.identity.services.identity_provider import IdentityAccount, IdentityProvider
 from kimoko.modules.identity.services.tenancy import TenancyService
 
@@ -124,6 +126,8 @@ __all__ = (
     "KeycloakAdminClient",
     "KeycloakAdminSettings",
     "MainOrganizationConflictError",
+    "OrganizationDirectory",
+    "OrganizationRecord",
     "TenancyService",
     "access_policy",
     "authenticated_user",
