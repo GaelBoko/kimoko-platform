@@ -183,3 +183,113 @@ async def members(
         )
         for row in rows
     ]
+
+
+# --- Member management (E1.5d2) ------------------------------------------------------------
+
+# One lock per organisation, held until the end of the transaction: two concurrent changes of
+# administrators are serialised, so the last administrator can never be removed twice (API-05).
+# An advisory lock needs no privilege on the tables (app_rw cannot lock `organization` rows).
+_LOCK_MEMBERS = text(
+    "SELECT pg_advisory_xact_lock("
+    "  hashtextextended('kimoko.members:' || CAST(CAST(:org AS uuid) AS text), 0))"
+)
+_ASSIGNABLE_ROLES = text(
+    "SELECT code FROM app.role WHERE scope = 'organization' AND available_from_phase <= :phase"
+)
+_ACTIVE_MEMBERSHIP = text(
+    "SELECT m.id, COALESCE(array_agg(r.role_code) FILTER (WHERE r.role_code IS NOT NULL), '{}')"
+    "   AS roles"
+    " FROM app.membership m"
+    " LEFT JOIN app.membership_role r"
+    "   ON r.membership_id = m.id AND r.organization_id = m.organization_id"
+    " WHERE m.organization_id = :org AND m.user_id = :user AND m.revoked_at IS NULL"
+    " GROUP BY m.id"
+)
+_ADMINS = text(
+    "SELECT m.user_id FROM app.membership m"
+    " JOIN app.membership_role r"
+    "   ON r.membership_id = m.id AND r.organization_id = m.organization_id"
+    " WHERE m.organization_id = :org AND m.revoked_at IS NULL AND r.role_code = 'org_admin'"
+)
+_REVOKE_ROLES = text(
+    "DELETE FROM app.membership_role"
+    " WHERE membership_id = :membership AND organization_id = :org"
+    "   AND role_code = ANY(CAST(:roles AS text[]))"
+)
+_REVOKE_ALL_ROLES = text(
+    "DELETE FROM app.membership_role WHERE membership_id = :membership AND organization_id = :org"
+)
+_REVOKE_MEMBERSHIP = text(
+    "UPDATE app.membership SET revoked_at = :at WHERE id = :membership AND organization_id = :org"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveMembership:
+    id: UUID
+    roles: frozenset[str]
+
+
+async def lock_members(session: AsyncSession, organization_id: UUID) -> None:
+    await session.execute(_LOCK_MEMBERS, {"org": organization_id})
+
+
+async def assignable_roles(session: AsyncSession, phase: int) -> frozenset[str]:
+    rows = (await session.execute(_ASSIGNABLE_ROLES, {"phase": phase})).scalars().all()
+    return frozenset(str(code) for code in rows)
+
+
+async def active_membership(
+    session: AsyncSession, organization_id: UUID, user_id: UUID
+) -> ActiveMembership | None:
+    params = {"org": organization_id, "user": user_id}
+    row = (await session.execute(_ACTIVE_MEMBERSHIP, params)).one_or_none()
+    return None if row is None else ActiveMembership(id=row.id, roles=frozenset(row.roles))
+
+
+async def administrators(session: AsyncSession, organization_id: UUID) -> frozenset[UUID]:
+    rows = (await session.execute(_ADMINS, {"org": organization_id})).scalars().all()
+    return frozenset(rows)
+
+
+async def revoke_roles(
+    session: AsyncSession, membership_id: UUID, organization_id: UUID, roles: frozenset[str]
+) -> None:
+    params = {"membership": membership_id, "org": organization_id, "roles": sorted(roles)}
+    await session.execute(_REVOKE_ROLES, params)
+
+
+async def revoke_membership(
+    session: AsyncSession, membership_id: UUID, organization_id: UUID, at: datetime
+) -> None:
+    """The membership is kept (history), its roles are removed: a later invitation starts
+    from no role."""
+    params = {"membership": membership_id, "org": organization_id}
+    await session.execute(_REVOKE_ALL_ROLES, params)
+    await session.execute(_REVOKE_MEMBERSHIP, {**params, "at": at})
+
+
+async def member(session: AsyncSession, organization_id: UUID, user_id: UUID) -> MemberRecord:
+    """One active member, as listed by `members` (called after a change, it exists)."""
+    row = (await session.execute(_MEMBER, {"org": organization_id, "user": user_id})).one()
+    return MemberRecord(
+        user_id=row.user_id,
+        display_name=row.display_name,
+        email=row.email,
+        joined_at=row.joined_at,
+        roles=tuple(row.roles),
+    )
+
+
+_MEMBER = text(
+    "SELECT m.user_id, u.display_name, u.email, m.created_at AS joined_at,"
+    " COALESCE(array_agg(r.role_code ORDER BY r.role_code)"
+    "   FILTER (WHERE r.role_code IS NOT NULL), '{}') AS roles"
+    " FROM app.membership m"
+    " JOIN app.app_user u ON u.id = m.user_id"
+    " LEFT JOIN app.membership_role r"
+    "   ON r.membership_id = m.id AND r.organization_id = m.organization_id"
+    " WHERE m.organization_id = :org AND m.user_id = :user AND m.revoked_at IS NULL"
+    " GROUP BY m.user_id, u.display_name, u.email, m.created_at"
+)

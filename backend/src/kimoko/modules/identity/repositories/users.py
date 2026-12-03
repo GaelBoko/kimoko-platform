@@ -135,3 +135,12 @@ async def update_profile(session: AsyncSession, user_id: UUID, update: ProfileUp
             "set_orcid": update.set_orcid,
         },
     )
+
+
+_SUBJECT = text("SELECT keycloak_sub FROM app.app_user WHERE id = :id")
+
+
+async def subject(session: AsyncSession, user_id: UUID) -> str:
+    """Identity-provider subject of an existing user (`app_user.keycloak_sub`)."""
+    value = (await session.execute(_SUBJECT, {"id": user_id})).scalar_one()
+    return str(value)

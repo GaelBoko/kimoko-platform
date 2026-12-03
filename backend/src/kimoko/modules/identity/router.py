@@ -6,16 +6,23 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core.pagination import CursorCodec, clamp_limit, cursor_codec
 from kimoko.core.security.access import AccessPolicy
-from kimoko.modules.identity.api import access_policy, authenticated_user, database_sessions
+from kimoko.modules.identity.api import (
+    access_policy,
+    authenticated_user,
+    database_sessions,
+    identity_provider,
+)
+from kimoko.modules.identity.repositories.memberships import MemberRecord
 from kimoko.modules.identity.repositories.users import ProfileUpdate
 from kimoko.modules.identity.schemas import (
     MemberOut,
     MemberPageOut,
+    MemberRolesIn,
     MembershipOut,
     MeOut,
     MeUpdate,
@@ -23,6 +30,7 @@ from kimoko.modules.identity.schemas import (
     OrganizationSummary,
 )
 from kimoko.modules.identity.services.authentication import AuthenticatedUser
+from kimoko.modules.identity.services.identity_provider import IdentityProvider
 from kimoko.modules.identity.services.members import MemberService
 from kimoko.modules.identity.services.organizations import OrganizationService
 from kimoko.modules.identity.services.profile import MemberProfile, ProfileService
@@ -107,16 +115,48 @@ async def list_members(
     page = await MemberService(sessions, cursors).list(
         policy, org_id, limit=clamp_limit(limit), cursor=cursor
     )
-    return MemberPageOut(
-        items=[
-            MemberOut(
-                user_id=m.user_id,
-                display_name=m.display_name,
-                email=m.email,
-                roles=list(m.roles),
-                joined_at=m.joined_at,
-            )
-            for m in page.items
-        ],
-        next_cursor=page.next_cursor,
+    return MemberPageOut(items=[_member(m) for m in page.items], next_cursor=page.next_cursor)
+
+
+@router.put(
+    "/organizations/{org_id}/members/{user_id}/roles", summary="Remplacer les rôles d'un membre"
+)
+async def put_member_roles(
+    org_id: UUID,
+    user_id: UUID,
+    body: MemberRolesIn,
+    policy: Annotated[AccessPolicy, Depends(access_policy)],
+    sessions: Sessions,
+    cursors: Annotated[CursorCodec, Depends(cursor_codec)],
+    provider: Annotated[IdentityProvider, Depends(identity_provider)],
+) -> MemberOut:
+    record = await MemberService(sessions, cursors).set_roles(
+        policy, provider, org_id, user_id, frozenset(body.roles)
+    )
+    return _member(record)
+
+
+@router.delete(
+    "/organizations/{org_id}/members/{user_id}",
+    status_code=204,
+    summary="Révoquer l'adhésion d'un membre",
+)
+async def delete_member(
+    org_id: UUID,
+    user_id: UUID,
+    policy: Annotated[AccessPolicy, Depends(access_policy)],
+    sessions: Sessions,
+    cursors: Annotated[CursorCodec, Depends(cursor_codec)],
+) -> Response:
+    await MemberService(sessions, cursors).remove(policy, org_id, user_id)
+    return Response(status_code=204)
+
+
+def _member(record: MemberRecord) -> MemberOut:
+    return MemberOut(
+        user_id=record.user_id,
+        display_name=record.display_name,
+        email=record.email,
+        roles=list(record.roles),
+        joined_at=record.joined_at,
     )
