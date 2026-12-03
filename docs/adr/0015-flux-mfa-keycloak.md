@@ -1,6 +1,6 @@
 # 0015 — Flux de connexion Keycloak avec second facteur conditionnel
 
-- Statut : proposé
+- Statut : accepté (par Gael le 03/12/2026)
 - Date : 02/12/2026
 - Tâche : E1.2d
 - Règles concernées : DEP-14, SEC-01, **H-26** (ADR 0014), **H-27** (nouvelle hypothèse)

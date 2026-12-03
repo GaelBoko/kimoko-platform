@@ -1,6 +1,6 @@
 # 0018 — Le groupe `mfa-required` n'est pas retiré automatiquement
 
-- Statut : proposé
+- Statut : accepté (par Gael le 03/12/2026)
 - Date : 03/12/2026
 - Tâche : E1.5d (E1.5d2)
 - Règles concernées : SEC-01, DEP-14, INV-5, H-27 (ADR 0015), **H-30** (nouvelle hypothèse)

@@ -1,6 +1,6 @@
 # 0014 — Validation des jetons d'accès et attestation du second facteur
 
-- Statut : proposé
+- Statut : accepté (par Gael le 03/12/2026)
 - Date : 01/12/2026
 - Tâche : E1.2b
 - Règles concernées : SEC-01, DEP-14, INV-5, **H-26** (nouvelle hypothèse)

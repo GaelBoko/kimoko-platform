@@ -1,6 +1,6 @@
 # 0013 — Périmètre personnel : lire ses propres adhésions sans organisation active
 
-- Statut : proposé
+- Statut : accepté (par Gael le 03/12/2026)
 - Date : 01/12/2026
 - Tâche : E1.2a
 - Règles concernées : INV-4, INV-5, DB-02, DB-04, DB-25, **H-25** (nouvelle hypothèse)

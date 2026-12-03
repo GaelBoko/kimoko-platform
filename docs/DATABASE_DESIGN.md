@@ -216,7 +216,7 @@ CREATE POLICY audit_tenant ON app.audit_log
   WITH CHECK (organization_id = app.current_org()
          OR (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on'));
 
--- Périmètre personnel (H-25, ADR 0013, proposé) : sans organisation et avec app.user_scope = 'on',
+-- Périmètre personnel (H-25, ADR 0013) : sans organisation et avec app.user_scope = 'on',
 -- un utilisateur lit ses propres adhésions dans toutes les organisations. Lecture seule.
 CREATE POLICY own_membership ON app.membership FOR SELECT
   USING (app.current_org() IS NULL AND current_setting('app.user_scope', true) = 'on'

@@ -1,6 +1,6 @@
 # 0017 — Organisation par défaut d'un membre
 
-- Statut : proposé
+- Statut : accepté (par Gael le 03/12/2026)
 - Date : 02/12/2026
 - Tâche : E1.5b
 - Règles concernées : INV-5, H-25 (ADR 0013), **H-29** (nouvelle hypothèse)
