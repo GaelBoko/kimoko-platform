@@ -70,6 +70,20 @@ async def test_find_account_matches_the_exact_email_case_insensitively():
     assert query["exact"] == "true"
 
 
+async def test_find_account_tells_whether_the_account_still_needs_its_setup():
+    users = [
+        {"id": "id-new", "email": "new@example.org", "emailVerified": False},
+        {"id": "id-old", "email": "old@example.org", "emailVerified": True},
+        {"id": "id-odd", "email": "odd@example.org"},
+    ]
+    keycloak = Keycloak({("GET", "/users"): lambda _: httpx.Response(200, json=users)})
+    client = _client(keycloak)
+    assert [
+        (await client.find_account(email)).needs_setup  # type: ignore[union-attr]
+        for email in ("new@example.org", "old@example.org", "odd@example.org")
+    ] == [True, False, True]
+
+
 async def test_find_account_returns_none_when_absent():
     keycloak = Keycloak({("GET", "/users"): _users()})
     assert await _client(keycloak).find_account(EMAIL) is None
@@ -80,6 +94,7 @@ async def test_create_account_with_setup_actions_and_no_role():
     keycloak = Keycloak({("POST", "/users"): lambda _: created})
     account = await _client(keycloak).create_account(EMAIL)
     assert account.subject == SUBJECT
+    assert account.needs_setup
     body = json.loads(keycloak.admin_requests()[0].content)
     assert body == {
         "username": EMAIL,

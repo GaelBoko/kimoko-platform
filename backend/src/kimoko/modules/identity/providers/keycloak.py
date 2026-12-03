@@ -91,7 +91,11 @@ class KeycloakAdminClient:
         wanted = email.casefold()
         for user in response.json():
             if isinstance(user, dict) and str(user.get("email", "")).casefold() == wanted:
-                return IdentityAccount(subject=str(user["id"]), email=str(user["email"]))
+                return IdentityAccount(
+                    subject=str(user["id"]),
+                    email=str(user["email"]),
+                    needs_setup=user.get("emailVerified") is not True,
+                )
         return None
 
     async def _create(self, email: str) -> IdentityAccount:
@@ -115,7 +119,7 @@ class KeycloakAdminClient:
         if not subject:
             raise _Unexpected("create_account", response.status_code)
         # Keycloak stores e-mails in lower case: answer as `find_account` would.
-        return IdentityAccount(subject=subject, email=email.lower())
+        return IdentityAccount(subject=subject, email=email.lower(), needs_setup=True)
 
     async def _send_setup_email(self, subject: str) -> None:
         response = await self._request(

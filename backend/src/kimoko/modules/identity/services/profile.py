@@ -1,7 +1,8 @@
 """The member's own profile: `GET /me` and `PATCH /me` (API_SPECIFICATION.md §8.1).
 
 Everything is read in the personal scope of the member (H-25, ADR 0013): their profile, their
-active memberships with their roles (RLS `own_membership`), their platform roles. Nothing of an
+active memberships with their roles (RLS `own_membership`), their platform roles, and the
+invitations waiting for their answer (RLS `own_invitation`, H-28). Nothing of an
 organisation the member does not belong to can appear (INV-5).
 """
 
@@ -13,13 +14,15 @@ from uuid import UUID
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from kimoko.core import clock
 from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.modules.identity.domain.default_organization import (
     MembershipSummary,
     default_organization,
 )
-from kimoko.modules.identity.repositories import memberships, users
+from kimoko.modules.identity.repositories import invitations, memberships, users
+from kimoko.modules.identity.repositories.invitations import OwnInvitation
 from kimoko.modules.identity.repositories.memberships import OwnMembership
 from kimoko.modules.identity.repositories.users import ProfileRecord, ProfileUpdate
 from kimoko.modules.identity.services.authentication import AuthenticatedUser
@@ -33,6 +36,7 @@ class MemberProfile:
     memberships: tuple[OwnMembership, ...]
     default_organization_id: UUID | None
     platform_roles: tuple[str, ...]
+    pending_invitations: tuple[OwnInvitation, ...]
 
 
 class ProfileService:
@@ -67,4 +71,6 @@ class ProfileService:
             memberships=own,
             default_organization_id=default_organization(summaries),
             platform_roles=await memberships.platform_roles(session, user_id),
+            # Policy `own_invitation`: invitations addressed to this account only (H-28).
+            pending_invitations=tuple(await invitations.own_pending(session, user_id, clock.now())),
         )

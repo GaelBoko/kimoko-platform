@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
+from kimoko.modules.identity.domain.invitations import EMAIL_MAX_LENGTH
 from kimoko.modules.identity.domain.profile import (
     DISPLAY_NAME_MAX_LENGTH,
     is_valid_orcid,
@@ -30,6 +31,13 @@ class MembershipOut(BaseModel):
     roles: list[str] = Field(description="Rôles dans cette organisation (codes techniques).")
 
 
+class PendingInvitationOut(BaseModel):
+    id: UUID
+    organization: OrganizationSummary
+    roles: list[str] = Field(description="Rôles accordés à l'acceptation (codes techniques).")
+    expires_at: datetime
+
+
 class MeOut(BaseModel):
     id: UUID
     display_name: str
@@ -43,6 +51,9 @@ class MeOut(BaseModel):
         description="Organisation proposée comme organisation active (H-29)."
     )
     platform_roles: list[str]
+    pending_invitations: list[PendingInvitationOut] = Field(
+        description="Invitations en attente, non expirées, les plus anciennes d'abord (H-28)."
+    )
 
 
 class MeUpdate(BaseModel):
@@ -123,3 +134,21 @@ class MemberRolesIn(BaseModel):
     roles: list[str] = Field(
         max_length=16, description="Codes techniques ; liste vide = membre sans rôle."
     )
+
+
+class InvitationIn(BaseModel):
+    """Invitation d'une adresse avec des rôles, accordés quand la personne accepte (H-28)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(max_length=EMAIL_MAX_LENGTH * 2)
+    roles: list[str] = Field(
+        max_length=16, description="Codes techniques ; liste vide = membre sans rôle."
+    )
+
+
+class InvitationOut(BaseModel):
+    id: UUID
+    email: str = Field(description="Adresse en minuscules.")
+    roles: list[str]
+    expires_at: datetime

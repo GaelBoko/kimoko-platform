@@ -17,9 +17,11 @@ from kimoko.modules.identity.api import (
     database_sessions,
     identity_provider,
 )
-from kimoko.modules.identity.repositories.memberships import MemberRecord
+from kimoko.modules.identity.repositories.memberships import MemberRecord, OwnMembership
 from kimoko.modules.identity.repositories.users import ProfileUpdate
 from kimoko.modules.identity.schemas import (
+    InvitationIn,
+    InvitationOut,
     MemberOut,
     MemberPageOut,
     MemberRolesIn,
@@ -28,9 +30,11 @@ from kimoko.modules.identity.schemas import (
     MeUpdate,
     OrganizationOut,
     OrganizationSummary,
+    PendingInvitationOut,
 )
 from kimoko.modules.identity.services.authentication import AuthenticatedUser
 from kimoko.modules.identity.services.identity_provider import IdentityProvider
+from kimoko.modules.identity.services.invitations import InvitationRequest, InvitationService
 from kimoko.modules.identity.services.members import MemberService
 from kimoko.modules.identity.services.organizations import OrganizationService
 from kimoko.modules.identity.services.profile import MemberProfile, ProfileService
@@ -40,6 +44,7 @@ router = APIRouter(tags=["identity"])
 
 Sessions = Annotated[async_sessionmaker[AsyncSession], Depends(database_sessions)]
 User = Annotated[AuthenticatedUser, Depends(authenticated_user)]
+Provider = Annotated[IdentityProvider, Depends(identity_provider)]
 
 
 def _me(member: MemberProfile) -> MeOut:
@@ -50,17 +55,29 @@ def _me(member: MemberProfile) -> MeOut:
         email=profile.email,
         orcid=profile.orcid,
         locale=profile.locale,
-        memberships=[
-            MembershipOut(
-                organization=OrganizationSummary(
-                    id=m.organization_id, slug=m.slug, name=m.name, is_main=m.is_main
-                ),
-                roles=list(m.roles),
-            )
-            for m in member.memberships
-        ],
+        memberships=[_membership(m) for m in member.memberships],
         default_organization_id=member.default_organization_id,
         platform_roles=list(member.platform_roles),
+        pending_invitations=[
+            PendingInvitationOut(
+                id=i.id,
+                organization=OrganizationSummary(
+                    id=i.organization_id, slug=i.slug, name=i.name, is_main=i.is_main
+                ),
+                roles=list(i.roles),
+                expires_at=i.expires_at,
+            )
+            for i in member.pending_invitations
+        ],
+    )
+
+
+def _membership(m: OwnMembership) -> MembershipOut:
+    return MembershipOut(
+        organization=OrganizationSummary(
+            id=m.organization_id, slug=m.slug, name=m.name, is_main=m.is_main
+        ),
+        roles=list(m.roles),
     )
 
 
@@ -79,6 +96,18 @@ async def patch_me(body: MeUpdate, user: User, sessions: Sessions) -> MeOut:
         set_orcid="orcid" in fields,
     )
     return _me(await ProfileService(sessions).update(user, update))
+
+
+@router.post(
+    "/me/invitations/{invitation_id}:accept",
+    summary="Accepter une invitation",
+    description="Crée ou réactive l'adhésion avec les rôles de l'invitation (H-28). Invitation "
+    "inconnue, expirée, déjà acceptée ou destinée à un autre compte : 404.",
+)
+async def accept_invitation(
+    invitation_id: UUID, user: User, sessions: Sessions, provider: Provider
+) -> MembershipOut:
+    return _membership(await InvitationService(sessions).accept(user, provider, invitation_id))
 
 
 @router.get("/organizations/{org_id}", summary="Détails de l'organisation active")
@@ -116,6 +145,28 @@ async def list_members(
         policy, org_id, limit=clamp_limit(limit), cursor=cursor
     )
     return MemberPageOut(items=[_member(m) for m in page.items], next_cursor=page.next_cursor)
+
+
+@router.post(
+    "/organizations/{org_id}/invitations",
+    status_code=201,
+    summary="Inviter une personne dans l'organisation active",
+    description="Crée le compte d'identité si besoin et envoie l'e-mail de première connexion "
+    "aux comptes qui ne l'ont pas terminée. Réinviter la même adresse met à jour l'invitation "
+    "en attente (même identifiant).",
+)
+async def create_invitation(
+    org_id: UUID,
+    body: InvitationIn,
+    policy: Annotated[AccessPolicy, Depends(access_policy)],
+    sessions: Sessions,
+    provider: Provider,
+) -> InvitationOut:
+    request = InvitationRequest(email=body.email, roles=frozenset(body.roles))
+    record = await InvitationService(sessions).invite(policy, provider, org_id, request)
+    return InvitationOut(
+        id=record.id, email=record.email, roles=list(record.roles), expires_at=record.expires_at
+    )
 
 
 @router.put(

@@ -19,6 +19,7 @@ const me = {
   orcid: null,
   locale: "fr",
   platform_roles: [],
+  pending_invitations: [],
   default_organization_id: OTHER,
   memberships: [
     {

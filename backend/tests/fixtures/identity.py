@@ -31,6 +31,7 @@ async def _clean(pg: KimokoPostgres) -> None:
             # FORCE ROW LEVEL SECURITY applies to the owner too: one organization at a time.
             for (org,) in await conn.fetch("SELECT id FROM app.organization"):
                 await conn.execute("SELECT set_config('app.current_org_id', $1, true)", str(org))
+                await conn.execute("DELETE FROM app.invitation")
                 await conn.execute("DELETE FROM app.membership_role")
                 await conn.execute("DELETE FROM app.membership")
                 await conn.execute("DELETE FROM app.processing_register")

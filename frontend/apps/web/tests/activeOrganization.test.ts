@@ -18,6 +18,7 @@ function me(defaultId: string | null, ...ids: string[]): Me {
     orcid: null,
     locale: "fr",
     platform_roles: [],
+    pending_invitations: [],
     default_organization_id: defaultId,
     memberships: ids.map((id) => ({
       organization: { id, slug: id.slice(-1), name: id.slice(-1), is_main: id === A },

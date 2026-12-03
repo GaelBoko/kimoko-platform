@@ -30,6 +30,7 @@ GLOBAL_TABLES: Final = frozenset({"organization", "app_user", "role", "platform_
 EXTRA_READ_POLICIES: Final = {
     "membership": frozenset({"own_membership"}),
     "membership_role": frozenset({"own_membership"}),
+    "invitation": frozenset({"own_invitation"}),
 }
 
 
@@ -69,10 +70,23 @@ async def _processing_register(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _invitation(conn: asyncpg.Connection, org: UUID) -> None:
+    # Addressed to the member of the same organisation: visible to them in the personal scope.
+    await conn.execute(
+        "INSERT INTO app.invitation (id, organization_id, email, subject, roles, expires_at)"
+        " VALUES ($1, $2, $3, $4, ARRAY['author'], now() + interval '14 days')",
+        row_id("invitation", org),
+        org,
+        f"rls-{org}@example.org",
+        f"sub-rls-{org}",
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
     "processing_register": _processing_register,
+    "invitation": _invitation,
 }
 
 

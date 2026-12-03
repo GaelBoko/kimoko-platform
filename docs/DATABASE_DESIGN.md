@@ -132,6 +132,7 @@ Par défaut **aucun** droit ; chaque migration qui crée une table accorde expli
 | `idempotency_key` | ✔ | ✔ | — | ✔ (purge > 7 j) | |
 | `fixity_check` | ✔ | ✔ | — | — | Ajout seul |
 | `processing_register` | ✔ | ✔ | ✔ | — | |
+| `invitation` | ✔ | ✔ | ✔ | — | Purge des expirées en E2 (`identity.cleanup_invitations`) |
 | `notification` | ✔ | ✔ | colonne `read_at` | ✔ (purge) | |
 
 Les droits par colonne s'écrivent `GRANT UPDATE (col1, col2) ON table TO app_rw;`.
@@ -365,9 +366,28 @@ CREATE TABLE app.processing_register (       -- registre des traitements
   updated_by         uuid REFERENCES app.app_user(id)
 );
 CREATE INDEX ix_processing_register_organization_id ON app.processing_register (organization_id);
+
+CREATE TABLE app.invitation (                -- E1.5e, H-28, ADR 0016
+  id                 uuid PRIMARY KEY,
+  organization_id    uuid NOT NULL REFERENCES app.organization(id),
+  email              text NOT NULL CHECK (email = lower(email) AND email LIKE '_%@_%'),
+  subject            text NOT NULL CHECK (subject <> ''),   -- keycloak_sub du compte invité
+  roles              text[] NOT NULL CHECK (cardinality(roles) <= 16),  -- accordés à l'acceptation
+  status             text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted')),
+  invited_by         uuid REFERENCES app.app_user(id),
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now(),
+  expires_at         timestamptz NOT NULL,                  -- organization.settings invitation.ttl_days
+  accepted_at        timestamptz,
+  accepted_by        uuid REFERENCES app.app_user(id),
+  CHECK ((status = 'accepted') = (accepted_at IS NOT NULL AND accepted_by IS NOT NULL)),
+  CHECK (expires_at > created_at)
+);
+CREATE UNIQUE INDEX uq_invitation_pending_email ON app.invitation (organization_id, email) WHERE status = 'pending';
+CREATE INDEX ix_invitation_subject ON app.invitation (subject) WHERE status = 'pending';
 ```
 
-RLS : `membership`, `membership_role`, `processing_register` (créée dès la migration `20261201_E1_1_identity`, §20.2). Politique en lecture seule `own_membership` sur `membership` et `membership_role` pour le périmètre personnel (migration `20261201_E1_2_own_membership`, H-25, ADR 0013, §4.4). `trg_z_touch_updated_at` sur `organization` et `processing_register`. Les contraintes portent les noms de §2 (`pk_`, `fk_`, `uq_`, `ck_`) dans la migration. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
+RLS : `membership`, `membership_role`, `processing_register`, `invitation` (créée dès la migration `20261201_E1_1_identity`, §20.2). Politique en lecture seule `own_membership` sur `membership` et `membership_role` pour le périmètre personnel (migration `20261201_E1_2_own_membership`, H-25, ADR 0013, §4.4). Politique en lecture seule `own_invitation` sur `invitation` : dans le même périmètre personnel, les invitations dont `subject` est le `keycloak_sub` de l'utilisateur courant (migration `20261203_E1_5_invitation`, H-28, ADR 0016). `trg_z_touch_updated_at` sur `organization`, `processing_register` et `invitation`. Les contraintes portent les noms de §2 (`pk_`, `fk_`, `uq_`, `ck_`) dans la migration. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
 
 ---
 

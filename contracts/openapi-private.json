@@ -127,6 +127,50 @@
         }
       }
     },
+    "/api/v1/me/invitations/{invitation_id}:accept": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Accepter une invitation",
+        "description": "Crée ou réactive l'adhésion avec les rôles de l'invitation (H-28). Invitation inconnue, expirée, déjà acceptée ou destinée à un autre compte : 404.",
+        "operationId": "accept_invitation_api_v1_me_invitations__invitation_id__accept_post",
+        "parameters": [
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invitation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{org_id}": {
       "get": {
         "tags": [
@@ -262,6 +306,77 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MemberPageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{org_id}/invitations": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Inviter une personne dans l'organisation active",
+        "description": "Crée le compte d'identité si besoin et envoie l'e-mail de première connexion aux comptes qui ne l'ont pas terminée. Réinviter la même adresse met à jour l'invitation en attente (même identifiant).",
+        "operationId": "create_invitation_api_v1_organizations__org_id__invitations_post",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Org Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationOut"
                 }
               }
             }
@@ -452,6 +567,66 @@
         ],
         "title": "HealthStatus"
       },
+      "InvitationIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 508,
+            "title": "Email"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "title": "Roles",
+            "description": "Codes techniques ; liste vide = membre sans rôle."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "roles"
+        ],
+        "title": "InvitationIn",
+        "description": "Invitation d'une adresse avec des rôles, accordés quand la personne accepte (H-28)."
+      },
+      "InvitationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "Adresse en minuscules."
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "roles",
+          "expires_at"
+        ],
+        "title": "InvitationOut"
+      },
       "JsonValue": {},
       "MeOut": {
         "properties": {
@@ -510,6 +685,14 @@
             },
             "type": "array",
             "title": "Platform Roles"
+          },
+          "pending_invitations": {
+            "items": {
+              "$ref": "#/components/schemas/PendingInvitationOut"
+            },
+            "type": "array",
+            "title": "Pending Invitations",
+            "description": "Invitations en attente, non expirées, les plus anciennes d'abord (H-28)."
           }
         },
         "type": "object",
@@ -521,7 +704,8 @@
           "locale",
           "memberships",
           "default_organization_id",
-          "platform_roles"
+          "platform_roles",
+          "pending_invitations"
         ],
         "title": "MeOut"
       },
@@ -788,6 +972,39 @@
           "is_main"
         ],
         "title": "OrganizationSummary"
+      },
+      "PendingInvitationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/OrganizationSummary"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles",
+            "description": "Rôles accordés à l'acceptation (codes techniques)."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organization",
+          "roles",
+          "expires_at"
+        ],
+        "title": "PendingInvitationOut"
       },
       "ReadinessStatus": {
         "properties": {
