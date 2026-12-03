@@ -13,10 +13,11 @@ Vérifier que la page de connexion de Kimoko fonctionne, qu'un compte ordinaire 
 son seul mot de passe, et qu'un compte à rôle sensible (administrateur, archiviste, supervision,
 exploitation) doit enrôler puis présenter un second facteur.
 
-> Tant que l'écran de l'application n'existe pas (E1.6), on se connecte par l'**espace compte**
-> de Keycloak, qui utilise le même flux de connexion que l'application. Le refus
-> `403 MFA_REQUIRED` côté API sera vérifié dans RCT-E1-04, quand l'application sera
-> utilisable.
+> On se connecte ici par l'**espace compte** de Keycloak, qui utilise le même flux de connexion
+> que l'application ; la connexion à l'application elle-même est l'objet de
+> [RCT-E1-04](RCT-E1-04-connexion-application.md). Le refus `403 MFA_REQUIRED` côté API et la
+> proposition de reconnexion seront vérifiés dans RCT-E1-05, avec le premier écran
+> d'administration (membres, E1.5d).
 
 ## Prérequis
 

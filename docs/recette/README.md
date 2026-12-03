@@ -34,7 +34,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E1-01](RCT-E1-01-connexion-et-second-facteur.md) | Se connecter à Kimoko, second facteur des comptes sensibles | E1.2 | E1.2d | jouable |
 | [RCT-E1-02](RCT-E1-02-amorcer-installation.md) | Amorcer une installation (`kimoko bootstrap`) et se connecter comme premier administrateur | E1.5f | E1.5f | jouable |
 | [RCT-E1-03](RCT-E1-03-profil-et-organisation.md) | Consulter son profil (`/me`), le modifier, lire son organisation | E1.5b | E1.5b | jouable |
-| RCT-E1-04 | Se connecter à l'application et choisir l'organisation active | E1.6 | — | à venir |
+| [RCT-E1-04](RCT-E1-04-connexion-application.md) | Se connecter à l'application et choisir l'organisation active | E1.6 | E1.6a | jouable |
 | RCT-E1-05 | Gérer les membres : rôles, retrait, dernier administrateur protégé | E1.5d | — | à venir |
 | RCT-E1-06 | Inviter un membre, accepter l'invitation | E1.5e | — | à venir |
 | RCT-E1-07 | Démonstration de l'epic E1 : isolation entre deux organisations | E1 | — | à venir |

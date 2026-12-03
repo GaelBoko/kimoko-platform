@@ -375,6 +375,22 @@ services:
       resources:
         limits: { cpus: "1", memory: 512m }
 
+  # --- Private application (PWA): static files, no variable nor secret (DEPLOYMENT.md §4) ----
+  # The identity service address is derived from the page address (frontend/apps/web/src/auth).
+  web:
+    <<: *hardening
+    build:
+      context: ../../frontend
+      dockerfile: apps/web/Dockerfile
+    image: kimoko-web:dev
+    container_name: kimoko-web
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [edge]
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128m }
+
   # One-shot `alembic upgrade head` on both databases (`make migrate`). Profile `tools`: not
   # started by `make dev`; `docker compose run migrate` enables it.
   migrate:
