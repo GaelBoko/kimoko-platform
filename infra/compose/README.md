@@ -75,6 +75,7 @@ Le proxy sert quatre sites sous `KIMOKO_DOMAIN` (par défaut `kimoko.localhost`)
 | `https://portail.kimoko.localhost` | Portail public ; API publique sous `/public/v1`, OAI-PMH sous `/oai` |
 | `https://auth.kimoko.localhost` | Keycloak : seulement `/realms/kimoko/*` et `/resources/*` (console d'administration jamais exposée) |
 | `https://files.kimoko.localhost` | MinIO, pour les URL présignées seulement (la racine renvoie 403) |
+| `https://mail.kimoko.localhost` | Boîte de réception de développement (Mailpit) : e-mails envoyés par Keycloak et l'application, jamais relayés (ADR 0019) |
 
 Les navigateurs résolvent `*.localhost` vers `127.0.0.1` sans configuration. Pour `curl`, ajouter
 au besoin `--resolve app.kimoko.localhost:443:127.0.0.1`.

@@ -32,6 +32,7 @@
 | 0016 | Invitations : table `invitation` et acceptation explicite (H-28) | à rédiger | E1.5e | — |
 | 0017 | Organisation par défaut d'un membre, calculée (H-29) | proposé | E1.5b | [0017-organisation-par-defaut.md](0017-organisation-par-defaut.md) |
 | 0018 | Le groupe `mfa-required` n'est pas retiré automatiquement (H-30) | proposé | E1.5d | [0018-groupe-mfa-required-non-retire.md](0018-groupe-mfa-required-non-retire.md) |
+| 0019 | Boîte de réception de développement (Mailpit, service `smtp-relay`) | proposé | E1.5e | [0019-boite-de-reception-de-developpement.md](0019-boite-de-reception-de-developpement.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
