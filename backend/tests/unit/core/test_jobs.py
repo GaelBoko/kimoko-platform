@@ -1,0 +1,87 @@
+"""Procrastinate plumbing without a database (E2.3b; ARCHITECTURE.md §10, DEPLOYMENT.md §19)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import procrastinate
+import pytest
+from pydantic import SecretStr
+
+from kimoko import worker
+from kimoko.core import dispatcher, jobs
+
+MIGRATION_SQL = (
+    Path(__file__).parents[3] / "migrations" / "private" / "sql" / "procrastinate-3.12.0-schema.sql"
+)
+
+
+def test_the_migration_schema_is_the_installed_procrastinate_one():
+    # Upgrading Procrastinate needs a migration applying its own migration files first.
+    installed = Path(procrastinate.__file__).parent / "sql" / "schema.sql"
+    assert MIGRATION_SQL.read_bytes().replace(b"\r\n", b"\n") == installed.read_bytes().replace(
+        b"\r\n", b"\n"
+    )
+
+
+def test_the_connector_resolves_procrastinate_names_without_the_password_in_the_url():
+    connector = jobs.connector(
+        "postgresql+asyncpg://app_rw@postgres:5432/kimoko_private",
+        SecretStr("not-a-real-password"),
+        application_name="kimoko-worker-default",
+    )
+    assert connector._pool_args["conninfo"] == "postgresql://app_rw@postgres:5432/kimoko_private"
+    assert connector._pool_args["kwargs"] == {
+        "password": "not-a-real-password",
+        "application_name": "kimoko-worker-default",
+        "options": "-c search_path=procrastinate",
+    }
+
+
+class _Context:
+    def __init__(self, extra: dict[str, object]):
+        self.additional_context = extra
+
+
+def test_tasks_find_their_resources_only_in_a_kimoko_worker():
+    resources = jobs.JobResources(sessions=object())  # type: ignore[arg-type]
+    context = _Context(jobs.additional_context(resources))
+    assert jobs.resources(context) is resources  # type: ignore[arg-type]
+    with pytest.raises(RuntimeError, match="outside a Kimoko worker"):
+        jobs.resources(_Context({}))  # type: ignore[arg-type]
+
+
+def test_core_tasks_run_on_their_queue_and_schedule():
+    tasks = dispatcher.blueprint.tasks
+    assert {name: task.queue for name, task in tasks.items()} == {
+        "core.dispatch_outbox": "outbox",
+        "core.purge_outbox": "default",
+        "core.purge_processed_events": "default",
+    }
+    assert all(jobs.TASK_NAME.fullmatch(name) for name in tasks)
+    schedules = {
+        periodic.task.name: periodic.cron
+        for periodic in dispatcher.blueprint.periodic_registry.periodic_tasks.values()
+    }
+    assert schedules == {
+        "core.dispatch_outbox": "*/2 * * * * *",
+        "core.purge_outbox": "30 1 * * *",
+        "core.purge_processed_events": "45 1 * * *",
+    }
+    dispatch = tasks["core.dispatch_outbox"]
+    assert (dispatch.lock, dispatch.queueing_lock) == ("core.dispatch_outbox",) * 2
+
+
+def test_the_worker_app_registers_the_core_tasks_without_namespace(monkeypatch):
+    settings = type(
+        "S",
+        (),
+        {
+            "private_database_url": "postgresql://app_rw@postgres:5432/kimoko_private",
+            "private_database_password_file": SecretStr("x"),
+        },
+    )()
+    app = worker.create_app(settings, service="worker-default")  # type: ignore[arg-type]
+    assert set(dispatcher.blueprint.tasks) <= set(app.tasks)
+    assert len(app.periodic_registry.periodic_tasks) >= 3
+    assert list(worker.module_blueprints()) == []  # no module subscribes yet (E2.4+)

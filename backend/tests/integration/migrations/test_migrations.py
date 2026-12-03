@@ -66,7 +66,7 @@ async def _objects(pg: KimokoPostgres, database: str) -> tuple[set[str], set[str
 async def test_up_down_up_on_both_trees(kimoko_postgres: KimokoPostgres):
     pg = kimoko_postgres
     expected = {
-        "private": ("kimoko_private", {"app", "procrastinate"}, "e2_3_private_outbox"),
+        "private": ("kimoko_private", {"app", "procrastinate"}, "e2_3b_private_procrastinate"),
         "public": ("kimoko_public", {"pub"}, "e0_6_public_foundation"),
     }
     for tree, (database, schemas, revision) in expected.items():
@@ -141,6 +141,42 @@ async def test_touch_updated_at_fires_for_app_rw_without_execute_right(
         assert name == "trg_z_touch_updated_at"
     finally:
         await private_owner.execute("DROP TABLE app.zz_touch_probe")
+
+
+async def test_procrastinate_schema_is_installed_for_app_rw_only(private_owner: asyncpg.Connection):
+    # E2.3b: Procrastinate's objects, usable by the workers (app_rw), nothing for PUBLIC.
+    tables = await private_owner.fetch(
+        "SELECT c.oid::regclass::text AS name,"
+        " has_table_privilege('app_rw', c.oid, 'SELECT, INSERT, UPDATE, DELETE') AS rw"
+        " FROM pg_class c WHERE c.relnamespace = 'procrastinate'::regnamespace AND c.relkind = 'r'"
+    )
+    assert {r["name"] for r in tables} == {
+        "procrastinate.procrastinate_jobs",
+        "procrastinate.procrastinate_events",
+        "procrastinate.procrastinate_periodic_defers",
+        "procrastinate.procrastinate_workers",
+    }
+    assert all(r["rw"] for r in tables)
+    functions = await private_owner.fetch(
+        "SELECT p.proname, p.proconfig, has_function_privilege('app_rw', p.oid, 'EXECUTE') AS run"
+        " FROM pg_proc p WHERE p.pronamespace = 'procrastinate'::regnamespace"
+    )
+    assert functions
+    for row in functions:
+        assert row["proconfig"] == ["search_path=procrastinate, pg_catalog"], row["proname"]
+        assert row["run"], row["proname"]
+    public_acl = await private_owner.fetchval(
+        "SELECT count(*) FROM ("
+        " SELECT 1 FROM pg_class c, aclexplode(c.relacl) a"
+        " WHERE c.relnamespace = 'procrastinate'::regnamespace AND a.grantee = 0"
+        " UNION ALL SELECT 1 FROM pg_proc p, aclexplode(p.proacl) a"
+        " WHERE p.pronamespace = 'procrastinate'::regnamespace AND a.grantee = 0) AS granted"
+    )
+    assert public_acl == 0
+    can_create = await private_owner.fetchval(
+        "SELECT has_schema_privilege('app_rw', 'procrastinate', 'CREATE')"
+    )
+    assert can_create is False
 
 
 async def test_private_rights(private_owner: asyncpg.Connection):

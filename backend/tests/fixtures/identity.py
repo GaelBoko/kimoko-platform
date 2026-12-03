@@ -32,6 +32,10 @@ async def _clean(pg: KimokoPostgres) -> None:
             # so teardown lifts the trigger inside this transaction, as the E2 demonstration
             # does to simulate tampering. Never done outside tests.
             await conn.execute("ALTER TABLE app.audit_log DISABLE TRIGGER trg_a_append_only")
+            # Jobs deferred by the dispatcher (E2.3b); periodic defers reference them.
+            await conn.execute("DELETE FROM procrastinate.procrastinate_periodic_defers")
+            await conn.execute("DELETE FROM procrastinate.procrastinate_jobs")
+            await conn.execute("DELETE FROM procrastinate.procrastinate_workers")
             # A pending event cannot be deleted (DB-21): mark them dispatched first.
             await conn.execute(
                 "UPDATE app.outbox_event SET dispatched_at = now() WHERE dispatched_at IS NULL"

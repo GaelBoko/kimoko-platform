@@ -8,7 +8,16 @@ from uuid import UUID
 
 import pytest
 
-from kimoko.core.events import DomainEvent, InvalidEventError, event_class, event_types
+from kimoko.core.events import (
+    DomainEvent,
+    InvalidEventError,
+    Subscription,
+    event_class,
+    event_types,
+    subscribe,
+    subscriptions_for,
+    unsubscribe_all,
+)
 
 PAGE = UUID("0193a1b2-0000-7000-8000-000000000ca1")
 DOCUMENT = UUID("0193a1b2-0000-7000-8000-000000000ca2")
@@ -108,3 +117,47 @@ def test_malformed_declarations_are_refused(event_type, aggregate_type, version,
     }
     with pytest.raises(InvalidEventError, match=message):
         type("Malformed", (DomainEvent,), namespace)
+
+
+# --- subscriptions (E2.3b) -----------------------------------------------------------------
+
+
+@pytest.fixture
+def no_subscriptions():
+    unsubscribe_all(SampleArchived)
+    yield
+    unsubscribe_all(SampleArchived)
+
+
+def test_subscriptions_are_kept_in_declaration_order(no_subscriptions):
+    first = subscribe(SampleArchived, handler="ingestion.recognize_page", queue="ingest")
+    second = subscribe(SampleArchived, handler="publication.on_page_archived", queue="publication")
+    assert subscriptions_for("SampleArchived") == (first, second)
+    assert first == Subscription("SampleArchived", "ingestion.recognize_page", "ingest")
+    assert subscriptions_for("NobodyListens") == ()
+
+
+def test_subscribing_twice_is_harmless_but_not_on_another_queue(no_subscriptions):
+    subscribe(SampleArchived, handler="search.index_page", queue="default")
+    subscribe(SampleArchived, handler="search.index_page", queue="default")
+    assert len(subscriptions_for("SampleArchived")) == 1
+    with pytest.raises(InvalidEventError, match="already subscribed on default"):
+        subscribe(SampleArchived, handler="search.index_page", queue="fixity")
+
+
+@pytest.mark.parametrize(
+    ("handler", "queue", "message"),
+    [
+        ("index_page", "default", "<module>.<name>"),
+        ("Search.index_page", "default", "<module>.<name>"),
+        ("search.index_page", "elsewhere", "unknown queue"),
+    ],
+)
+def test_bad_subscriptions_are_refused(no_subscriptions, handler, queue, message):
+    with pytest.raises(InvalidEventError, match=message):
+        subscribe(SampleArchived, handler=handler, queue=queue)
+
+
+def test_only_declared_events_can_be_subscribed():
+    with pytest.raises(InvalidEventError, match="undeclared event"):
+        subscribe(DomainEvent, handler="search.index_page", queue="default")
