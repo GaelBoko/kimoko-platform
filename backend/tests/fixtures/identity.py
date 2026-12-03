@@ -28,9 +28,17 @@ async def _clean(pg: KimokoPostgres) -> None:
     conn = await owner_connection(pg)
     try:
         async with conn.transaction():
+            # Throwaway test database only: the journal is append-only for its owner too (INV-6),
+            # so teardown lifts the trigger inside this transaction, as the E2 demonstration
+            # does to simulate tampering. Never done outside tests.
+            await conn.execute("ALTER TABLE app.audit_log DISABLE TRIGGER trg_a_append_only")
+            await conn.execute("SELECT set_config('app.platform_scope', 'on', true)")
+            await conn.execute("DELETE FROM app.audit_log")  # the `platform` chain
+            await conn.execute("SELECT set_config('app.platform_scope', '', true)")
             # FORCE ROW LEVEL SECURITY applies to the owner too: one organization at a time.
             for (org,) in await conn.fetch("SELECT id FROM app.organization"):
                 await conn.execute("SELECT set_config('app.current_org_id', $1, true)", str(org))
+                await conn.execute("DELETE FROM app.audit_log")
                 await conn.execute("DELETE FROM app.invitation")
                 await conn.execute("DELETE FROM app.membership_role")
                 await conn.execute("DELETE FROM app.membership")
@@ -38,6 +46,7 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("DELETE FROM app.platform_role")
             await conn.execute("DELETE FROM app.app_user")
             await conn.execute("DELETE FROM app.organization")
+            await conn.execute("ALTER TABLE app.audit_log ENABLE TRIGGER trg_a_append_only")
     finally:
         await conn.close()
 
