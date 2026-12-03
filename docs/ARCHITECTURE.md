@@ -550,7 +550,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 
 🔷 **ARCH-06** — Les événements `UploadCompleted`, `ImportUploaded`, `ImportConverted`, `PageTextUpdated`, `PublicationPublished`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` et `FixityFailed` complètent la liste du dossier technique (qui nommait `PageArchived`, `PublicationAuthorized`, `PublicationWithdrawn`, `DocumentSealed`, `PageWithdrawn`, `ConsentRevoked`). Ils formalisent des enchaînements qui y étaient décrits.
 
-Un module qui émet un événement le déclare dans `core.events` (classe) et dans son `README.md` ; un module qui l'écoute l'enregistre dans son `handlers.py`. Un événement n'est jamais utilisé pour une requête synchrone (pas de « demande-réponse » par événement).
+Un module qui émet un événement le déclare dans `core.events` (classe : dataclass figée dérivant de `DomainEvent`, avec `event_type`, `version`, `aggregate_type`, `aggregate_field`, enregistrée à la déclaration ; E2.3a) dans l'epic qui l'émet pour la première fois, et dans son `README.md` ; un module qui l'écoute l'enregistre dans son `handlers.py`. Un événement n'est jamais utilisé pour une requête synchrone (pas de « demande-réponse » par événement).
 
 ---
 

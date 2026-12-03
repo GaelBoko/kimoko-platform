@@ -211,8 +211,9 @@ def entry_hash(prev_hash: str, record: AuditRecord) -> str:
     return sha256_hex(prev_hash.encode("ascii") + canonical_json(entry_payload(record)))
 
 
-def check_details(details: Mapping[str, JsonValue]) -> None:
-    """Refuse what must never enter the journal (SECURITY_MODEL.md §11)."""
+def check_details(details: Mapping[str, JsonValue], max_bytes: int = _MAX_DETAILS_BYTES) -> None:
+    """Refuse what must never enter the journal (SECURITY_MODEL.md §11), nor an event payload
+    (`core.events`, with its own size limit): identifiers, codes and states only."""
 
     def walk(value: JsonValue, path: str) -> None:
         if isinstance(value, Mapping):
@@ -225,7 +226,7 @@ def check_details(details: Mapping[str, JsonValue]) -> None:
                 walk(item, path)
 
     walk(details, "")
-    if len(canonical_json(details)) > _MAX_DETAILS_BYTES:
+    if len(canonical_json(details)) > max_bytes:
         raise InvalidAuditEntryError("details are identifiers and codes: too large")
 
 
