@@ -39,6 +39,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E1-06](RCT-E1-06-inviter-un-membre.md) | Inviter un membre, accepter l'invitation | E1.5e | E1.5e2 | jouable (non jouée) |
 | RCT-E1-07 | Démonstration de l'epic E1 : isolation entre deux organisations | E1 | — | à venir |
 | [RCT-E2-01](RCT-E2-01-verifier-le-journal.md) | Vérifier la chaîne du journal et détecter une altération (`kimoko audit verify`) | E2.2a | E2.2a | jouable (non jouée) |
+| [RCT-E2-02](RCT-E2-02-distribuer-les-evenements.md) | Distribuer les événements de l'outbox (`worker-default`) | E2.3b | E2.3b | jouable (partielle) |
 
 ## Écrire une fiche
 

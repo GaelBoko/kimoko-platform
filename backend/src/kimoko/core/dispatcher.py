@@ -208,7 +208,7 @@ class OutboxListener:
 blueprint = procrastinate.Blueprint()
 
 
-@blueprint.periodic(cron="*/2 * * * * *")
+@blueprint.periodic(cron="* * * * * */2")
 @blueprint.task(
     name=DISPATCH_TASK,
     queue="outbox",
