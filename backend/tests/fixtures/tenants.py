@@ -39,11 +39,13 @@ EXTRA_READ_POLICIES: Final = {
 }
 # Policies that open rows WITHOUT organisation in the platform context only (DB-04), with their
 # exact expression (USING = WITH CHECK). They never widen what an organisation sees.
+_PLATFORM_CHAIN: Final = (
+    "((organization_id IS NULL) AND"
+    " (current_setting('app.platform_scope'::text, true) = 'on'::text))"
+)
 PLATFORM_ROW_POLICIES: Final = {
-    "audit_log": {
-        "platform_chain": "((organization_id IS NULL) AND"
-        " (current_setting('app.platform_scope'::text, true) = 'on'::text))"
-    },
+    "audit_log": {"platform_chain": _PLATFORM_CHAIN},
+    "audit_verification": {"platform_chain": _PLATFORM_CHAIN},
 }
 
 
@@ -109,12 +111,25 @@ async def _audit_log(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _audit_verification(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.audit_verification"
+        " (id, organization_id, chain_id, kind, requested_by, requested_at)"
+        " VALUES ($1, $2, $3, 'on_demand', $4, now())",
+        row_id("audit_verification", org),
+        org,
+        f"org:{org}",
+        USERS[org],
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
     "processing_register": _processing_register,
     "invitation": _invitation,
     "audit_log": _audit_log,
+    "audit_verification": _audit_verification,
 }
 
 

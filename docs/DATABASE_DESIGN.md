@@ -999,6 +999,26 @@ Précisions de mise en œuvre (`core.audit`, E2.1b) : `prev_hash` entre dans le 
 
 Vérification (`core.audit`, E2.2a) : `verify_chain` (fonction pure) relit une chaîne dans l'ordre de `seq` et s'arrête à la première rupture, dont elle donne le `seq` et la cause : `seq_gap` (entrée manquante ; `seq` attendu), `prev_hash_mismatch` (l'entrée ne suit pas l'empreinte précédente, cas d'une entrée modifiée dont l'empreinte a été recalculée : rupture au `seq` suivant), `entry_hash_mismatch` (champs stockés différents des champs hachés). `AuditChainVerifier` lit une chaîne dans sa propre portée, par lots de 1 000 (curseur sur `seq`), avec `app_rw` : portée de l'organisation pour `org:<uuid>`, portée plateforme pour `platform` (§4.5, sans `BYPASSRLS`), sans prendre le verrou de la chaîne ; puis il inscrit `AUDIT_CHAIN_VERIFIED` (acteur `system:audit-verify`, `object_type = 'audit_log'`, `details` : `result` = `valid` | `broken`, `entries_checked`, `last_seq`, et `broken_seq`, `reason` en cas de rupture) dans une seconde transaction, dans la chaîne vérifiée, même rompue. Limite connue : la suppression des **dernières** entrées laisse une chaîne plus courte mais valide ; l'ancrage quotidien de la dernière empreinte (phase 2, H-17) la couvrira. Commande : `kimoko audit verify --org <slug> | --platform | --all` (code 0 si tout est valide, 1 si une chaîne est rompue, 2 pour une sélection invalide ou un slug inconnu).
 
+Rapports de vérification (`audit_verification`, E2.2b, décision du 04/12/2026 : « rapport consultable » de `POST /audit:verify` = ressource dédiée) : une ligne par vérification d'une chaîne, propriété du module `admin` (le journal reste à `core.audit`).
+
+```sql
+CREATE TABLE app.audit_verification (
+  id               uuid PRIMARY KEY,
+  organization_id  uuid REFERENCES app.organization (id),       -- NULL : chaîne `platform`
+  chain_id         text NOT NULL,                                -- 'org:<uuid>' | 'platform' (CHECK)
+  kind             text NOT NULL CHECK (kind IN ('scheduled', 'on_demand')),
+  requested_by     uuid REFERENCES app.app_user (id),            -- NOT NULL ssi on_demand
+  requested_at     timestamptz NOT NULL,
+  state            text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'completed')),
+  completed_at     timestamptz,
+  result           text CHECK (result IN ('valid', 'broken')),
+  entries_checked  bigint, last_seq bigint,
+  broken_seq       bigint, reason text                           -- ssi result = 'broken'
+);
+```
+
+Contraintes `ck_audit_verification_*` (chaîne cohérente avec l'organisation, demandeur ssi `on_demand`, colonnes de résultat présentes ssi `completed`, `broken_seq`/`reason` ssi `broken`), index `ix_audit_verification_org_requested`, `ix_audit_verification_requested_by`. `app_rw` : `SELECT`, `INSERT`, `UPDATE` des seules colonnes de résultat, pas de `DELETE` ; `trg_audit_verification_final` refuse toute modification d'un rapport `completed` (`audit_verification_final`). RLS : `tenant_isolation` + `platform_chain` (comme `audit_log`). Le rapport est créé `pending` dans sa propre transaction, puis terminé dans la transaction qui relit la chaîne et inscrit `AUDIT_CHAIN_VERIFIED` (`details.verification_id` = identifiant du rapport) : rapport et entrée de journal sont validés ensemble. La tâche quotidienne `audit.verify_chain` crée des rapports `scheduled` ; la commande `kimoko audit verify` n'en crée pas (entrée de journal seule).
+
 ### 13.2 Outbox et événements traités
 
 ```sql
@@ -1437,6 +1457,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | Droits | `tests/security/test_grants.py` | `app_rw` n'a ni `UPDATE` ni `DELETE` sur les tables d'ajout seul ; `public_reader` n'a que `SELECT` (+ `INSERT` sur `incoming_report`) ; aucun rôle applicatif n'a `BYPASSRLS` ; aucun `SECURITY DEFINER` hors liste §15.3 |
 | Séparation des bases | `tests/security/test_database_separation.py` | `app_rw` ne peut pas se connecter à `kimoko_public` ; `public_reader` et `publisher_writer` ne peuvent pas se connecter à `kimoko_private` |
 | Chaîne d'audit | `tests/integration/core/test_audit_log.py`, `tests/integration/core/test_audit_chain.py` | 1 000 insertions concurrentes : pas de trou de `seq`, chaîne valide (E2.1b) ; altération (`app_owner`, trigger levé) détectée au bon `seq` (E2.2a) |
+| Rapports de vérification | `tests/integration/admin/test_audit_verification.py` | Un rapport `scheduled` par chaîne, terminé avec son `AUDIT_CHAIN_VERIFIED` ; rupture rapportée sans arrêter les autres chaînes ; rapport terminé définitif pour `app_rw` ; lecture dans sa chaîne seulement (E2.2b) |
 | Migrations | CI | `upgrade head` → `downgrade base` → `upgrade head` sur les deux bases |
 | Canaris | `tests/security/` | Une chaîne canari d'un contenu privé n'apparaît dans **aucune** colonne de `kimoko_public` |
 | Reconstruction | `tests/integration/publication/test_rebuild.py` | `publisher rebuild` reproduit exactement la base publique |
