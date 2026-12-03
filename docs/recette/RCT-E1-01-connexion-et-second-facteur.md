@@ -16,8 +16,8 @@ exploitation) doit enrôler puis présenter un second facteur.
 > On se connecte ici par l'**espace compte** de Keycloak, qui utilise le même flux de connexion
 > que l'application ; la connexion à l'application elle-même est l'objet de
 > [RCT-E1-04](RCT-E1-04-connexion-application.md). Le refus `403 MFA_REQUIRED` côté API et la
-> proposition de reconnexion seront vérifiés dans RCT-E1-05, avec le premier écran
-> d'administration (membres, E1.5d).
+> proposition de reconnexion sont vérifiés dans
+> [RCT-E1-05](RCT-E1-05-gerer-les-membres.md) (membres, E1.5d).
 
 ## Prérequis
 

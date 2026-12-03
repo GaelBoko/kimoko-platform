@@ -1,11 +1,12 @@
-"""`GET /organizations/{org_id}/members` through the real private application
-(API_SPECIFICATION.md §6, §8.1; INV-4, INV-5, API-02, SEC-01).
+"""Members of the organisation through the real private application: list, roles, removal
+(API_SPECIFICATION.md §6, §8.1; INV-4, INV-5, API-02, API-05, SEC-01, DEP-14, H-30).
 
 Real PostgreSQL with `app_rw`: the list is read under the RLS of the active organisation.
 """
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 from collections.abc import AsyncIterator
 from uuid import UUID
@@ -16,8 +17,10 @@ from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core.db import create_engine
+from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.pagination import CursorCodec
 from kimoko.main_api import PREFIX, build_app
+from tests.fixtures.keycloak import InMemoryIdentityProvider
 from tests.fixtures.postgres import KimokoPostgres
 from tests.integration.identity.test_me_api import (
     ORG_B,
@@ -41,6 +44,7 @@ async def client(
     kimoko_postgres_at_head: KimokoPostgres,
     sessions: async_sessionmaker[AsyncSession],
     main_org: UUID,
+    identity_provider: InMemoryIdentityProvider,
 ) -> AsyncIterator[httpx.AsyncClient]:
     pg = kimoko_postgres_at_head
     engine = create_engine(
@@ -52,7 +56,10 @@ async def client(
     await _add_organization(pg, ORG_B, "org-b", "{}")
     await _add_organization(pg, ORG_C, "org-c", "{}")
     app = build_app(
-        engine, verifier=_StubVerifier(), cursors=CursorCodec([secrets.token_bytes(32)])
+        engine,
+        verifier=_StubVerifier(),
+        cursors=CursorCodec([secrets.token_bytes(32)]),
+        identity_provider=identity_provider,
     )
     transport = httpx.ASGITransport(app=app)
     try:
@@ -180,3 +187,178 @@ async def test_a_revoked_administrator_is_not_found(
     await _revoke(kimoko_postgres_at_head, ORG_B, org_b["sub-ada"])
     url, headers = _members("sub-ada+mfa")
     assert (await client.get(url, headers=headers)).status_code == 404
+
+
+# --- PUT /organizations/{org_id}/members/{user_id}/roles -------------------------------------
+
+
+def _roles_url(org: UUID, user: UUID) -> str:
+    return f"{PREFIX}/organizations/{org}/members/{user}/roles"
+
+
+async def test_administrator_replaces_the_roles_of_a_member(
+    client: httpx.AsyncClient,
+    org_b: dict[str, UUID],
+    identity_provider: InMemoryIdentityProvider,
+):
+    ben = org_b["sub-ben"]
+    response = await client.put(
+        _roles_url(ORG_B, ben),
+        headers=_headers("sub-ada+mfa", ORG_B),
+        json={"roles": ["archivist", "author", "author"]},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["user_id"], body["roles"]) == (str(ben), ["archivist", "author"])
+    # DEP-14: a sensitive role puts the account in the group that asks for the second factor.
+    assert identity_provider.mfa_required == {"sub-ben"}
+
+    demoted = await client.put(
+        _roles_url(ORG_B, ben), headers=_headers("sub-ada+mfa", ORG_B), json={"roles": []}
+    )
+    assert demoted.json()["roles"] == []
+    # H-30: never taken out of the group automatically.
+    assert identity_provider.mfa_required == {"sub-ben"}
+
+
+async def test_a_non_sensitive_role_does_not_touch_the_group(
+    client: httpx.AsyncClient,
+    org_b: dict[str, UUID],
+    identity_provider: InMemoryIdentityProvider,
+):
+    response = await client.put(
+        _roles_url(ORG_B, org_b["sub-cy"]),
+        headers=_headers("sub-ada+mfa", ORG_B),
+        json={"roles": ["author"]},
+    )
+    assert response.json()["roles"] == ["author"]
+    assert identity_provider.mfa_required == set()
+
+
+@pytest.mark.parametrize(
+    "roles", [["validator"], ["platform_operator"], ["guest_contributor"], ["visitor"], ["x"]]
+)
+async def test_roles_that_cannot_be_held_here_are_refused(
+    client: httpx.AsyncClient, org_b: dict[str, UUID], roles: list[str]
+):
+    response = await client.put(
+        _roles_url(ORG_B, org_b["sub-ben"]),
+        headers=_headers("sub-ada+mfa", ORG_B),
+        json={"roles": roles},
+    )
+    assert response.status_code == 422
+    assert response.json()["errors"][0]["field"] == "roles"
+
+
+async def test_the_last_administrator_keeps_the_role(
+    client: httpx.AsyncClient, org_b: dict[str, UUID]
+):
+    ada = org_b["sub-ada"]
+    response = await client.put(
+        _roles_url(ORG_B, ada), headers=_headers("sub-ada+mfa", ORG_B), json={"roles": ["author"]}
+    )
+    assert response.status_code == 409
+    assert response.json()["code"] == "LAST_ORG_ADMIN"
+    # Once a second administrator exists, the first one may step down.
+    await client.put(
+        _roles_url(ORG_B, org_b["sub-ben"]),
+        headers=_headers("sub-ada+mfa", ORG_B),
+        json={"roles": ["org_admin"]},
+    )
+    stepped_down = await client.put(
+        _roles_url(ORG_B, ada), headers=_headers("sub-ada+mfa", ORG_B), json={"roles": ["author"]}
+    )
+    assert stepped_down.status_code == 200
+
+
+async def test_nothing_is_written_when_the_identity_provider_fails(
+    client: httpx.AsyncClient,
+    org_b: dict[str, UUID],
+    identity_provider: InMemoryIdentityProvider,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    async def unavailable(subject: str, *, required: bool) -> None:
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+
+    monkeypatch.setattr(identity_provider, "require_second_factor", unavailable)
+    url, headers = _members("sub-ada+mfa")
+    response = await client.put(
+        _roles_url(ORG_B, org_b["sub-ben"]), headers=headers, json={"roles": ["org_admin"]}
+    )
+    assert response.status_code == 503
+    roles = {
+        m["email"]: m["roles"] for m in (await client.get(url, headers=headers)).json()["items"]
+    }
+    assert roles["sub-ben@example.org"] == ["author"]
+
+
+async def test_role_changes_are_checked_like_the_list(
+    client: httpx.AsyncClient, org_b: dict[str, UUID]
+):
+    ben, body = org_b["sub-ben"], {"roles": ["org_admin"]}
+    no_mfa = await client.put(_roles_url(ORG_B, ben), headers=_headers("sub-ada", ORG_B), json=body)
+    assert no_mfa.json()["code"] == "MFA_REQUIRED"
+    author = await client.put(_roles_url(ORG_B, ben), headers=_headers("sub-ben", ORG_B), json=body)
+    assert author.json()["code"] == "FORBIDDEN_ACTION"
+    # Another organisation, a revoked member, an unknown user: all 404 (INV-5, API-02).
+    for org, user in ((ORG_C, ben), (ORG_B, org_b["sub-old"]), (ORG_B, ORG_C)):
+        response = await client.put(
+            _roles_url(org, user), headers=_headers("sub-ada+mfa", ORG_B), json=body
+        )
+        assert response.status_code == 404
+
+
+# --- DELETE /organizations/{org_id}/members/{user_id} ----------------------------------------
+
+
+def _member_url(org: UUID, user: UUID) -> str:
+    return f"{PREFIX}/organizations/{org}/members/{user}"
+
+
+async def test_administrator_revokes_a_membership(
+    client: httpx.AsyncClient, org_b: dict[str, UUID]
+):
+    headers = _headers("sub-ada+mfa", ORG_B)
+    response = await client.delete(_member_url(ORG_B, org_b["sub-cy"]), headers=headers)
+    assert response.status_code == 204
+    url, _ = _members("sub-ada+mfa")
+    listed = (await client.get(url, headers=headers)).json()["items"]
+    assert "sub-cy@example.org" not in [m["email"] for m in listed]
+    # The former member no longer reaches the organisation, and a second removal is a 404.
+    assert (await client.get(url, headers=_headers("sub-cy+mfa", ORG_B))).status_code == 404
+    again = await client.delete(_member_url(ORG_B, org_b["sub-cy"]), headers=headers)
+    assert again.status_code == 404
+
+
+async def test_the_last_administrator_cannot_be_removed(
+    client: httpx.AsyncClient, org_b: dict[str, UUID]
+):
+    response = await client.delete(
+        _member_url(ORG_B, org_b["sub-ada"]), headers=_headers("sub-ada+mfa", ORG_B)
+    )
+    assert response.status_code == 409
+    assert response.json()["code"] == "LAST_ORG_ADMIN"
+
+
+async def test_two_administrators_removing_each_other_keep_one(
+    client: httpx.AsyncClient, org_b: dict[str, UUID]
+):
+    ada, ben = org_b["sub-ada"], org_b["sub-ben"]
+    await client.put(
+        _roles_url(ORG_B, ben),
+        headers=_headers("sub-ada+mfa", ORG_B),
+        json={"roles": ["org_admin"]},
+    )
+    # API-05 under concurrency: the lock per organisation serialises both removals.
+    first, second = await asyncio.gather(
+        client.delete(_member_url(ORG_B, ben), headers=_headers("sub-ada+mfa", ORG_B)),
+        client.delete(_member_url(ORG_B, ada), headers=_headers("sub-ben+mfa", ORG_B)),
+    )
+    statuses = sorted([first.status_code, second.status_code])
+    assert statuses in ([204, 404], [204, 409])
+    survivors = [
+        token
+        for token in ("sub-ada+mfa", "sub-ben+mfa")
+        if (await client.get(*_members(token)[:1], headers=_members(token)[1])).status_code == 200
+    ]
+    assert len(survivors) == 1

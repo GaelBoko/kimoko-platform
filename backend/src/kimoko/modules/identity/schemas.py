@@ -113,3 +113,13 @@ class MemberPageOut(BaseModel):
 
     items: list[MemberOut]
     next_cursor: str | None
+
+
+class MemberRolesIn(BaseModel):
+    """Nouveaux rôles du membre : remplacent tous ses rôles dans l'organisation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    roles: list[str] = Field(
+        max_length=16, description="Codes techniques ; liste vide = membre sans rôle."
+    )
