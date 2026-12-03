@@ -176,6 +176,7 @@ Le projet Compose s'appelle `kimoko` (`name: kimoko`). Chaque service applicatif
 | `keycloak` | keycloak (épinglée) | `start --optimized` | edge, private | 1 | 2 CPU, 2 Go | `/health/ready` | postgres (base `keycloak` dédiée) |
 | `openbao` | openbao (épinglée) | `server` | private | 1 | 0,5 CPU, 512 Mo | `/v1/sys/health` | — |
 | `clamav` | clamav (épinglée) | `clamd` | private-internal | 1 | 1 CPU, 3 Go | `clamdscan --ping` | — |
+| `smtp-relay` (**dev seulement**, ADR 0019) | mailpit (épinglée) | — | edge, private | — | 0,5 CPU, 128 Mo | `mailpit readyz` | — |
 | `migrate` | kimoko-backend | `migrate` (`alembic upgrade head` sur les deux bases) | private, public | exécution unique | — | code de sortie | postgres |
 | `prometheus`, `alertmanager`, `grafana`, `loki`, `promtail` | images épinglées | — | monitoring | 1 | selon charge | natifs | — |
 | `pgbackrest` | image dédiée | planifié | private, backup | — | — | — | postgres |
@@ -196,8 +197,8 @@ Règles communes à tous les services :
 |---|---|---|---|
 | `ingress` | proxy seul | oui (ports 80/443 publiés ; ACME) | Seul réseau non interne avec `egress` (ADR 0010) |
 | `egress` | freshclam seul | oui | Mise à jour des signatures ClamAV 🔷 DEP-05 |
-| `edge` | proxy, api, public-api, portal, web, keycloak, minio (URL présignées, `files.<domaine>`) | via proxy uniquement (`internal: true`, ADR 0010) | Entrée des requêtes |
-| `private` | api, worker-default, worker-publisher, postgres, minio, keycloak, openbao, pgbackrest | non (sauf envoi SMTP depuis `api` / `worker-default` vers le relais de messagerie) 🔷 DEP-06 | Zone privée |
+| `edge` | proxy, api, public-api, portal, web, keycloak, minio (URL présignées, `files.<domaine>`), smtp-relay (dev seulement, ADR 0019) | via proxy uniquement (`internal: true`, ADR 0010) | Entrée des requêtes |
+| `private` | api, worker-default, worker-publisher, postgres, minio, keycloak, openbao, pgbackrest | non (sauf envoi SMTP depuis `api` / `worker-default` / `keycloak` vers le relais de messagerie ; en dev, le relais est la boîte locale `smtp-relay`, ADR 0019) 🔷 DEP-06 | Zone privée |
 | `private-internal` | worker-ingest, clamav, et accès à postgres, minio, openbao via des alias dédiés | **aucune** (`internal: true`) | Traitements de fichiers isolés |
 | `public` | public-api, worker-publisher, postgres, minio | non | Zone publique |
 | `monitoring` | prometheus, grafana, loki, promtail, alertmanager + cibles `/metrics` | non (sauf envoi des alertes) | Supervision |
@@ -604,6 +605,8 @@ Docker et Docker Compose récents, `make`, `uv`, Node.js 22 et `pnpm`. Aucune au
 ### 21.3 Comptes de développement
 
 Le realm de développement contient un compte par rôle (`author@dev.local`, `archivist@dev.local`, …) avec mot de passe documenté dans `infra/compose/README.md` ; ces comptes n'existent **que** dans le realm de développement (import distinct de celui de production) 🔷 DEP-20.
+
+Les e-mails envoyés en développement (liens de première connexion des comptes invités) arrivent dans la boîte locale `smtp-relay` (Mailpit), lisible sur `https://mail.kimoko.localhost` ; ils ne sortent jamais du poste (ADR 0019).
 
 ---
 

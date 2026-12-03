@@ -88,6 +88,10 @@ auth.{$KIMOKO_DOMAIN:kimoko.localhost} {
 	}
 }
 
+# Development-only sites, mounted by docker-compose.yml only (mail inbox, ADR 0019). The glob
+# matches nothing in staging and production.
+import /etc/caddy/dev/*.caddy
+
 # Presigned URLs only (DEP-02); bucket listing at the root is refused.
 files.{$KIMOKO_DOMAIN:kimoko.localhost} {
 	import access_log

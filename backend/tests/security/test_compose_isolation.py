@@ -339,7 +339,8 @@ def test_networks_have_no_egress_except_allowed(compose: Compose) -> None:
 
 # --- Staging / production override (docker-compose.prod.yml) ------------------------------
 
-DEVELOPMENT_ONLY_SERVICES = frozenset({"keycloak-dev-users", "openbao-init"})
+# smtp-relay: local inbox standing for the operator's mail relay (ADR 0019).
+DEVELOPMENT_ONLY_SERVICES = frozenset({"keycloak-dev-users", "openbao-init", "smtp-relay"})
 
 
 @pytest.fixture(scope="module")
@@ -368,6 +369,14 @@ def prod_compose() -> Compose:
 
 def test_prod_excludes_development_only_services(prod_compose: Compose) -> None:
     assert DEVELOPMENT_ONLY_SERVICES.isdisjoint(_services(prod_compose))
+
+
+def test_prod_proxy_serves_no_development_site(prod_compose: Compose) -> None:
+    """The dev sites directory (mail inbox, ADR 0019) is not mounted outside development."""
+    volumes = _services(prod_compose)["proxy"].get("volumes") or []
+    targets = [volume["target"] for volume in volumes]
+    assert "/etc/caddy/Caddyfile" in targets
+    assert not any(target.startswith("/etc/caddy/dev") for target in targets)
 
 
 def test_prod_runs_no_development_mode(prod_compose: Compose) -> None:

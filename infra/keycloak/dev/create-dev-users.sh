@@ -17,8 +17,13 @@ export HOME="$(mktemp -d)"
   --user "${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}" \
   --password "$(tr -d '\r\n' < /run/secrets/keycloak_bootstrap_admin_password)" >/dev/null
 
-# No mail relay in development: e-mail verification is disabled in the dev realm only.
+# The test accounts below have no mailbox: e-mail verification at self-registration is disabled
+# in the dev realm only. Invited accounts still get VERIFY_EMAIL as a required action (E1.5e).
 "$kcadm" update realms/kimoko -s verifyEmail=false
+# Mail relay of the dev realm: the local inbox smtp-relay (Mailpit, ADR 0019), read at
+# https://mail.kimoko.localhost. Set here so that an existing stack gets it without reset-dev.
+"$kcadm" update realms/kimoko -s smtpServer.host=smtp-relay -s smtpServer.port=1025 \
+  -s smtpServer.from=no-reply@kimoko.localhost -s smtpServer.fromDisplayName=Kimoko
 
 password="${KIMOKO_DEV_USERS_PASSWORD:-kimoko-dev-password}"
 for account in visitor author guest archivist admin supervisor operator; do
