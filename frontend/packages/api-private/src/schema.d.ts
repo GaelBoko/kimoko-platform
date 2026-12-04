@@ -876,6 +876,8 @@ export interface operations {
             query?: never;
             header?: {
                 "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -938,7 +940,10 @@ export interface operations {
     verify_platform_chain_api_v1_platform_audit_verify_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };

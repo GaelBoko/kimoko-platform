@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from kimoko.core import db
 from kimoko.core.config import ApiSettings, secret_lines
 from kimoko.core.health import ReadinessProbe, database_probe, health_router
+from kimoko.core.idempotency import install_idempotency
 from kimoko.core.observability import CorrelationMiddleware
 from kimoko.core.pagination import CursorCodec
 from kimoko.core.problem_handlers import install_problem_handlers
@@ -68,6 +69,7 @@ def build_app(
         openapi_url=None,
     )
     install_problem_handlers(app)
+    install_idempotency(app)  # replays of `Idempotency-Key` (E2.5)
     app.add_middleware(CorrelationMiddleware)
     app.state.sessions = db.session_factory(engine)  # authenticated_user (identity, E1.2c)
     # Rules of the modules (`policies.py`), registered as their epics arrive (E1.3).

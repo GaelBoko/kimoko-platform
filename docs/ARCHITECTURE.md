@@ -518,6 +518,7 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | Tâche | File | Déclencheur | Effet |
 |---|---|---|---|
 | `core.dispatch_outbox` | outbox | NOTIFY + toutes les 2 s | Distribue les événements |
+| `core.purge_idempotency_keys` | default | Quotidienne, 01:15 | Supprime les clés `Idempotency-Key` de plus de 7 jours (E2.5) |
 | `core.purge_outbox` | default | Quotidienne, 01:30 | Supprime les événements distribués depuis plus de 90 jours (DB-21) |
 | `core.purge_processed_events` | default | Quotidienne, 01:45 | Supprime les marques `processed_event` de plus de 90 jours |
 | `core.retry_stalled_jobs` | default | Chaque minute | Remet en `todo` les jobs laissés `doing` par un worker sans battement de cœur depuis 30 s (E2.4) |
