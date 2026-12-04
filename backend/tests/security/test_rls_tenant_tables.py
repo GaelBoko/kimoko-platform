@@ -22,6 +22,7 @@ from tests.fixtures.tenants import (
     ORG_A,
     ORG_B,
     PLATFORM_ROW_POLICIES,
+    RESTRICTIVE_POLICIES,
     SEEDERS,
     USERS,
     seed_two_organizations,
@@ -96,10 +97,18 @@ async def test_rls_is_enabled_forced_and_isolating(app_rw: asyncpg.Connection, t
         platform = policies.pop(name)
         assert platform["polcmd"] == "*"
         assert platform["using_expr"] == platform["check_expr"] == expression
+    # A restrictive policy (E2.6) is listed with its exact shape: it can only narrow.
+    for name, (command, expression) in RESTRICTIVE_POLICIES.get(table, {}).items():
+        restrictive = policies.pop(name)
+        assert restrictive["polpermissive"] is False
+        assert restrictive["polcmd"] == command
+        assert restrictive["using_expr"] == expression
+        assert restrictive["check_expr"] in (None, expression)
     # Any other policy is permissive, read-only and listed (H-25): it can widen reads, never
     # writes.
     assert set(policies) <= EXTRA_READ_POLICIES.get(table, frozenset())
     assert all(policy["polcmd"] == "r" for policy in policies.values())
+    assert all(policy["polpermissive"] for policy in policies.values())
 
 
 async def test_app_rw_neither_bypasses_nor_owns(app_rw: asyncpg.Connection):

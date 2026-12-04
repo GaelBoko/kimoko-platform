@@ -48,6 +48,8 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("DELETE FROM app.processed_event")
             # RLS lets nobody delete a recent key (E2.5); TRUNCATE is not subject to it.
             await conn.execute("TRUNCATE app.idempotency_key")
+            # Unread or recent notifications refuse DELETE (E2.6); TRUNCATE fires no row trigger.
+            await conn.execute("TRUNCATE app.notification")
             await conn.execute("SELECT set_config('app.platform_scope', 'on', true)")
             await conn.execute("DELETE FROM app.audit_log")  # the `platform` chain
             await conn.execute("DELETE FROM app.audit_verification")
