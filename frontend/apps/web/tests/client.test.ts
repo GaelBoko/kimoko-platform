@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, createApiClient, shouldRetry } from "../src/api/client";
+import { newIdempotencyKey } from "../src/api/idempotency";
 
 function problem(status: number, code: string): Response {
   return new Response(JSON.stringify({ status, code, title: code }), {
@@ -71,5 +72,50 @@ describe("shouldRetry", () => {
     expect(shouldRetry(0, new ApiError(503))).toBe(true);
     expect(shouldRetry(1, new ApiError(503))).toBe(false);
     expect(shouldRetry(0, new ApiError(404))).toBe(false);
+  });
+});
+
+describe("Idempotency-Key", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const ok = () =>
+    vi.fn().mockImplementation(() => Promise.resolve(new Response("{}", { status: 200 })));
+
+  it("adds a UUIDv7 to each POST, a new one per request, never to a GET", async () => {
+    const fetch = ok();
+    vi.stubGlobal("fetch", fetch);
+    const client = createApiClient(hooks("t", "org-a"), "https://app.test");
+    await client.POST("/api/v1/audit:verify");
+    await client.POST("/api/v1/audit:verify");
+    await client.GET("/api/v1/me");
+    const [first, second, read] = fetch.mock.calls.map((call) => call[0] as Request);
+    const key = first?.headers.get("Idempotency-Key") ?? "";
+    expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(second?.headers.get("Idempotency-Key")).not.toBe(key);
+    expect(read?.headers.has("Idempotency-Key")).toBe(false);
+  });
+
+  it("keeps the key of the intent on every attempt", async () => {
+    const fetch = ok();
+    vi.stubGlobal("fetch", fetch);
+    const client = createApiClient(hooks("t", null), "https://app.test");
+    const key = newIdempotencyKey();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await client.POST("/api/v1/me/invitations/{invitation_id}:accept", {
+        params: { path: { invitation_id: "inv-1" }, header: { "Idempotency-Key": key } },
+      });
+    }
+    const keys = fetch.mock.calls.map((call) =>
+      (call[0] as Request).headers.get("Idempotency-Key"),
+    );
+    expect(keys).toEqual([key, key]);
+  });
+});
+
+describe("newIdempotencyKey", () => {
+  it("is a UUIDv7 whose first 48 bits are the time in milliseconds", () => {
+    const key = newIdempotencyKey(0x0193a1b2c3d4);
+    expect(key.startsWith("0193a1b2-c3d4-7")).toBe(true);
+    expect(newIdempotencyKey(1)).not.toBe(newIdempotencyKey(1));
   });
 });

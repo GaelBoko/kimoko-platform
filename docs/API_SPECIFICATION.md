@@ -165,7 +165,8 @@ Précisions (E2.5, `core.idempotency`) :
 - Seules les réponses de succès (2xx) sont stockées : une erreur annule l'action, et la même clé peut être renvoyée ensuite (l'action est rejouée).
 - Deux requêtes simultanées avec la même clé : une seule action est validée ; l'autre est annulée et reçoit la réponse de la première (ou `409` si son corps diffère).
 - Purge quotidienne des clés de plus de 7 jours : `core.purge_idempotency_keys` (01:15).
-- Appliquée en E2.5a à `POST /audit:verify` et `POST /platform/audit:verify` (acceptée) ; les endpoints de la liste « obligatoire » la déclarent à leur epic.
+- Appliquée en E2.5a à `POST /audit:verify` et `POST /platform/audit:verify`, en E2.5b à `POST /organizations/{org_id}/invitations` et `POST /me/invitations/{id}:accept` (acceptée) ; les endpoints de la liste « obligatoire » la déclarent à leur epic. Rejouer une acceptation avec sa clé renvoie le `200` initial (sans la clé, l'invitation n'est plus en attente : `404`) ; rejouer une invitation ne renvoie pas l'e-mail de première connexion.
+- PWA (E2.5b, `apps/web/src/api/`) : l'intercepteur du client ajoute un UUIDv7 à tout `POST` qui n'en porte pas. Une clé désigne une **intention** de l'utilisateur, pas une requête : les écrans la créent une fois (`useIdempotencyKey`) et la renvoient à chaque nouvel essai (nouvel essai automatique de TanStack Query sur panne réseau ou `5xx`, nouveau clic après une réponse perdue) ; elle est renouvelée après un succès ou quand la requête change (sinon `409`).
 
 ### 5.2 Concurrence optimiste
 

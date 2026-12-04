@@ -6,6 +6,7 @@ import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
+import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
 
 const KNOWN_ERRORS = ["MEMBER_ALREADY_EXISTS", "VALIDATION_ERROR", "FORBIDDEN_ACTION"];
@@ -25,12 +26,18 @@ export function InviteForm({ organizationId, roles }: { organizationId: string; 
   const id = useId();
   const [email, setEmail] = useState("");
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  // One key per invitation being written: a retry (automatic or a new click after a lost
+  // answer) replays it; editing the form or a success starts a new one (E2.5b).
+  const intent = useIdempotencyKey();
 
   const invite = useMutation({
-    mutationFn: async (body: { email: string; roles: string[] }) => {
+    mutationFn: async ({ key, ...body }: { email: string; roles: string[]; key: string }) => {
       const { data, error, response } = await api.POST(
         "/api/v1/organizations/{org_id}/invitations",
-        { params: { path: { org_id: organizationId } }, body },
+        {
+          params: { path: { org_id: organizationId }, header: { [IDEMPOTENCY_HEADER]: key } },
+          body,
+        },
       );
       if (data === undefined) throw new ApiError(response.status, codeOf(error));
       return data;
@@ -38,20 +45,23 @@ export function InviteForm({ organizationId, roles }: { organizationId: string; 
     onSuccess: () => {
       setEmail("");
       setSelected(new Set());
+      intent.renew();
       void queryClient.invalidateQueries({ queryKey: ["members", organizationId] });
     },
   });
 
-  const toggle = (role: string) =>
+  const toggle = (role: string) => {
+    intent.renew();
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(role)) next.delete(role);
       else next.add(role);
       return next;
     });
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    invite.mutate({ email, roles: [...selected].sort() });
+    invite.mutate({ email, roles: [...selected].sort(), key: intent.key });
   };
   const message = invite.isError ? inviteErrorKey(invite.error) : null;
   const sent = invite.data;
@@ -66,7 +76,10 @@ export function InviteForm({ organizationId, roles }: { organizationId: string; 
           required
           autoComplete="off"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            intent.renew();
+            setEmail(event.target.value);
+          }}
         />
       </label>
       <fieldset>

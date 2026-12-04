@@ -7,6 +7,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
+import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
 
 type PendingInvitation = components["schemas"]["PendingInvitationOut"];
@@ -38,12 +39,17 @@ function InvitationItem({ invitation }: { invitation: PendingInvitation }) {
   const { api, selectOrganization } = useSession();
   const queryClient = useQueryClient();
   const organization = invitation.organization.name;
+  // One key per invitation: accepting again after a lost answer replays the first 200 instead
+  // of a 404 (the invitation is no longer pending), E2.5b.
+  const { key } = useIdempotencyKey();
 
   const accept = useMutation({
     mutationFn: async () => {
       const { data, error, response } = await api.POST(
         "/api/v1/me/invitations/{invitation_id}:accept",
-        { params: { path: { invitation_id: invitation.id } } },
+        {
+          params: { path: { invitation_id: invitation.id }, header: { [IDEMPOTENCY_HEADER]: key } },
+        },
       );
       if (data === undefined) throw new ApiError(response.status, codeOf(error));
       return data;
