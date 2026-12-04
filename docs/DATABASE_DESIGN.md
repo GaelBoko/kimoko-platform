@@ -133,7 +133,7 @@ Par défaut **aucun** droit ; chaque migration qui crée une table accorde expli
 | `fixity_check` | ✔ | ✔ | — | — | Ajout seul |
 | `processing_register` | ✔ | ✔ | ✔ | — | |
 | `invitation` | ✔ | ✔ | ✔ | ✔ (purge des expirées) | `trg_invitation_purge_only` refuse de supprimer une invitation acceptée ou encore valide (E2.4b, `identity.cleanup_invitations`) |
-| `notification` | ✔ | ✔ | colonne `read_at` | ✔ (purge) | |
+| `notification` | ✔ | ✔ | colonne `read_at` | ✔ (purge) | `trg_notification_read_once` (lue une fois), `trg_notification_purge_only` (lues depuis plus de 180 jours seulement) ; politiques restrictives « destinataire seul » (E2.6) |
 
 Les droits par colonne s'écrivent `GRANT UPDATE (col1, col2) ON table TO app_rw;`.
 
@@ -1116,6 +1116,13 @@ CREATE INDEX ix_notification_user_unread ON app.notification (organization_id, u
   WHERE read_at IS NULL;
 ```
 
+Mise en œuvre (migration `20261204_E2_6_notification`, E2.6a) :
+
+- Ajouts au DDL : contraintes nommées (`fk_notification_organization_id`, `fk_notification_user_id`), `ck_notification_kind` et `ck_notification_object_type` (codes `snake_case`), `ck_notification_params` (objet JSON), `ck_notification_read_at` (`read_at ≥ created_at`), index `ix_notification_user_created` (liste lue ou non, `created_at DESC, id DESC`) et `ix_notification_read_at` (purge).
+- RLS : `tenant_isolation`, plus deux politiques **restrictives** `notification_recipient` (SELECT) et `notification_recipient_update` (UPDATE) : `user_id = app.current_app_user() OR app.current_app_user() IS NULL`. Un membre ne voit et ne marque que ses propres notifications ; une transaction sans utilisateur (worker, acteur `system:*`) voit celles de son organisation (envoi des e-mails, purge). L'insertion reste ouverte dans l'organisation : un producteur notifie quelqu'un d'autre.
+- Droits : `SELECT, INSERT, DELETE` et `UPDATE (read_at)` seulement. `trg_notification_read_once` (message `notification_already_read` ou `notification_unread`) : `read_at` passe une seule fois de `NULL` à une date. `trg_notification_purge_only` (message `notification_not_expired`) : seules les notifications lues depuis plus de 180 jours se suppriment.
+- Écriture : `core.notifications.Notifier.notify(uow, recipient, kind, object_type, object_id, params)` dans la transaction de l'opération qui notifie (comme l'outbox), en contexte d'organisation ; le type est déclaré par le module producteur (`notification_kind("…")`) ; `params` est contrôlé comme les détails du journal (clés `snake_case`, aucune clé interdite par SEC-06, 2 Kio au plus).
+
 ### 13.6 Purges autorisées
 
 Seules ces suppressions physiques existent dans la base privée, toutes par tâches planifiées :
@@ -1124,7 +1131,7 @@ Seules ces suppressions physiques existent dans la base privée, toutes par tâc
 |---|---|
 | `idempotency_key` | Plus de 7 jours ; `core.purge_idempotency_keys` (01:15) |
 | `processed_event` | Plus de 90 jours (l'outbox correspondante est dispatchée) ; `core.purge_processed_events` |
-| `notification` | Lues depuis plus de 180 jours |
+| `notification` | Lues depuis plus de 180 jours ; `identity.cleanup_notifications` (01:05), organisation par organisation |
 | `outbox_event` | Dispatchés depuis plus de 90 jours 🔷 DB-21 (avec `UPDATE` interdit hors colonnes de suivi, et `DELETE` réservé à cette purge) ; `core.purge_outbox` |
 | `page`, `block`, `block_source` | **Brouillons seulement**, à la demande de l'utilisateur (trigger) |
 | `upload` | Expirés et non complétés, après 7 jours |

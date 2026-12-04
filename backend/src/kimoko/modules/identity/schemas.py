@@ -152,3 +152,23 @@ class InvitationOut(BaseModel):
     email: str = Field(description="Adresse en minuscules.")
     roles: list[str]
     expires_at: datetime
+
+
+class NotificationOut(BaseModel):
+    """Notification de l'organisation active adressée à l'appelant (DB-20). Aucun contenu :
+    l'écran traduit `kind` et lit l'objet avec les droits du lecteur."""
+
+    id: UUID
+    kind: str = Field(description="Type de notification (code technique, clé i18n).")
+    object_type: str
+    object_id: UUID
+    params: dict[str, JsonValue] = Field(description="Identifiants et paramètres i18n.")
+    created_at: datetime
+    read_at: datetime | None
+
+
+class NotificationPageOut(BaseModel):
+    """Page de notifications, les plus récentes d'abord (API_SPECIFICATION.md §6)."""
+
+    items: list[NotificationOut]
+    next_cursor: str | None

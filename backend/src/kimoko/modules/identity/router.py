@@ -23,6 +23,7 @@ from kimoko.modules.identity.api import (
 )
 from kimoko.modules.identity.repositories.invitations import InvitationRecord
 from kimoko.modules.identity.repositories.memberships import MemberRecord, OwnMembership
+from kimoko.modules.identity.repositories.notifications import NotificationRecord
 from kimoko.modules.identity.repositories.users import ProfileUpdate
 from kimoko.modules.identity.schemas import (
     InvitationIn,
@@ -33,6 +34,8 @@ from kimoko.modules.identity.schemas import (
     MembershipOut,
     MeOut,
     MeUpdate,
+    NotificationOut,
+    NotificationPageOut,
     OrganizationOut,
     OrganizationSummary,
     PendingInvitationOut,
@@ -41,6 +44,7 @@ from kimoko.modules.identity.services.authentication import AuthenticatedUser
 from kimoko.modules.identity.services.identity_provider import IdentityProvider
 from kimoko.modules.identity.services.invitations import InvitationRequest, InvitationService
 from kimoko.modules.identity.services.members import MemberService
+from kimoko.modules.identity.services.notifications import NotificationService
 from kimoko.modules.identity.services.organizations import OrganizationService
 from kimoko.modules.identity.services.profile import MemberProfile, ProfileService
 
@@ -224,6 +228,55 @@ async def delete_member(
 ) -> Response:
     await MemberService(sessions, cursors).remove(policy, org_id, user_id)
     return Response(status_code=204)
+
+
+@router.get(
+    "/notifications",
+    summary="Mes notifications dans l'organisation active",
+    description="Les plus récentes d'abord ; `unread=true` : non lues seulement (DB-20).",
+)
+async def list_notifications(
+    policy: Annotated[AccessPolicy, Depends(access_policy)],
+    sessions: Sessions,
+    cursors: Annotated[CursorCodec, Depends(cursor_codec)],
+    unread: Annotated[bool, Query()] = False,
+    limit: Annotated[int | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
+) -> NotificationPageOut:
+    page = await NotificationService(sessions, cursors).list(
+        policy, unread=unread, limit=clamp_limit(limit), cursor=cursor
+    )
+    return NotificationPageOut(
+        items=[_notification(n) for n in page.items], next_cursor=page.next_cursor
+    )
+
+
+@router.post(
+    "/notifications/{notification_id}/read",
+    status_code=204,
+    summary="Marquer une notification comme lue",
+    description="Déjà lue : la première date est gardée. Inconnue ou adressée à un autre : 404.",
+)
+async def read_notification(
+    notification_id: UUID,
+    policy: Annotated[AccessPolicy, Depends(access_policy)],
+    sessions: Sessions,
+    cursors: Annotated[CursorCodec, Depends(cursor_codec)],
+) -> Response:
+    await NotificationService(sessions, cursors).mark_read(policy, notification_id)
+    return Response(status_code=204)
+
+
+def _notification(record: NotificationRecord) -> NotificationOut:
+    return NotificationOut(
+        id=record.id,
+        kind=record.kind,
+        object_type=record.object_type,
+        object_id=record.object_id,
+        params=record.params,
+        created_at=record.created_at,
+        read_at=record.read_at,
+    )
 
 
 def _member(record: MemberRecord) -> MemberOut:

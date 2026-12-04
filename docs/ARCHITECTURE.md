@@ -542,6 +542,7 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | `storage.replication_monitor` | fixity | Horaire | Retard de réplication, âge de la dernière sauvegarde |
 | `audit.verify_chain` | default | Quotidienne (plateforme) | Recalcule chaque chaîne, alerte en cas de rupture |
 | `identity.cleanup_invitations` | default | Quotidienne, 01:00 | Supprime les invitations en attente dont l'échéance est passée, organisation par organisation (E2.4b) ; les acceptées restent |
+| `identity.cleanup_notifications` | default | Quotidienne, 01:05 | Supprime les notifications lues depuis plus de 180 jours, organisation par organisation (E2.6a) |
 
 Les tâches des phases 2+ (`knowledge.segment_page`, `knowledge.embed_passages`, `knowledge.extract_entities`, `knowledge.propose_relations`, ancrage RFC 3161…) **ne sont pas déclarées** en phase 1.
 

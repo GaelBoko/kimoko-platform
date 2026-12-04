@@ -52,6 +52,15 @@ _PLATFORM_CHAIN: Final = (
     "((organization_id IS NULL) AND"
     " (current_setting('app.platform_scope'::text, true) = 'on'::text))"
 )
+# RESTRICTIVE policies, with their exact expression per command (`r` SELECT, `w` UPDATE; USING =
+# WITH CHECK when there is one). They only ever narrow what `tenant_isolation` lets through.
+_RECIPIENT: Final = "((user_id = app.current_app_user()) OR (app.current_app_user() IS NULL))"
+RESTRICTIVE_POLICIES: Final = {
+    "notification": {
+        "notification_recipient": ("r", _RECIPIENT),
+        "notification_recipient_update": ("w", _RECIPIENT),
+    },
+}
 PLATFORM_ROW_POLICIES: Final = {
     "audit_log": {"platform_chain": _PLATFORM_CHAIN},
     "audit_verification": {"platform_chain": _PLATFORM_CHAIN},
@@ -132,6 +141,17 @@ async def _audit_verification(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _notification(conn: asyncpg.Connection, org: UUID) -> None:
+    # Addressed to the member of the same organisation: visible to them (restrictive policy).
+    await conn.execute(
+        "INSERT INTO app.notification (id, organization_id, user_id, kind, object_type, object_id)"
+        " VALUES ($1, $2, $3, 'rls_check', 'organization', $2)",
+        row_id("notification", org),
+        org,
+        USERS[org],
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
@@ -139,6 +159,7 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "invitation": _invitation,
     "audit_log": _audit_log,
     "audit_verification": _audit_verification,
+    "notification": _notification,
 }
 
 
