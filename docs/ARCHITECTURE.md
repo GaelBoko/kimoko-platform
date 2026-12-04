@@ -564,6 +564,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `PublicationPublished` | `publication` | `watch` (ph. 3) | 1 |
 | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` | `publication` | `publication` (publisher) | 1 |
 | `FixityFailed` | `storage` | `admin` (alerte) | 1 |
+| `AuditVerificationRequested` | `admin` (`POST /audit:verify`, `/platform/audit:verify`) | `admin` (`admin.on_audit_verification_requested` : vérifie la chaîne et termine le rapport, E2.2b) | 1 |
 
 🔷 **ARCH-06** — Les événements `UploadCompleted`, `ImportUploaded`, `ImportConverted`, `PageTextUpdated`, `PublicationPublished`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` et `FixityFailed` complètent la liste du dossier technique (qui nommait `PageArchived`, `PublicationAuthorized`, `PublicationWithdrawn`, `DocumentSealed`, `PageWithdrawn`, `ConsentRevoked`). Ils formalisent des enchaînements qui y étaient décrits.
 

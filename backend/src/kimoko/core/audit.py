@@ -483,35 +483,41 @@ class AuditChainVerifier:
         """The chain of the organisation; `None`: the `platform` chain."""
         scope = verification_scope(organization_id)
         async with UnitOfWork(self._sessions, scope) as uow:
-            result = await self.read(uow, organization_id)
+            result = await read_chain(uow, organization_id)
         async with UnitOfWork(self._sessions, scope) as uow:
-            await self.journal(uow, result)
+            await journal_verification(uow, result, audit=self._audit)
         return result
 
-    async def read(self, uow: UnitOfWork, organization_id: UUID | None) -> ChainVerification:
-        """Recompute the stored chain in the transaction of `uow`, opened in the chain's scope."""
-        chain = chain_id_for(organization_id)
-        verifier = ChainVerifier(chain)
-        async for entry in _stored_entries(uow.session, chain):
-            if not verifier.feed(entry):
-                break
-        return verifier.result()
 
-    async def journal(
-        self, uow: UnitOfWork, result: ChainVerification, verification_id: UUID | None = None
-    ) -> None:
-        """Append `AUDIT_CHAIN_VERIFIED` to the verified chain, with the report's id if any."""
-        details = result.details()
-        if verification_id is not None:
-            details["verification_id"] = str(verification_id)
-        await self._audit.append(
-            uow,
-            AuditActor.system_actor(VERIFIER_ACTOR),
-            AuditOperation.AUDIT_CHAIN_VERIFIED,
-            "audit_log",
-            None,
-            details,
-        )
+async def read_chain(uow: UnitOfWork, organization_id: UUID | None) -> ChainVerification:
+    """Recompute a stored chain in the transaction of `uow`, opened in the chain's scope."""
+    chain = chain_id_for(organization_id)
+    verifier = ChainVerifier(chain)
+    async for entry in _stored_entries(uow.session, chain):
+        if not verifier.feed(entry):
+            break
+    return verifier.result()
+
+
+async def journal_verification(
+    uow: UnitOfWork,
+    result: ChainVerification,
+    verification_id: UUID | None = None,
+    *,
+    audit: AuditLog | None = None,
+) -> None:
+    """Append `AUDIT_CHAIN_VERIFIED` to the verified chain, with the report's id if any."""
+    details = result.details()
+    if verification_id is not None:
+        details["verification_id"] = str(verification_id)
+    await (audit or AuditLog()).append(
+        uow,
+        AuditActor.system_actor(VERIFIER_ACTOR),
+        AuditOperation.AUDIT_CHAIN_VERIFIED,
+        "audit_log",
+        None,
+        details,
+    )
 
 
 def verification_scope(organization_id: UUID | None) -> DbScope:

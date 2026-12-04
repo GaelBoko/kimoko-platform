@@ -164,10 +164,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit:verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vérifier la chaîne du journal de l'organisation active
+         * @description Vérification acceptée ; le rapport (`pending`) est à suivre à l'adresse `Location`.
+         */
+        post: operations["verify_organization_chain_api_v1_audit_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/verifications/{verification_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rapport d'une vérification de la chaîne de l'organisation active */
+        get: operations["get_organization_audit_verification_api_v1_audit_verifications__verification_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/audit:verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vérifier la chaîne technique `platform`
+         * @description Vérification acceptée ; le rapport (`pending`) est à suivre à l'adresse `Location`. Contexte de plateforme : sans `X-Organization-Id`.
+         */
+        post: operations["verify_platform_chain_api_v1_platform_audit_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/audit/verifications/{verification_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rapport d'une vérification de la chaîne `platform` */
+        get: operations["get_platform_audit_verification_api_v1_platform_audit_verifications__verification_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AuditVerificationOut
+         * @description Report of a journal chain verification (E2.2b): identifiers and counts only.
+         */
+        AuditVerificationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Chain
+             * @description Chaîne vérifiée : celle de l'organisation active, ou la chaîne `platform`.
+             * @enum {string}
+             */
+            chain: "organization" | "platform";
+            /**
+             * Kind
+             * @description Vérification quotidienne (`audit.verify_chain`) ou demandée.
+             * @enum {string}
+             */
+            kind: "scheduled" | "on_demand";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "completed";
+            /**
+             * Requested By
+             * @description Membre qui a demandé la vérification.
+             */
+            requested_by: string | null;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Completed At */
+            completed_at: string | null;
+            /**
+             * Result
+             * @description `null` tant que `pending`.
+             */
+            result: ("valid" | "broken") | null;
+            /**
+             * Entries Checked
+             * @description Entrées valides avant la rupture éventuelle.
+             */
+            entries_checked: number | null;
+            /**
+             * Last Seq
+             * @description Dernier `seq` valide (0 : chaîne vide).
+             */
+            last_seq: number | null;
+            /**
+             * Broken Seq
+             * @description Premier `seq` en rupture, si `broken`.
+             */
+            broken_seq: number | null;
+            /**
+             * Reason
+             * @description Cause de la rupture, si `broken`.
+             */
+            reason: ("seq_gap" | "prev_hash_mismatch" | "entry_hash_mismatch") | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -720,6 +859,130 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_organization_chain_api_v1_audit_verify_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditVerificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_organization_audit_verification_api_v1_audit_verifications__verification_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                verification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditVerificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_platform_chain_api_v1_platform_audit_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditVerificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_platform_audit_verification_api_v1_platform_audit_verifications__verification_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                verification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditVerificationOut"];
+                };
             };
             /** @description Validation Error */
             422: {

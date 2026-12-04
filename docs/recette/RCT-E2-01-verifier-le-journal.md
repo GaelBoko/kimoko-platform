@@ -14,8 +14,8 @@ organisation et la chaîne `platform`), qu'elle inscrit le résultat dans le jou
 entrée modifiée à la main, même par le propriétaire des tables, est détectée au bon numéro
 (`seq`).
 
-> La vérification à la demande depuis l'application (`POST /audit:verify`) et la vérification
-> quotidienne arrivent avec E2.2b ; la consultation du journal à l'écran, avec E13.
+> La vérification à la demande depuis l'API (`POST /audit:verify`) et la vérification
+> quotidienne sont dans [RCT-E2-04](RCT-E2-04-verifier-le-journal-depuis-l-api.md) ; la consultation du journal à l'écran arrive avec E13.
 
 ## Prérequis
 

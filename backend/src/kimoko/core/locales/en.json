@@ -62,5 +62,6 @@
   "errors.WITHDRAWAL_ALREADY_OPEN.title": "A withdrawal request is already open",
   "errors.WITHDRAWAL_APPROVAL_INVALID.title": "This withdrawal approval is invalid",
   "validation.INVALID": "This value is invalid",
+  "validation.NOT_ALLOWED": "This field is not accepted here",
   "validation.REQUIRED": "This field is required"
 }

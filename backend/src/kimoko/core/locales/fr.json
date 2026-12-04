@@ -62,5 +62,6 @@
   "errors.WITHDRAWAL_ALREADY_OPEN.title": "Une demande de retrait est déjà ouverte",
   "errors.WITHDRAWAL_APPROVAL_INVALID.title": "Cette approbation de retrait n'est pas valide",
   "validation.INVALID": "Cette valeur n'est pas valide",
+  "validation.NOT_ALLOWED": "Ce champ n'est pas accepté ici",
   "validation.REQUIRED": "Ce champ est obligatoire"
 }
