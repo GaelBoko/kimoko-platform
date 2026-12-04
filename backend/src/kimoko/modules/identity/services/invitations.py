@@ -16,6 +16,10 @@
 
 Operations `USER_INVITED`, `INVITATION_ACCEPTED`: journalled in the same transaction (INV-6),
 on the invitation, with identifiers and role codes (never the address, SEC-06).
+
+`on_commit` (E2.5b) runs in the transaction of the action: the router stores there the response
+of an `Idempotency-Key` request (`core.idempotency.IdempotentResponse`), so a replay answers the
+first response without inviting (or sending the setup e-mail) again.
 """
 
 from __future__ import annotations
@@ -30,6 +34,7 @@ from kimoko.core import clock, i18n, ids
 from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.core.errors import ErrorCode, FieldError, KimokoError, NotFoundError
+from kimoko.core.idempotency import CommitHook
 from kimoko.core.security.access import AccessPolicy
 from kimoko.modules.identity.domain.invitations import expires_at, normalize_email
 from kimoko.modules.identity.domain.members import CURRENT_PHASE, invalid_roles
@@ -66,6 +71,8 @@ class InvitationService:
         provider: IdentityProvider,
         organization_id: UUID,
         request: InvitationRequest,
+        *,
+        on_commit: CommitHook[InvitationRecord] | None = None,
     ) -> InvitationRecord:
         require_member_management(policy, organization_id)
         email = normalize_email(request.email)
@@ -115,6 +122,8 @@ class InvitationService:
                 record.id,
                 {"roles": list(roles)},
             )
+            if on_commit is not None:
+                await on_commit(uow, record)
         _log.info(
             "user_invited",
             organization_id=str(organization_id),
@@ -125,7 +134,12 @@ class InvitationService:
         return record
 
     async def accept(
-        self, user: AuthenticatedUser, provider: IdentityProvider, invitation_id: UUID
+        self,
+        user: AuthenticatedUser,
+        provider: IdentityProvider,
+        invitation_id: UUID,
+        *,
+        on_commit: CommitHook[OwnMembership] | None = None,
     ) -> OwnMembership:
         now = clock.now()
         async with UnitOfWork(self._sessions, DbScope.for_user(user.id)) as uow:
@@ -164,16 +178,19 @@ class InvitationService:
                 {"membership_id": str(membership_id), "roles": sorted(record.roles)},
             )
             member = await memberships.member(session, organization_id, user.id)
+            accepted = OwnMembership(
+                organization_id=organization_id,
+                slug=own.slug,
+                name=own.name,
+                is_main=own.is_main,
+                joined_at=member.joined_at,
+                roles=member.roles,
+            )
+            if on_commit is not None:
+                await on_commit(uow, accepted)
         _log.info(
             "invitation_accepted",
             organization_id=str(organization_id),
             invitation_id=str(invitation_id),
         )
-        return OwnMembership(
-            organization_id=organization_id,
-            slug=own.slug,
-            name=own.name,
-            is_main=own.is_main,
-            joined_at=member.joined_at,
-            roles=member.roles,
-        )
+        return accepted
