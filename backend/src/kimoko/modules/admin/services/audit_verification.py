@@ -9,6 +9,8 @@ entry commit together, or neither does.
   of the context (org_admin: the active organisation; platform_operator: `platform`), then the
   `on_demand` report and the event `AuditVerificationRequested` in one transaction. The handler
   `admin.on_audit_verification_requested` completes it later (202, never a long request).
+  `on_commit` (E2.5) runs in that transaction too: the router stores there the response of an
+  `Idempotency-Key` request (`core.idempotency.IdempotentResponse`).
 - `get` (`GET /audit/verifications/{id}` and `/platform/...`): same permission first, then the
   report of the context's chain only; any other is `404` (INV-5).
 - `run_scheduled`: the daily task `audit.verify_chain` (DEPLOYMENT.md §19), every organisation
@@ -39,6 +41,7 @@ from kimoko.core.audit import (
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import NotFoundError
 from kimoko.core.events import Outbox
+from kimoko.core.idempotency import CommitHook
 from kimoko.core.security.access import AccessPolicy
 from kimoko.core.security.permissions import Permission
 from kimoko.modules.admin.domain.chains import AuditChain
@@ -69,7 +72,9 @@ class AuditVerificationService:
         self._audit = audit or AuditLog()
         self._outbox = outbox or Outbox()
 
-    async def request(self, policy: AccessPolicy) -> VerificationRecord:
+    async def request(
+        self, policy: AccessPolicy, *, on_commit: CommitHook[VerificationRecord] | None = None
+    ) -> VerificationRecord:
         context = policy.context
         policy.require(Permission.AUDIT_VERIFY, AuditChain(context.organization_id))
         async with UnitOfWork(self._sessions, context.db_scope()) as uow:
@@ -84,6 +89,8 @@ class AuditVerificationService:
             await self._outbox.add(
                 uow, AuditActor.of(context), AuditVerificationRequested(verification_id=report.id)
             )
+            if on_commit is not None:
+                await on_commit(uow, report)
         return report
 
     async def get(self, policy: AccessPolicy, verification_id: UUID) -> VerificationRecord:

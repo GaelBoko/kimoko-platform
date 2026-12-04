@@ -26,11 +26,20 @@ _NAMESPACE: Final = UUID("0193a1b2-0000-7000-8000-000000000400")
 # Tables without `organization_id`, readable across organisations by design (DATABASE_DESIGN.md
 # §4.3). A new global table is a deliberate decision: add it here and to §4.3.
 GLOBAL_TABLES: Final = frozenset(
-    {"organization", "app_user", "role", "platform_role", "outbox_event", "processed_event"}
+    {
+        "organization",
+        "app_user",
+        "role",
+        "platform_role",
+        "outbox_event",
+        "processed_event",
+        "idempotency_key",
+    }
 )
 # Global tables that still carry `organization_id`, without RLS by decision: the dispatcher
-# serves every organisation and the rows hold identifiers only (DB-03).
-UNSCOPED_TABLES: Final = frozenset({"outbox_event"})
+# serves every organisation and the rows hold identifiers only (DB-03). An idempotency key belongs
+# to a user, whatever the organisation (E2.5): RLS `own_idempotency_key` instead.
+UNSCOPED_TABLES: Final = frozenset({"outbox_event", "idempotency_key"})
 # Read-only policies allowed next to `tenant_isolation` (H-25, ADR 0013), per table.
 EXTRA_READ_POLICIES: Final = {
     "membership": frozenset({"own_membership"}),

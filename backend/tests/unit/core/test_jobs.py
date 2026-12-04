@@ -12,7 +12,7 @@ import pytest
 from pydantic import SecretStr
 
 from kimoko import worker
-from kimoko.core import dispatcher, jobs
+from kimoko.core import dispatcher, idempotency, jobs
 
 MIGRATION_SQL = (
     Path(__file__).parents[3] / "migrations" / "private" / "sql" / "procrastinate-3.12.0-schema.sql"
@@ -92,6 +92,16 @@ def test_the_worker_app_registers_the_core_tasks_without_namespace(monkeypatch):
     assert "identity.cleanup_invitations" in app.tasks  # identity/tasks.py (E2.4b)
     assert "audit.verify_chain" in app.tasks  # admin/tasks.py (E2.2b)
     assert "admin.on_audit_verification_requested" in app.tasks  # admin/handlers.py (E2.2b)
+    assert "core.purge_idempotency_keys" in app.tasks  # core.idempotency (E2.5)
+
+
+def test_idempotency_keys_are_purged_daily():
+    [periodic] = idempotency.blueprint.periodic_registry.periodic_tasks.values()
+    assert (periodic.task.name, periodic.cron, periodic.task.queue) == (
+        "core.purge_idempotency_keys",
+        "15 1 * * *",
+        "default",
+    )
 
 
 def test_the_journal_chains_are_verified_daily_at_two():

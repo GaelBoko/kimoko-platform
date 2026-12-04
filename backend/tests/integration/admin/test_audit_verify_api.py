@@ -237,3 +237,50 @@ async def test_the_platform_routes_refuse_the_organisation_header_and_other_role
         assert (refused.status_code, refused.json()["code"]) == (403, "FORBIDDEN_ACTION")
     anonymous = await client.post(url)
     assert anonymous.status_code == 401
+
+
+# --- Idempotency-Key (E2.5) ------------------------------------------------------------------
+
+
+async def _requested_events(pg: KimokoPostgres) -> int:
+    conn = await owner_connection(pg)
+    try:
+        return int(
+            await conn.fetchval(
+                "SELECT count(*) FROM app.outbox_event"
+                " WHERE event_type = 'AuditVerificationRequested'"
+            )
+        )
+    finally:
+        await conn.close()
+
+
+async def test_a_request_replayed_with_its_key_creates_one_report(
+    client: httpx.AsyncClient, people: dict[str, UUID], kimoko_postgres_at_head: KimokoPostgres
+):
+    headers = {**_headers("sub-ada+mfa", ORG_B), "Idempotency-Key": "0193a1b2-verify-once"}
+    first = await client.post(f"{PREFIX}/audit:verify", headers=headers)
+    again = await client.post(f"{PREFIX}/audit:verify", headers=headers)
+
+    assert first.status_code == again.status_code == 202
+    assert first.json() == again.json()
+    assert first.headers["location"] == again.headers["location"]
+    assert await _requested_events(kimoko_postgres_at_head) == 1
+
+    other_body = await client.post(f"{PREFIX}/audit:verify", headers=headers, json={})
+    assert (other_body.status_code, other_body.json()["code"]) == (409, "IDEMPOTENCY_KEY_REUSED")
+    without_key = await client.post(
+        f"{PREFIX}/audit:verify", headers=_headers("sub-ada+mfa", ORG_B)
+    )
+    assert without_key.status_code == 202  # accepted, not mandatory here (§5.1)
+    assert await _requested_events(kimoko_postgres_at_head) == 2
+
+
+async def test_a_refused_request_stores_nothing_under_its_key(
+    client: httpx.AsyncClient, people: dict[str, UUID]
+):
+    headers = {**_headers("sub-ben+mfa", ORG_B), "Idempotency-Key": "0193a1b2-refused"}
+    refused = await client.post(f"{PREFIX}/audit:verify", headers=headers)
+    assert (refused.status_code, refused.json()["code"]) == (403, "FORBIDDEN_ACTION")
+    again = await client.post(f"{PREFIX}/audit:verify", headers=headers)
+    assert (again.status_code, again.json()["code"]) == (403, "FORBIDDEN_ACTION")

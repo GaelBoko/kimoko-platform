@@ -157,6 +157,16 @@ Un `404` renvoie toujours `code = NOT_FOUND`, que la ressource n'existe pas ou s
 | Durée | 7 jours |
 | Stockage | Dans la **même transaction** que l'action (`ARCHITECTURE.md` §8.1) |
 
+Précisions (E2.5, `core.idempotency`) :
+
+- « Même requête » = même méthode, même chemin concret, même organisation active (`X-Organization-Id`) et mêmes octets de corps (`request_hash`, SHA-256). La même clé sur un autre endpoint ou dans une autre organisation est aussi `409 IDEMPOTENCY_KEY_REUSED`.
+- Clé mal formée (hors 8 à 128 caractères ASCII visibles) → `422 VALIDATION_ERROR`, champ `Idempotency-Key`, code `INVALID`.
+- La clé est lue après l'authentification et avant l'endpoint : un rejeu renvoie la réponse stockée (statut, corps et `Location`) sans réexécuter l'action ni revérifier les droits (la clé appartient à l'utilisateur).
+- Seules les réponses de succès (2xx) sont stockées : une erreur annule l'action, et la même clé peut être renvoyée ensuite (l'action est rejouée).
+- Deux requêtes simultanées avec la même clé : une seule action est validée ; l'autre est annulée et reçoit la réponse de la première (ou `409` si son corps diffère).
+- Purge quotidienne des clés de plus de 7 jours : `core.purge_idempotency_keys` (01:15).
+- Appliquée en E2.5a à `POST /audit:verify` et `POST /platform/audit:verify` (acceptée) ; les endpoints de la liste « obligatoire » la déclarent à leur epic.
+
 ### 5.2 Concurrence optimiste
 
 - Toute ressource modifiable par `PATCH` (document, page brouillon, bloc brouillon, demande de publication en `draft`, paramètres d'organisation) renvoie un en-tête `ETag` fort.
@@ -467,7 +477,7 @@ Contexte de plateforme : pas d'`X-Organization-Id` ; rôles `central_supervisor`
 
 Précisions (E2.2b, décision du 04/12/2026 : rapport consultable = ressource dédiée `audit_verification`, `DATABASE_DESIGN.md` §13.1) :
 
-- `POST /audit:verify` (contexte d'organisation) et `POST /platform/audit:verify` (contexte de plateforme) exigent `audit.verify` exercée **avec** second facteur (`403 MFA_REQUIRED` sinon, `403 FORBIDDEN_ACTION` sans la permission) sur la chaîne **du contexte** : celle de l'organisation active pour `org_admin`, la chaîne `platform` pour `platform_operator`. Pas de corps. Réponse `202` : le rapport (`state = "pending"`) et `Location: /api/v1/audit/verifications/{id}` (ou `/api/v1/platform/audit/verifications/{id}`). Le rapport et l'événement `AuditVerificationRequested` sont écrits dans la même transaction ; le worker (`admin.on_audit_verification_requested`, file `default`) recalcule la chaîne et termine le rapport avec l'entrée `AUDIT_CHAIN_VERIFIED` (`details.verification_id`), une seule fois même si le job est rejoué. La demande elle-même n'a pas d'opération au catalogue : le demandeur est conservé dans le rapport (`requested_by`). `Idempotency-Key` : arrive avec E2.5.
+- `POST /audit:verify` (contexte d'organisation) et `POST /platform/audit:verify` (contexte de plateforme) exigent `audit.verify` exercée **avec** second facteur (`403 MFA_REQUIRED` sinon, `403 FORBIDDEN_ACTION` sans la permission) sur la chaîne **du contexte** : celle de l'organisation active pour `org_admin`, la chaîne `platform` pour `platform_operator`. Pas de corps. Réponse `202` : le rapport (`state = "pending"`) et `Location: /api/v1/audit/verifications/{id}` (ou `/api/v1/platform/audit/verifications/{id}`). Le rapport et l'événement `AuditVerificationRequested` sont écrits dans la même transaction ; le worker (`admin.on_audit_verification_requested`, file `default`) recalcule la chaîne et termine le rapport avec l'entrée `AUDIT_CHAIN_VERIFIED` (`details.verification_id`), une seule fois même si le job est rejoué. La demande elle-même n'a pas d'opération au catalogue : le demandeur est conservé dans le rapport (`requested_by`). `Idempotency-Key` acceptée (§5.1, E2.5) : rejouée, elle renvoie le même rapport et le même `Location` sans nouvelle vérification.
 - `GET …/verifications/{id}` : même permission vérifiée d'abord (un membre sans elle reçoit `403`, quel que soit l'identifiant), puis rapport de la chaîne du contexte seulement : inconnu, d'une autre organisation ou de l'autre chaîne → `404`.
 - Corps d'un rapport : `id`, `chain` (`organization` \| `platform`), `kind` (`scheduled` : tâche quotidienne `audit.verify_chain` ; `on_demand`), `state` (`pending` \| `completed`), `requested_by`, `requested_at`, `completed_at`, `result` (`valid` \| `broken`, `null` tant que `pending`), `entries_checked`, `last_seq`, `broken_seq` et `reason` (`seq_gap` \| `prev_hash_mismatch` \| `entry_hash_mismatch`) si `broken`. Aucun contenu de journal.
 - Contexte de plateforme (premières routes `/platform/*`) : `X-Organization-Id` présent → `422 VALIDATION_ERROR` (champ `X-Organization-Id`, code `NOT_ALLOWED`) ; rôles de plateforme lus en base (`platform_role`) ; sans rôle de plateforme, aucune permission (`403`).

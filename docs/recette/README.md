@@ -42,6 +42,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E2-02](RCT-E2-02-distribuer-les-evenements.md) | Distribuer les événements de l'outbox (`worker-default`) | E2.3b | E2.3b | jouable (partielle) |
 | [RCT-E2-03](RCT-E2-03-purger-les-invitations.md) | Purger les invitations expirées (`identity.cleanup_invitations`) | E2.4b | E2.4b | jouable (non jouée) |
 | [RCT-E2-04](RCT-E2-04-verifier-le-journal-depuis-l-api.md) | Vérifier le journal depuis l'API (`POST /audit:verify`, `/platform/audit:verify`), consulter le rapport, tâche quotidienne `audit.verify_chain` | E2.2b | E2.2b2 | jouable (non jouée) |
+| [RCT-E2-05](RCT-E2-05-rejouer-une-action.md) | Rejouer une action avec la même `Idempotency-Key` (même réponse, `409` si autre corps) | E2.5 | E2.5a | jouable (non jouée) |
 
 ## Écrire une fiche
 

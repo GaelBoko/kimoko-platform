@@ -10,7 +10,8 @@ Queues (ARCH-05) and the container that runs them:
 `ingest` and `publication` are never combined with another queue: a container serving them
 would otherwise receive credentials or network access it must not have.
 
-Every worker registers every task (the core tasks of `core.dispatcher` and the `blueprint` of each
+Every worker registers every task (the core tasks of `core.dispatcher`
+and `core.idempotency`, and the `blueprint` of each
 module's `handlers.py`, ARCH-02, and `tasks.py`) but only runs the jobs of its queues. The worker
 serving `outbox` also listens to `NOTIFY outbox` to wake the dispatcher. Successful jobs are
 deleted on completion; failed ones stay visible to supervision.
@@ -31,7 +32,7 @@ from typing import Final
 import procrastinate
 
 import kimoko.modules
-from kimoko.core import db, dispatcher, jobs
+from kimoko.core import db, dispatcher, idempotency, jobs
 from kimoko.core.config import (
     ConfigurationError,
     PublisherSettings,
@@ -120,7 +121,7 @@ def create_app(settings: WorkerSettings | PublisherSettings, *, service: str) ->
         )
     )
     # Task names are already qualified (`<module>.<name>`): no Procrastinate namespace.
-    for blueprint in (dispatcher.blueprint, *module_blueprints()):
+    for blueprint in (dispatcher.blueprint, idempotency.blueprint, *module_blueprints()):
         app.add_tasks_from(blueprint, namespace="")
     return app
 

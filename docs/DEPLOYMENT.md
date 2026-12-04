@@ -548,7 +548,8 @@ Planifiées par Procrastinate (tâches périodiques) dans les workers, en heure 
 | `identity.cleanup_invitations` | Quotidienne, 01:00 | default |
 | `core.purge_outbox`, `core.purge_processed_events` | Quotidiennes, 01:30 et 01:45 | default |
 | `core.retry_stalled_jobs` | Chaque minute | default |
-| Purges (`idempotency_key`, `notification`, `upload`) | Quotidiennes | default |
+| `core.purge_idempotency_keys` | Quotidienne, 01:15 | default |
+| Purges (`notification`, `upload`) | Quotidiennes | default |
 | Sonde canari (SEC-19) | Quotidienne + après chaque mise à jour | default |
 
 Tâches d'infrastructure (hors application, planifiées par leurs outils) : pgBackRest, restic, `freshclam`, renouvellement des certificats, instantanés OpenBao.

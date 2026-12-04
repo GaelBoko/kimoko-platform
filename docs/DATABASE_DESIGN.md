@@ -196,7 +196,7 @@ Les migrations appliquent la politique type par l'aide `kimoko.core.migrations.e
 | `platform_role` | Rôles de plateforme | Service `identity` |
 | `publication_policy` (lignes globales, `organization_id IS NULL`) | Règles globales | Politique RLS spécifique §4.4 |
 | `outbox_event`, `processed_event` | Distribution des événements (identifiants seulement) | Le dispatcher traite toutes les organisations ; aucune donnée de contenu 🔷 DB-03 |
-| `idempotency_key` | Clé par utilisateur | Accès par `(user_id, key)` uniquement |
+| `idempotency_key` | Clé par utilisateur | Accès par `(user_id, key)` uniquement ; RLS par utilisateur (`own_idempotency_key`, §13.3) |
 
 ### 4.4 Cas particuliers
 
@@ -1071,11 +1071,14 @@ CREATE TABLE app.idempotency_key (
   request_hash       char(64) NOT NULL,
   response_status    integer NOT NULL,
   response_body      jsonb NOT NULL,
+  response_headers   jsonb NOT NULL DEFAULT '{}'::jsonb,   -- E2.5 : en-têtes rejoués (`Location` seul)
   created_at         timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, key)
 );
 CREATE INDEX ix_idempotency_created ON app.idempotency_key (created_at);   -- purge > 7 jours
 ```
+
+Implémentation (E2.5a, migration `e2_5_private_idempotency_key`) : contraintes nommées `pk_idempotency_key`, `fk_idempotency_key_user_id`, `ck_idempotency_key_length`, `ck_idempotency_key_hash`, `ck_idempotency_key_status` (2xx seulement), `ck_idempotency_key_headers` ; index `ix_idempotency_key_created_at`. Table globale (pas de `tenant_isolation`, §4.3) mais RLS `ENABLE` + `FORCE` : `own_idempotency_key` (`SELECT`) et `own_idempotency_key_insert` (`INSERT`) limitent à `user_id = app.current_app_user()` ; `expired_idempotency_key` (`SELECT`) et `expired_idempotency_key_delete` (`DELETE`) ne laissent voir et supprimer que les clés de plus de 7 jours, en contexte de plateforme sans utilisateur (la purge `core.purge_idempotency_keys`). `GRANT SELECT, INSERT, DELETE` à `app_rw`, pas d'`UPDATE` : une réponse stockée ne change jamais.
 
 ### 13.4 Intégrité des fichiers
 
@@ -1119,7 +1122,7 @@ Seules ces suppressions physiques existent dans la base privée, toutes par tâc
 
 | Table | Règle |
 |---|---|
-| `idempotency_key` | Plus de 7 jours |
+| `idempotency_key` | Plus de 7 jours ; `core.purge_idempotency_keys` (01:15) |
 | `processed_event` | Plus de 90 jours (l'outbox correspondante est dispatchée) ; `core.purge_processed_events` |
 | `notification` | Lues depuis plus de 180 jours |
 | `outbox_event` | Dispatchés depuis plus de 90 jours 🔷 DB-21 (avec `UPDATE` interdit hors colonnes de suivi, et `DELETE` réservé à cette purge) ; `core.purge_outbox` |

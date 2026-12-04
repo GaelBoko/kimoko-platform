@@ -11,6 +11,8 @@ FastAPI dependencies of the private API (API_SPECIFICATION.md §3.1, ARCHITECTUR
 - `platform_context` / `platform_access_policy`: the same for the routes `/platform/*` (DB-04,
   E2.2b): no organisation, `X-Organization-Id` refused, platform roles read in the database;
 - `database_sessions`: the session factory of `app.state.sessions`, for the services;
+- `idempotency_key` / `required_idempotency_key`: the `Idempotency-Key` of an action `POST`
+  (E2.5, `core.idempotency`): replay or `409` before the endpoint, `428` when mandatory;
 - `identity_provider`: the Keycloak administration client of `app.state.identity_provider`
   (E1.5c), for the use cases that create accounts or change the `mfa-required` group.
 
@@ -27,6 +29,7 @@ from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core.errors import ErrorCode, KimokoError
+from kimoko.core.idempotency import IDEMPOTENCY_HEADER, IdempotencyStore, IdempotentRequest
 from kimoko.core.security.access import AccessPolicy, PolicyRegistry, SecondFactorPolicy
 from kimoko.core.security.tokens import TokenVerifier, bearer_token
 from kimoko.core.tenancy import TenantContext
@@ -127,6 +130,52 @@ def _policy(request: Request, context: TenantContext) -> AccessPolicy:
     if not isinstance(registry, PolicyRegistry):
         raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
     return AccessPolicy(context, registry, SECOND_FACTOR)
+
+
+_KEY_DESCRIPTION = (
+    "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même "
+    "requête, elle renvoie la première réponse ; avec une autre requête, `409 "
+    "IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+)
+
+
+async def _idempotent_request(
+    request: Request, user: AuthenticatedUser, organization_id: UUID | None, *, required: bool
+) -> IdempotentRequest | None:
+    return await IdempotencyStore(database_sessions(request)).begin(
+        request, user.id, organization_id, required=required
+    )
+
+
+async def idempotency_key(
+    request: Request,
+    user: Annotated[AuthenticatedUser, Depends(authenticated_user)],
+    organization_id: Annotated[
+        UUID | None, Header(alias=ORGANIZATION_HEADER, include_in_schema=False)
+    ] = None,
+    key: Annotated[
+        str | None, Header(alias=IDEMPOTENCY_HEADER, description=_KEY_DESCRIPTION)
+    ] = None,
+) -> IdempotentRequest | None:
+    """`Idempotency-Key` accepted (API_SPECIFICATION.md §5.1): `None` without key."""
+    return await _idempotent_request(request, user, organization_id, required=False)
+
+
+async def required_idempotency_key(
+    request: Request,
+    user: Annotated[AuthenticatedUser, Depends(authenticated_user)],
+    organization_id: Annotated[
+        UUID | None, Header(alias=ORGANIZATION_HEADER, include_in_schema=False)
+    ] = None,
+    key: Annotated[
+        str | None,
+        Header(alias=IDEMPOTENCY_HEADER, description="Obligatoire. " + _KEY_DESCRIPTION),
+    ] = None,
+) -> IdempotentRequest:
+    """`Idempotency-Key` mandatory on a critical action: `428 IDEMPOTENCY_KEY_REQUIRED`."""
+    pending = await _idempotent_request(request, user, organization_id, required=True)
+    assert pending is not None  # `begin` raised 428 otherwise
+    return pending
 
 
 def identity_provider(request: Request) -> IdentityProvider:
