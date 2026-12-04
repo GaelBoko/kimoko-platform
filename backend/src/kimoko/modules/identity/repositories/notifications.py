@@ -44,6 +44,10 @@ _MARK_READ = text(
 _EXISTS = text(
     "SELECT 1 FROM app.notification WHERE id = :id AND organization_id = :org AND user_id = :user"
 )
+# Without a user in the transaction (worker), the restrictive policy shows the organisation's.
+_DELIVERY = text(
+    "SELECT user_id, kind FROM app.notification WHERE id = :id AND organization_id = :org"
+)
 _DELETE_EXPIRED = text(
     "DELETE FROM app.notification"
     " WHERE organization_id = :org AND read_at IS NOT NULL AND read_at < :cutoff"
@@ -93,6 +97,21 @@ async def mark_read(
     key = {"id": notification_id, "org": organization_id, "user": user_id}
     await session.execute(_MARK_READ, {**key, "now": now})
     return (await session.execute(_EXISTS, key)).first() is not None
+
+
+@dataclass(frozen=True, slots=True)
+class Delivery:
+    recipient: UUID
+    kind: str
+
+
+async def delivery(
+    session: AsyncSession, organization_id: UUID, notification_id: UUID
+) -> Delivery | None:
+    row = (
+        await session.execute(_DELIVERY, {"id": notification_id, "org": organization_id})
+    ).one_or_none()
+    return None if row is None else Delivery(recipient=row.user_id, kind=row.kind)
 
 
 async def delete_expired(session: AsyncSession, organization_id: UUID, cutoff: datetime) -> int:

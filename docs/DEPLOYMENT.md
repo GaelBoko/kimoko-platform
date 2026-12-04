@@ -230,7 +230,7 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 
 ### 8.1 Principes
 
-- Configuration lue par `core.config` (Pydantic Settings), une classe par processus : `ApiSettings`, `WorkerSettings`, `PublisherSettings`, `PublicApiSettings`, `MigrateSettings` (processus `migrate`, seul à lire `MIGRATION_DATABASE_*`, ADR 0011). Dans `WorkerSettings`, les variables propres à une file (SMTP et `orphan_sweep` pour `worker-default`, ClamAV pour `worker-ingest`) sont facultatives et exigées au démarrage par la file qui en a besoin. Une variable inattendue pour un processus n'est **pas** lue ; une variable obligatoire absente empêche le démarrage.
+- Configuration lue par `core.config` (Pydantic Settings), une classe par processus : `ApiSettings`, `WorkerSettings`, `PublisherSettings`, `PublicApiSettings`, `MigrateSettings` (processus `migrate`, seul à lire `MIGRATION_DATABASE_*`, ADR 0011). Dans `WorkerSettings`, les variables propres à une file (SMTP, `MAIL_FROM`, `KIMOKO_APP_URL` et `orphan_sweep` pour `worker-default`, ClamAV pour `worker-ingest`) sont facultatives et exigées au démarrage par la file qui en a besoin. Une variable inattendue pour un processus n'est **pas** lue ; une variable obligatoire absente empêche le démarrage.
 - Tout secret est fourni par **fichier monté** (`<NOM>_FILE`), jamais par variable en clair en `staging`/`prod` 🔷 DEP-07.
 - `infra/compose/.env.example` documente **toutes** les variables avec des valeurs factices ; il est vérifié en CI contre les classes de configuration (aucune variable manquante ou orpheline).
 - Les paramètres métier par organisation sont en base (`organization.settings`), pas dans l'environnement.
@@ -240,7 +240,7 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 | Variable | Processus | Description |
 |---|---|---|
 | `KIMOKO_ENVIRONMENT` | tous | `dev`, `test`, `staging`, `prod` |
-| `KIMOKO_PUBLIC_URL`, `KIMOKO_APP_URL` | api, public-api, portal, worker-publisher | URL publiques (citations, liens permanents) |
+| `KIMOKO_PUBLIC_URL`, `KIMOKO_APP_URL` | api, public-api, portal, worker-publisher ; `KIMOKO_APP_URL` aussi pour worker-default (liens des e-mails de notification, E2.6b) | URL publiques (citations, liens permanents) |
 | `KIMOKO_API_URL` | web, api | URL publique de l'API privée, utilisée par la PWA |
 | `KIMOKO_STORAGE_BUCKET_WORKING`, `…_ARCHIVE`, `…_DERIVATIVES`, `…_PUBLIC` | api, workers, public-api (selon le bucket) | Noms des quatre buckets ; une variable par bucket, car leurs règles diffèrent (Object Lock, zone publique) |
 | `PRIVATE_DATABASE_URL` + `PRIVATE_DATABASE_PASSWORD_FILE` | api, workers | Connexion `app_rw` à `kimoko_private` |

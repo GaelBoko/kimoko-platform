@@ -995,6 +995,7 @@ Les choix susceptibles de varier selon l'organisation sont des **paramètres**, 
 | `ai.allow_remote_provider` | `false` | Autorise l'envoi à un fournisseur distant |
 | `ai.monthly_quota_tokens` | `0` | Quota IA |
 | `invitation.ttl_days` | `14` | Durée de validité d'une invitation, de 1 à 90 jours (🟡 H-28, ADR 0016) |
+| `notifications.email.<type>` | défaut du catalogue (`NotificationKind.email`) | Envoie aussi par e-mail les notifications de ce type (booléen ; toute autre valeur est ignorée) (🟡 H-31, ADR 0020) |
 | `immersion.visitor_mode` | `true` | Immersion des visiteurs sur le contenu publié (H-05, phase 2) |
 
 Toute modification est journalisée (`ORG_SETTINGS_UPDATED`). Un paramètre ne peut **jamais** affaiblir un invariant (ex. aucun paramètre ne rend publiable un contenu `sacred` ni ne fait d'un `uncertain` un succès).

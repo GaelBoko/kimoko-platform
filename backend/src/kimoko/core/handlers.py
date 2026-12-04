@@ -18,7 +18,11 @@ and `run_handler`:
    the primary key until the first one commits or rolls back;
 3. reads the event back from the outbox and checks it against the job's arguments;
 4. calls the handler with the same `UnitOfWork`: its effect and the claim commit together, or
-   neither does. A worker killed at any point leaves either both or nothing.
+   neither does. A worker killed at any point leaves either both or nothing. An effect outside
+   the database (an e-mail, E2.6b) comes last: it is at least once, not exactly once.
+
+The handler also receives the worker's `JobResources` (`received.resources`: the mailer of
+`worker-default`…).
 
 A job left `doing` by a dead worker is put back to `todo` by `core.retry_stalled_jobs`
 (`core.dispatcher`), then runs again and finds its claim when the effect was committed.
@@ -42,7 +46,7 @@ from kimoko.core import clock
 from kimoko.core.audit import AuditActor
 from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.core.events import DomainEvent, subscribe
-from kimoko.core.jobs import resources
+from kimoko.core.jobs import JobResources, resources
 
 # ARCHITECTURE.md §10.2 (bounded, exponential back-off): 5 attempts, about 1 min in all. A job
 # that fails them all stays `failed` in Procrastinate, visible to supervision (E2.7, E13).
@@ -75,6 +79,7 @@ class ReceivedEvent[E: DomainEvent]:
     occurred_at: datetime
     correlation_id: str | None
     event: E
+    resources: JobResources
 
 
 type HandlerBody[E: DomainEvent] = Callable[[UnitOfWork, ReceivedEvent[E]], Awaitable[None]]
@@ -100,8 +105,10 @@ def event_handler[E: DomainEvent](
             event_type: str,
             organization_id: str | None,
         ) -> None:
+            job_resources = resources(context)
             await run_handler(
-                resources(context).sessions,
+                job_resources.sessions,
+                resources=job_resources,
                 handler=name,
                 event=event,
                 body=body,
@@ -124,6 +131,7 @@ async def run_handler[E: DomainEvent](
     event_id: str,
     event_type: str,
     organization_id: str | None,
+    resources: JobResources | None = None,
 ) -> bool:
     """Run `body` once for this event: True if applied now, False if it had been already."""
     if event_type != event.event_type:
@@ -162,6 +170,7 @@ async def run_handler[E: DomainEvent](
                 occurred_at=row.occurred_at,
                 correlation_id=row.correlation_id,
                 event=event.from_payload(payload),
+                resources=resources or JobResources(sessions),
             ),
         )
     return True

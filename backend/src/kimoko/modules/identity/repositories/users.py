@@ -36,6 +36,15 @@ class ProfileUpdate:
 
 
 @dataclass(frozen=True, slots=True)
+class Contact:
+    """Where and in which language to write to a user (e-mails, E2.6b)."""
+
+    email: str
+    locale: str
+    disabled_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
 class UserRecord:
     id: UUID
     display_name: str
@@ -46,6 +55,7 @@ class UserRecord:
 _FIND_BY_SUBJECT = text(
     "SELECT id, display_name, locale, disabled_at FROM app.app_user WHERE keycloak_sub = :sub"
 )
+_CONTACT = text("SELECT email, locale, disabled_at FROM app.app_user WHERE id = :id")
 _PROFILE = text("SELECT id, display_name, email, orcid, locale FROM app.app_user WHERE id = :id")
 _UPDATE_PROFILE = text(
     "UPDATE app.app_user SET"
@@ -144,3 +154,10 @@ async def subject(session: AsyncSession, user_id: UUID) -> str:
     """Identity-provider subject of an existing user (`app_user.keycloak_sub`)."""
     value = (await session.execute(_SUBJECT, {"id": user_id})).scalar_one()
     return str(value)
+
+
+async def contact(session: AsyncSession, user_id: UUID) -> Contact | None:
+    row = (await session.execute(_CONTACT, {"id": user_id})).one_or_none()
+    if row is None:
+        return None
+    return Contact(email=row.email, locale=row.locale, disabled_at=row.disabled_at)

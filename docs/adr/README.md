@@ -33,6 +33,7 @@
 | 0017 | Organisation par défaut d'un membre, calculée (H-29) | accepté | E1.5b | [0017-organisation-par-defaut.md](0017-organisation-par-defaut.md) |
 | 0018 | Le groupe `mfa-required` n'est pas retiré automatiquement (H-30) | accepté | E1.5d | [0018-groupe-mfa-required-non-retire.md](0018-groupe-mfa-required-non-retire.md) |
 | 0019 | Boîte de réception de développement (Mailpit, service `smtp-relay`) | accepté | E1.5e | [0019-boite-de-reception-de-developpement.md](0019-boite-de-reception-de-developpement.md) |
+| 0020 | Copie des notifications par e-mail, choisie par type et par organisation (H-31) | proposé | E2.6b | [0020-notifications-par-e-mail-par-type.md](0020-notifications-par-e-mail-par-type.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

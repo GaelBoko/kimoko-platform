@@ -530,6 +530,7 @@ Jamais dans le dépôt, les images, les journaux ou les messages d'erreur. Fichi
 - **Principes CARE** pour les savoirs communautaires (bénéfice collectif, autorité de contrôle, responsabilité, éthique) : preuve obligatoire (`community_fpic`), étiquettes Local Contexts possibles, sacré jamais publié.
 - **Fiches de personnes vivantes privées par défaut** ✅ (phase 2).
 - **Registre des traitements** par organisation (`processing_register`), exportable.
+- **E-mails sortants** (E2.6b, DEP-06) : envoyés seulement par `worker-default` via le relais SMTP, en texte brut, sans pièce jointe ni contenu documentaire : le titre d'un type de notification dans la langue du membre et un lien vers l'application, qui relit l'objet avec les droits du lecteur (INV-4, INV-9). L'adresse n'apparaît dans aucun journal (SEC-06). Une organisation choisit par type de notification ce qui part par e-mail (🟡 H-31, ADR 0020).
 
 ### 14.2 Sensibilité et contrôles
 

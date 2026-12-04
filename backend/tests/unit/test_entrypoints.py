@@ -136,6 +136,7 @@ def test_each_queue_set_loads_its_container_configuration(
             "smtp_user",
             "smtp_password_file",
             "mail_from",
+            "kimoko_app_url",
             "clamav_host",
             "clamav_port",
         }
