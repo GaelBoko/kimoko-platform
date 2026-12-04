@@ -8,7 +8,9 @@
   group `mfa-required` at once, so that the first sign-in already asks for the second factor
   (DEP-14, H-30). The setup e-mail goes, after the commit, only to an account that has not
   finished its setup: an active account is never asked to reset its password. If that e-mail
-  fails, the invitation exists and inviting again sends it again.
+  fails, the invitation exists and inviting again sends it again. An active account is told
+  instead by the event `ActiveAccountInvited`, written with the invitation, whose handler
+  (`worker-default`) sends a short e-mail through the relay (E2.6c, DEP-06).
 - `accept` (`POST /me/invitations/{id}:accept`): the invitation is read in the personal scope
   of the caller (policy `own_invitation`, H-25), then accepted in its organisation: membership
   created or reactivated, roles granted, invitation `accepted`. Unknown, expired, already
@@ -34,11 +36,13 @@ from kimoko.core import clock, i18n, ids
 from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.core.errors import ErrorCode, FieldError, KimokoError, NotFoundError
+from kimoko.core.events import Outbox
 from kimoko.core.idempotency import CommitHook
 from kimoko.core.security.access import AccessPolicy
 from kimoko.modules.identity.domain.invitations import expires_at, normalize_email
 from kimoko.modules.identity.domain.members import CURRENT_PHASE, invalid_roles
 from kimoko.modules.identity.domain.second_factor import requires_second_factor
+from kimoko.modules.identity.events import ActiveAccountInvited
 from kimoko.modules.identity.repositories import invitations, memberships, organizations
 from kimoko.modules.identity.repositories.invitations import InvitationRecord
 from kimoko.modules.identity.repositories.memberships import OwnMembership
@@ -60,10 +64,14 @@ class InvitationRequest:
 
 class InvitationService:
     def __init__(
-        self, sessions: async_sessionmaker[AsyncSession], audit: AuditLog | None = None
+        self,
+        sessions: async_sessionmaker[AsyncSession],
+        audit: AuditLog | None = None,
+        outbox: Outbox | None = None,
     ) -> None:
         self._sessions = sessions
         self._audit = audit or AuditLog()
+        self._outbox = outbox or Outbox()
 
     async def invite(
         self,
@@ -122,6 +130,10 @@ class InvitationService:
                 record.id,
                 {"roles": list(roles)},
             )
+            if not account.needs_setup:
+                await self._outbox.add(
+                    uow, AuditActor.of(context), ActiveAccountInvited(invitation_id=record.id)
+                )
             if on_commit is not None:
                 await on_commit(uow, record)
         _log.info(

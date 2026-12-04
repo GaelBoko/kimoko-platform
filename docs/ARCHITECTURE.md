@@ -567,6 +567,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` | `publication` | `publication` (publisher) | 1 |
 | `FixityFailed` | `storage` | `admin` (alerte) | 1 |
 | `AuditVerificationRequested` | `admin` (`POST /audit:verify`, `/platform/audit:verify`) | `admin` (`admin.on_audit_verification_requested` : vérifie la chaîne et termine le rapport, E2.2b) | 1 |
+| `ActiveAccountInvited` | `identity` (`POST /organizations/{id}/invitations`, compte déjà actif) | `identity` (`identity.on_active_account_invited` : e-mail « une invitation vous attend », E2.6c) | 1 |
 | `NotificationCreated` | `core.notifications` (`Notifier.notify`, pour le module producteur) | `identity` (`identity.on_notification_created` : copie par e-mail si le type et l'organisation la demandent, H-31, E2.6b) | 1 |
 
 🔷 **ARCH-06** — Les événements `UploadCompleted`, `ImportUploaded`, `ImportConverted`, `PageTextUpdated`, `PublicationPublished`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` et `FixityFailed` complètent la liste du dossier technique (qui nommait `PageArchived`, `PublicationAuthorized`, `PublicationWithdrawn`, `DocumentSealed`, `PageWithdrawn`, `ConsentRevoked`). Ils formalisent des enchaînements qui y étaient décrits.

@@ -61,6 +61,8 @@
   "errors.WITHDRAWAL_ALREADY_EXECUTED.title": "Le retrait a déjà été exécuté",
   "errors.WITHDRAWAL_ALREADY_OPEN.title": "Une demande de retrait est déjà ouverte",
   "errors.WITHDRAWAL_APPROVAL_INVALID.title": "Cette approbation de retrait n'est pas valide",
+  "invitations.email.body": "Une invitation vous attend pour rejoindre « {organization} » dans {app}.\n\nPour l'accepter, connectez-vous avec votre compte habituel :\n{link}\n\nElle reste valable jusqu'au {expires}. Si vous ne l'attendiez pas, ignorez simplement cet e-mail : rien ne change tant que vous ne l'acceptez pas.",
+  "invitations.email.subject": "{app} : une invitation à rejoindre « {organization} »",
   "notifications.email.body": "{title}.\n\nPour la consulter, connectez-vous à {app} :\n{link}\n\nPar sécurité, cet e-mail ne reprend aucun contenu de vos documents. Votre organisation choisit quelles notifications sont aussi envoyées par e-mail.",
   "notifications.email.default_title": "Vous avez une nouvelle notification",
   "notifications.email.subject": "{app} : {title}",
