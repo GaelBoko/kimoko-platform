@@ -8,6 +8,8 @@ FastAPI dependencies of the private API (API_SPECIFICATION.md §3.1, ARCHITECTUR
   E1.3), with the member's roles read in the database;
 - `access_policy`: the request's `AccessPolicy`, with the module rules of `app.state.policies`
   and the second factor of sensitive roles (`require_second_factor`, SEC-01);
+- `platform_context` / `platform_access_policy`: the same for the routes `/platform/*` (DB-04,
+  E2.2b): no organisation, `X-Organization-Id` refused, platform roles read in the database;
 - `database_sessions`: the session factory of `app.state.sessions`, for the services;
 - `identity_provider`: the Keycloak administration client of `app.state.identity_provider`
   (E1.5c), for the use cases that create accounts or change the `mfa-required` group.
@@ -99,6 +101,28 @@ async def organization_context(
 async def access_policy(
     request: Request, context: Annotated[TenantContext, Depends(organization_context)]
 ) -> AccessPolicy:
+    return _policy(request, context)
+
+
+async def platform_context(
+    request: Request,
+    user: Annotated[AuthenticatedUser, Depends(authenticated_user)],
+    organization_id: Annotated[
+        UUID | None, Header(alias=ORGANIZATION_HEADER, include_in_schema=False)
+    ] = None,
+) -> TenantContext:
+    return await TenancyService(database_sessions(request)).platform_context(
+        user, organization_id, header=ORGANIZATION_HEADER
+    )
+
+
+async def platform_access_policy(
+    request: Request, context: Annotated[TenantContext, Depends(platform_context)]
+) -> AccessPolicy:
+    return _policy(request, context)
+
+
+def _policy(request: Request, context: TenantContext) -> AccessPolicy:
     registry = getattr(request.app.state, "policies", None)
     if not isinstance(registry, PolicyRegistry):
         raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
@@ -134,6 +158,8 @@ __all__ = (
     "database_sessions",
     "identity_provider",
     "organization_context",
+    "platform_access_policy",
+    "platform_context",
     "require_second_factor",
     "requires_second_factor",
 )

@@ -440,6 +440,7 @@ Précisions (E1.5e, 🟡 H-28, ADR 0016) :
 |---|---|---|---|---|
 | GET | `/audit?object_type=&object_id=&operation=&actor_id=&from=&to=` | `audit.read` | 200 | Journal de l'organisation (curseur par `seq`) |
 | POST | `/audit:verify` | `org_admin` | 202 | Vérifie la chaîne de l'organisation ; rapport consultable |
+| GET | `/audit/verifications/{id}` | `org_admin` | 200 | Rapport d'une vérification de la chaîne de l'organisation (E2.2b) |
 | GET | `/admin/fixity-reports?from=&outcome=` | `archivist`, `org_admin` | 200 | Résultats d'intégrité (sans contenu) |
 | GET | `/admin/processing-register` | `org_admin` | 200 | Registre des traitements |
 | PUT | `/admin/processing-register` | `org_admin` | 200 | Remplace le registre (If-Match) |
@@ -462,6 +463,14 @@ Contexte de plateforme : pas d'`X-Organization-Id` ; rôles `central_supervisor`
 | POST | `/platform/organizations` | `platform_operator` | 201 | Crée une organisation et son premier `org_admin` (invitation) |
 | POST | `/platform/publications/{id}/suspend` · `/resume` | `platform_operator` | 202 | Modération ; la réponse ne contient que des métadonnées publiques |
 | POST | `/platform/audit:verify` | `platform_operator` | 202 | Vérification de la chaîne `platform` |
+| GET | `/platform/audit/verifications/{id}` | `platform_operator` | 200 | Rapport d'une vérification de la chaîne `platform` (E2.2b) |
+
+Précisions (E2.2b, décision du 04/12/2026 : rapport consultable = ressource dédiée `audit_verification`, `DATABASE_DESIGN.md` §13.1) :
+
+- `POST /audit:verify` (contexte d'organisation) et `POST /platform/audit:verify` (contexte de plateforme) exigent `audit.verify` exercée **avec** second facteur (`403 MFA_REQUIRED` sinon, `403 FORBIDDEN_ACTION` sans la permission) sur la chaîne **du contexte** : celle de l'organisation active pour `org_admin`, la chaîne `platform` pour `platform_operator`. Pas de corps. Réponse `202` : le rapport (`state = "pending"`) et `Location: /api/v1/audit/verifications/{id}` (ou `/api/v1/platform/audit/verifications/{id}`). Le rapport et l'événement `AuditVerificationRequested` sont écrits dans la même transaction ; le worker (`admin.on_audit_verification_requested`, file `default`) recalcule la chaîne et termine le rapport avec l'entrée `AUDIT_CHAIN_VERIFIED` (`details.verification_id`), une seule fois même si le job est rejoué. La demande elle-même n'a pas d'opération au catalogue : le demandeur est conservé dans le rapport (`requested_by`). `Idempotency-Key` : arrive avec E2.5.
+- `GET …/verifications/{id}` : même permission vérifiée d'abord (un membre sans elle reçoit `403`, quel que soit l'identifiant), puis rapport de la chaîne du contexte seulement : inconnu, d'une autre organisation ou de l'autre chaîne → `404`.
+- Corps d'un rapport : `id`, `chain` (`organization` \| `platform`), `kind` (`scheduled` : tâche quotidienne `audit.verify_chain` ; `on_demand`), `state` (`pending` \| `completed`), `requested_by`, `requested_at`, `completed_at`, `result` (`valid` \| `broken`, `null` tant que `pending`), `entries_checked`, `last_seq`, `broken_seq` et `reason` (`seq_gap` \| `prev_hash_mismatch` \| `entry_hash_mismatch`) si `broken`. Aucun contenu de journal.
+- Contexte de plateforme (premières routes `/platform/*`) : `X-Organization-Id` présent → `422 VALIDATION_ERROR` (champ `X-Organization-Id`, code `NOT_ALLOWED`) ; rôles de plateforme lus en base (`platform_role`) ; sans rôle de plateforme, aucune permission (`403`).
 
 ---
 

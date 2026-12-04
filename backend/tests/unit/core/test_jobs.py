@@ -91,6 +91,7 @@ def test_the_worker_app_registers_the_core_tasks_without_namespace(monkeypatch):
     assert len(app.periodic_registry.periodic_tasks) >= 3
     assert "identity.cleanup_invitations" in app.tasks  # identity/tasks.py (E2.4b)
     assert "audit.verify_chain" in app.tasks  # admin/tasks.py (E2.2b)
+    assert "admin.on_audit_verification_requested" in app.tasks  # admin/handlers.py (E2.2b)
 
 
 def test_the_journal_chains_are_verified_daily_at_two():

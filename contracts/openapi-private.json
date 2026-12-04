@@ -536,10 +536,347 @@
           }
         }
       }
+    },
+    "/api/v1/audit:verify": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Vérifier la chaîne du journal de l'organisation active",
+        "description": "Vérification acceptée ; le rapport (`pending`) est à suivre à l'adresse `Location`.",
+        "operationId": "verify_organization_chain_api_v1_audit_verify_post",
+        "parameters": [
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditVerificationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit/verifications/{verification_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Rapport d'une vérification de la chaîne de l'organisation active",
+        "operationId": "get_organization_audit_verification_api_v1_audit_verifications__verification_id__get",
+        "parameters": [
+          {
+            "name": "verification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Verification Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditVerificationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/audit:verify": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Vérifier la chaîne technique `platform`",
+        "description": "Vérification acceptée ; le rapport (`pending`) est à suivre à l'adresse `Location`. Contexte de plateforme : sans `X-Organization-Id`.",
+        "operationId": "verify_platform_chain_api_v1_platform_audit_verify_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditVerificationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/audit/verifications/{verification_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Rapport d'une vérification de la chaîne `platform`",
+        "operationId": "get_platform_audit_verification_api_v1_platform_audit_verifications__verification_id__get",
+        "parameters": [
+          {
+            "name": "verification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Verification Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditVerificationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AuditVerificationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "chain": {
+            "type": "string",
+            "enum": [
+              "organization",
+              "platform"
+            ],
+            "title": "Chain",
+            "description": "Chaîne vérifiée : celle de l'organisation active, ou la chaîne `platform`."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "on_demand"
+            ],
+            "title": "Kind",
+            "description": "Vérification quotidienne (`audit.verify_chain`) ou demandée."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "completed"
+            ],
+            "title": "State"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By",
+            "description": "Membre qui a demandé la vérification."
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "valid",
+                  "broken"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result",
+            "description": "`null` tant que `pending`."
+          },
+          "entries_checked": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entries Checked",
+            "description": "Entrées valides avant la rupture éventuelle."
+          },
+          "last_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seq",
+            "description": "Dernier `seq` valide (0 : chaîne vide)."
+          },
+          "broken_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broken Seq",
+            "description": "Premier `seq` en rupture, si `broken`."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "seq_gap",
+                  "prev_hash_mismatch",
+                  "entry_hash_mismatch"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Cause de la rupture, si `broken`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "chain",
+          "kind",
+          "state",
+          "requested_by",
+          "requested_at",
+          "completed_at",
+          "result",
+          "entries_checked",
+          "last_seq",
+          "broken_seq",
+          "reason"
+        ],
+        "title": "AuditVerificationOut",
+        "description": "Report of a journal chain verification (E2.2b): identifiers and counts only."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
