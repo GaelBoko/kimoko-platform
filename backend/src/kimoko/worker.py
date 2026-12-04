@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from typing import Final
 
 import procrastinate
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import kimoko.modules
 from kimoko.core import db, dispatcher, idempotency, jobs
@@ -40,8 +41,9 @@ from kimoko.core.config import (
     load,
 )
 from kimoko.core.jobs import QUEUES
+from kimoko.core.mail import SmtpMailer
 
-__all__ = ["QUEUES", "WorkerPlan", "create_app", "parse_queues", "plan", "run"]
+__all__ = ["QUEUES", "WorkerPlan", "create_app", "job_resources", "parse_queues", "plan", "run"]
 ISOLATED_QUEUES: Final = frozenset({"ingest", "publication"})
 _DEFAULT_REQUIRES: Final = (
     "smtp_host",
@@ -49,6 +51,7 @@ _DEFAULT_REQUIRES: Final = (
     "smtp_user",
     "smtp_password_file",
     "mail_from",
+    "kimoko_app_url",
 )
 _INGEST_REQUIRES: Final = ("clamav_host", "clamav_port")
 
@@ -126,6 +129,28 @@ def create_app(settings: WorkerSettings | PublisherSettings, *, service: str) ->
     return app
 
 
+def job_resources(
+    worker: WorkerPlan, sessions: async_sessionmaker[AsyncSession]
+) -> jobs.JobResources:
+    """What the tasks receive; the mailer only where `default` runs (SMTP required, DEP-06)."""
+    settings = worker.settings
+    if "default" not in worker.queues or not isinstance(settings, WorkerSettings):
+        return jobs.JobResources(sessions)
+    # `plan` required them for `default`.
+    assert settings.smtp_host is not None
+    assert settings.smtp_port is not None
+    assert settings.mail_from is not None
+    assert settings.kimoko_app_url is not None
+    mailer = SmtpMailer(
+        host=settings.smtp_host,
+        port=settings.smtp_port,
+        user=settings.smtp_user,
+        password=settings.smtp_password_file,
+        sender=settings.mail_from,
+    )
+    return jobs.JobResources(sessions, mailer=mailer, app_url=str(settings.kimoko_app_url))
+
+
 async def run(worker: WorkerPlan) -> None:
     settings = worker.settings
     # Procrastinate logs three INFO lines per job, i.e. per dispatcher run (every 2 s):
@@ -148,7 +173,7 @@ async def run(worker: WorkerPlan) -> None:
                 concurrency=settings.worker_concurrency,
                 delete_jobs="successful",
                 additional_context=jobs.additional_context(
-                    jobs.JobResources(db.session_factory(engine))
+                    job_resources(worker, db.session_factory(engine))
                 ),
             )
     finally:

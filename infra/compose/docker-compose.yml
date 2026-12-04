@@ -390,6 +390,7 @@ services:
       SMTP_USER: ${SMTP_USER:?}
       SMTP_PASSWORD_FILE: ${SMTP_PASSWORD_FILE:?}
       MAIL_FROM: ${MAIL_FROM:?}
+      KIMOKO_APP_URL: ${KIMOKO_APP_URL:?}  # links of the notification e-mails (E2.6b)
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
     secrets:
       - private_database_password

@@ -16,6 +16,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from kimoko.core.audit import AuditActor
 from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.core.notifications import (
     InvalidNotificationError,
@@ -38,6 +39,7 @@ client = test_members_api.client
 # Canary (CLAUDE.md §11): a parameter of Ben's notification that nobody else may ever see.
 CANARY = "canari-e26-notification"
 OBJECT = UUID("0193a1b2-0000-7000-8000-0000000026a1")
+PRODUCER = AuditActor.system_actor("system:test-producer")
 
 
 @pytest.fixture
@@ -73,6 +75,7 @@ async def _notify(
     async with UnitOfWork(sessions, DbScope.for_organization(org)) as uow:
         return await Notifier().notify(
             uow,
+            PRODUCER,
             recipient=recipient,
             kind=kind,
             object_type="document",
@@ -206,7 +209,7 @@ async def test_the_notifier_refuses_content_and_unknown_kinds(
     with pytest.raises(InvalidNotificationError):
         async with UnitOfWork(sessions, DbScope.for_platform()) as uow:
             await Notifier().notify(
-                uow, recipient=ben, kind=kind, object_type="document", object_id=OBJECT
+                uow, PRODUCER, recipient=ben, kind=kind, object_type="document", object_id=OBJECT
             )
     with pytest.raises(InvalidNotificationError):
         notification_kind("test_needs_attention")  # declared twice
