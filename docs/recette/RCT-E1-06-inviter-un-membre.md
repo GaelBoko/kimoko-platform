@@ -45,6 +45,9 @@ première connexion.
 | 9 | Inviter `author@dev.local` avec **Auteur** | Même alerte : un membre existant ne se réinvite pas | | |
 | 10 | Inviter `ali.archives@dev.local` avec **Archiviste référent** ; dans la boîte de dev, ouvrir le nouveau lien et choisir un mot de passe ; puis se connecter avec ce compte dans une nouvelle fenêtre privée | Après le mot de passe, Keycloak demande d'**enrôler un second facteur** (code à usage unique) : le rôle sensible a placé le compte dans `mfa-required` dès l'invitation | | |
 | 11 | Ali : accepter l'invitation, puis se déconnecter et se reconnecter avec son code | Ali est archiviste de Plateforme | | |
+| 12 | (Depuis E2.6c, `worker-default` reconstruit.) Fenêtre normale : retirer Zoé de l'organisation, puis la réinviter avec **Auteur** | Message « Invitation enregistrée … » | | |
+| 13 | Ouvrir `https://mail.kimoko.localhost` | Un e-mail de Kimoko à `zoe.invitee@dev.local`, sujet « Kimoko : une invitation à rejoindre « Plateforme » » : nom de l'organisation, date de validité, lien `https://app.kimoko.localhost/` ; **aucun** lien Keycloak de mise à jour du compte, aucun rôle cité | | |
+| 14 | Fenêtre privée : se connecter comme Zoé | L'invitation de Plateforme attend sur l'accueil ; la refuser en ne faisant rien ne change rien | | |
 
 ## Remise en état
 
@@ -58,4 +61,5 @@ première connexion.
 
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
+| 04/12/2026 | `task/E2.6c-invitation-email` | Claude Code | Non jouée (démonstrations en pause) | Étapes 12 à 14 ajoutées ; couvertes par `tests/integration/identity/test_invitation_email.py` |
 | 03/12/2026 | `task/E1.5e2-invitations-web` | Claude Code | Non jouée (démonstrations en pause à la demande de Gael) | Couverte par `tests/integration/identity/test_invitations_api.py` (API : invitation, réinvitation, 409, 422, 403/404, acceptation, expiration, concurrence, canari) et les tests Vitest « invitations (E1.5e) ». La boîte `https://mail.kimoko.localhost` répond (E1.5e0) |
