@@ -402,8 +402,13 @@ services:
     networks: [private]
     depends_on:
       postgres: { condition: service_healthy }
-    # The image's HEALTHCHECK probes the API; the workers' own probe comes with E2.7 (DEP-04).
-    healthcheck: { disable: true }
+    # The image's HEALTHCHECK probes the API: workers probe their heartbeat file (DEP-04).
+    healthcheck:
+      test: ["CMD", "kimoko", "worker-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     deploy:
       resources:
         limits: { cpus: "1", memory: 1g }

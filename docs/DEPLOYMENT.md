@@ -165,7 +165,7 @@ Le projet Compose s'appelle `kimoko` (`name: kimoko`). Chaque service applicatif
 |---|---|---|---|---|---|---|---|
 | `proxy` | caddy (épinglée) | — | edge | 1 | 1 CPU, 512 Mo | `/healthz` Caddy | api, public-api, portal, web, keycloak |
 | `api` | kimoko-backend | `api` | edge, private | 2 | 2 CPU, 2 Go | `GET /api/v1/ready` | postgres, minio, keycloak, openbao, migrate (terminé) |
-| `worker-default` | kimoko-backend | `worker --queue default,outbox,fixity` | private | 1 | 1 CPU, 1 Go | sonde du worker 🔷 DEP-04 | postgres, minio, openbao |
+| `worker-default` | kimoko-backend | `worker --queue default,outbox,fixity` | private | 1 | 1 CPU, 1 Go | `kimoko worker-healthcheck` (battement, DEP-04) | postgres, minio, openbao |
 | `worker-ingest` | kimoko-backend-ingest | `worker --queue ingest` | private-internal (sans sortie) | 1 | 4 CPU, 8 Go | sonde du worker | postgres, minio, clamav, openbao |
 | `worker-publisher` | kimoko-backend | `worker --queue publication` | private, public | 1 | 2 CPU, 2 Go | sonde du worker | postgres, minio, clamav, openbao |
 | `public-api` | kimoko-backend | `public-api` | edge, public | 2 | 1 CPU, 1 Go | `GET /public/v1/ready` | postgres (base publique), minio (bucket public) |
@@ -640,7 +640,7 @@ Sans changer le découpage en modules ni la séparation des zones (`ARCHITECTURE
 | DEP-01 | Estimation du volume archivé (~25 Mo / page) | Dimensionner le stockage du pilote ; à réviser avec le fonds réel |
 | DEP-02 | Nom de domaine dédié aux URL présignées | Isoler les fichiers des origines applicatives (CSP, cookies) |
 | DEP-03 | SBOM CycloneDX par version | Traçabilité des dépendances |
-| DEP-04 | Sonde de santé des workers (fichier de battement ou endpoint interne) | Détecter un worker bloqué |
+| DEP-04 | Sonde de santé des workers (fichier de battement ou endpoint interne) : retenu = fichier `/tmp/kimoko-worker-heartbeat` réécrit toutes les 5 s sur la boucle d'événements, lu par `kimoko worker-healthcheck` (échec au-delà de 30 s) | Détecter un worker bloqué |
 | DEP-05 | Mise à jour des signatures ClamAV par un conteneur `freshclam` seul à avoir un accès sortant | `clamav` et `worker-ingest` restent sans sortie |
 | DEP-06 | Seule sortie de la zone privée : relais SMTP | Notifications par e-mail |
 | DEP-07 | Secrets uniquement par fichiers montés en `staging`/`prod` | Éviter les fuites par l'environnement des processus |

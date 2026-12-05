@@ -33,7 +33,7 @@ import procrastinate
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import kimoko.modules
-from kimoko.core import db, dispatcher, idempotency, jobs
+from kimoko.core import db, dispatcher, heartbeat, idempotency, jobs
 from kimoko.core.config import (
     ConfigurationError,
     PublisherSettings,
@@ -165,7 +165,7 @@ async def run(worker: WorkerPlan) -> None:
     app = create_app(settings, service=worker.service)
     listener: asyncio.Task[None] | None = None
     try:
-        async with app.open_async():
+        async with app.open_async(), heartbeat.beating():  # DEP-04
             if "outbox" in worker.queues:
                 listener = asyncio.create_task(dispatcher.OutboxListener(app).listen())
             await app.run_worker_async(
