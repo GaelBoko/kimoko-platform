@@ -66,7 +66,7 @@ async def _objects(pg: KimokoPostgres, database: str) -> tuple[set[str], set[str
 async def test_up_down_up_on_both_trees(kimoko_postgres: KimokoPostgres):
     pg = kimoko_postgres
     expected = {
-        "private": ("kimoko_private", {"app", "procrastinate"}, "e3_1_private_file_object"),
+        "private": ("kimoko_private", {"app", "procrastinate"}, "e3_3_private_upload"),
         "public": ("kimoko_public", {"pub"}, "e0_6_public_foundation"),
     }
     for tree, (database, schemas, revision) in expected.items():

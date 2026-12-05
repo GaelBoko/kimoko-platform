@@ -55,10 +55,15 @@ _PLATFORM_CHAIN: Final = (
 # RESTRICTIVE policies, with their exact expression per command (`r` SELECT, `w` UPDATE; USING =
 # WITH CHECK when there is one). They only ever narrow what `tenant_isolation` lets through.
 _RECIPIENT: Final = "((user_id = app.current_app_user()) OR (app.current_app_user() IS NULL))"
+_CREATOR: Final = "((created_by = app.current_app_user()) OR (app.current_app_user() IS NULL))"
 RESTRICTIVE_POLICIES: Final = {
     "notification": {
         "notification_recipient": ("r", _RECIPIENT),
         "notification_recipient_update": ("w", _RECIPIENT),
+    },
+    "upload": {
+        "upload_creator": ("r", _CREATOR),
+        "upload_creator_update": ("w", _CREATOR),
     },
 }
 PLATFORM_ROW_POLICIES: Final = {
@@ -163,6 +168,28 @@ async def _file_object(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _organization_key(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.organization_key (organization_id, kek_ref, wrapped_dek)"
+        " VALUES ($1, 'local/keys/rls-check:v1', '\\x01')",
+        org,
+    )
+
+
+async def _upload(conn: asyncpg.Connection, org: UUID) -> None:
+    # Created by the member of the same organisation: visible to them (restrictive policy).
+    await conn.execute(
+        "INSERT INTO app.upload (id, organization_id, purpose, filename, announced_media_type,"
+        " announced_size, announced_sha256, s3_upload_id, working_key, part_size, expires_at,"
+        " created_by) VALUES ($1, $2, 'block_file', 'a.png', 'image/png', 3, repeat('c', 64),"
+        " 'rls', $3, 5242880, now() + interval '1 day', $4)",
+        row_id("upload", org),
+        org,
+        f"{org}/rls-upload",
+        USERS[org],
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
@@ -172,6 +199,8 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "audit_verification": _audit_verification,
     "notification": _notification,
     "file_object": _file_object,
+    "organization_key": _organization_key,
+    "upload": _upload,
 }
 
 
