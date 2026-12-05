@@ -58,7 +58,8 @@ def test_process_refuses_missing_configuration(monkeypatch, command):
 
 def test_cli_lists_every_command():
     result = runner.invoke(cli.app, ["--help"])
-    for command in ("api", "public-api", "worker", "migrate", "seed-dev", "healthcheck"):
+    commands = ("api", "public-api", "worker", "migrate", "seed-dev", "healthcheck")
+    for command in (*commands, "worker-healthcheck"):
         assert command in result.output
 
 

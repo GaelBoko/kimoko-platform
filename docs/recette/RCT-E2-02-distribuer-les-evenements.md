@@ -37,7 +37,7 @@ réussis ne s'accumulent pas.
 
 | N° | Action | Résultat attendu | OK/KO | Observé |
 |---|---|---|---|---|
-| 1 | `docker ps --filter name=kimoko-worker-default --format '{{.Status}}'` | `Up …` (pas de mention `unhealthy` : la sonde du worker arrive en E2.7). | | |
+| 1 | `docker ps --filter name=kimoko-worker-default --format '{{.Status}}'` | `Up … (healthy)` après 20 s : la sonde `kimoko worker-healthcheck` lit le fichier de battement (DEP-04). | | |
 | 2 | `docker logs kimoko-worker-default 2>&1 \| head -3` | Ligne `worker_starting` avec `"queues": ["default", "outbox", "fixity"]`. Ensuite, aucune ligne par passage du dispatcher (journaux de Procrastinate limités aux avertissements). | | |
 | 3 | Sept fois, à une seconde d'intervalle : `$SQL "SELECT max(defer_timestamp) FROM procrastinate.procrastinate_periodic_defers WHERE task_name = 'core.dispatch_outbox'"` | Les valeurs augmentent de **2** en 2 : le passage de secours a lieu toutes les 2 s. | | |
 | 4 | Écrire un événement : `$SQL "INSERT INTO app.outbox_event (id, actor_system, event_type, aggregate_type, aggregate_id, payload) VALUES (gen_random_uuid(), 'system:recette', 'RecetteProbe', 'recette', gen_random_uuid(), '{}') RETURNING id"` | Un identifiant s'affiche. | | |

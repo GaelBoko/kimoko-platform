@@ -369,5 +369,14 @@ def healthcheck(url: str = DEFAULT_HEALTHCHECK_URL, timeout: float = 3.0) -> Non
         raise typer.Exit(1)
 
 
+@app.command("worker-healthcheck")
+def worker_healthcheck() -> None:
+    """Worker container probe: exit 0 when the heartbeat file is fresh (DEP-04)."""
+    from kimoko.core import heartbeat
+
+    if not heartbeat.is_alive():
+        raise typer.Exit(1)
+
+
 def main() -> None:
     app()
