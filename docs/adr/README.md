@@ -18,7 +18,7 @@
 | 0002 | Stack technique : Python 3.12 (FastAPI) et TypeScript (React) | accepté | E0.5 | [0002-stack.md](0002-stack.md) |
 | 0003 | Séparation physique des zones privée et publique, publisher seule passerelle | accepté | E0.5 | [0003-separation-privee-publique.md](0003-separation-privee-publique.md) |
 | 0004 | Monolithe modulaire, façades `api.py`, contrats d'import | accepté | E0 | [0004-monolithe-modulaire.md](0004-monolithe-modulaire.md) |
-| 0005 | Outbox transactionnelle + Procrastinate, handlers idempotents | à rédiger | E2.8 | — |
+| 0005 | Outbox transactionnelle + Procrastinate, handlers idempotents | proposé | E2.8 | [0005-outbox-et-procrastinate.md](0005-outbox-et-procrastinate.md) |
 | 0006 | Adressage par contenu, enveloppe par page, effacement cryptographique, orphelins | à rédiger | E3.7 | — |
 | 0007 | Signalements publics en ajout seul | à rédiger | E12.2 | — |
 | 0008 | Observabilité et filtrage des journaux | accepté | E0.3 | [0008-observabilite-et-filtrage-des-journaux.md](0008-observabilite-et-filtrage-des-journaux.md) |
