@@ -253,7 +253,7 @@ flowchart TB
   provenance --> core
   documents --> identity & storage & provenance
   archiving --> documents & storage & provenance
-  ingestion --> storage & documents
+  ingestion --> identity & storage & documents
   search --> documents
   publication --> archiving & provenance & storage & documents
   knowledge --> archiving & provenance & ai
@@ -554,7 +554,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 
 | Événement | Émis par | Écouté par | Phase |
 |---|---|---|---|
-| `UploadCompleted` | `storage` | `ingestion` | 1 |
+| `UploadCompleted` | `ingestion` | `ingestion` | 1 |
 | `ImportUploaded` | `archiving` | `ingestion` | 1 |
 | `ImportConverted` | `ingestion` | `archiving` (passage en `awaiting_review`) | 1 |
 | `PageArchived` | `archiving` | `ingestion`, `documents`, `publication` ; `knowledge`, `watch` (ph. 2–3) | 1 |

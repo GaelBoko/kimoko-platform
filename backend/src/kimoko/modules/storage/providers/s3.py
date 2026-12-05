@@ -17,6 +17,7 @@ from kimoko.modules.storage.domain.object_store import (
     ObjectExistsError,
     ObjectInfo,
     ObjectNotFoundError,
+    UploadedPart,
 )
 
 if TYPE_CHECKING:
@@ -204,6 +205,68 @@ class S3ObjectStore:
             raise PermissionError("an archive object is never deleted (INV-1)")
         async with self._client() as client:
             await client.delete_object(Bucket=self._buckets[bucket], Key=key)
+
+    async def create_multipart(
+        self, bucket: Bucket, key: str, *, content_type: str = "application/octet-stream"
+    ) -> str:
+        async with self._client() as client:
+            response = await client.create_multipart_upload(
+                Bucket=self._buckets[bucket], Key=key, ContentType=content_type
+            )
+        return str(response["UploadId"])
+
+    async def presign_part(
+        self, bucket: Bucket, key: str, upload_id: str, part_number: int, *, expires: timedelta
+    ) -> str:
+        params = {
+            "Bucket": self._buckets[bucket],
+            "Key": key,
+            "UploadId": upload_id,
+            "PartNumber": part_number,
+        }
+        async with self._client(self._presign_endpoint) as client:
+            url: str = await client.generate_presigned_url(
+                "upload_part", Params=params, ExpiresIn=int(expires.total_seconds())
+            )
+        return url
+
+    async def list_parts(self, bucket: Bucket, key: str, upload_id: str) -> list[UploadedPart]:
+        parts: list[UploadedPart] = []
+        marker = 0
+        async with self._client() as client:
+            while True:
+                response = await client.list_parts(
+                    Bucket=self._buckets[bucket],
+                    Key=key,
+                    UploadId=upload_id,
+                    PartNumberMarker=marker,
+                )
+                parts += [
+                    UploadedPart(int(p["PartNumber"]), str(p["ETag"]), int(p["Size"]))
+                    for p in response.get("Parts", [])
+                ]
+                if not response.get("IsTruncated"):
+                    return parts
+                marker = int(response["NextPartNumberMarker"])
+
+    async def complete_multipart(
+        self, bucket: Bucket, key: str, upload_id: str, parts: list[UploadedPart]
+    ) -> None:
+        async with self._client() as client:
+            await client.complete_multipart_upload(
+                Bucket=self._buckets[bucket],
+                Key=key,
+                UploadId=upload_id,
+                MultipartUpload={
+                    "Parts": [{"ETag": p.etag, "PartNumber": p.part_number} for p in parts]
+                },
+            )
+
+    async def abort_multipart(self, bucket: Bucket, key: str, upload_id: str) -> None:
+        async with self._client() as client:
+            await client.abort_multipart_upload(
+                Bucket=self._buckets[bucket], Key=key, UploadId=upload_id
+            )
 
 
 def _code(error: ClientError) -> str:

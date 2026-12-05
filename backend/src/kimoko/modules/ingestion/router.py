@@ -1,0 +1,142 @@
+"""Endpoints of `storage` (API_SPECIFICATION.md §9.9, API-09). No rule and no rights check here
+(CLAUDE.md §7.2): `UploadService` decides with `AccessPolicy`."""
+
+from __future__ import annotations
+
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from kimoko.core import idempotency
+from kimoko.core.errors import ErrorCode, KimokoError
+from kimoko.core.idempotency import IdempotentRequest, IdempotentResponse, StoredResponse
+from kimoko.core.security.access import AccessPolicy
+from kimoko.modules.identity.api import (
+    access_policy,
+    database_sessions,
+    idempotency_key,
+    required_idempotency_key,
+)
+from kimoko.modules.ingestion.domain.uploads import UploadPurpose
+from kimoko.modules.ingestion.repositories.uploads import UploadRecord
+from kimoko.modules.ingestion.schemas import (
+    PartUrlOut,
+    UploadIn,
+    UploadPlanOut,
+    UploadStateOut,
+)
+from kimoko.modules.ingestion.services.uploads import UploadPlan, UploadService
+from kimoko.modules.storage.api import ObjectStore
+
+router = APIRouter(tags=["uploads"])
+
+Sessions = Annotated[async_sessionmaker[AsyncSession], Depends(database_sessions)]
+Policy = Annotated[AccessPolicy, Depends(access_policy)]
+RequiredKey = Annotated[IdempotentRequest, Depends(required_idempotency_key)]
+OptionalKey = Annotated[IdempotentRequest | None, Depends(idempotency_key)]
+
+
+def object_store(request: Request) -> ObjectStore:
+    store: ObjectStore | None = getattr(request.app.state, "object_store", None)
+    if store is None:
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    return store
+
+
+Store = Annotated[ObjectStore, Depends(object_store)]
+
+
+@router.post(
+    "/uploads",
+    status_code=201,
+    response_model=UploadPlanOut,
+    summary="Annoncer un téléversement et obtenir les URL présignées des parts",
+    description="`Idempotency-Key` obligatoire. Le type annoncé et la taille sont refusés tout de "
+    "suite s'ils ne sont pas permis pour l'usage ; le type réel fait foi à la vérification.",
+)
+async def create_upload(
+    body: UploadIn, policy: Policy, sessions: Sessions, store: Store, key: RequiredKey
+) -> JSONResponse:
+    def render(plan: UploadPlan) -> StoredResponse:
+        return idempotency.render(201, _plan_out(plan))
+
+    respond = IdempotentResponse(key, render)
+    plan = await UploadService(sessions, store).announce(
+        policy,
+        purpose=UploadPurpose(body.purpose),
+        filename=body.filename,
+        media_type=body.media_type,
+        size_bytes=body.size_bytes,
+        sha256=body.sha256,
+        on_commit=respond,
+    )
+    return respond.response(plan)
+
+
+@router.post(
+    "/uploads/{upload_id}/parts:refresh",
+    response_model=UploadPlanOut,
+    summary="Nouvelles URL présignées pour les parts restantes (reprise)",
+)
+async def refresh_upload_parts(
+    upload_id: UUID, policy: Policy, sessions: Sessions, store: Store
+) -> UploadPlanOut:
+    return _plan_out(await UploadService(sessions, store).refresh(policy, upload_id))
+
+
+@router.post(
+    "/uploads/{upload_id}/complete",
+    status_code=202,
+    response_model=UploadStateOut,
+    summary="Assembler le fichier et lancer sa vérification",
+    description="Le serveur vérifie auprès du stockage que toutes les parts sont là (le corps "
+    "n'est pas nécessaire). Rejouable : un téléversement déjà complété répond de même.",
+)
+async def complete_upload(
+    request: Request,
+    upload_id: UUID,
+    policy: Policy,
+    sessions: Sessions,
+    store: Store,
+    key: OptionalKey,
+) -> JSONResponse:
+    def render(record: UploadRecord) -> StoredResponse:
+        location = request.url_for("get_upload", upload_id=str(record.id)).path
+        return idempotency.render(202, _state_out(record), {"Location": location})
+
+    respond = IdempotentResponse(key, render)
+    record = await UploadService(sessions, store).complete(policy, upload_id, on_commit=respond)
+    return respond.response(record)
+
+
+@router.get(
+    "/uploads/{upload_id}",
+    response_model=UploadStateOut,
+    summary="État de vérification d'un téléversement (réservé à son créateur)",
+)
+async def get_upload(
+    upload_id: UUID, policy: Policy, sessions: Sessions, store: Store
+) -> UploadStateOut:
+    return _state_out(await UploadService(sessions, store).get(policy, upload_id))
+
+
+def _plan_out(plan: UploadPlan) -> UploadPlanOut:
+    return UploadPlanOut(
+        upload_id=plan.upload.id,
+        part_size=plan.upload.part_size,
+        parts=[PartUrlOut(part_number=p.part_number, url=p.url) for p in plan.parts],
+        expires_at=plan.urls_expire_at,
+        upload_expires_at=plan.upload.expires_at,
+    )
+
+
+def _state_out(record: UploadRecord) -> UploadStateOut:
+    return UploadStateOut(
+        upload_id=record.id,
+        scan_state=record.scan_state.value,
+        file_id=record.file_id,
+        media_type=record.announced_media_type,
+    )

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from kimoko.core.errors import ErrorCode, KimokoError
-from kimoko.modules.storage.domain.uploads import (
+from kimoko.modules.ingestion.domain.uploads import (
     MAX_PARTS,
     MIB,
     MIN_PART_BYTES,

@@ -1,6 +1,32 @@
 """Facade of module `ingestion`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
-Empty until the epic that implements the module.
+Uploads (E3.3): `UploadPurpose`, `UploadService`, `UploadRecord`, the announce rules and the policy
+registration. Verification, antivirus, conversion and OCR join in the following tasks.
 """
 
 from __future__ import annotations
+
+from kimoko.modules.ingestion.domain.uploads import (
+    UploadPurpose,
+    allowed_media_types,
+    file_limit,
+    part_size_for,
+    validate_announcement,
+)
+from kimoko.modules.ingestion.policies import UploadTarget, register_policies
+from kimoko.modules.ingestion.repositories.uploads import UploadRecord
+from kimoko.modules.ingestion.services.uploads import PartUrl, UploadPlan, UploadService
+
+__all__ = [
+    "PartUrl",
+    "UploadPlan",
+    "UploadPurpose",
+    "UploadRecord",
+    "UploadService",
+    "UploadTarget",
+    "allowed_media_types",
+    "file_limit",
+    "part_size_for",
+    "register_policies",
+    "validate_announcement",
+]
