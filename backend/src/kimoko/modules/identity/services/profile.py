@@ -15,6 +15,7 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core import clock
+from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.modules.identity.domain.default_organization import (
@@ -30,6 +31,12 @@ from kimoko.modules.identity.services.authentication import AuthenticatedUser
 _log = structlog.get_logger("kimoko.identity")
 
 
+def changed_fields(update: ProfileUpdate) -> list[str]:
+    """Names of the fields a `PATCH /me` writes (journal details: never their values)."""
+    fields = [name for name in ("display_name", "locale") if getattr(update, name) is not None]
+    return [*fields, "orcid"] if update.set_orcid else fields
+
+
 @dataclass(frozen=True, slots=True)
 class MemberProfile:
     profile: ProfileRecord
@@ -40,8 +47,11 @@ class MemberProfile:
 
 
 class ProfileService:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self, sessions: async_sessionmaker[AsyncSession], audit: AuditLog | None = None
+    ) -> None:
         self._sessions = sessions
+        self._audit = audit or AuditLog()
 
     async def me(self, user: AuthenticatedUser) -> MemberProfile:
         async with UnitOfWork(self._sessions, DbScope.for_user(user.id)) as uow:
@@ -49,9 +59,22 @@ class ProfileService:
 
     async def update(self, user: AuthenticatedUser, update: ProfileUpdate) -> MemberProfile:
         async with UnitOfWork(self._sessions, DbScope.for_user(user.id)) as uow:
+            main_org = await users.main_organization_id(uow.session)
+        if main_org is None:  # pragma: no cover - an authenticated user implies a bootstrap
+            raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+        # The personal scope has no journal chain: the change and its entry are written in the
+        # transaction of the main organisation, of which every member is a visitor (E2.1c).
+        async with UnitOfWork(self._sessions, DbScope.for_organization(main_org, user.id)) as uow:
             await users.update_profile(uow.session, user.id, update)
-            # TODO(E2): AuditLog.append(USER_PROFILE_UPDATED) in this transaction (INV-6);
-            # `audit_log` does not exist before E2. Field names only, never their values.
+            await self._audit.append(
+                uow,
+                AuditActor.user(user.id),
+                AuditOperation.USER_PROFILE_UPDATED,
+                "app_user",
+                user.id,
+                {"fields": changed_fields(update)},  # names only, never their values
+            )
+        async with UnitOfWork(self._sessions, DbScope.for_user(user.id)) as uow:
             result = await self._read(uow.session, user.id)
         _log.info("user_profile_updated", user_id=str(user.id))
         return result

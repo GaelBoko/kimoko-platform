@@ -58,7 +58,8 @@ def test_process_refuses_missing_configuration(monkeypatch, command):
 
 def test_cli_lists_every_command():
     result = runner.invoke(cli.app, ["--help"])
-    for command in ("api", "public-api", "worker", "migrate", "seed-dev", "healthcheck"):
+    commands = ("api", "public-api", "worker", "migrate", "seed-dev", "healthcheck")
+    for command in (*commands, "worker-healthcheck"):
         assert command in result.output
 
 
@@ -136,6 +137,7 @@ def test_each_queue_set_loads_its_container_configuration(
             "smtp_user",
             "smtp_password_file",
             "mail_from",
+            "kimoko_app_url",
             "clamav_host",
             "clamav_port",
         }

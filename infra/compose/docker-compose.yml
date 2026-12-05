@@ -282,7 +282,7 @@ services:
 
   # --- Kimoko backend (image kimoko-backend, DEPLOYMENT.md §4-§5) ---------------------------
   # Each service lists exactly the variables of its configuration class (kimoko.core.config).
-  # The workers join the stack with the outbox (E2.3).
+  # worker-default joined with the outbox dispatcher (E2.3b), below the api.
   api:
     <<: *hardening
     build: &backend-build
@@ -356,6 +356,62 @@ services:
     deploy:
       resources:
         limits: { cpus: "2", memory: 1g }
+
+  # Outbox dispatcher, light handlers and scheduled tasks (ARCHITECTURE.md §10.1, E2.3b).
+  # worker-ingest and worker-publisher join with their first tasks (E3, E11).
+  worker-default:
+    <<: *hardening
+    build: *backend-build
+    image: kimoko-backend:dev
+    container_name: kimoko-worker-default
+    command: ["worker", "--queue", "default,outbox,fixity"]
+    read_only: true
+    tmpfs: [/tmp]
+    stop_grace_period: 30s  # finishes the running task (DEPLOYMENT.md §5)
+    environment:
+      KIMOKO_ENVIRONMENT: ${KIMOKO_ENVIRONMENT:?}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      PRIVATE_DATABASE_URL: ${PRIVATE_DATABASE_URL:?}
+      PRIVATE_DATABASE_PASSWORD_FILE: ${PRIVATE_DATABASE_PASSWORD_FILE:?}
+      S3_ENDPOINT: ${S3_ENDPOINT:?}
+      S3_PRESIGN_ENDPOINT: ${S3_PRESIGN_ENDPOINT:?}
+      KIMOKO_STORAGE_BUCKET_WORKING: ${KIMOKO_STORAGE_BUCKET_WORKING:?}
+      KIMOKO_STORAGE_BUCKET_ARCHIVE: ${KIMOKO_STORAGE_BUCKET_ARCHIVE:?}
+      KIMOKO_STORAGE_BUCKET_DERIVATIVES: ${KIMOKO_STORAGE_BUCKET_DERIVATIVES:?}
+      S3_PRIVATE_ACCESS_KEY_FILE: ${S3_PRIVATE_ACCESS_KEY_FILE:?}
+      S3_PRIVATE_SECRET_KEY_FILE: ${S3_PRIVATE_SECRET_KEY_FILE:?}
+      KEY_PROVIDER: ${KEY_PROVIDER:?}
+      OPENBAO_ADDR: ${OPENBAO_ADDR:?}
+      OPENBAO_TOKEN_FILE: ${OPENBAO_TOKEN_FILE:?}
+      LOCAL_MASTER_KEY_FILE: ${LOCAL_MASTER_KEY_FILE:?}
+      SMTP_HOST: ${SMTP_HOST:?}
+      SMTP_PORT: ${SMTP_PORT:?}
+      SMTP_USER: ${SMTP_USER:?}
+      SMTP_PASSWORD_FILE: ${SMTP_PASSWORD_FILE:?}
+      MAIL_FROM: ${MAIL_FROM:?}
+      KIMOKO_APP_URL: ${KIMOKO_APP_URL:?}  # links of the notification e-mails (E2.6b)
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+    secrets:
+      - private_database_password
+      - s3_private_access_key
+      - s3_private_secret_key
+      - openbao_token
+      - local_master_key
+      - smtp_password
+    networks: [private]
+    depends_on:
+      postgres: { condition: service_healthy }
+    # The image's HEALTHCHECK probes the API: workers probe their heartbeat file (DEP-04).
+    healthcheck:
+      test: ["CMD", "kimoko", "worker-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 1g }
 
   public-api:
     <<: *hardening

@@ -38,6 +38,13 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E1-05](RCT-E1-05-gerer-les-membres.md) | Gérer les membres : rôles, retrait, dernier administrateur protégé | E1.5d | E1.5d2 | jouable |
 | [RCT-E1-06](RCT-E1-06-inviter-un-membre.md) | Inviter un membre, accepter l'invitation | E1.5e | E1.5e2 | jouable (non jouée) |
 | RCT-E1-07 | Démonstration de l'epic E1 : isolation entre deux organisations | E1 | — | à venir |
+| [RCT-E2-01](RCT-E2-01-verifier-le-journal.md) | Vérifier la chaîne du journal et détecter une altération (`kimoko audit verify`) | E2.2a | E2.2a | jouable (non jouée) |
+| [RCT-E2-02](RCT-E2-02-distribuer-les-evenements.md) | Distribuer les événements de l'outbox (`worker-default`) | E2.3b | E2.3b | jouable (partielle) |
+| [RCT-E2-03](RCT-E2-03-purger-les-invitations.md) | Purger les invitations expirées (`identity.cleanup_invitations`) | E2.4b | E2.4b | jouable (non jouée) |
+| [RCT-E2-04](RCT-E2-04-verifier-le-journal-depuis-l-api.md) | Vérifier le journal depuis l'API (`POST /audit:verify`, `/platform/audit:verify`), consulter le rapport, tâche quotidienne `audit.verify_chain` | E2.2b | E2.2b2 | jouable (non jouée) |
+| [RCT-E2-05](RCT-E2-05-rejouer-une-action.md) | Rejouer une action avec la même `Idempotency-Key` (même réponse, `409` si autre corps) | E2.5 | E2.5a | jouable (non jouée) |
+| [RCT-E2-06](RCT-E2-06-recevoir-une-notification-par-e-mail.md) | Recevoir une notification par e-mail, couper l'e-mail d'un type pour l'organisation | E2.6 | E2.6b | jouable (non jouée) |
+| [RCT-E2-07](RCT-E2-07-demonstration-epic-e2.md) | Démonstration de l'epic E2 : 1 000 opérations, altération détectée, worker tué | E2 | E2.8 | jouable (non jouée) |
 
 ## Écrire une fiche
 

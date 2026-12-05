@@ -32,6 +32,8 @@ _DETAIL = text(
     " FROM app.organization WHERE id = :id"
 )
 _MAIN = text("SELECT id, slug FROM app.organization WHERE is_main")
+_BY_SLUG = text("SELECT id, slug FROM app.organization WHERE slug = :slug")
+_ALL = text("SELECT id, slug FROM app.organization ORDER BY slug")
 # `settings` keeps its empty default: DOMAIN_MODEL §14 defaults apply when a value is absent.
 # A concurrent bootstrap loses on uq_organization_one_main or uq_organization_slug and inserts
 # nothing; the caller then reads the winner's row.
@@ -67,3 +69,12 @@ async def detail(session: AsyncSession, organization_id: UUID) -> OrganizationDe
         public_profile=dict(row.public_profile),
         settings=dict(row.settings),
     )
+
+
+async def by_slug(session: AsyncSession, slug: str) -> OrganizationRecord | None:
+    row = (await session.execute(_BY_SLUG, {"slug": slug})).one_or_none()
+    return None if row is None else OrganizationRecord(id=row.id, slug=row.slug)
+
+
+async def all_organizations(session: AsyncSession) -> list[OrganizationRecord]:
+    return [OrganizationRecord(id=row.id, slug=row.slug) for row in await session.execute(_ALL)]

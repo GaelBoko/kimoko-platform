@@ -25,12 +25,45 @@ _NAMESPACE: Final = UUID("0193a1b2-0000-7000-8000-000000000400")
 
 # Tables without `organization_id`, readable across organisations by design (DATABASE_DESIGN.md
 # §4.3). A new global table is a deliberate decision: add it here and to §4.3.
-GLOBAL_TABLES: Final = frozenset({"organization", "app_user", "role", "platform_role"})
+GLOBAL_TABLES: Final = frozenset(
+    {
+        "organization",
+        "app_user",
+        "role",
+        "platform_role",
+        "outbox_event",
+        "processed_event",
+        "idempotency_key",
+    }
+)
+# Global tables that still carry `organization_id`, without RLS by decision: the dispatcher
+# serves every organisation and the rows hold identifiers only (DB-03). An idempotency key belongs
+# to a user, whatever the organisation (E2.5): RLS `own_idempotency_key` instead.
+UNSCOPED_TABLES: Final = frozenset({"outbox_event", "idempotency_key"})
 # Read-only policies allowed next to `tenant_isolation` (H-25, ADR 0013), per table.
 EXTRA_READ_POLICIES: Final = {
     "membership": frozenset({"own_membership"}),
     "membership_role": frozenset({"own_membership"}),
     "invitation": frozenset({"own_invitation"}),
+}
+# Policies that open rows WITHOUT organisation in the platform context only (DB-04), with their
+# exact expression (USING = WITH CHECK). They never widen what an organisation sees.
+_PLATFORM_CHAIN: Final = (
+    "((organization_id IS NULL) AND"
+    " (current_setting('app.platform_scope'::text, true) = 'on'::text))"
+)
+# RESTRICTIVE policies, with their exact expression per command (`r` SELECT, `w` UPDATE; USING =
+# WITH CHECK when there is one). They only ever narrow what `tenant_isolation` lets through.
+_RECIPIENT: Final = "((user_id = app.current_app_user()) OR (app.current_app_user() IS NULL))"
+RESTRICTIVE_POLICIES: Final = {
+    "notification": {
+        "notification_recipient": ("r", _RECIPIENT),
+        "notification_recipient_update": ("w", _RECIPIENT),
+    },
+}
+PLATFORM_ROW_POLICIES: Final = {
+    "audit_log": {"platform_chain": _PLATFORM_CHAIN},
+    "audit_verification": {"platform_chain": _PLATFORM_CHAIN},
 }
 
 
@@ -82,11 +115,51 @@ async def _invitation(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _audit_log(conn: asyncpg.Connection, org: UUID) -> None:
+    # First entry of the organisation's chain; hashes are well-formed, not recomputed here.
+    await conn.execute(
+        "INSERT INTO app.audit_log (id, chain_id, seq, occurred_at, organization_id, actor_id,"
+        " operation, object_type, object_id, prev_hash, entry_hash)"
+        " VALUES ($1, $2, 1, now(), $3, $4, 'USER_PROVISIONED', 'app_user', $4,"
+        " repeat('0', 64), repeat('a', 64))",
+        row_id("audit_log", org),
+        f"org:{org}",
+        org,
+        USERS[org],
+    )
+
+
+async def _audit_verification(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.audit_verification"
+        " (id, organization_id, chain_id, kind, requested_by, requested_at)"
+        " VALUES ($1, $2, $3, 'on_demand', $4, now())",
+        row_id("audit_verification", org),
+        org,
+        f"org:{org}",
+        USERS[org],
+    )
+
+
+async def _notification(conn: asyncpg.Connection, org: UUID) -> None:
+    # Addressed to the member of the same organisation: visible to them (restrictive policy).
+    await conn.execute(
+        "INSERT INTO app.notification (id, organization_id, user_id, kind, object_type, object_id)"
+        " VALUES ($1, $2, $3, 'rls_check', 'organization', $2)",
+        row_id("notification", org),
+        org,
+        USERS[org],
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
     "processing_register": _processing_register,
     "invitation": _invitation,
+    "audit_log": _audit_log,
+    "audit_verification": _audit_verification,
+    "notification": _notification,
 }
 
 
@@ -112,7 +185,7 @@ async def set_scope(
 
 
 async def tenant_tables(conn: asyncpg.Connection) -> set[str]:
-    """Tables of schema `app` that carry `organization_id`, from the catalogue."""
+    """Tables of schema `app` that carry `organization_id`, from the catalogue (DB-03 aside)."""
     rows = await conn.fetch(
         "SELECT c.relname FROM pg_class c"
         " JOIN pg_namespace n ON n.oid = c.relnamespace"
@@ -120,7 +193,7 @@ async def tenant_tables(conn: asyncpg.Connection) -> set[str]:
         "   AND NOT a.attisdropped"
         " WHERE n.nspname = 'app' AND c.relkind IN ('r', 'p')"
     )
-    return {row[0] for row in rows}
+    return {row[0] for row in rows} - UNSCOPED_TABLES
 
 
 async def seed_two_organizations(conn: asyncpg.Connection) -> None:

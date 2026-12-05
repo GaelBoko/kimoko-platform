@@ -11,7 +11,10 @@
    and `org_admin`, and the platform role `platform_operator`.
 4. Both roles are sensitive: the account enters the `mfa-required` group (H-27, SEC-01).
 
-Keycloak is called before the transaction, so a Keycloak failure writes nothing (503).
+Keycloak is called before the transactions, so a Keycloak failure writes nothing (503).
+Journal (INV-6): `USER_PROVISIONED` and the organisation roles in the main organisation's chain,
+the platform role in the `platform` chain, each in the transaction that writes it, by the system
+actor `system:bootstrap`. Two transactions, since one cannot hold both scopes (DB-04).
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core import i18n, ids
+from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.core.errors import KimokoError
 from kimoko.modules.identity.domain.profile import new_user_profile
@@ -34,6 +38,7 @@ _log = structlog.get_logger("kimoko.identity.bootstrap")
 
 ORGANIZATION_ROLES: Final = ("visitor", "org_admin")
 PLATFORM_ROLES: Final = ("platform_operator",)
+BOOTSTRAP_ACTOR: Final = AuditActor.system_actor("system:bootstrap")
 
 
 class MainOrganizationConflictError(Exception):
@@ -60,10 +65,14 @@ class BootstrapResult:
 
 class BootstrapService:
     def __init__(
-        self, sessions: async_sessionmaker[AsyncSession], provider: IdentityProvider
+        self,
+        sessions: async_sessionmaker[AsyncSession],
+        provider: IdentityProvider,
+        audit: AuditLog | None = None,
     ) -> None:
         self._sessions = sessions
         self._provider = provider
+        self._audit = audit or AuditLog()
 
     async def run(self, request: BootstrapRequest) -> BootstrapResult:
         organization_id, organization_created = await self._main_organization(request)
@@ -92,29 +101,43 @@ class BootstrapService:
                     supported_locales=i18n.SUPPORTED_LOCALES,
                     default_locale=i18n.DEFAULT_LOCALE,
                 )
-                await users.insert_user(uow.session, ids.new_id(), profile)
+                provisioned = await users.insert_user(uow.session, ids.new_id(), profile)
                 user = await users.find_by_subject(uow.session, account.subject)
+            else:
+                provisioned = False
             if user is None:  # pragma: no cover - the row exists after the INSERT or its conflict
                 raise RuntimeError("bootstrap user missing")
             membership_id = await memberships.ensure_membership(
                 uow.session, ids.new_id(), organization_id, user.id
             )
-            granted = [
-                role
-                for role in ORGANIZATION_ROLES
+            if provisioned:
+                await self._audit.append(
+                    uow, BOOTSTRAP_ACTOR, AuditOperation.USER_PROVISIONED, "app_user", user.id,
+                    {"membership_id": str(membership_id), "roles": []},
+                )  # fmt: skip
+            granted = []
+            for role in ORGANIZATION_ROLES:
                 if await memberships.grant_role(
                     uow.session, membership_id, organization_id, role, granted_by=None
-                )
-            ]
-            granted += [
-                role
-                for role in PLATFORM_ROLES
+                ):
+                    granted.append(role)
+                    await self._audit.append(
+                        uow, BOOTSTRAP_ACTOR, AuditOperation.ROLE_GRANTED, "membership",
+                        membership_id, {"user_id": str(user.id), "role": role},
+                    )  # fmt: skip
+
+        # Platform roles belong to the `platform` chain, which only a platform transaction can
+        # write (DB-04): a second transaction. Run again, the command completes what is missing.
+        async with UnitOfWork(self._sessions, DbScope.for_platform()) as uow:
+            for role in PLATFORM_ROLES:
                 if await memberships.grant_platform_role(
                     uow.session, user.id, role, granted_by=None
-                )
-            ]
-            # TODO(E2): AuditLog.append(ROLE_GRANTED ...) and the first entry of the `platform`
-            # chain, in this transaction (INV-6); `audit_log` does not exist before E2.
+                ):
+                    granted.append(role)
+                    await self._audit.append(
+                        uow, BOOTSTRAP_ACTOR, AuditOperation.ROLE_GRANTED, "app_user", user.id,
+                        {"role": role},
+                    )  # fmt: skip
 
         result = BootstrapResult(
             organization_id=organization_id,

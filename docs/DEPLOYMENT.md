@@ -165,7 +165,7 @@ Le projet Compose s'appelle `kimoko` (`name: kimoko`). Chaque service applicatif
 |---|---|---|---|---|---|---|---|
 | `proxy` | caddy (épinglée) | — | edge | 1 | 1 CPU, 512 Mo | `/healthz` Caddy | api, public-api, portal, web, keycloak |
 | `api` | kimoko-backend | `api` | edge, private | 2 | 2 CPU, 2 Go | `GET /api/v1/ready` | postgres, minio, keycloak, openbao, migrate (terminé) |
-| `worker-default` | kimoko-backend | `worker --queue default,outbox,fixity` | private | 1 | 1 CPU, 1 Go | sonde du worker 🔷 DEP-04 | postgres, minio, openbao |
+| `worker-default` | kimoko-backend | `worker --queue default,outbox,fixity` | private | 1 | 1 CPU, 1 Go | `kimoko worker-healthcheck` (battement, DEP-04) | postgres, minio, openbao |
 | `worker-ingest` | kimoko-backend-ingest | `worker --queue ingest` | private-internal (sans sortie) | 1 | 4 CPU, 8 Go | sonde du worker | postgres, minio, clamav, openbao |
 | `worker-publisher` | kimoko-backend | `worker --queue publication` | private, public | 1 | 2 CPU, 2 Go | sonde du worker | postgres, minio, clamav, openbao |
 | `public-api` | kimoko-backend | `public-api` | edge, public | 2 | 1 CPU, 1 Go | `GET /public/v1/ready` | postgres (base publique), minio (bucket public) |
@@ -230,7 +230,7 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 
 ### 8.1 Principes
 
-- Configuration lue par `core.config` (Pydantic Settings), une classe par processus : `ApiSettings`, `WorkerSettings`, `PublisherSettings`, `PublicApiSettings`, `MigrateSettings` (processus `migrate`, seul à lire `MIGRATION_DATABASE_*`, ADR 0011). Dans `WorkerSettings`, les variables propres à une file (SMTP et `orphan_sweep` pour `worker-default`, ClamAV pour `worker-ingest`) sont facultatives et exigées au démarrage par la file qui en a besoin. Une variable inattendue pour un processus n'est **pas** lue ; une variable obligatoire absente empêche le démarrage.
+- Configuration lue par `core.config` (Pydantic Settings), une classe par processus : `ApiSettings`, `WorkerSettings`, `PublisherSettings`, `PublicApiSettings`, `MigrateSettings` (processus `migrate`, seul à lire `MIGRATION_DATABASE_*`, ADR 0011). Dans `WorkerSettings`, les variables propres à une file (SMTP, `MAIL_FROM`, `KIMOKO_APP_URL` et `orphan_sweep` pour `worker-default`, ClamAV pour `worker-ingest`) sont facultatives et exigées au démarrage par la file qui en a besoin. Une variable inattendue pour un processus n'est **pas** lue ; une variable obligatoire absente empêche le démarrage.
 - Tout secret est fourni par **fichier monté** (`<NOM>_FILE`), jamais par variable en clair en `staging`/`prod` 🔷 DEP-07.
 - `infra/compose/.env.example` documente **toutes** les variables avec des valeurs factices ; il est vérifié en CI contre les classes de configuration (aucune variable manquante ou orpheline).
 - Les paramètres métier par organisation sont en base (`organization.settings`), pas dans l'environnement.
@@ -240,7 +240,7 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 | Variable | Processus | Description |
 |---|---|---|
 | `KIMOKO_ENVIRONMENT` | tous | `dev`, `test`, `staging`, `prod` |
-| `KIMOKO_PUBLIC_URL`, `KIMOKO_APP_URL` | api, public-api, portal, worker-publisher | URL publiques (citations, liens permanents) |
+| `KIMOKO_PUBLIC_URL`, `KIMOKO_APP_URL` | api, public-api, portal, worker-publisher ; `KIMOKO_APP_URL` aussi pour worker-default (liens des e-mails de notification, E2.6b) | URL publiques (citations, liens permanents) |
 | `KIMOKO_API_URL` | web, api | URL publique de l'API privée, utilisée par la PWA |
 | `KIMOKO_STORAGE_BUCKET_WORKING`, `…_ARCHIVE`, `…_DERIVATIVES`, `…_PUBLIC` | api, workers, public-api (selon le bucket) | Noms des quatre buckets ; une variable par bucket, car leurs règles diffèrent (Object Lock, zone publique) |
 | `PRIVATE_DATABASE_URL` + `PRIVATE_DATABASE_PASSWORD_FILE` | api, workers | Connexion `app_rw` à `kimoko_private` |
@@ -538,15 +538,19 @@ Planifiées par Procrastinate (tâches périodiques) dans les workers, en heure 
 
 | Tâche | Fréquence | Worker |
 |---|---|---|
-| `core.dispatch_outbox` | Toutes les 2 s + `NOTIFY` | default |
+| `core.dispatch_outbox` | Toutes les 2 s + `NOTIFY` | default (file `outbox`) |
 | `audit.verify_chain` | Quotidienne, 02:00 | default |
 | `storage.fixity_sweep` | Quotidienne, 03:00 (fraction ~1/30) | default (file `fixity`) |
 | `storage.orphan_sweep` | Quotidienne, 04:00 | default (file `fixity`) |
 | `storage.replication_monitor` | Horaire | default (file `fixity`) |
 | `publication.expire_due` | Quotidienne, 00:15 | publisher |
 | `publication.collect_incoming_reports` | Toutes les 5 min (ARCH-07) | publisher |
-| `identity.cleanup_invitations` | Quotidienne | default |
-| Purges (`idempotency_key`, `processed_event`, `outbox_event`, `notification`, `upload`) | Quotidiennes | default |
+| `identity.cleanup_invitations` | Quotidienne, 01:00 | default |
+| `core.purge_outbox`, `core.purge_processed_events` | Quotidiennes, 01:30 et 01:45 | default |
+| `core.retry_stalled_jobs` | Chaque minute | default |
+| `core.purge_idempotency_keys` | Quotidienne, 01:15 | default |
+| `identity.cleanup_notifications` | Quotidienne, 01:05 | default |
+| Purge (`upload`) | Quotidienne | default |
 | Sonde canari (SEC-19) | Quotidienne + après chaque mise à jour | default |
 
 Tâches d'infrastructure (hors application, planifiées par leurs outils) : pgBackRest, restic, `freshclam`, renouvellement des certificats, instantanés OpenBao.
@@ -636,7 +640,7 @@ Sans changer le découpage en modules ni la séparation des zones (`ARCHITECTURE
 | DEP-01 | Estimation du volume archivé (~25 Mo / page) | Dimensionner le stockage du pilote ; à réviser avec le fonds réel |
 | DEP-02 | Nom de domaine dédié aux URL présignées | Isoler les fichiers des origines applicatives (CSP, cookies) |
 | DEP-03 | SBOM CycloneDX par version | Traçabilité des dépendances |
-| DEP-04 | Sonde de santé des workers (fichier de battement ou endpoint interne) | Détecter un worker bloqué |
+| DEP-04 | Sonde de santé des workers (fichier de battement ou endpoint interne) : retenu = fichier `/tmp/kimoko-worker-heartbeat` réécrit toutes les 5 s sur la boucle d'événements, lu par `kimoko worker-healthcheck` (échec au-delà de 30 s) | Détecter un worker bloqué |
 | DEP-05 | Mise à jour des signatures ClamAV par un conteneur `freshclam` seul à avoir un accès sortant | `clamav` et `worker-ingest` restent sans sortie |
 | DEP-06 | Seule sortie de la zone privée : relais SMTP | Notifications par e-mail |
 | DEP-07 | Secrets uniquement par fichiers montés en `staging`/`prod` | Éviter les fuites par l'environnement des processus |

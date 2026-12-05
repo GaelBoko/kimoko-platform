@@ -17,11 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from kimoko.core import db
 from kimoko.core.config import ApiSettings, secret_lines
 from kimoko.core.health import ReadinessProbe, database_probe, health_router
+from kimoko.core.idempotency import install_idempotency
 from kimoko.core.observability import CorrelationMiddleware
 from kimoko.core.pagination import CursorCodec
 from kimoko.core.problem_handlers import install_problem_handlers
 from kimoko.core.security.access import PolicyRegistry
 from kimoko.core.security.tokens import TokenSettings, TokenVerifier
+from kimoko.modules.admin.api import register_policies as register_admin_policies
+from kimoko.modules.admin.router import router as admin_router
 from kimoko.modules.identity.api import (
     IdentityProvider,
     KeycloakAdminClient,
@@ -66,10 +69,12 @@ def build_app(
         openapi_url=None,
     )
     install_problem_handlers(app)
+    install_idempotency(app)  # replays of `Idempotency-Key` (E2.5)
     app.add_middleware(CorrelationMiddleware)
     app.state.sessions = db.session_factory(engine)  # authenticated_user (identity, E1.2c)
     # Rules of the modules (`policies.py`), registered as their epics arrive (E1.3).
     app.state.policies = PolicyRegistry()
+    register_admin_policies(app.state.policies)  # audit.verify (E2.2b)
     if cursors is not None:  # signed pagination cursors (API_SPECIFICATION.md §6)
         app.state.cursors = cursors
     if identity_provider is not None:  # accounts and mfa-required group (identity, E1.5c)
@@ -80,6 +85,7 @@ def build_app(
         probes.append(ReadinessProbe("jwks", verifier.ensure_keys))
     app.include_router(health_router(probes), prefix=PREFIX)
     app.include_router(identity_router, prefix=PREFIX)  # /me, /organizations (E1.5)
+    app.include_router(admin_router, prefix=PREFIX)  # /audit:verify, /platform/audit (E2.2b)
     return app
 
 

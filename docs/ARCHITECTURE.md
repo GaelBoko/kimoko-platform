@@ -200,7 +200,7 @@ Chemin : `backend/src/kimoko/modules/<module>/`. La colonne « Possède » indiq
 | `ingestion` | 1 | Antivirus, conversion, OCR, transcription, dérivés | `page_text` (moteur et version d'outil dans ses colonnes) | Lancement et état des traitements | `UploadCompleted`, `ImportUploaded`, `PageArchived` |
 | `search` | 1 | Recherche privée plein texte (puis hybride en phase 2) | index et vues de recherche privés | `SearchBackend` | `PageTextUpdated` |
 | `publication` | 1 | Demandes, autorisations, contrôles, copie publique, publisher, retrait, expiration, suspension, signalements | `publication_request`, `publication_scope_item`, `publication_authorization`, `publication_policy`, `publication_check_run`, `publication_check_result`, `publication`, `publication_page`, `public_representation`, `publication_history`, `publication_report` ; **seul écrivain** du schéma `pub` | Cycle de publication | `PageArchived`, `DocumentSealed`, `PageWithdrawn`, `ConsentRevoked`, `PublicationAuthorized`, `PublicationWithdrawn` |
-| `admin` | 1 | Journal (consultation), intégrité, registre des traitements, supervision, file des signalements | `processing_register` (le journal appartient à `core.audit`) | Vues d'administration et de supervision | `FixityFailed` |
+| `admin` | 1 | Journal (consultation), intégrité, registre des traitements, supervision, file des signalements | `processing_register`, `audit_verification` (le journal appartient à `core.audit`) | Vues d'administration et de supervision | `FixityFailed` |
 | `knowledge` | 2 | Passages, entités, relations, fiches, file de validation | réservées (`passage`, `passage_embedding`, `entity`, `entity_mention`, `passage_relation`, …) | — | `PageArchived` |
 | `ai` | 2 | Couche IA unique : passerelle, fournisseurs, prompts, traces, quotas | réservées (`ai_trace`, …) | `AiGateway` | — |
 | `immersion` | 2 | Immersion individuelle (puis collaborative en phase 3) | réservées | — | — |
@@ -355,7 +355,7 @@ flowchart LR
 | `core.db` | Moteurs SQLAlchemy asynchrones, `UnitOfWork` (une transaction par requête ou par tâche), `SET LOCAL app.current_org_id` / `app.current_user_id` | Dépôts, services |
 | `core.tenancy` | `TenantContext` (organisation active, utilisateur, rôles, contexte d'acteur système pour les tâches) ; erreur si absent | Services, `AccessPolicy` |
 | `core.security` | Validation JWT (JWKS, `aud`, `exp`), `AccessPolicy.require()` / `filter_query()`, registre des politiques des modules, signature HMAC des jetons d'action (ex. `archive_token`) | Services |
-| `core.audit` | `AuditLog.append(operation, object, details)` : même transaction, verrou consultatif par chaîne, chaînage SHA-256 ; vérification de chaîne | Services, `admin` |
+| `core.audit` | `AuditLog.append(uow, actor, operation, object_type, object_id, details)` : même transaction (celle du `UnitOfWork`, dont la portée choisit la chaîne), verrou consultatif par chaîne, chaînage SHA-256 ; acteur `AuditActor.of(context)` ou acteur système ; catalogue `AuditOperation` ; vérification de chaîne | Services, `admin` |
 | `core.events` | Classes d'événements (dataclasses figées), `Outbox.add(event)`, dispatcher, registre des abonnements | Services, handlers |
 | `core.hashing` | SHA-256 en flux, JSON canonique RFC 8785 | `storage`, `archiving`, `core.audit`, `publication` |
 | `core.ids` | UUIDv7 (déterministes en test) | Tous |
@@ -463,6 +463,20 @@ sequenceDiagram
 - Événement en échec après le nombre maximal de tentatives : reste visible dans la supervision (`attempts`, dernière erreur), alerte, rejouable par commande.
 - Remplaçabilité : le dispatcher est le seul composant à changer pour publier vers un bus (Kafka) en phase 4.
 
+Mise en œuvre (`core.dispatcher`, E2.3b) :
+
+- **Abonnements** : `core.events.subscribe(Evenement, handler="<module>.<nom>", queue=…)`, appelé à l'import du `handlers.py` d'un module ; ce fichier expose un `Blueprint` Procrastinate nommé `blueprint`, comme le `tasks.py` du module (tâches planifiées ou différées, chargées de la même façon, E2.4b). Le worker charge le `blueprint` de chaque module qui a un `handlers.py` et enregistre **toutes** les tâches dans chaque worker ; chacun n'exécute que les jobs de ses files.
+- **Job d'un handler** : arguments `event_id`, `event_type`, `organization_id` (identifiants seulement) ; le handler relit l'événement dans l'outbox (E2.4).
+- **Distribution** : lots de 100, `FOR UPDATE SKIP LOCKED`, appel de `procrastinate.procrastinate_defer_jobs_v2` dans la transaction qui pose `dispatched_at` (portée plateforme, sans RLS : DB-03). Chaque événement passe dans un point de sauvegarde : un échec incrémente `attempts` et inscrit le **type** de l'erreur dans `last_error`, sans bloquer les autres ; un passage s'arrête au premier échec (repris au réveil suivant). Au-delà de 10 tentatives, l'événement reste en attente, visible ; la commande de rejeu et l'alerte viennent avec la supervision (E2.7, E13).
+- **Réveil** : le worker qui sert la file `outbox` écoute `LISTEN outbox` (`OutboxListener`, reconnexion automatique) et diffère `core.dispatch_outbox` à chaque notification et à son démarrage ; la tâche est aussi périodique (`* * * * * */2`). Un verrou de file d'attente (`queueing_lock`) garde au plus un passage en attente, un verrou (`lock`) au plus un en cours.
+- **Jobs terminés** : les workers suppriment les jobs réussis (`delete_jobs="successful"`) ; les jobs en échec restent dans `procrastinate.procrastinate_jobs` pour la supervision.
+
+Handlers idempotents (`core.handlers`, E2.4) :
+
+- **Déclaration** : `@event_handler(blueprint, Evenement, name="<module>.<nom>", queue=…)` dans le `handlers.py` du module ; le décorateur appelle `subscribe` et déclare la tâche Procrastinate (reprise bornée à 5 tentatives, attente exponentielle). Le corps reçoit `(uow, received)` : le `UnitOfWork` du job et un `ReceivedEvent` (`event_id`, `organization_id`, acteur, `occurred_at`, `correlation_id`, `event` reconstruit par `DomainEvent.from_payload`).
+- **Exécution** (`run_handler`) : `UnitOfWork` dans l'organisation de l'événement (`organization_id` du job) ou en portée plateforme s'il n'en a pas ; insertion de `(event_id, handler_name)` dans `processed_event` (`ON CONFLICT DO NOTHING`) en premier : ligne déjà présente → fin sans effet ; deux jobs simultanés du même événement se sérialisent sur la clé primaire. Puis relecture de l'événement dans l'outbox et contrôle de cohérence avec les arguments (organisation, type, version : sinon `HandlerJobError`, sans marque), appel du corps. Marque et effet sont validés ensemble, ou aucun des deux.
+- **Worker tué** : la transaction en cours est annulée par PostgreSQL ; le job reste `doing`. `core.retry_stalled_jobs` (chaque minute, file `default`) remet en `todo` les jobs des workers sans battement de cœur depuis 30 s ; rejoué, le job trouve sa marque si l'effet avait été validé.
+
 ### 9.3 Concurrence
 
 | Situation | Mécanisme |
@@ -504,6 +518,10 @@ sequenceDiagram
 | Tâche | File | Déclencheur | Effet |
 |---|---|---|---|
 | `core.dispatch_outbox` | outbox | NOTIFY + toutes les 2 s | Distribue les événements |
+| `core.purge_idempotency_keys` | default | Quotidienne, 01:15 | Supprime les clés `Idempotency-Key` de plus de 7 jours (E2.5) |
+| `core.purge_outbox` | default | Quotidienne, 01:30 | Supprime les événements distribués depuis plus de 90 jours (DB-21) |
+| `core.purge_processed_events` | default | Quotidienne, 01:45 | Supprime les marques `processed_event` de plus de 90 jours |
+| `core.retry_stalled_jobs` | default | Chaque minute | Remet en `todo` les jobs laissés `doing` par un worker sans battement de cœur depuis 30 s (E2.4) |
 | `ingestion.scan_upload` | ingest | `UploadCompleted` | Antivirus + type réel → `file_object.scan_state` |
 | `ingestion.convert_import` | ingest | `ImportUploaded` | Conversion, découpe en pages, PDF/A, aperçus → `ImportConverted` |
 | `ingestion.recognize_page` | ingest | `PageArchived` | OCR / transcription / texte natif → `page_text` → `PageTextUpdated` |
@@ -523,7 +541,8 @@ sequenceDiagram
 | `storage.orphan_sweep` | fixity | Quotidienne | Purge les objets `archive` jamais référencés depuis 24 h |
 | `storage.replication_monitor` | fixity | Horaire | Retard de réplication, âge de la dernière sauvegarde |
 | `audit.verify_chain` | default | Quotidienne (plateforme) | Recalcule chaque chaîne, alerte en cas de rupture |
-| `identity.cleanup_invitations` | default | Quotidienne | Expire les invitations |
+| `identity.cleanup_invitations` | default | Quotidienne, 01:00 | Supprime les invitations en attente dont l'échéance est passée, organisation par organisation (E2.4b) ; les acceptées restent |
+| `identity.cleanup_notifications` | default | Quotidienne, 01:05 | Supprime les notifications lues depuis plus de 180 jours, organisation par organisation (E2.6a) |
 
 Les tâches des phases 2+ (`knowledge.segment_page`, `knowledge.embed_passages`, `knowledge.extract_entities`, `knowledge.propose_relations`, ancrage RFC 3161…) **ne sont pas déclarées** en phase 1.
 
@@ -547,10 +566,13 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `PublicationPublished` | `publication` | `watch` (ph. 3) | 1 |
 | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` | `publication` | `publication` (publisher) | 1 |
 | `FixityFailed` | `storage` | `admin` (alerte) | 1 |
+| `AuditVerificationRequested` | `admin` (`POST /audit:verify`, `/platform/audit:verify`) | `admin` (`admin.on_audit_verification_requested` : vérifie la chaîne et termine le rapport, E2.2b) | 1 |
+| `ActiveAccountInvited` | `identity` (`POST /organizations/{id}/invitations`, compte déjà actif) | `identity` (`identity.on_active_account_invited` : e-mail « une invitation vous attend », E2.6c) | 1 |
+| `NotificationCreated` | `core.notifications` (`Notifier.notify`, pour le module producteur) | `identity` (`identity.on_notification_created` : copie par e-mail si le type et l'organisation la demandent, H-31, E2.6b) | 1 |
 
 🔷 **ARCH-06** — Les événements `UploadCompleted`, `ImportUploaded`, `ImportConverted`, `PageTextUpdated`, `PublicationPublished`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` et `FixityFailed` complètent la liste du dossier technique (qui nommait `PageArchived`, `PublicationAuthorized`, `PublicationWithdrawn`, `DocumentSealed`, `PageWithdrawn`, `ConsentRevoked`). Ils formalisent des enchaînements qui y étaient décrits.
 
-Un module qui émet un événement le déclare dans `core.events` (classe) et dans son `README.md` ; un module qui l'écoute l'enregistre dans son `handlers.py`. Un événement n'est jamais utilisé pour une requête synchrone (pas de « demande-réponse » par événement).
+Un module qui émet un événement le déclare dans `core.events` (classe : dataclass figée dérivant de `DomainEvent`, avec `event_type`, `version`, `aggregate_type`, `aggregate_field`, enregistrée à la déclaration ; E2.3a) dans l'epic qui l'émet pour la première fois, et dans son `README.md` ; un module qui l'écoute l'enregistre dans son `handlers.py` (`subscribe`, `blueprint` : §9.2). Un événement n'est jamais utilisé pour une requête synchrone (pas de « demande-réponse » par événement).
 
 ---
 

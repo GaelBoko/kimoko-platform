@@ -221,6 +221,8 @@ class WorkerSettings(_PrivateDatabase, _ObjectStorage, _Presign, _PrivateBuckets
     smtp_user: str | None = None
     smtp_password_file: SecretFile | None = None
     mail_from: str | None = None
+    # Links of the notification e-mails (E2.6b).
+    kimoko_app_url: AnyHttpUrl | None = None
     # worker-default, task storage.orphan_sweep only (ADR 0006)
     s3_orphan_sweeper_access_key_file: SecretFile | None = None
     s3_orphan_sweeper_secret_key_file: SecretFile | None = None
@@ -261,6 +263,13 @@ class MigrateSettings(_Settings):
 
     migration_database_url: str
     migration_database_password_file: SecretFile
+
+
+class AuditSettings(_PrivateDatabase):
+    """`audit verify`: the private database as `app_rw`, nothing else (least privilege, E2.2a).
+
+    Not a process: an operator command run in the `api` container, which has these variables.
+    """
 
 
 class EnvironmentSettings(_Settings):

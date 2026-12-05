@@ -942,6 +942,8 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 
 Le champ `details` d'une entrée contient des identifiants, des codes et des valeurs d'état ; **jamais** de titre, de texte de bloc, de nom de personne concernée ni de contenu de fichier.
 
+Opérations d'identité (E2.1c) : `USER_PROVISIONED` et `USER_PROFILE_UPDATED` (noms des champs modifiés, jamais leurs valeurs) s'inscrivent dans la chaîne de l'**organisation principale**, dont tout membre de Kimoko est visiteur (le périmètre personnel H-25 n'a pas de chaîne) ; `ROLE_GRANTED` et `ROLE_REVOKED` donnent **une entrée par rôle**, sur l'adhésion (`membership`), ou sur le membre (`app_user`) dans la chaîne `platform` pour un rôle de plateforme ; `MEMBERSHIP_REVOKED` porte les rôles retirés ; `USER_INVITED` et `INVITATION_ACCEPTED` portent sur l'invitation, avec les codes de rôle, jamais l'adresse. `kimoko bootstrap` agit comme acteur système `system:bootstrap`, en deux transactions (organisation, puis plateforme, DB-04).
+
 ---
 
 ## 13. Codes d'erreur métier
@@ -993,6 +995,7 @@ Les choix susceptibles de varier selon l'organisation sont des **paramètres**, 
 | `ai.allow_remote_provider` | `false` | Autorise l'envoi à un fournisseur distant |
 | `ai.monthly_quota_tokens` | `0` | Quota IA |
 | `invitation.ttl_days` | `14` | Durée de validité d'une invitation, de 1 à 90 jours (🟡 H-28, ADR 0016) |
+| `notifications.email.<type>` | défaut du catalogue (`NotificationKind.email`) | Envoie aussi par e-mail les notifications de ce type (booléen ; toute autre valeur est ignorée) (🟡 H-31, ADR 0020) |
 | `immersion.visitor_mode` | `true` | Immersion des visiteurs sur le contenu publié (H-05, phase 2) |
 
 Toute modification est journalisée (`ORG_SETTINGS_UPDATED`). Un paramètre ne peut **jamais** affaiblir un invariant (ex. aucun paramètre ne rend publiable un contenu `sacred` ni ne fait d'un `uncertain` un succès).

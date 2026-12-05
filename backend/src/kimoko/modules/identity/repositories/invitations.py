@@ -1,8 +1,8 @@
 """Invitations (DATABASE_DESIGN.md §6; H-28, ADR 0016).
 
 Written under the RLS of the inviting organisation; read by the invited person in their
-personal scope (policy `own_invitation`, H-25). Expired invitations are never returned: they
-stay in the table until `identity.cleanup_invitations` (E2).
+personal scope (policy `own_invitation`, H-25). Expired invitations are never returned; the
+daily `identity.cleanup_invitations` deletes the pending ones past their deadline (E2.4b).
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Row, text
+from sqlalchemy import CursorResult, Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -72,6 +72,20 @@ _LOCK_PENDING = text(
 _MARK_ACCEPTED = text(
     "UPDATE app.invitation SET status = 'accepted', accepted_at = :at, accepted_by = :user"
     " WHERE id = :id AND organization_id = :org"
+)
+
+# Pending and past the deadline only: `trg_invitation_purge_only` refuses anything else, and
+# compares with the database time: both bounds keep a skewed application clock harmless.
+# Worker, organisation scope without user (E2.6c): the address and the organisation's name.
+_FOR_EMAIL = text(
+    "SELECT i.email, i.subject, i.expires_at, o.name FROM app.invitation i"
+    " JOIN app.organization o ON o.id = i.organization_id"
+    " WHERE i.id = :id AND i.organization_id = :org AND i.status = 'pending'"
+    "   AND i.expires_at > :now"
+)
+_DELETE_EXPIRED = text(
+    "DELETE FROM app.invitation WHERE organization_id = :org AND status = 'pending'"
+    "   AND expires_at < :now AND expires_at < statement_timestamp()"
 )
 
 
@@ -152,3 +166,31 @@ async def mark_accepted(
 ) -> None:
     params = {"id": invitation_id, "org": organization_id, "user": user_id, "at": at}
     await session.execute(_MARK_ACCEPTED, params)
+
+
+@dataclass(frozen=True, slots=True)
+class InvitationEmail:
+    email: str
+    subject: str
+    expires_at: datetime
+    organization_name: str
+
+
+async def for_email(
+    session: AsyncSession, invitation_id: UUID, organization_id: UUID, now: datetime
+) -> InvitationEmail | None:
+    """The pending, unexpired invitation to write about; None otherwise."""
+    params = {"id": invitation_id, "org": organization_id, "now": now}
+    row = (await session.execute(_FOR_EMAIL, params)).one_or_none()
+    if row is None:
+        return None
+    return InvitationEmail(
+        email=row.email, subject=row.subject, expires_at=row.expires_at, organization_name=row.name
+    )
+
+
+async def delete_expired(session: AsyncSession, organization_id: UUID, now: datetime) -> int:
+    """Delete the organisation's expired pending invitations; returns how many."""
+    result = await session.execute(_DELETE_EXPIRED, {"org": organization_id, "now": now})
+    assert isinstance(result, CursorResult)  # a DELETE
+    return result.rowcount

@@ -18,7 +18,7 @@ COMPOSE := docker compose --project-directory $(COMPOSE_DIR) -f $(COMPOSE_DIR)/d
 PYTEST_MARK ?= not slow
 VERSION ?= dev
 
-.PHONY: help install env dev down migrate bootstrap seed reset-dev \
+.PHONY: help install env dev down migrate bootstrap seed audit-verify reset-dev \
         test test-backend test-frontend test-fast test-invariants migrations-check \
         lint lint-backend lint-frontend format openapi e2e build images ci
 
@@ -60,6 +60,11 @@ bootstrap: env ## kimoko bootstrap: main organisation, first org_admin and platf
 
 seed: env ## kimoko seed-dev: fake data (refused outside dev)
 	$(COMPOSE) run --rm --no-deps api seed-dev
+
+# All chains by default; `make audit-verify AUDIT_ARGS="--org plateforme"` or `"--platform"`.
+AUDIT_ARGS ?= --all
+audit-verify: env ## kimoko audit verify: recompute journal chains (AUDIT_ARGS, default --all; exit 1 if broken)
+	$(COMPOSE) run --rm --no-deps api audit verify $(AUDIT_ARGS)
 
 reset-dev: ## Destroy dev volumes and secrets (refused unless KIMOKO_ENVIRONMENT=dev, DEP-19)
 	bash $(COMPOSE_DIR)/scripts/reset-dev.sh

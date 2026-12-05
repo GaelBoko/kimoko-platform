@@ -132,8 +132,8 @@ Par défaut **aucun** droit ; chaque migration qui crée une table accorde expli
 | `idempotency_key` | ✔ | ✔ | — | ✔ (purge > 7 j) | |
 | `fixity_check` | ✔ | ✔ | — | — | Ajout seul |
 | `processing_register` | ✔ | ✔ | ✔ | — | |
-| `invitation` | ✔ | ✔ | ✔ | — | Purge des expirées en E2 (`identity.cleanup_invitations`) |
-| `notification` | ✔ | ✔ | colonne `read_at` | ✔ (purge) | |
+| `invitation` | ✔ | ✔ | ✔ | ✔ (purge des expirées) | `trg_invitation_purge_only` refuse de supprimer une invitation acceptée ou encore valide (E2.4b, `identity.cleanup_invitations`) |
+| `notification` | ✔ | ✔ | colonne `read_at` | ✔ (purge) | `trg_notification_read_once` (lue une fois), `trg_notification_purge_only` (lues depuis plus de 180 jours seulement) ; politiques restrictives « destinataire seul » (E2.6) |
 
 Les droits par colonne s'écrivent `GRANT UPDATE (col1, col2) ON table TO app_rw;`.
 
@@ -196,7 +196,7 @@ Les migrations appliquent la politique type par l'aide `kimoko.core.migrations.e
 | `platform_role` | Rôles de plateforme | Service `identity` |
 | `publication_policy` (lignes globales, `organization_id IS NULL`) | Règles globales | Politique RLS spécifique §4.4 |
 | `outbox_event`, `processed_event` | Distribution des événements (identifiants seulement) | Le dispatcher traite toutes les organisations ; aucune donnée de contenu 🔷 DB-03 |
-| `idempotency_key` | Clé par utilisateur | Accès par `(user_id, key)` uniquement |
+| `idempotency_key` | Clé par utilisateur | Accès par `(user_id, key)` uniquement ; RLS par utilisateur (`own_idempotency_key`, §13.3) |
 
 ### 4.4 Cas particuliers
 
@@ -209,12 +209,15 @@ CREATE POLICY policy_write ON app.publication_policy FOR ALL
 -- Les règles globales sont créées par migration ou par le service de plateforme (voir DB-04).
 
 -- Journal : chaîne d'organisation isolée ; chaîne 'platform' (organization_id NULL) accessible
--- seulement quand le contexte de plateforme est explicitement fixé.
-CREATE POLICY audit_tenant ON app.audit_log
-  USING (organization_id = app.current_org()
-         OR (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on'))
-  WITH CHECK (organization_id = app.current_org()
-         OR (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on'));
+-- seulement quand le contexte de plateforme est explicitement fixé. Deux politiques permissives
+-- (combinées par OU) : `tenant_isolation`, de la forme commune à toutes les tables d'organisation,
+-- et `platform_chain` (migration 20261203_E2_1_audit_log).
+CREATE POLICY tenant_isolation ON app.audit_log
+  USING (organization_id = app.current_org())
+  WITH CHECK (organization_id = app.current_org());
+CREATE POLICY platform_chain ON app.audit_log
+  USING (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on')
+  WITH CHECK (organization_id IS NULL AND current_setting('app.platform_scope', true) = 'on');
 
 -- Périmètre personnel (H-25, ADR 0013) : sans organisation et avec app.user_scope = 'on',
 -- un utilisateur lit ses propres adhésions dans toutes les organisations. Lecture seule.
@@ -387,7 +390,7 @@ CREATE UNIQUE INDEX uq_invitation_pending_email ON app.invitation (organization_
 CREATE INDEX ix_invitation_subject ON app.invitation (subject) WHERE status = 'pending';
 ```
 
-RLS : `membership`, `membership_role`, `processing_register`, `invitation` (créée dès la migration `20261201_E1_1_identity`, §20.2). Politique en lecture seule `own_membership` sur `membership` et `membership_role` pour le périmètre personnel (migration `20261201_E1_2_own_membership`, H-25, ADR 0013, §4.4). Politique en lecture seule `own_invitation` sur `invitation` : dans le même périmètre personnel, les invitations dont `subject` est le `keycloak_sub` de l'utilisateur courant (migration `20261203_E1_5_invitation`, H-28, ADR 0016). `trg_z_touch_updated_at` sur `organization`, `processing_register` et `invitation`. Les contraintes portent les noms de §2 (`pk_`, `fk_`, `uq_`, `ck_`) dans la migration. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
+RLS : `membership`, `membership_role`, `processing_register`, `invitation` (créée dès la migration `20261201_E1_1_identity`, §20.2). Politique en lecture seule `own_membership` sur `membership` et `membership_role` pour le périmètre personnel (migration `20261201_E1_2_own_membership`, H-25, ADR 0013, §4.4). Politique en lecture seule `own_invitation` sur `invitation` : dans le même périmètre personnel, les invitations dont `subject` est le `keycloak_sub` de l'utilisateur courant (migration `20261203_E1_5_invitation`, H-28, ADR 0016). `trg_z_touch_updated_at` sur `organization`, `processing_register` et `invitation`. Purge (migration `20261203_E2_4_invitation_purge`, E2.4b) : `app_rw` reçoit `DELETE` sur `invitation`, borné par `trg_invitation_purge_only` (BEFORE DELETE, message `invitation_not_expired`) qui n'accepte que les invitations `pending` dont `expires_at` est dépassée, et l'index partiel `ix_invitation_expires_at` (`status = 'pending'`) ; la tâche quotidienne `identity.cleanup_invitations` supprime organisation par organisation, sous RLS (§4.5). Les contraintes portent les noms de §2 (`pk_`, `fk_`, `uq_`, `ck_`) dans la migration. Le provisionnement juste à temps (premier appel) crée `app_user` puis l'adhésion `visitor` à l'organisation principale **dans une transaction dont `app.current_org_id` = organisation principale**.
 
 ---
 
@@ -988,7 +991,33 @@ CREATE INDEX ix_audit_org_object ON app.audit_log (organization_id, object_type,
 REVOKE UPDATE, DELETE, TRUNCATE ON app.audit_log FROM PUBLIC, app_rw;
 ```
 
+Mise en œuvre (migration `20261203_E2_1_audit_log`, E2.1a) : contraintes de forme ajoutées au DDL ci-dessus (`ck_audit_seq`, `ck_audit_chain_id` : `chain_id` vaut `platform` ou `org:<organization_id>` ; `ck_audit_actor_system` : `system:<nom>` ; `ck_audit_operation` : code en majuscules ; `ck_audit_object_type` : `snake_case` ; `ck_audit_details` : objet JSON ; `ck_audit_prev_hash`, `ck_audit_entry_hash` : 64 caractères hexadécimaux minuscules ; `ck_audit_first_entry` : `prev_hash` nul si et seulement si `seq = 1`), index `ix_audit_log_actor_id` (clé étrangère). `app_rw` : `SELECT`, `INSERT` seulement. Triggers `trg_a_append_only` (BEFORE UPDATE OR DELETE, par ligne) et `trg_a_append_only_truncate` (BEFORE TRUNCATE) sur la fonction partagée `app.refuse_append_only()` (message `append_only`), qui s'appliquent aussi au propriétaire `app_owner`. La politique RLS `audit_tenant` de §4.4 est écrite en deux politiques équivalentes.
+
 Calcul (dans `core.audit`, pas en SQL) : `entry_hash = SHA-256(prev_hash || canonical_json({seq, occurred_at, organization_id, actor_id, actor_role, actor_system, operation, object_type, object_id, details}))`, JSON canonique RFC 8785, dates ISO 8601 UTC en microsecondes. Insertion sous `pg_advisory_xact_lock(hashtext('audit:' || chain_id))`, `seq = dernier seq de la chaîne + 1`.
+
+Précisions de mise en œuvre (`core.audit`, E2.1b) : `prev_hash` entre dans le calcul sous la forme de ses 64 caractères ASCII, suivis des octets du JSON canonique ; les identifiants sont des UUID en minuscules, les champs absents valent `null` ; `actor_role` = rôles du contexte de l'acteur, triés et séparés par une virgule (`author,visitor`), `NULL` pour un acteur système ; `occurred_at` est lu **après** le verrou, donc jamais décroissant dans une chaîne ; la chaîne est celle de la portée du `UnitOfWork` (organisation ou plateforme ; aucune chaîne dans le périmètre personnel H-25). `details` : clés en `snake_case`, aucune clé interdite par le filtre des journaux techniques (SEC-06), pas de nombre à virgule, entier dans l'intervalle sûr de RFC 8785, au plus 4 Kio canoniques.
+
+Vérification (`core.audit`, E2.2a) : `verify_chain` (fonction pure) relit une chaîne dans l'ordre de `seq` et s'arrête à la première rupture, dont elle donne le `seq` et la cause : `seq_gap` (entrée manquante ; `seq` attendu), `prev_hash_mismatch` (l'entrée ne suit pas l'empreinte précédente, cas d'une entrée modifiée dont l'empreinte a été recalculée : rupture au `seq` suivant), `entry_hash_mismatch` (champs stockés différents des champs hachés). `AuditChainVerifier` lit une chaîne dans sa propre portée, par lots de 1 000 (curseur sur `seq`), avec `app_rw` : portée de l'organisation pour `org:<uuid>`, portée plateforme pour `platform` (§4.5, sans `BYPASSRLS`), sans prendre le verrou de la chaîne ; puis il inscrit `AUDIT_CHAIN_VERIFIED` (acteur `system:audit-verify`, `object_type = 'audit_log'`, `details` : `result` = `valid` | `broken`, `entries_checked`, `last_seq`, et `broken_seq`, `reason` en cas de rupture) dans une seconde transaction, dans la chaîne vérifiée, même rompue. Limite connue : la suppression des **dernières** entrées laisse une chaîne plus courte mais valide ; l'ancrage quotidien de la dernière empreinte (phase 2, H-17) la couvrira. Commande : `kimoko audit verify --org <slug> | --platform | --all` (code 0 si tout est valide, 1 si une chaîne est rompue, 2 pour une sélection invalide ou un slug inconnu).
+
+Rapports de vérification (`audit_verification`, E2.2b, décision du 04/12/2026 : « rapport consultable » de `POST /audit:verify` = ressource dédiée) : une ligne par vérification d'une chaîne, propriété du module `admin` (le journal reste à `core.audit`).
+
+```sql
+CREATE TABLE app.audit_verification (
+  id               uuid PRIMARY KEY,
+  organization_id  uuid REFERENCES app.organization (id),       -- NULL : chaîne `platform`
+  chain_id         text NOT NULL,                                -- 'org:<uuid>' | 'platform' (CHECK)
+  kind             text NOT NULL CHECK (kind IN ('scheduled', 'on_demand')),
+  requested_by     uuid REFERENCES app.app_user (id),            -- NOT NULL ssi on_demand
+  requested_at     timestamptz NOT NULL,
+  state            text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'completed')),
+  completed_at     timestamptz,
+  result           text CHECK (result IN ('valid', 'broken')),
+  entries_checked  bigint, last_seq bigint,
+  broken_seq       bigint, reason text                           -- ssi result = 'broken'
+);
+```
+
+Contraintes `ck_audit_verification_*` (chaîne cohérente avec l'organisation, demandeur ssi `on_demand`, colonnes de résultat présentes ssi `completed`, `broken_seq`/`reason` ssi `broken`), index `ix_audit_verification_org_requested`, `ix_audit_verification_requested_by`. `app_rw` : `SELECT`, `INSERT`, `UPDATE` des seules colonnes de résultat, pas de `DELETE` ; `trg_audit_verification_final` refuse toute modification d'un rapport `completed` (`audit_verification_final`). RLS : `tenant_isolation` + `platform_chain` (comme `audit_log`). Le rapport est créé `pending` dans sa propre transaction, puis terminé dans la transaction qui relit la chaîne et inscrit `AUDIT_CHAIN_VERIFIED` (`details.verification_id` = identifiant du rapport) : rapport et entrée de journal sont validés ensemble. La tâche quotidienne `audit.verify_chain` crée des rapports `scheduled` ; la commande `kimoko audit verify` n'en crée pas (entrée de journal seule).
 
 ### 13.2 Outbox et événements traités
 
@@ -1019,6 +1048,18 @@ CREATE TABLE app.processed_event (           -- ARCH-04 : idempotence des handle
 
 Une notification `pg_notify('outbox', '')` est émise par un trigger `AFTER INSERT ... FOR EACH STATEMENT` sur `outbox_event` (réveil du dispatcher).
 
+Mise en œuvre (migration `20261203_E2_3_outbox`, E2.3a) :
+
+- **Acteur** : colonnes `actor_id uuid REFERENCES app.app_user(id)` et `actor_system text` ajoutées au DDL ci-dessus, avec `ck_outbox_event_actor` (l'un des deux) et `ck_outbox_event_actor_system` (`system:<nom>`), comme `audit_log`. L'acteur fait partie des champs communs de tout événement (`DOMAIN_MODEL.md` §11) et la ROADMAP (§2, E2) veut que l'outbox le porte ; le DDL de référence l'omettait.
+- **Forme** : `ck_outbox_event_type` (PascalCase), `ck_outbox_event_version` (≥ 1), `ck_outbox_event_aggregate_type` (`snake_case`), `ck_outbox_event_payload` (objet JSON), `ck_outbox_event_correlation_id` (≤ 128), `ck_outbox_event_attempts` (≥ 0), `ck_outbox_event_last_error` (≤ 200 caractères : type d'erreur ou code, jamais de contenu) ; clés étrangères vers `organization` et `app_user` et leurs index ; `ix_outbox_dispatched` (partiel, pour la purge DB-21).
+- **Droits** : `app_rw` a `SELECT`, `INSERT`, `DELETE`, et `UPDATE` sur les seules colonnes de suivi (`dispatched_at`, `attempts`, `last_error`) ; trigger `trg_outbox_keep_pending` (BEFORE DELETE, message `outbox_pending`) : un événement non distribué n'est jamais supprimé, seule la purge des événements distribués (E2.3b) supprime.
+- **Réveil** : `trg_outbox_notify` appelle `app.notify_outbox()` ; la notification n'est délivrée qu'au COMMIT, une seule par transaction.
+- `processed_event` : `ck_processed_event_handler_name` (`<module>.<nom>`), `ix_processed_event_processed_at` (purge), `app_rw` : `SELECT`, `INSERT`, `DELETE` ; pas de clé étrangère vers `outbox_event` (purges indépendantes ; en phase 4, les événements peuvent venir d'un bus).
+- Les deux tables sont globales sans RLS (§4.3, DB-03) ; `outbox_event` porte `organization_id` sans politique, par décision : `tests/fixtures/tenants.py` (`UNSCOPED_TABLES`) l'écarte du test RLS généralisé.
+- **File de tâches** (migration `20261203_E2_3b_procrastinate`, E2.3b) : le schéma `procrastinate` reçoit les objets de Procrastinate 3.12.0 depuis une copie versionnée (`backend/migrations/private/sql/procrastinate-3.12.0-schema.sql`, comparée à la bibliothèque installée par `tests/unit/core/test_jobs.py` : une montée de version de Procrastinate exige une migration qui applique ses propres scripts) ; chaque fonction reçoit `SET search_path = procrastinate, pg_catalog` (le dispatcher les appelle depuis une session `app_rw` dont le chemin ne contient pas ce schéma) ; `app_rw` : `SELECT`, `INSERT`, `UPDATE`, `DELETE` sur les tables, `USAGE` sur les séquences, `EXECUTE` sur les fonctions ; rien pour `PUBLIC` ; pas de RLS (identifiants seulement, comme DB-03). La connexion Procrastinate des workers fixe `search_path=procrastinate`.
+- Distribution : `core.dispatcher` (E2.3b, `ARCHITECTURE.md` §9.2).
+- Écriture : `core.events.Outbox.add(uow, actor, event)`, dans la transaction du `UnitOfWork` (organisation ou plateforme, jamais le périmètre personnel) ; `organization_id` = portée de la transaction, `correlation_id` = identifiant de la requête ou de la tâche courante, `occurred_at` = `core.clock`. La charge utile suit les règles de `details` du journal (clés `snake_case`, aucune clé interdite par SEC-06, pas de nombre à virgule), dans la limite de 64 Kio.
+
 ### 13.3 Idempotence des requêtes
 
 ```sql
@@ -1030,11 +1071,14 @@ CREATE TABLE app.idempotency_key (
   request_hash       char(64) NOT NULL,
   response_status    integer NOT NULL,
   response_body      jsonb NOT NULL,
+  response_headers   jsonb NOT NULL DEFAULT '{}'::jsonb,   -- E2.5 : en-têtes rejoués (`Location` seul)
   created_at         timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, key)
 );
 CREATE INDEX ix_idempotency_created ON app.idempotency_key (created_at);   -- purge > 7 jours
 ```
+
+Implémentation (E2.5a, migration `e2_5_private_idempotency_key`) : contraintes nommées `pk_idempotency_key`, `fk_idempotency_key_user_id`, `ck_idempotency_key_length`, `ck_idempotency_key_hash`, `ck_idempotency_key_status` (2xx seulement), `ck_idempotency_key_headers` ; index `ix_idempotency_key_created_at`. Table globale (pas de `tenant_isolation`, §4.3) mais RLS `ENABLE` + `FORCE` : `own_idempotency_key` (`SELECT`) et `own_idempotency_key_insert` (`INSERT`) limitent à `user_id = app.current_app_user()` ; `expired_idempotency_key` (`SELECT`) et `expired_idempotency_key_delete` (`DELETE`) ne laissent voir et supprimer que les clés de plus de 7 jours, en contexte de plateforme sans utilisateur (la purge `core.purge_idempotency_keys`). `GRANT SELECT, INSERT, DELETE` à `app_rw`, pas d'`UPDATE` : une réponse stockée ne change jamais.
 
 ### 13.4 Intégrité des fichiers
 
@@ -1072,18 +1116,28 @@ CREATE INDEX ix_notification_user_unread ON app.notification (organization_id, u
   WHERE read_at IS NULL;
 ```
 
+Mise en œuvre (migration `20261204_E2_6_notification`, E2.6a) :
+
+- Ajouts au DDL : contraintes nommées (`fk_notification_organization_id`, `fk_notification_user_id`), `ck_notification_kind` et `ck_notification_object_type` (codes `snake_case`), `ck_notification_params` (objet JSON), `ck_notification_read_at` (`read_at ≥ created_at`), index `ix_notification_user_created` (liste lue ou non, `created_at DESC, id DESC`) et `ix_notification_read_at` (purge).
+- RLS : `tenant_isolation`, plus deux politiques **restrictives** `notification_recipient` (SELECT) et `notification_recipient_update` (UPDATE) : `user_id = app.current_app_user() OR app.current_app_user() IS NULL`. Un membre ne voit et ne marque que ses propres notifications ; une transaction sans utilisateur (worker, acteur `system:*`) voit celles de son organisation (envoi des e-mails, purge). L'insertion reste ouverte dans l'organisation : un producteur notifie quelqu'un d'autre.
+- Droits : `SELECT, INSERT, DELETE` et `UPDATE (read_at)` seulement. `trg_notification_read_once` (message `notification_already_read` ou `notification_unread`) : `read_at` passe une seule fois de `NULL` à une date. `trg_notification_purge_only` (message `notification_not_expired`) : seules les notifications lues depuis plus de 180 jours se suppriment.
+- Écriture : `core.notifications.Notifier.notify(uow, actor, recipient, kind, object_type, object_id, params)` dans la transaction de l'opération qui notifie (comme l'outbox), en contexte d'organisation ; le type est déclaré par le module producteur (`notification_kind("…")`) ; `params` est contrôlé comme les détails du journal (clés `snake_case`, aucune clé interdite par SEC-06, 2 Kio au plus).
+- Copie par e-mail (E2.6b, 🟡 H-31, ADR 0020) : `notify` écrit aussi l'événement `NotificationCreated` dans l'outbox ; le handler `identity.on_notification_created` (`worker-default`, seul à joindre le relais SMTP, DEP-06) relit la notification, lit le paramètre d'organisation `notifications.email.<type>` (à défaut, le défaut déclaré par le type) et écrit au destinataire s'il est encore membre actif et que son compte n'est pas désactivé. L'e-mail ne contient que le titre du type dans la langue du membre et un lien vers l'application, jamais les `params` ni l'objet. Livraison « au moins une fois » : l'envoi a lieu juste avant la validation de la transaction du handler. Aucune colonne n'est ajoutée.
+
 ### 13.6 Purges autorisées
 
 Seules ces suppressions physiques existent dans la base privée, toutes par tâches planifiées :
 
 | Table | Règle |
 |---|---|
-| `idempotency_key` | Plus de 7 jours |
-| `processed_event` | Plus de 90 jours (l'outbox correspondante est dispatchée) |
-| `notification` | Lues depuis plus de 180 jours |
-| `outbox_event` | Dispatchés depuis plus de 90 jours 🔷 DB-21 (avec `UPDATE` interdit hors colonnes de suivi, et `DELETE` réservé à cette purge) |
+| `idempotency_key` | Plus de 7 jours ; `core.purge_idempotency_keys` (01:15) |
+| `processed_event` | Plus de 90 jours (l'outbox correspondante est dispatchée) ; `core.purge_processed_events` |
+| `notification` | Lues depuis plus de 180 jours ; `identity.cleanup_notifications` (01:05), organisation par organisation |
+| `outbox_event` | Dispatchés depuis plus de 90 jours 🔷 DB-21 (avec `UPDATE` interdit hors colonnes de suivi, et `DELETE` réservé à cette purge) ; `core.purge_outbox` |
 | `page`, `block`, `block_source` | **Brouillons seulement**, à la demande de l'utilisateur (trigger) |
 | `upload` | Expirés et non complétés, après 7 jours |
+
+Hors schéma `app` : les workers suppriment les jobs Procrastinate **réussis** (`procrastinate.procrastinate_jobs`, schéma géré par la file de tâches) ; les jobs en échec sont conservés.
 
 Aucune autre suppression. En particulier jamais sur `audit_log`, `page_seal`, `status_change`, `publication_history`, `fixity_check`, ni sur une page non `draft`.
 
@@ -1112,7 +1166,7 @@ RLS : `audit_log` (§4.4), `fixity_check`, `notification`, `upload`.
 | `trg_source_archived_page` | `source` BEFORE INSERT, UPDATE OF `archived_page_id` | La page référencée est `archived` (même organisation, par RLS). | `source_page_not_archived` | INV-7 |
 | `trg_consent_immutable` | `consent` BEFORE UPDATE, DELETE | `DELETE` interdit ; `UPDATE` limité à `revoked_at`, `revoked_by` (une seule fois). | `consent_immutable` | — |
 | `trg_page_seal_consistency` | `page_seal` BEFORE INSERT | `manifest_sha256 = page.sealed_hash` ; page `archived`. | `seal_mismatch` | INV-1 |
-| `trg_append_only` | `audit_log`, `page_seal`, `status_change`, `publication_history`, `fixity_check` BEFORE UPDATE, DELETE | Exception (double garantie avec `REVOKE`). | `append_only` | INV-6 |
+| `trg_a_append_only` (+ `trg_a_append_only_truncate`) | `audit_log`, `page_seal`, `status_change`, `publication_history`, `fixity_check` BEFORE UPDATE, DELETE (et BEFORE TRUNCATE) | Exception par la fonction partagée `app.refuse_append_only()`, propriétaire compris (double garantie avec `REVOKE`). | `append_only` | INV-6 |
 | `trg_page_key_shred_once` | `page_key` BEFORE UPDATE | Seule transition : `wrapped_dek` non NULL → NULL ; jamais l'inverse ; `kek_ref` immuable. | `page_key_immutable` | H-02 |
 | `trg_publication_scope_archived` | `publication_scope_item` BEFORE INSERT | Une cible `page` est `archived` ; une cible `block` appartient à une page `archived`. | `scope_not_archived` | INV-3 |
 | `trg_publication_page_number` | `publication_page` BEFORE INSERT | `public_number = page.number` de la page source ; page source `archived`. | `public_number_mismatch` | R6 |
@@ -1413,7 +1467,8 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | Couverture RLS | `tests/security/test_rls_coverage.py` | Toute table du schéma `app` qui a `organization_id` a `relrowsecurity` **et** `relforcerowsecurity` ; toute table sans RLS figure dans la liste §4.3 |
 | Droits | `tests/security/test_grants.py` | `app_rw` n'a ni `UPDATE` ni `DELETE` sur les tables d'ajout seul ; `public_reader` n'a que `SELECT` (+ `INSERT` sur `incoming_report`) ; aucun rôle applicatif n'a `BYPASSRLS` ; aucun `SECURITY DEFINER` hors liste §15.3 |
 | Séparation des bases | `tests/security/test_database_separation.py` | `app_rw` ne peut pas se connecter à `kimoko_public` ; `public_reader` et `publisher_writer` ne peuvent pas se connecter à `kimoko_private` |
-| Chaîne d'audit | `tests/integration/core/test_audit_chain.py` | 1 000 insertions concurrentes : pas de trou de `seq`, chaîne valide ; altération détectée |
+| Chaîne d'audit | `tests/integration/core/test_audit_log.py`, `tests/integration/core/test_audit_chain.py` | 1 000 insertions concurrentes : pas de trou de `seq`, chaîne valide (E2.1b) ; altération (`app_owner`, trigger levé) détectée au bon `seq` (E2.2a) |
+| Rapports de vérification | `tests/integration/admin/test_audit_verification.py` | Un rapport `scheduled` par chaîne, terminé avec son `AUDIT_CHAIN_VERIFIED` ; rupture rapportée sans arrêter les autres chaînes ; rapport terminé définitif pour `app_rw` ; lecture dans sa chaîne seulement (E2.2b) |
 | Migrations | CI | `upgrade head` → `downgrade base` → `upgrade head` sur les deux bases |
 | Canaris | `tests/security/` | Une chaîne canari d'un contenu privé n'apparaît dans **aucune** colonne de `kimoko_public` |
 | Reconstruction | `tests/integration/publication/test_rebuild.py` | `publisher rebuild` reproduit exactement la base publique |
@@ -1426,7 +1481,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 |---|---|
 | E0 | Rôles, bases (scripts `infra/postgres/init`) ; puis migration `20261201_E0_6_foundation` dans chaque arbre : extensions (schéma `public`), schémas `app`, `procrastinate` (vide, rempli par Procrastinate) et `pub` avec les privilèges par défaut de §3.3, configurations FTS, fonctions `current_org()` / `current_app_user()` (`EXECUTE` à `app_rw` seul), fonction `app.touch_updated_at()` à attacher sous le nom `trg_z_touch_updated_at` (aide `kimoko.core.migrations.touch_updated_at_trigger`) |
 | E1 | `organization`, `app_user`, `role` (+ données), `membership`, `membership_role`, `platform_role`, `processing_register` |
-| E2 | `audit_log`, `outbox_event`, `processed_event`, `idempotency_key`, `notification`, triggers d'ajout seul et de notification |
+| E2 | `audit_log`, `outbox_event`, `processed_event`, objets du schéma `procrastinate`, `idempotency_key`, `notification`, triggers d'ajout seul et de notification |
 | E3 | Types fichiers, `file_object`, `upload`, `fixity_check` |
 | E4 | `document`, `document_member`, `page`, `block`, `source_type` (+ données), `source`, `block_source`, `status_change`, `validation_transition_rule` (+ données), `consent`, triggers de documents et de brouillons |
 | E5 | `page_seal`, `page_key`, triggers d'immutabilité complets, `trg_documented_fact_requires_source` |

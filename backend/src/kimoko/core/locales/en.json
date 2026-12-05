@@ -61,6 +61,12 @@
   "errors.WITHDRAWAL_ALREADY_EXECUTED.title": "The withdrawal has already been executed",
   "errors.WITHDRAWAL_ALREADY_OPEN.title": "A withdrawal request is already open",
   "errors.WITHDRAWAL_APPROVAL_INVALID.title": "This withdrawal approval is invalid",
+  "invitations.email.body": "An invitation is waiting for you to join “{organization}” in {app}.\n\nTo accept it, sign in with your usual account:\n{link}\n\nIt remains valid until {expires}. If you did not expect it, simply ignore this e-mail: nothing changes unless you accept it.",
+  "invitations.email.subject": "{app}: an invitation to join “{organization}”",
+  "notifications.email.body": "{title}.\n\nTo read it, sign in to {app}:\n{link}\n\nFor security, this e-mail never includes any content of your documents. Your organisation chooses which notifications are also sent by e-mail.",
+  "notifications.email.default_title": "You have a new notification",
+  "notifications.email.subject": "{app}: {title}",
   "validation.INVALID": "This value is invalid",
+  "validation.NOT_ALLOWED": "This field is not accepted here",
   "validation.REQUIRED": "This field is required"
 }

@@ -1,7 +1,10 @@
 // Instance of the generated private API client (ARCHITECTURE.md §16.2): adds the access token
 // and the active organization to each request, and reports the answers that ask the user to
-// sign in again (401) or to present a second factor (403 MFA_REQUIRED, SEC-01).
+// sign in again (401) or to present a second factor (403 MFA_REQUIRED, SEC-01). Every POST
+// carries an `Idempotency-Key` (E2.5b): the one the call sets for its intent, else a new one.
 import { createPrivateApiClient, type PrivateApiClient } from "@kimoko/api-private";
+
+import { IDEMPOTENCY_HEADER, newIdempotencyKey } from "./idempotency";
 
 export const ORGANIZATION_HEADER = "X-Organization-Id";
 
@@ -58,6 +61,9 @@ export function createApiClient(hooks: ApiClientHooks, baseUrl: string): Private
       const organization = hooks.organizationId();
       if (organization && !request.headers.has(ORGANIZATION_HEADER)) {
         request.headers.set(ORGANIZATION_HEADER, organization);
+      }
+      if (request.method === "POST" && !request.headers.has(IDEMPOTENCY_HEADER)) {
+        request.headers.set(IDEMPOTENCY_HEADER, newIdempotencyKey());
       }
       return request;
     },

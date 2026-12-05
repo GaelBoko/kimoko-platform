@@ -19,8 +19,13 @@ if (container === null) {
 const authClient = createAuthClient(
   oidcConfig(window.location, import.meta.env.VITE_OIDC_AUTHORITY),
 );
+// Mutations retry too (network failure, 5xx): a POST action resends its Idempotency-Key, so
+// the API replays the first answer (E2.5b); PUT and DELETE are idempotent by themselves.
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: shouldRetry, refetchOnWindowFocus: false } },
+  defaultOptions: {
+    queries: { retry: shouldRetry, refetchOnWindowFocus: false },
+    mutations: { retry: shouldRetry },
+  },
 });
 
 createRoot(container).render(

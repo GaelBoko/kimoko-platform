@@ -28,9 +28,37 @@ async def _clean(pg: KimokoPostgres) -> None:
     conn = await owner_connection(pg)
     try:
         async with conn.transaction():
+            # Throwaway test database only: the journal is append-only for its owner too (INV-6),
+            # so teardown lifts the trigger inside this transaction, as the E2 demonstration
+            # does to simulate tampering. Never done outside tests.
+            await conn.execute("ALTER TABLE app.audit_log DISABLE TRIGGER trg_a_append_only")
+            # Same for the invitations still valid or accepted (E2.4b): the purge keeps them.
+            await conn.execute(
+                "ALTER TABLE app.invitation DISABLE TRIGGER trg_invitation_purge_only"
+            )
+            # Jobs deferred by the dispatcher (E2.3b); periodic defers reference them.
+            await conn.execute("DELETE FROM procrastinate.procrastinate_periodic_defers")
+            await conn.execute("DELETE FROM procrastinate.procrastinate_jobs")
+            await conn.execute("DELETE FROM procrastinate.procrastinate_workers")
+            # A pending event cannot be deleted (DB-21): mark them dispatched first.
+            await conn.execute(
+                "UPDATE app.outbox_event SET dispatched_at = now() WHERE dispatched_at IS NULL"
+            )
+            await conn.execute("DELETE FROM app.outbox_event")
+            await conn.execute("DELETE FROM app.processed_event")
+            # RLS lets nobody delete a recent key (E2.5); TRUNCATE is not subject to it.
+            await conn.execute("TRUNCATE app.idempotency_key")
+            # Unread or recent notifications refuse DELETE (E2.6); TRUNCATE fires no row trigger.
+            await conn.execute("TRUNCATE app.notification")
+            await conn.execute("SELECT set_config('app.platform_scope', 'on', true)")
+            await conn.execute("DELETE FROM app.audit_log")  # the `platform` chain
+            await conn.execute("DELETE FROM app.audit_verification")
+            await conn.execute("SELECT set_config('app.platform_scope', '', true)")
             # FORCE ROW LEVEL SECURITY applies to the owner too: one organization at a time.
             for (org,) in await conn.fetch("SELECT id FROM app.organization"):
                 await conn.execute("SELECT set_config('app.current_org_id', $1, true)", str(org))
+                await conn.execute("DELETE FROM app.audit_log")
+                await conn.execute("DELETE FROM app.audit_verification")
                 await conn.execute("DELETE FROM app.invitation")
                 await conn.execute("DELETE FROM app.membership_role")
                 await conn.execute("DELETE FROM app.membership")
@@ -38,6 +66,10 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("DELETE FROM app.platform_role")
             await conn.execute("DELETE FROM app.app_user")
             await conn.execute("DELETE FROM app.organization")
+            await conn.execute("ALTER TABLE app.audit_log ENABLE TRIGGER trg_a_append_only")
+            await conn.execute(
+                "ALTER TABLE app.invitation ENABLE TRIGGER trg_invitation_purge_only"
+            )
     finally:
         await conn.close()
 

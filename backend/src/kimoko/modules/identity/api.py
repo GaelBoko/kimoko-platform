@@ -8,7 +8,11 @@ FastAPI dependencies of the private API (API_SPECIFICATION.md §3.1, ARCHITECTUR
   E1.3), with the member's roles read in the database;
 - `access_policy`: the request's `AccessPolicy`, with the module rules of `app.state.policies`
   and the second factor of sensitive roles (`require_second_factor`, SEC-01);
+- `platform_context` / `platform_access_policy`: the same for the routes `/platform/*` (DB-04,
+  E2.2b): no organisation, `X-Organization-Id` refused, platform roles read in the database;
 - `database_sessions`: the session factory of `app.state.sessions`, for the services;
+- `idempotency_key` / `required_idempotency_key`: the `Idempotency-Key` of an action `POST`
+  (E2.5, `core.idempotency`): replay or `409` before the endpoint, `428` when mandatory;
 - `identity_provider`: the Keycloak administration client of `app.state.identity_provider`
   (E1.5c), for the use cases that create accounts or change the `mfa-required` group.
 
@@ -25,6 +29,7 @@ from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core.errors import ErrorCode, KimokoError
+from kimoko.core.idempotency import IDEMPOTENCY_HEADER, IdempotencyStore, IdempotentRequest
 from kimoko.core.security.access import AccessPolicy, PolicyRegistry, SecondFactorPolicy
 from kimoko.core.security.tokens import TokenVerifier, bearer_token
 from kimoko.core.tenancy import TenantContext
@@ -34,6 +39,7 @@ from kimoko.modules.identity.domain.second_factor import (
     requires_second_factor,
 )
 from kimoko.modules.identity.providers.keycloak import KeycloakAdminClient, KeycloakAdminSettings
+from kimoko.modules.identity.repositories.organizations import OrganizationRecord
 from kimoko.modules.identity.services.authentication import (
     AuthenticatedUser,
     AuthenticationService,
@@ -44,6 +50,7 @@ from kimoko.modules.identity.services.bootstrap import (
     BootstrapService,
     MainOrganizationConflictError,
 )
+from kimoko.modules.identity.services.directory import OrganizationDirectory
 from kimoko.modules.identity.services.identity_provider import IdentityAccount, IdentityProvider
 from kimoko.modules.identity.services.tenancy import TenancyService
 
@@ -97,10 +104,78 @@ async def organization_context(
 async def access_policy(
     request: Request, context: Annotated[TenantContext, Depends(organization_context)]
 ) -> AccessPolicy:
+    return _policy(request, context)
+
+
+async def platform_context(
+    request: Request,
+    user: Annotated[AuthenticatedUser, Depends(authenticated_user)],
+    organization_id: Annotated[
+        UUID | None, Header(alias=ORGANIZATION_HEADER, include_in_schema=False)
+    ] = None,
+) -> TenantContext:
+    return await TenancyService(database_sessions(request)).platform_context(
+        user, organization_id, header=ORGANIZATION_HEADER
+    )
+
+
+async def platform_access_policy(
+    request: Request, context: Annotated[TenantContext, Depends(platform_context)]
+) -> AccessPolicy:
+    return _policy(request, context)
+
+
+def _policy(request: Request, context: TenantContext) -> AccessPolicy:
     registry = getattr(request.app.state, "policies", None)
     if not isinstance(registry, PolicyRegistry):
         raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
     return AccessPolicy(context, registry, SECOND_FACTOR)
+
+
+_KEY_DESCRIPTION = (
+    "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même "
+    "requête, elle renvoie la première réponse ; avec une autre requête, `409 "
+    "IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+)
+
+
+async def _idempotent_request(
+    request: Request, user: AuthenticatedUser, organization_id: UUID | None, *, required: bool
+) -> IdempotentRequest | None:
+    return await IdempotencyStore(database_sessions(request)).begin(
+        request, user.id, organization_id, required=required
+    )
+
+
+async def idempotency_key(
+    request: Request,
+    user: Annotated[AuthenticatedUser, Depends(authenticated_user)],
+    organization_id: Annotated[
+        UUID | None, Header(alias=ORGANIZATION_HEADER, include_in_schema=False)
+    ] = None,
+    key: Annotated[
+        str | None, Header(alias=IDEMPOTENCY_HEADER, description=_KEY_DESCRIPTION)
+    ] = None,
+) -> IdempotentRequest | None:
+    """`Idempotency-Key` accepted (API_SPECIFICATION.md §5.1): `None` without key."""
+    return await _idempotent_request(request, user, organization_id, required=False)
+
+
+async def required_idempotency_key(
+    request: Request,
+    user: Annotated[AuthenticatedUser, Depends(authenticated_user)],
+    organization_id: Annotated[
+        UUID | None, Header(alias=ORGANIZATION_HEADER, include_in_schema=False)
+    ] = None,
+    key: Annotated[
+        str | None,
+        Header(alias=IDEMPOTENCY_HEADER, description="Obligatoire. " + _KEY_DESCRIPTION),
+    ] = None,
+) -> IdempotentRequest:
+    """`Idempotency-Key` mandatory on a critical action: `428 IDEMPOTENCY_KEY_REQUIRED`."""
+    pending = await _idempotent_request(request, user, organization_id, required=True)
+    assert pending is not None  # `begin` raised 428 otherwise
+    return pending
 
 
 def identity_provider(request: Request) -> IdentityProvider:
@@ -124,12 +199,16 @@ __all__ = (
     "KeycloakAdminClient",
     "KeycloakAdminSettings",
     "MainOrganizationConflictError",
+    "OrganizationDirectory",
+    "OrganizationRecord",
     "TenancyService",
     "access_policy",
     "authenticated_user",
     "database_sessions",
     "identity_provider",
     "organization_context",
+    "platform_access_policy",
+    "platform_context",
     "require_second_factor",
     "requires_second_factor",
 )
