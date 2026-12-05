@@ -19,7 +19,7 @@
 | E2.7 | Battement de cœur du worker, `kimoko worker-healthcheck`, healthcheck Compose de `worker-default` |
 | E2.8 | ADR 0005, fiche de démonstration RCT-E2-07, ce rapport |
 
-Fiches : [RCT-E2-01](../recette/RCT-E2-01-verifier-le-journal.md) à [RCT-E2-07](../recette/RCT-E2-07-demonstration-epic-e2.md). ADR [0005](../adr/0005-outbox-et-procrastinate.md) et [0020](../adr/0020-notifications-par-e-mail-par-type.md), **tous deux proposés** : à accepter.
+Fiches : [RCT-E2-01](../recette/RCT-E2-01-verifier-le-journal.md) à [RCT-E2-07](../recette/RCT-E2-07-demonstration-epic-e2.md). ADR [0005](../adr/0005-outbox-et-procrastinate.md) et [0020](../adr/0020-notifications-par-e-mail-par-type.md), acceptés le 05/12/2026.
 
 ## Critères d'acceptation
 
@@ -55,7 +55,7 @@ Vérifiés par tests automatiques seulement : la démonstration 🎬 (RCT-E2-07)
 ## Risques et points ouverts
 
 - Tests sous Windows : ne pas reconstruire un conteneur pendant `pytest`.
-- ADR 0005 et 0020 à accepter ; H-31 à confirmer.
+- H-31 confirmée par l'acceptation de l'ADR 0020.
 
 ## Pour clore l'epic
 

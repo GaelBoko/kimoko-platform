@@ -1,6 +1,6 @@
 # 0005 — Outbox transactionnelle + Procrastinate, handlers idempotents
 
-- Statut : proposé
+- Statut : accepté
 - Date : 05/12/2026
 - Tâche : E2.8 (réalisée en E2.3 à E2.7)
 - Règles concernées : INV-6, ARCH-02, ARCH-04, ARCH-05, ARCH-06, DB-03, DB-21, DEP-04, H-31

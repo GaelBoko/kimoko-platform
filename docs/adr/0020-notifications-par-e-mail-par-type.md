@@ -1,6 +1,6 @@
 # 0020 — Copie des notifications par e-mail, choisie par type et par organisation (H-31)
 
-- Statut : proposé
+- Statut : accepté
 - Date : 04/12/2026
 - Tâche : E2.6 (E2.6b)
 - Règles concernées : DB-20, DEP-06, ARCH-02, ARCH-04, SEC-06, INV-4, INV-9, CLAUDE.md §9.4, **H-31** (nouvelle hypothèse)
