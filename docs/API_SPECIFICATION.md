@@ -720,14 +720,19 @@ L'archivage des pages se poursuit de façon asynchrone, page par page, dans l'or
   "parts": [ { "part_number": 1, "url": "https://…" }, { "part_number": 2, "url": "https://…" } ],
   "expires_at": "…" }
 
-// POST /api/v1/uploads/{id}/complete
-{ "parts": [ { "part_number": 1, "etag": "…" }, { "part_number": 2, "etag": "…" } ] }
+// POST /api/v1/uploads/{id}/parts:refresh — sans corps ; 200, même forme que la création mais
+// seulement avec les parts que le stockage ne détient pas encore (reprise, API-09)
+
+// POST /api/v1/uploads/{id}/complete — sans corps (E3.3b) : le serveur lit la liste des parts
+// auprès du stockage et ne croit pas celle du navigateur ; Location: /api/v1/uploads/{id}
 // 202
-{ "upload_id": "…", "scan_state": "scanning" }
+{ "upload_id": "…", "scan_state": "pending", "file_id": null, "media_type": "image/tiff" }
 
 // GET /api/v1/uploads/{id}
 { "upload_id": "…", "scan_state": "clean", "file_id": "…", "media_type": "image/tiff" }
 ```
+
+Précisions de la réalisation (E3.3b) : `parts` liste toutes les parts de 1 à N ; les URL valent 15 minutes (`expires_at`) et le téléversement peut être repris pendant 24 heures (`upload_expires_at`, H-24) ; `complete` répond `422 UPLOAD_INCOMPLETE` si une part manque ou si la somme des tailles diffère de l'annonce, `409 UPLOAD_EXPIRED` après l'échéance, et se rejoue sans effet (un seul `UploadCompleted`) ; `scan_state` reste `pending` jusqu'à la vérification (E3.3c). Un membre qui n'a que le rôle d'invité de document ne peut pas annoncer de téléversement tant que `documents` (E4) ne vérifie pas une invitation réelle. Un téléversement n'est visible que de son créateur (`404` sinon).
 
 Limites par défaut (paramétrables) : image 200 Mio, PDF 500 Mio, audio 200 Mio, document bureautique 100 Mio ; au-delà `422 FILE_TOO_LARGE`. Types autorisés : listés dans `SECURITY_MODEL.md`. Le type **réel** (magic bytes) fait foi ; une empreinte différente de l'annonce donne `scan_state = hash_mismatch`.
 

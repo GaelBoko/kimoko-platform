@@ -8,6 +8,7 @@ import urllib.request
 from collections.abc import AsyncIterator
 from datetime import timedelta
 
+import httpx
 import pytest
 
 from kimoko.core import clock
@@ -133,3 +134,26 @@ async def test_a_presigned_url_serves_the_object_as_an_attachment(store: S3Objec
         assert disposition.startswith("attachment; filename=")
         assert '"' not in disposition.split("filename=")[1].strip('"')
         assert media_type == "application/octet-stream"
+
+
+async def test_a_multipart_upload_by_presigned_parts(store: S3ObjectStore):
+    five_mib = 5 * 1024 * 1024
+    upload_id = await store.create_multipart(Bucket.WORKING, "t/multi")
+    payloads = {1: b"a" * five_mib, 2: b"b" * 1234}
+
+    async with httpx.AsyncClient() as browser:
+        for number, body in payloads.items():
+            url = await store.presign_part(
+                Bucket.WORKING, "t/multi", upload_id, number, expires=timedelta(minutes=5)
+            )
+            assert (await browser.put(url, content=body)).status_code == 200
+    held = await store.list_parts(Bucket.WORKING, "t/multi", upload_id)
+    assert [(p.part_number, p.size_bytes) for p in held] == [(1, five_mib), (2, 1234)]
+    await store.complete_multipart(Bucket.WORKING, "t/multi", upload_id, held)
+    assert await read(store, Bucket.WORKING, "t/multi") == payloads[1] + payloads[2]
+
+
+async def test_an_aborted_multipart_upload_leaves_no_object(store: S3ObjectStore):
+    upload_id = await store.create_multipart(Bucket.WORKING, "t/aborted")
+    await store.abort_multipart(Bucket.WORKING, "t/aborted", upload_id)
+    assert await store.head(Bucket.WORKING, "t/aborted") is None

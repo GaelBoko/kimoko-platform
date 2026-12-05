@@ -45,6 +45,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E2-05](RCT-E2-05-rejouer-une-action.md) | Rejouer une action avec la même `Idempotency-Key` (même réponse, `409` si autre corps) | E2.5 | E2.5a | jouable (non jouée) |
 | [RCT-E2-06](RCT-E2-06-recevoir-une-notification-par-e-mail.md) | Recevoir une notification par e-mail, couper l'e-mail d'un type pour l'organisation | E2.6 | E2.6b | jouable (non jouée) |
 | [RCT-E2-07](RCT-E2-07-demonstration-epic-e2.md) | Démonstration de l'epic E2 : 1 000 opérations, altération détectée, worker tué | E2 | E2.8 | jouable (non jouée) |
+| [RCT-E3-01](RCT-E3-01-televerser-un-fichier.md) | Téléverser un fichier en parts présignées, reprendre après une coupure | E3.3 | E3.3b | jouable (non jouée) |
 
 ## Écrire une fiche
 
