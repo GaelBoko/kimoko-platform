@@ -9,7 +9,12 @@ from collections.abc import Callable, Mapping
 
 import pytest
 
-pytest_plugins = ["tests.fixtures.postgres", "tests.fixtures.identity", "tests.fixtures.keycloak"]
+pytest_plugins = [
+    "tests.fixtures.postgres",
+    "tests.fixtures.identity",
+    "tests.fixtures.keycloak",
+    "tests.fixtures.minio",
+]
 
 if sys.platform == "win32":
     # Async psycopg (Procrastinate) refuses Windows' default Proactor loop; asyncpg works on
