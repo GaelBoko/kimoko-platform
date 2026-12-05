@@ -24,7 +24,7 @@ Rejouer la démonstration de la roadmap : 1 000 opérations concurrentes donnent
 | 3 | Altérer une entrée : voir [RCT-E2-01](RCT-E2-01-verifier-le-journal.md) étapes d'altération (propriétaire des tables, trigger désactivé). | La modification est faite. | | |
 | 4 | `make audit-verify` | Code de sortie 1, rupture signalée au `seq` modifié. Remettre l'entrée en état. | | |
 | 5 | `UPDATE`/`DELETE` sur `audit_log` avec `app_rw` | Refus (trigger d'ajout seul, INV-6). | | |
-| 6 | Worker tué pendant un événement : `cd backend && uv run pytest tests/integration/core -k killable -q` | Tué avant puis après le commit, l'effet est appliqué une seule fois (`processed_event`). | | |
+| 6 | Worker tué pendant un événement : `cd backend && uv run pytest tests/integration/core/test_handlers.py -k killed -q` | Tué avant puis après le commit, l'effet est appliqué une seule fois (`processed_event`). | | |
 | 7 | `docker ps --filter name=kimoko-worker-default --format '{{.Status}}'` | `(healthy)`. | | |
 | 8 | Simuler un worker bloqué : `docker exec kimoko-worker-default kill -STOP 1`, attendre 60 s, relancer la commande de l'étape 7 | `(unhealthy)`. | | |
 | 9 | `docker exec kimoko-worker-default kill -CONT 1`, attendre 20 s | De nouveau `(healthy)`. | | |

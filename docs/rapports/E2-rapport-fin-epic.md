@@ -28,7 +28,7 @@ Fiches : [RCT-E2-01](../recette/RCT-E2-01-verifier-le-journal.md) à [RCT-E2-07]
 | ⛔ 1 000 opérations concurrentes : chaîne valide sans trou de `seq` | `tests/integration/core/test_audit_log.py` (instable sous charge, voir écarts) |
 | ⛔ Toute modification manuelle d'une entrée est détectée | `tests/integration/core/test_audit_chain.py` |
 | ⛔ `UPDATE`/`DELETE` sur `audit_log` avec `app_rw` échoue | `tests/invariants/test_inv_06_audit_append_only.py` |
-| ⛔ Événement traité une fois même si le worker redémarre | `tests/integration/core/killable_worker.py` (processus tué avant puis après commit) |
+| ⛔ Événement traité une fois même si le worker redémarre | `tests/integration/core/test_handlers.py` + `killable_worker.py` (processus tué avant puis après commit) |
 
 Vérifiés par tests automatiques seulement : la démonstration 🎬 (RCT-E2-07) n'est pas jouée, les démos étant en pause.
 
