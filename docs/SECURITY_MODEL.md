@@ -367,6 +367,7 @@ flowchart TB
 | Rotation des KEK | Annuelle ; les DEK existantes restent valides grâce à `kek_ref` versionné ; réenveloppement progressif optionnel |
 | Effacement cryptographique (H-02) | Suppression de `page_key.wrapped_dek` (+ version de clé si nécessaire), `PAGE_CRYPTO_SHREDDED` ; motif légal ou données personnelles seulement (DB-15) ; **irréversible** |
 | Pilote | `LocalKeyProvider` accepté (clé maître dans un fichier protégé, monté en secret) derrière la même interface ; passage à OpenBao avant la mise en production réelle 🔷 SEC-05 |
+| Format | Conteneur `KMKE` v1 (AES-256-GCM par segments de 64 Kio, nonce `préfixe|compteur|dernier`, AAD = en-tête + clé d'objet) : `docs/storage-format.md` (E3.2) |
 | Sauvegarde | Configuration OpenBao sauvegardée chiffrée ; clés de descellement réparties entre trois personnes désignées (2 sur 3 requises) ; procédure dans `docs/runbooks/` |
 | Accès | Seuls `api` et les workers ont un jeton OpenBao, limité aux opérations `datakey`, `decrypt` sur les clés d'organisation ; `public-api` n'en a aucun |
 
