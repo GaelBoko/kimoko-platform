@@ -24,6 +24,7 @@ dependencies = [
     "prometheus-client>=0.21",
     "psycopg[binary]>=3.2",
     "pyjwt[crypto]>=2.10",
+    "cryptography>=44",
     "httpx>=0.28",
     "rfc8785>=0.1.4",
 ]

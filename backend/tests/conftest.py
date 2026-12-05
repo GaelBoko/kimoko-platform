@@ -14,6 +14,7 @@ pytest_plugins = [
     "tests.fixtures.identity",
     "tests.fixtures.keycloak",
     "tests.fixtures.minio",
+    "tests.fixtures.openbao",
 ]
 
 if sys.platform == "win32":
