@@ -50,6 +50,8 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("TRUNCATE app.idempotency_key")
             # Unread or recent notifications refuse DELETE (E2.6); TRUNCATE fires no row trigger.
             await conn.execute("TRUNCATE app.notification")
+            # No DELETE on a file record (E3.1).
+            await conn.execute("TRUNCATE app.file_object")
             await conn.execute("SELECT set_config('app.platform_scope', 'on', true)")
             await conn.execute("DELETE FROM app.audit_log")  # the `platform` chain
             await conn.execute("DELETE FROM app.audit_verification")

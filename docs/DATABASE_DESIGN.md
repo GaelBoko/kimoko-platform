@@ -439,6 +439,7 @@ Règles :
 - Un objet du bucket `archive` est toujours chiffré par la clé de sa page (`page_dek`).
 - Un fichier n'est référencé par un bloc, un import ou un consentement que si `scan_state = 'clean'` (contrôle applicatif + trigger §14).
 - `file_object` n'est jamais supprimé ; un fichier de brouillon abandonné reste dans `working` jusqu'à la purge (§13.6).
+- Réalisé en E3.1a : `app_rw` n'a que `SELECT`, `INSERT` et `UPDATE (scan_state, format_details)` ; `scan_state` ne quitte jamais un état final (`file_scan_state_final`) et ne revient pas à `pending` ; contraintes ajoutées : `ck_file_object_sha256` (hexadécimal minuscule), `ck_file_object_key` (relative, sans `..`), `ck_file_object_details`.
 
 ---
 

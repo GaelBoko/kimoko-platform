@@ -152,6 +152,17 @@ async def _notification(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _file_object(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.file_object (id, organization_id, bucket, object_key, role, media_type,"
+        " size_bytes, sha256) VALUES ($1, $2, 'working', $3, 'block_file', 'image/png', 3,"
+        " repeat('b', 64))",
+        row_id("file_object", org),
+        org,
+        f"{org}/rls-check",
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
@@ -160,6 +171,7 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "audit_log": _audit_log,
     "audit_verification": _audit_verification,
     "notification": _notification,
+    "file_object": _file_object,
 }
 
 
