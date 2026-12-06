@@ -561,6 +561,8 @@ CREATE INDEX ix_block_text_trgm ON app.block USING gin (text_plain gin_trgm_ops)
 
 RLS : `document`, `document_member`, `page`, `block`.
 
+Implémentation (E4.1a, migration `e4_1a_private_documents`) : clés composites `uq_document_id_org`, `uq_page_id_org`, `uq_block_id_org` et clés étrangères composites `(…_id, organization_id)` (`fk_document_continues`, `fk_document_member_document`, `fk_page_document`, `fk_page_corrects`, `fk_block_page`) : une ligne ne peut jamais viser une ligne d'une autre organisation (les contrôles de clé étrangère contournent la RLS). Contraintes nommées `ck_document_*`, `ck_page_*`, `ck_block_*` ; index des clés étrangères ajoutés. Triggers livrés : `trg_a_page_insert_position` (brouillon sans numéro, document non scellé ; l'organisation du document relève de la clé étrangère composite, pour que la RLS refuse avant ce trigger), `trg_page_erratum_target`, `trg_document_next_number`, `trg_document_slug_stable`, `trg_document_continuation_org`, `trg_block_file_clean`, `trg_z_touch_updated_at`. Les triggers d'immutabilité (`trg_a_page_immutable`, `trg_block_immutable`, `trg_block_source_immutable`), `trg_document_state` et `trg_documented_fact_requires_source` arrivent en E5, `trg_document_sealed` en E8 (ROADMAP). `app_rw` : `SELECT, INSERT, UPDATE` sur `document` et `document_member`, plus `DELETE` sur `page` et `block` (§3.2). Tant que E5 n'est pas livré, aucun service ne sort une page de l'état `draft`.
+
 ---
 
 ## 9. Base privée — provenance : sources, statuts, consentements
