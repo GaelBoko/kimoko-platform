@@ -1,6 +1,6 @@
 # 0021 — Clé de données d'organisation et suivi des téléversements (H-32)
 
-- Statut : proposé
+- Statut : accepté (06/12/2026)
 - Date : 05/12/2026
 - Tâche : E3.3 (E3.3a)
 - Règles concernées : SEC-05, SEC-07 à SEC-10, DB-07, DB-09, API-09, INV-4, INV-5, **H-32** (nouvelle hypothèse)

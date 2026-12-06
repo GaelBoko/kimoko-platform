@@ -1,7 +1,7 @@
 # Rapport de fin d'epic E3 — Stockage, téléversement, antivirus, chiffrement
 
 - Date : 06/12/2026
-- Branche : `epic/E3-storage`, poussée sur `origin`, pas encore fusionnée dans `main`
+- Branche : `epic/E3-storage`, fusionnée dans `main` le 06/12/2026
 - Rédigé par : Claude Code, pour Gael
 
 **État :** toutes les tâches d'E3 sont fusionnées dans `epic/E3-storage`. Derniers lancements par blocs verts : 853 tests (unitaires, contrat, invariants, sécurité, `core`, migrations, `storage`, `ingestion`) ; les blocs `identity` et `entrypoints` n'ont pas été relancés depuis E3.3c.
@@ -18,7 +18,7 @@
 | E3.6 | `fixity_check` (ajout seul), `FixityService`, `kimoko storage verify-file`, `FixityFailed` |
 | E3.7 | ADR 0006, fiche de démonstration RCT-E3-05, ce rapport |
 
-Fiches : [RCT-E3-01](../recette/RCT-E3-01-televerser-un-fichier.md) à [RCT-E3-05](../recette/RCT-E3-05-demonstration-epic-e3.md), non jouées (démos en pause). ADR [0006](../adr/0006-adressage-par-contenu-enveloppe-par-page-orphelins.md), [0021](../adr/0021-cle-d-organisation-et-televersement.md) et [0022](../adr/0022-liens-de-telechargement-signes-et-dechiffres.md), **tous proposés, à accepter**.
+Fiches : [RCT-E3-01](../recette/RCT-E3-01-televerser-un-fichier.md) à [RCT-E3-05](../recette/RCT-E3-05-demonstration-epic-e3.md), non jouées (démos en pause). ADR [0006](../adr/0006-adressage-par-contenu-enveloppe-par-page-orphelins.md), [0021](../adr/0021-cle-d-organisation-et-televersement.md) et [0022](../adr/0022-liens-de-telechargement-signes-et-dechiffres.md), acceptés le 06/12/2026.
 
 ## Critères d'acceptation
 
@@ -62,7 +62,7 @@ Fiches : [RCT-E3-01](../recette/RCT-E3-01-televerser-un-fichier.md) à [RCT-E3-0
 
 ## Pour clore l'epic
 
-1. Accepter (ou amender) les ADR 0006, 0021, 0022.
+1. ADR 0006, 0021, 0022 acceptés le 06/12/2026.
 2. Jouer RCT-E3-05 quand les démos reprennent.
 3. Fusionner `epic/E3-storage` dans `main`, sur décision de Gael.
 4. Démarrer E4, sur instruction.

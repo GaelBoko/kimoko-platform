@@ -19,7 +19,7 @@
 | 0003 | Séparation physique des zones privée et publique, publisher seule passerelle | accepté | E0.5 | [0003-separation-privee-publique.md](0003-separation-privee-publique.md) |
 | 0004 | Monolithe modulaire, façades `api.py`, contrats d'import | accepté | E0 | [0004-monolithe-modulaire.md](0004-monolithe-modulaire.md) |
 | 0005 | Outbox transactionnelle + Procrastinate, handlers idempotents | accepté | E2.8 | [0005-outbox-et-procrastinate.md](0005-outbox-et-procrastinate.md) |
-| 0006 | Adressage par contenu, enveloppe par page, effacement cryptographique, orphelins | proposé | E3.7 | [0006-adressage-par-contenu-enveloppe-par-page-orphelins.md](0006-adressage-par-contenu-enveloppe-par-page-orphelins.md) |
+| 0006 | Adressage par contenu, enveloppe par page, effacement cryptographique, orphelins | accepté | E3.7 | [0006-adressage-par-contenu-enveloppe-par-page-orphelins.md](0006-adressage-par-contenu-enveloppe-par-page-orphelins.md) |
 | 0007 | Signalements publics en ajout seul | à rédiger | E12.2 | — |
 | 0008 | Observabilité et filtrage des journaux | accepté | E0.3 | [0008-observabilite-et-filtrage-des-journaux.md](0008-observabilite-et-filtrage-des-journaux.md) |
 | 0009 | Nom du produit : Kimoko | accepté | E0.5 | [0009-nom-du-produit-kimoko.md](0009-nom-du-produit-kimoko.md) |
@@ -34,8 +34,8 @@
 | 0018 | Le groupe `mfa-required` n'est pas retiré automatiquement (H-30) | accepté | E1.5d | [0018-groupe-mfa-required-non-retire.md](0018-groupe-mfa-required-non-retire.md) |
 | 0019 | Boîte de réception de développement (Mailpit, service `smtp-relay`) | accepté | E1.5e | [0019-boite-de-reception-de-developpement.md](0019-boite-de-reception-de-developpement.md) |
 | 0020 | Copie des notifications par e-mail, choisie par type et par organisation (H-31) | accepté | E2.6b | [0020-notifications-par-e-mail-par-type.md](0020-notifications-par-e-mail-par-type.md) |
-| 0021 | Clé de données d'organisation et suivi des téléversements (H-32) | proposé | E3.3 | [0021-cle-d-organisation-et-televersement.md](0021-cle-d-organisation-et-televersement.md) |
-| 0022 | Liens de téléchargement signés, déchiffrés par l'API | proposé | E3.5 | [0022-liens-de-telechargement-signes-et-dechiffres.md](0022-liens-de-telechargement-signes-et-dechiffres.md) |
+| 0021 | Clé de données d'organisation et suivi des téléversements (H-32) | accepté | E3.3 | [0021-cle-d-organisation-et-televersement.md](0021-cle-d-organisation-et-televersement.md) |
+| 0022 | Liens de téléchargement signés, déchiffrés par l'API | accepté | E3.5 | [0022-liens-de-telechargement-signes-et-dechiffres.md](0022-liens-de-telechargement-signes-et-dechiffres.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

@@ -1,6 +1,6 @@
 # 0022 — Liens de téléchargement signés, déchiffrés par l'API
 
-- Statut : proposé
+- Statut : accepté (06/12/2026)
 - Date : 06/12/2026
 - Tâche : E3.5
 - Règles concernées : SEC-05, SEC-10, INV-4, INV-5, INV-11, H-32 (ADR 0021)

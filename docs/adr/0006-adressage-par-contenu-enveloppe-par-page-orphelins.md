@@ -1,6 +1,6 @@
 # 0006 — Adressage par contenu, enveloppe par page, effacement cryptographique, orphelins
 
-- Statut : proposé
+- Statut : accepté (06/12/2026)
 - Date : 06/12/2026
 - Tâche : E3.7
 - Règles concernées : INV-1, INV-3, INV-6, SEC-05, DB-06, DB-07, H-02, H-32 (ADR 0021), ADR 0022
