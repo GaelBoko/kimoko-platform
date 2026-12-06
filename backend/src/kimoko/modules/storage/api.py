@@ -6,6 +6,7 @@
 - envelope encryption (E3.2): `encrypt_stream`/`decrypt_stream` (container of
   `docs/storage-format.md`), `KeyProvider` and `key_provider(settings)` (OpenBao or local);
 - `FileDownloads` (E3.5): signed 60 s download links for private files, decrypted as a stream;
+- `FixityService` (E3.6): targeted integrity check of one object, `fixity_check` + journal;
 - `FileService`: records a stored file in `app.file_object`; `FileRecord` is its DTO.
 """
 
@@ -42,6 +43,11 @@ from kimoko.modules.storage.providers.s3 import S3ObjectStore
 from kimoko.modules.storage.repositories.files import FileRecord
 from kimoko.modules.storage.services.downloads import DownloadLink, FileDownloads, OpenedFile
 from kimoko.modules.storage.services.files import FileService
+from kimoko.modules.storage.services.fixity import (
+    FixityOutcome,
+    FixityService,
+    UnsupportedEncryptionError,
+)
 from kimoko.modules.storage.services.organization_keys import OrganizationKeys
 
 __all__ = [
@@ -54,6 +60,8 @@ __all__ = [
     "FileRecord",
     "FileRole",
     "FileService",
+    "FixityOutcome",
+    "FixityService",
     "KeyProvider",
     "KeyProviderError",
     "LocalKeyProvider",
@@ -66,6 +74,7 @@ __all__ = [
     "OrganizationKeys",
     "S3ObjectStore",
     "ScanState",
+    "UnsupportedEncryptionError",
     "UploadedPart",
     "content_key",
     "decrypt_stream",

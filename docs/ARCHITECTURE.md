@@ -539,7 +539,7 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | `publication.unpublish` | publication | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended` | Désactive / supprime la copie publique, purge le cache, OAI-PMH `deleted` |
 | `publication.expire_due` | publication | Quotidienne | Traite les `expires_at` dépassés |
 | `storage.on_page_withdrawn` | default | `PageWithdrawn` avec effacement cryptographique | Destruction de la clé de page |
-| `storage.fixity_sweep` | fixity | Quotidienne | Vérifie une fraction des objets `archive` sur chaque copie (100 % en 30 jours) |
+| `storage.fixity_sweep` | fixity | Quotidienne (E13.2 ; la vérification ciblée d'un objet, `kimoko storage verify-file`, existe dès E3.6) | Vérifie une fraction des objets `archive` sur chaque copie (100 % en 30 jours) |
 | `storage.orphan_sweep` | fixity | Quotidienne | Purge les objets `archive` jamais référencés depuis 24 h |
 | `storage.replication_monitor` | fixity | Horaire | Retard de réplication, âge de la dernière sauvegarde |
 | `audit.verify_chain` | default | Quotidienne (plateforme) | Recalcule chaque chaîne, alerte en cas de rupture |

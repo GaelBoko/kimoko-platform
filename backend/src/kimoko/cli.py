@@ -33,6 +33,7 @@ from kimoko.core.config import (
     EnvironmentSettings,
     MigrateSettings,
     PublicApiSettings,
+    WorkerSettings,
     load,
 )
 from kimoko.core.observability import configure_logging, configure_tracing
@@ -40,6 +41,8 @@ from kimoko.core.observability import configure_logging, configure_tracing
 app = typer.Typer(name="kimoko", no_args_is_help=True, add_completion=False)
 audit_app = typer.Typer(name="audit", no_args_is_help=True, help="Business journal.")
 app.add_typer(audit_app)
+storage_app = typer.Typer(name="storage", no_args_is_help=True, help="Stored files.")
+app.add_typer(storage_app)
 
 _log = structlog.get_logger("kimoko.cli")
 
@@ -313,6 +316,67 @@ def audit_verify(
                 entries_checked=result.entries_checked,
             )
     if not all(result.valid for result in results):
+        raise typer.Exit(CHAIN_BROKEN_EXIT_CODE)
+
+
+@storage_app.command("verify-file")
+def storage_verify_file(
+    org: Annotated[str, typer.Option(help="Slug of the organisation.")],
+    file_id: Annotated[UUID, typer.Option(help="Identifier of the `file_object`.")],
+) -> None:
+    """Check one stored object: decrypt, hash, compare with the recorded SHA-256 (E3.6, DB-06).
+
+    Records a `fixity_check` and journals it. Exit code 0 when the object is intact, 1 when it is
+    missing, unreadable or altered (or the check could not run), 2 for a configuration error,
+    an unknown slug or file.
+    """
+    from kimoko.core.audit import AuditActor
+    from kimoko.core.db import DbScope, UnitOfWork
+    from kimoko.core.errors import KimokoError
+    from kimoko.modules.identity.api import OrganizationDirectory
+    from kimoko.modules.storage.api import (
+        FixityService,
+        OrganizationKeys,
+        UnsupportedEncryptionError,
+        key_provider,
+        object_store,
+    )
+
+    try:
+        settings = load(WorkerSettings)
+    except ConfigurationError as exc:
+        raise _configuration_error("storage-verify-file", exc) from None
+    _start("storage-verify-file", settings)
+
+    async def run() -> bool:
+        engine = db.create_engine(
+            settings.private_database_url,
+            settings.private_database_password_file,
+            application_name="kimoko-storage-verify-file",
+        )
+        try:
+            sessions = db.session_factory(engine)
+            found = await OrganizationDirectory(sessions).by_slug(org)
+            if found is None:
+                _log.error("storage_verify_unknown_organization", slug=org)
+                raise typer.Exit(CONFIGURATION_EXIT_CODE)
+            service = FixityService(
+                object_store(settings), OrganizationKeys(key_provider(settings))
+            )
+            try:
+                async with UnitOfWork(sessions, DbScope.for_organization(found.id)) as uow:
+                    result = await service.check(
+                        uow, AuditActor.system_actor("system:fixity-cli"), found.id, file_id
+                    )
+            except (KimokoError, UnsupportedEncryptionError) as exc:
+                _log.error("storage_verify_unavailable", file_id=str(file_id), reason=str(exc))
+                raise typer.Exit(CONFIGURATION_EXIT_CODE) from None
+            _log.info("fixity_checked", file_id=str(file_id), outcome=result.outcome)
+            return result.ok
+        finally:
+            await engine.dispose()
+
+    if not asyncio.run(run()):
         raise typer.Exit(CHAIN_BROKEN_EXIT_CODE)
 
 

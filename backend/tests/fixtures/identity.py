@@ -32,6 +32,10 @@ async def _clean(pg: KimokoPostgres) -> None:
             # so teardown lifts the trigger inside this transaction, as the E2 demonstration
             # does to simulate tampering. Never done outside tests.
             await conn.execute("ALTER TABLE app.audit_log DISABLE TRIGGER trg_a_append_only")
+            # Fixity checks are append-only too (E3.6), and reference the files truncated below.
+            await conn.execute(
+                "ALTER TABLE app.fixity_check DISABLE TRIGGER trg_a_append_only_truncate"
+            )
             # Same for the invitations still valid or accepted (E2.4b): the purge keeps them.
             await conn.execute(
                 "ALTER TABLE app.invitation DISABLE TRIGGER trg_invitation_purge_only"
@@ -51,7 +55,9 @@ async def _clean(pg: KimokoPostgres) -> None:
             # Unread or recent notifications refuse DELETE (E2.6); TRUNCATE fires no row trigger.
             await conn.execute("TRUNCATE app.notification")
             # No DELETE on a file record (E3.1).
-            await conn.execute("TRUNCATE app.upload, app.organization_key, app.file_object")
+            await conn.execute(
+                "TRUNCATE app.fixity_check, app.upload, app.organization_key, app.file_object"
+            )
             await conn.execute("SELECT set_config('app.platform_scope', 'on', true)")
             await conn.execute("DELETE FROM app.audit_log")  # the `platform` chain
             await conn.execute("DELETE FROM app.audit_verification")
@@ -68,6 +74,9 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("DELETE FROM app.platform_role")
             await conn.execute("DELETE FROM app.app_user")
             await conn.execute("DELETE FROM app.organization")
+            await conn.execute(
+                "ALTER TABLE app.fixity_check ENABLE TRIGGER trg_a_append_only_truncate"
+            )
             await conn.execute("ALTER TABLE app.audit_log ENABLE TRIGGER trg_a_append_only")
             await conn.execute(
                 "ALTER TABLE app.invitation ENABLE TRIGGER trg_invitation_purge_only"
