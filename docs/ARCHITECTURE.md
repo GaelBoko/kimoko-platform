@@ -522,7 +522,9 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | `core.purge_outbox` | default | Quotidienne, 01:30 | Supprime les événements distribués depuis plus de 90 jours (DB-21) |
 | `core.purge_processed_events` | default | Quotidienne, 01:45 | Supprime les marques `processed_event` de plus de 90 jours |
 | `core.retry_stalled_jobs` | default | Chaque minute | Remet en `todo` les jobs laissés `doing` par un worker sans battement de cœur depuis 30 s (E2.4) |
-| `ingestion.scan_upload` | ingest | `UploadCompleted` | Antivirus + type réel → `file_object.scan_state` |
+| `ingestion.verify_upload` | ingest | `UploadCompleted` | Taille, SHA-256, type réel (magic bytes), limites ZIP ; réécriture chiffrée (DEK d'organisation) sous clé adressée par contenu, `file_object`, `upload.scan_state` → `scanning` ou refus (E3.3c) |
+| `ingestion.cleanup_uploads` | ingest | Horaire, :20 | Annule les téléversements multipart abandonnés après 24 h (E3.3c, H-24) |
+| `ingestion.scan_upload` | ingest | Fin de `verify_upload` (E3.4) | Antivirus → `file_object.scan_state` et `upload.scan_state` |
 | `ingestion.convert_import` | ingest | `ImportUploaded` | Conversion, découpe en pages, PDF/A, aperçus → `ImportConverted` |
 | `ingestion.recognize_page` | ingest | `PageArchived` | OCR / transcription / texte natif → `page_text` → `PageTextUpdated` |
 | `ingestion.derivatives` | ingest | `PageArchived` | Miniatures, versions légères |

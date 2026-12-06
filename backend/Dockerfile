@@ -34,6 +34,10 @@ FROM ${PYTHON_IMAGE} AS runtime
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="kimoko-backend" \
       org.opencontainers.image.version="${VERSION}"
+# libmagic: real file type by magic bytes (SEC-07, E3.3c).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libmagic1 \
+    && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 kimoko \
     && useradd --system --uid 10001 --gid kimoko --no-create-home --home-dir /nonexistent \
        --shell /usr/sbin/nologin kimoko

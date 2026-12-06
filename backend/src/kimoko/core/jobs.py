@@ -7,6 +7,7 @@
   `additional_context`; `resources(context)` reads it back. A task opens its own `UnitOfWork`
   from `sessions` (ARCHITECTURE.md §10.2). `worker-default` also hands its `mailer` (DEP-06) and
   the address of the private application (`app_url`, links in e-mails); other workers have none.
+  `settings` carries the worker's configuration for the tasks that open the object store.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from pydantic import SecretStr
 from sqlalchemy import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from kimoko.core.config import WorkerSettings
 from kimoko.core.mail import Mailer
 
 QUEUES: Final = ("default", "outbox", "fixity", "ingest", "publication")
@@ -33,6 +35,7 @@ class JobResources:
     sessions: async_sessionmaker[AsyncSession]
     mailer: Mailer | None = None
     app_url: str | None = None
+    settings: WorkerSettings | None = None  # storage and key access of `worker-ingest` (E3.3c)
 
 
 def resources(context: procrastinate.JobContext) -> JobResources:
