@@ -657,6 +657,8 @@ CREATE INDEX ix_consent_org_block ON app.consent (organization_id, block_id) WHE
 
 RLS : `source`, `block_source`, `status_change`, `consent`. Un consentement peut être **ajouté** après l'archivage (pour permettre une publication) ; il n'est jamais modifié, seulement révoqué.
 
+Implémentation (E4.1b, migration `e4_1b_private_provenance`) : types `consent_type` et `consent_scope` ; `source_type` (7 lignes) et `validation_transition_rule` (8 lignes DOM-08) en lecture seule pour `app_rw` ; clés étrangères composites `fk_source_archived_page`, `fk_block_source_block`, `fk_block_source_source`, `fk_consent_page`, `fk_consent_block` ; `ck_source_url` (`http(s)://` seulement, l'URL n'est jamais récupérée par le serveur, SEC-03), `ck_source_reference` (1 à 4 000 caractères), `ck_status_change_field`, `ck_status_change_reason`, `ck_consent_subject_kind`. Triggers : `trg_source_archived_page`, `trg_a_consent_immutable` (UPDATE limité à `revoked_at`/`revoked_by`, une seule fois, DELETE interdit), `trg_a_append_only` + `trg_a_append_only_truncate` sur `status_change`. Droits : `source` SELECT/INSERT/UPDATE ; `block_source` + DELETE ; `status_change` et `consent` SELECT/INSERT (+ UPDATE de `revoked_at`, `revoked_by` pour `consent`). `trg_block_source_immutable` et `trg_documented_fact_requires_source` arrivent en E5.
+
 ---
 
 ## 10. Base privée — scellement, clés, texte reconnu, retrait

@@ -36,6 +36,9 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute(
                 "ALTER TABLE app.fixity_check DISABLE TRIGGER trg_a_append_only_truncate"
             )
+            await conn.execute(
+                "ALTER TABLE app.status_change DISABLE TRIGGER trg_a_append_only_truncate"
+            )
             # Same for the invitations still valid or accepted (E2.4b): the purge keeps them.
             await conn.execute(
                 "ALTER TABLE app.invitation DISABLE TRIGGER trg_invitation_purge_only"
@@ -56,7 +59,8 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("TRUNCATE app.notification")
             # No DELETE on a file record (E3.1).
             await conn.execute(
-                "TRUNCATE app.block, app.page, app.document_member, app.document,"
+                "TRUNCATE app.consent, app.status_change, app.block_source, app.source,"
+                " app.block, app.page, app.document_member, app.document,"
                 " app.fixity_check, app.upload, app.organization_key, app.file_object"
             )
             await conn.execute("SELECT set_config('app.platform_scope', 'on', true)")
@@ -77,6 +81,9 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("DELETE FROM app.organization")
             await conn.execute(
                 "ALTER TABLE app.fixity_check ENABLE TRIGGER trg_a_append_only_truncate"
+            )
+            await conn.execute(
+                "ALTER TABLE app.status_change ENABLE TRIGGER trg_a_append_only_truncate"
             )
             await conn.execute("ALTER TABLE app.audit_log ENABLE TRIGGER trg_a_append_only")
             await conn.execute(

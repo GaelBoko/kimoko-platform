@@ -34,6 +34,8 @@ GLOBAL_TABLES: Final = frozenset(
         "outbox_event",
         "processed_event",
         "idempotency_key",
+        "source_type",
+        "validation_transition_rule",
     }
 )
 # Global tables that still carry `organization_id`, without RLS by decision: the dispatcher
@@ -241,6 +243,49 @@ async def _block(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _source(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.source (id, organization_id, source_type_code, reference_text,"
+        " created_by) VALUES ($1, $2, 'testimony', 'Témoignage fictif', $3)",
+        row_id("source", org),
+        org,
+        USERS[org],
+    )
+
+
+async def _block_source(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.block_source (block_id, source_id, organization_id) VALUES ($1, $2, $3)",
+        row_id("block", org),
+        row_id("source", org),
+        org,
+    )
+
+
+async def _status_change(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.status_change (id, organization_id, object_type, object_id, field,"
+        " new_value, reason, changed_by) VALUES ($1, $2, 'block', $3, 'status',"
+        " 'interpretation', 'RLS check', $4)",
+        row_id("status_change", org),
+        org,
+        row_id("block", org),
+        USERS[org],
+    )
+
+
+async def _consent(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.consent (id, organization_id, page_id, subject_kind, subject_label_enc,"
+        " consent_type, scope, declared_by) VALUES ($1, $2, $3, 'person', '\\x01',"
+        " 'image_rights', 'archive_only', $4)",
+        row_id("consent", org),
+        org,
+        row_id("page", org),
+        USERS[org],
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
@@ -257,6 +302,10 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "document_member": _document_member,
     "page": _page,
     "block": _block,
+    "source": _source,
+    "block_source": _block_source,
+    "status_change": _status_change,
+    "consent": _consent,
 }
 
 
