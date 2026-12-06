@@ -454,7 +454,7 @@ L'aperçu WeasyPrint de l'API (pool de processus) n'accède qu'aux fichiers déj
 
 ### 12.5 Distribution des fichiers privés
 
-Jamais par chemin statique : URL présignée **GET** de 60 s, `Content-Disposition: attachment` pour les originaux (sauf images et PDF affichés en ligne dans la visionneuse avec `Content-Security-Policy: sandbox` sur la réponse de l'objet), `X-Content-Type-Options: nosniff`, type MIME réel 🔷 SEC-10.
+Jamais par chemin statique : lien signé de 60 s (les objets privés étant chiffrés, l'API déchiffre en flux : ADR 0022 ; une URL présignée **GET** ne sert que le bucket `public`), `Content-Disposition: attachment` pour les originaux (sauf images et PDF affichés en ligne dans la visionneuse avec `Content-Security-Policy: sandbox` sur la réponse de l'objet), `X-Content-Type-Options: nosniff`, type MIME réel 🔷 SEC-10.
 
 ### 12.6 Nettoyage pour la publication
 

@@ -34,7 +34,8 @@ from kimoko.modules.identity.router import router as identity_router
 from kimoko.modules.ingestion.api import register_policies as register_ingestion_policies
 from kimoko.modules.ingestion.router import router as ingestion_router
 from kimoko.modules.storage import api as storage
-from kimoko.modules.storage.api import ObjectStore
+from kimoko.modules.storage.api import KeyProvider, ObjectStore
+from kimoko.modules.storage.router import router as storage_router
 
 SERVICE: Final = "api"
 PREFIX: Final = "/api/v1"
@@ -48,6 +49,7 @@ def build_app(
     identity_provider: IdentityProvider | None = None,
     cursors: CursorCodec | None = None,
     object_store: ObjectStore | None = None,
+    key_provider: KeyProvider | None = None,
 ) -> FastAPI:
     """Application around an existing engine and, once wired, the token verifier.
 
@@ -83,6 +85,8 @@ def build_app(
     register_ingestion_policies(app.state.policies)  # uploads (E3.3b)
     if object_store is not None:  # uploads (storage, E3.3b)
         app.state.object_store = object_store
+    if key_provider is not None:  # file downloads (storage, E3.5)
+        app.state.key_provider = key_provider
     if cursors is not None:  # signed pagination cursors (API_SPECIFICATION.md §6)
         app.state.cursors = cursors
     if identity_provider is not None:  # accounts and mfa-required group (identity, E1.5c)
@@ -95,6 +99,7 @@ def build_app(
     app.include_router(identity_router, prefix=PREFIX)  # /me, /organizations (E1.5)
     app.include_router(admin_router, prefix=PREFIX)  # /audit:verify, /platform/audit (E2.2b)
     app.include_router(ingestion_router, prefix=PREFIX)  # /uploads (E3.3b)
+    app.include_router(storage_router, prefix=PREFIX)  # /files/content/{token} (E3.5)
     return app
 
 
@@ -122,6 +127,7 @@ def create_app(settings: ApiSettings) -> FastAPI:
         identity_provider=keycloak_admin(settings, http),
         cursors=CursorCodec(secret_lines(settings.cursor_hmac_key_file)),
         object_store=storage.object_store(settings),
+        key_provider=storage.key_provider(settings),
     )
 
 

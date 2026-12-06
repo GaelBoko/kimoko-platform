@@ -364,7 +364,7 @@ Précisions (E2.6a, DB-20) :
 | POST | `/pages/{id}/archive` | `page.archive` | **O** | | 200 | `ARCHIVE_TOKEN_INVALID`, `ARCHIVE_TOKEN_STALE`, `PAGE_SEALED`, `DOCUMENT_SEALED` | Archive (P3) — §9.2 |
 | POST | `/documents/{id}/pages:archive` | `page.archive` | **O** | | 200 | | Archivage groupé (H-07) — §9.3 |
 | POST | `/pages/{id}/errata` | `page.draft.write` | A | | 201 | `ERRATUM_TARGET_INVALID`, `DOCUMENT_SEALED` | Crée un brouillon d'erratum en fin de document lié à la page (P7) |
-| GET | `/pages/{id}/files/{file_id}:download-url` | `document.read` | | | 200 | | `{ "url", "expires_at" }` (60 s) ; `FILE_ACCESSED` pour un original |
+| GET | `/pages/{id}/files/{file_id}:download-url` | `document.read` | | | 200 | | `{ "url", "expires_at" }` (60 s, lien signé vers `/files/content/{token}`, ADR 0022) ; `FILE_ACCESSED` pour un original |
 | GET | `/pages/{id}/seal` | `document.read` | | | 200 | | Manifeste (JSON), empreinte, dernier résultat d'intégrité |
 | POST | `/pages/{id}/seal:verify` | `document.read` | A | | 202 | | Vérification d'intégrité à la demande (recalcul des empreintes) 🔷 API-08 |
 | GET | `/pages/{id}/text` | `document.read` | | | 200 | | Texte reconnu courant par bloc + positions (URL présignée), moteur, qualité |
@@ -387,6 +387,8 @@ Précisions (E2.6a, DB-20) :
 | POST | `/uploads/{id}/parts:refresh` | créateur | | 200 | `UPLOAD_EXPIRED` | Nouvelles URL présignées pour les parts restantes (reprise en connexion faible) 🔷 API-09 |
 | POST | `/uploads/{id}/complete` | créateur | A | 202 | `UPLOAD_INCOMPLETE` | Lance la vérification ; `Location: /api/v1/uploads/{id}` |
 | GET | `/uploads/{id}` | créateur | | 200 | | `scan_state` (`pending`, `scanning`, `clean`, `infected`, `hash_mismatch`, `rejected_type`), `file_id` quand `clean` |
+| GET | `/uploads/{id}/download-url` | créateur | | 200 | | `{ "url", "expires_at" }` (60 s), `404` tant que le fichier n'est pas `clean` ; `FILE_ACCESSED` (E3.5) |
+| GET | `/files/content/{token}` | lien signé | | 200 | | Contenu déchiffré en flux ; `nosniff`, `Content-Disposition`, `sandbox` en ligne ; `404` si invalide, expiré ou non sain (ADR 0022) |
 
 ### 8.6 Import (R10–R13)
 

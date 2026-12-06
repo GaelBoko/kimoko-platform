@@ -5,6 +5,7 @@
 - file vocabulary and content-addressed keys: `Bucket`, `FileRole`, `ScanState`, `content_key`;
 - envelope encryption (E3.2): `encrypt_stream`/`decrypt_stream` (container of
   `docs/storage-format.md`), `KeyProvider` and `key_provider(settings)` (OpenBao or local);
+- `FileDownloads` (E3.5): signed 60 s download links for private files, decrypted as a stream;
 - `FileService`: records a stored file in `app.file_object`; `FileRecord` is its DTO.
 """
 
@@ -25,6 +26,7 @@ from kimoko.modules.storage.domain.keys import (
     content_key,
     is_sha256,
     is_valid_key,
+    object_context,
 )
 from kimoko.modules.storage.domain.keys_provider import DataKey, KeyProvider, KeyProviderError
 from kimoko.modules.storage.domain.object_store import (
@@ -38,6 +40,7 @@ from kimoko.modules.storage.providers.local_keys import LocalKeyProvider
 from kimoko.modules.storage.providers.openbao_keys import OpenBaoKeyProvider
 from kimoko.modules.storage.providers.s3 import S3ObjectStore
 from kimoko.modules.storage.repositories.files import FileRecord
+from kimoko.modules.storage.services.downloads import DownloadLink, FileDownloads, OpenedFile
 from kimoko.modules.storage.services.files import FileService
 from kimoko.modules.storage.services.organization_keys import OrganizationKeys
 
@@ -45,7 +48,9 @@ __all__ = [
     "DEK_BYTES",
     "Bucket",
     "DataKey",
+    "DownloadLink",
     "EnvelopeError",
+    "FileDownloads",
     "FileRecord",
     "FileRole",
     "FileService",
@@ -57,6 +62,7 @@ __all__ = [
     "ObjectNotFoundError",
     "ObjectStore",
     "OpenBaoKeyProvider",
+    "OpenedFile",
     "OrganizationKeys",
     "S3ObjectStore",
     "ScanState",
@@ -68,6 +74,7 @@ __all__ = [
     "is_sha256",
     "is_valid_key",
     "key_provider",
+    "object_context",
     "object_store",
 ]
 

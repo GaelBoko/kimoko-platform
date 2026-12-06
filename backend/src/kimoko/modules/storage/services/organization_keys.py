@@ -26,9 +26,12 @@ class OrganizationKeys:
     def __init__(self, provider: KeyProvider) -> None:
         self._provider = provider
 
-    async def dek(self, uow: UnitOfWork, organization_id: UUID) -> bytes:
+    async def dek(self, uow: UnitOfWork, organization_id: UUID, *, create: bool = True) -> bytes:
+        """The organisation's key; `create=False` refuses to make one (untrusted id)."""
         session = uow.session
         row = (await session.execute(_SELECT, {"org": organization_id})).first()
+        if row is None and not create:
+            raise LookupError("no key for this organisation")
         if row is None:
             key = await self._provider.generate_data_key(organization_id)
             await session.execute(

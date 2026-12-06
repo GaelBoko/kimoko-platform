@@ -11,7 +11,15 @@ from enum import StrEnum
 from typing import Final
 from uuid import UUID
 
-__all__ = ["Bucket", "FileRole", "ScanState", "content_key", "is_sha256", "is_valid_key"]
+__all__ = [
+    "Bucket",
+    "FileRole",
+    "ScanState",
+    "content_key",
+    "is_sha256",
+    "is_valid_key",
+    "object_context",
+]
 
 _SHA256: Final = re.compile(r"^[0-9a-f]{64}$")
 _EXTENSION: Final = re.compile(r"^[a-z0-9]{1,10}$")
@@ -75,3 +83,9 @@ def content_key(
     if not _EXTENSION.fullmatch(extension):
         raise ValueError("extension must be 1 to 10 lowercase letters or digits")
     return "/".join([str(organization_id), *map(str, scope), role.value, f"{sha256}.{extension}"])
+
+
+def object_context(bucket: Bucket, key: str) -> bytes:
+    """What the envelope authenticates with the content (`docs/storage-format.md`): an object
+    copied under another key no longer decrypts."""
+    return f"{bucket.value}/{key}".encode()

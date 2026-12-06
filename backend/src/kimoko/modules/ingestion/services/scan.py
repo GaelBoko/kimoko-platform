@@ -21,6 +21,7 @@ from kimoko.modules.storage.api import (
     OrganizationKeys,
     ScanState,
     decrypt_stream,
+    object_context,
 )
 
 __all__ = ["UploadScanner"]
@@ -46,7 +47,7 @@ class UploadScanner:
         clear = decrypt_stream(
             dek,
             self._store.get_stream(file.bucket, file.object_key),
-            context=f"{file.bucket.value}/{file.object_key}".encode(),
+            context=object_context(file.bucket, file.object_key),
         )
         result = await self._scanner.scan(clear)
         state = ScanState.INFECTED if result.infected else ScanState.CLEAN

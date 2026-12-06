@@ -352,6 +352,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/uploads/{upload_id}/download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lien signé de 60 s pour relire son fichier téléversé (uniquement s'il est `clean`)
+         * @description Réservé au créateur. `404` tant que l'antivirus n'a pas conclu `clean`. L'accès à l'original est journalisé (`FILE_ACCESSED`).
+         */
+        get: operations["upload_download_url_api_v1_uploads__upload_id__download_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/content/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lire un fichier privé avec un lien signé de 60 secondes
+         * @description Le fichier est déchiffré en flux. Type réel, `X-Content-Type-Options: nosniff` ; `attachment` sauf images et PDF (`inline` avec `Content-Security-Policy: sandbox`). Lien invalide, expiré ou fichier non sain : `404`.
+         */
+        get: operations["read_file_api_v1_files_content__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -420,6 +460,19 @@ export interface components {
              * @description Cause de la rupture, si `broken`.
              */
             reason: ("seq_gap" | "prev_hash_mismatch" | "entry_hash_mismatch") | null;
+        };
+        /** DownloadLinkOut */
+        DownloadLinkOut: {
+            /**
+             * Url
+             * @description Lien signé de 60 s vers le contenu déchiffré (`/files/content/…`).
+             */
+            url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1438,6 +1491,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UploadStateOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_download_url_api_v1_uploads__upload_id__download_url_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_file_api_v1_files_content__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

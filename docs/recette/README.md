@@ -47,6 +47,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E2-07](RCT-E2-07-demonstration-epic-e2.md) | Démonstration de l'epic E2 : 1 000 opérations, altération détectée, worker tué | E2 | E2.8 | jouable (non jouée) |
 | [RCT-E3-01](RCT-E3-01-televerser-un-fichier.md) | Téléverser un fichier en parts présignées, reprendre après une coupure | E3.3 | E3.3b | jouable (non jouée) |
 | [RCT-E3-02](RCT-E3-02-verifier-un-televersement.md) | Vérification d'un téléversement : empreinte, type réel, ZIP, chiffrement, antivirus | E3.3, E3.4 | E3.3c, E3.4 | jouable (non jouée) |
+| [RCT-E3-03](RCT-E3-03-relire-un-fichier-prive.md) | Relire un fichier privé par un lien signé de 60 secondes | E3.5 | E3.5 | jouable (non jouée) |
 
 ## Écrire une fiche
 

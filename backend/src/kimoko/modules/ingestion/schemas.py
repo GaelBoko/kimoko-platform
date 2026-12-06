@@ -46,3 +46,10 @@ class UploadStateOut(BaseModel):
     scan_state: ScanStateOut
     file_id: UUID | None = Field(description="Renseigné quand le fichier est vérifié (`clean`).")
     media_type: str
+
+
+class DownloadLinkOut(BaseModel):
+    url: str = Field(
+        description="Lien signé de 60 s vers le contenu déchiffré (`/files/content/…`)."
+    )
+    expires_at: datetime

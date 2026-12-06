@@ -11,7 +11,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core import idempotency
-from kimoko.core.errors import ErrorCode, KimokoError
+from kimoko.core.audit import AuditActor
+from kimoko.core.db import UnitOfWork
+from kimoko.core.errors import ErrorCode, KimokoError, NotFoundError
 from kimoko.core.idempotency import IdempotentRequest, IdempotentResponse, StoredResponse
 from kimoko.core.security.access import AccessPolicy
 from kimoko.modules.identity.api import (
@@ -23,13 +25,19 @@ from kimoko.modules.identity.api import (
 from kimoko.modules.ingestion.domain.uploads import UploadPurpose
 from kimoko.modules.ingestion.repositories.uploads import UploadRecord
 from kimoko.modules.ingestion.schemas import (
+    DownloadLinkOut,
     PartUrlOut,
     UploadIn,
     UploadPlanOut,
     UploadStateOut,
 )
 from kimoko.modules.ingestion.services.uploads import UploadPlan, UploadService
-from kimoko.modules.storage.api import ObjectStore
+from kimoko.modules.storage.api import (
+    FileDownloads,
+    KeyProvider,
+    ObjectStore,
+    OrganizationKeys,
+)
 
 router = APIRouter(tags=["uploads"])
 
@@ -121,6 +129,36 @@ async def get_upload(
     upload_id: UUID, policy: Policy, sessions: Sessions, store: Store
 ) -> UploadStateOut:
     return _state_out(await UploadService(sessions, store).get(policy, upload_id))
+
+
+@router.get(
+    "/uploads/{upload_id}/download-url",
+    response_model=DownloadLinkOut,
+    summary="Lien signé de 60 s pour relire son fichier téléversé (uniquement s'il est `clean`)",
+    description="Réservé au créateur. `404` tant que l'antivirus n'a pas conclu `clean`. "
+    "L'accès à l'original est journalisé (`FILE_ACCESSED`).",
+)
+async def upload_download_url(
+    request: Request, upload_id: UUID, policy: Policy, sessions: Sessions, store: Store
+) -> DownloadLinkOut:
+    record = await UploadService(sessions, store).get(policy, upload_id)
+    if record.file_id is None or record.scan_state.value != "clean":
+        raise NotFoundError()
+    provider: KeyProvider | None = getattr(request.app.state, "key_provider", None)
+    if provider is None:
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    context = policy.context
+    async with UnitOfWork(sessions, context.db_scope()) as uow:
+        link = await FileDownloads(store, OrganizationKeys(provider)).issue(
+            uow,
+            AuditActor.of(context),
+            record.organization_id,
+            record.file_id,
+            filename=record.filename,
+        )
+    return DownloadLinkOut(
+        url=str(request.url_for("read_file", token=link.token).path), expires_at=link.expires_at
+    )
 
 
 def _plan_out(plan: UploadPlan) -> UploadPlanOut:
