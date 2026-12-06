@@ -52,6 +52,7 @@ from kimoko.modules.storage.api import (
     content_key,
     encrypt_stream,
     encrypted_size,
+    object_context,
 )
 
 __all__ = ["UploadVerifier"]
@@ -144,7 +145,7 @@ class UploadVerifier:
                     encrypt_stream(
                         dek,
                         self._store.get_stream(Bucket.WORKING, upload.working_key),
-                        context=f"{Bucket.WORKING.value}/{target}".encode(),
+                        context=object_context(Bucket.WORKING, target),
                     ),
                 )
         record = await self._files.record(

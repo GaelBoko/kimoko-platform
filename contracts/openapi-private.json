@@ -1221,6 +1221,103 @@
           }
         }
       }
+    },
+    "/api/v1/uploads/{upload_id}/download-url": {
+      "get": {
+        "tags": [
+          "uploads"
+        ],
+        "summary": "Lien signé de 60 s pour relire son fichier téléversé (uniquement s'il est `clean`)",
+        "description": "Réservé au créateur. `404` tant que l'antivirus n'a pas conclu `clean`. L'accès à l'original est journalisé (`FILE_ACCESSED`).",
+        "operationId": "upload_download_url_api_v1_uploads__upload_id__download_url_get",
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Upload Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadLinkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/content/{token}": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Lire un fichier privé avec un lien signé de 60 secondes",
+        "description": "Le fichier est déchiffré en flux. Type réel, `X-Content-Type-Options: nosniff` ; `attachment` sauf images et PDF (`inline` avec `Content-Security-Policy: sandbox`). Lien invalide, expiré ou fichier non sain : `404`.",
+        "operationId": "read_file_api_v1_files_content__token__get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1375,6 +1472,26 @@
         ],
         "title": "AuditVerificationOut",
         "description": "Report of a journal chain verification (E2.2b): identifiers and counts only."
+      },
+      "DownloadLinkOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Lien signé de 60 s vers le contenu déchiffré (`/files/content/…`)."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "DownloadLinkOut"
       },
       "HTTPValidationError": {
         "properties": {
