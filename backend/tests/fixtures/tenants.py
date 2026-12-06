@@ -190,6 +190,16 @@ async def _upload(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _fixity_check(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.fixity_check (id, organization_id, file_object_id, copy_location, outcome)"
+        " VALUES ($1, $2, $3, 'primary', 'ok')",
+        row_id("fixity_check", org),
+        org,
+        row_id("file_object", org),
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
@@ -199,6 +209,7 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "audit_verification": _audit_verification,
     "notification": _notification,
     "file_object": _file_object,
+    "fixity_check": _fixity_check,
     "organization_key": _organization_key,
     "upload": _upload,
 }

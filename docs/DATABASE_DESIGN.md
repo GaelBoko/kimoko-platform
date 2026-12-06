@@ -1098,6 +1098,8 @@ CREATE INDEX ix_fixity_file_last ON app.fixity_check (organization_id, file_obje
 CREATE INDEX ix_fixity_failures  ON app.fixity_check (organization_id, checked_at) WHERE outcome <> 'ok';
 ```
 
+Implémentation (E3.6, migration `e3_6_private_fixity_check`) : contraintes nommées `pk_fixity_check`, `fk_fixity_check_organization_id`, `fk_fixity_check_file_object_id`, `ck_fixity_check_copy`, `ck_fixity_check_outcome`, `ck_fixity_check_observed` ; index supplémentaire `ix_fixity_check_file_object_id` (clé étrangère). RLS `tenant_isolation` (`ENABLE` + `FORCE`), `GRANT SELECT, INSERT` à `app_rw`, triggers `trg_a_append_only` et `trg_a_append_only_truncate` (`app.refuse_append_only()`, propriétaire compris). `outcome = 'error'` (magasin ou service de clés injoignable) est enregistré mais n'est ni un succès ni une alerte sur l'objet ; `FixityFailed` n'est émis que pour `mismatch`, `missing`, `unreadable`.
+
 Objectif : chaque objet `archive` vérifié sur chaque copie au moins une fois tous les 30 jours (requête de sélection : objets dont la dernière vérification est la plus ancienne).
 
 ### 13.5 Notifications internes
