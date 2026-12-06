@@ -13,7 +13,13 @@ from uuid import UUID
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.ids import new_id
-from kimoko.modules.storage.domain.keys import Bucket, FileRole, is_sha256, is_valid_key
+from kimoko.modules.storage.domain.keys import (
+    Bucket,
+    FileRole,
+    ScanState,
+    is_sha256,
+    is_valid_key,
+)
 from kimoko.modules.storage.domain.object_store import ObjectStore
 from kimoko.modules.storage.repositories import files
 from kimoko.modules.storage.repositories.files import FileRecord
@@ -73,3 +79,9 @@ class FileService:
         if record is None:
             raise KimokoError(ErrorCode.NOT_FOUND)
         return record
+
+    async def set_scan_state(
+        self, uow: UnitOfWork, organization_id: UUID, file_id: UUID, state: ScanState
+    ) -> None:
+        """The scan's verdict (E3.4); the database refuses to leave a final state."""
+        await files.set_scan_state(uow.session, organization_id, file_id, state)
