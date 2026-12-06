@@ -200,6 +200,47 @@ async def _fixity_check(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _document(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.document (id, organization_id, slug, title, author_id, origin,"
+        " created_by) VALUES ($1, $2, 'rls-check', 'RLS', $3, 'direct', $3)",
+        row_id("document", org),
+        org,
+        USERS[org],
+    )
+
+
+async def _document_member(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.document_member (document_id, organization_id, user_id, role_code,"
+        " invited_by) VALUES ($1, $2, $3, 'guest_contributor', $3)",
+        row_id("document", org),
+        org,
+        USERS[org],
+    )
+
+
+async def _page(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.page (id, organization_id, document_id, draft_position, created_by)"
+        " VALUES ($1, $2, $3, 1, $4)",
+        row_id("page", org),
+        org,
+        row_id("document", org),
+        USERS[org],
+    )
+
+
+async def _block(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.block (id, organization_id, page_id, position, type, text_content)"
+        " VALUES ($1, $2, $3, 1, 'text', '{}'::jsonb)",
+        row_id("block", org),
+        org,
+        row_id("page", org),
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
@@ -212,6 +253,10 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "fixity_check": _fixity_check,
     "organization_key": _organization_key,
     "upload": _upload,
+    "document": _document,
+    "document_member": _document_member,
+    "page": _page,
+    "block": _block,
 }
 
 
