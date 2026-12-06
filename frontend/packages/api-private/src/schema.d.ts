@@ -278,6 +278,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Annoncer un téléversement et obtenir les URL présignées des parts
+         * @description `Idempotency-Key` obligatoire. Le type annoncé et la taille sont refusés tout de suite s'ils ne sont pas permis pour l'usage ; le type réel fait foi à la vérification.
+         */
+        post: operations["create_upload_api_v1_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{upload_id}/parts:refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nouvelles URL présignées pour les parts restantes (reprise) */
+        post: operations["refresh_upload_parts_api_v1_uploads__upload_id__parts_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{upload_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assembler le fichier et lancer sa vérification
+         * @description Le serveur vérifie auprès du stockage que toutes les parts sont là (le corps n'est pas nécessaire). Rejouable : un téléversement déjà complété répond de même.
+         */
+        post: operations["complete_upload_api_v1_uploads__upload_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** État de vérification d'un téléversement (réservé à son créateur) */
+        get: operations["get_upload_api_v1_uploads__upload_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{upload_id}/download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lien signé de 60 s pour relire son fichier téléversé (uniquement s'il est `clean`)
+         * @description Réservé au créateur. `404` tant que l'antivirus n'a pas conclu `clean`. L'accès à l'original est journalisé (`FILE_ACCESSED`).
+         */
+        get: operations["upload_download_url_api_v1_uploads__upload_id__download_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/content/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lire un fichier privé avec un lien signé de 60 secondes
+         * @description Le fichier est déchiffré en flux. Type réel, `X-Content-Type-Options: nosniff` ; `attachment` sauf images et PDF (`inline` avec `Content-Security-Policy: sandbox`). Lien invalide, expiré ou fichier non sain : `404`.
+         */
+        get: operations["read_file_api_v1_files_content__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -346,6 +460,19 @@ export interface components {
              * @description Cause de la rupture, si `broken`.
              */
             reason: ("seq_gap" | "prev_hash_mismatch" | "entry_hash_mismatch") | null;
+        };
+        /** DownloadLinkOut */
+        DownloadLinkOut: {
+            /**
+             * Url
+             * @description Lien signé de 60 s vers le contenu déchiffré (`/files/content/…`).
+             */
+            url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -588,6 +715,16 @@ export interface components {
             /** Is Main */
             is_main: boolean;
         };
+        /** PartUrlOut */
+        PartUrlOut: {
+            /** Part Number */
+            part_number: number;
+            /**
+             * Url
+             * @description URL présignée : `PUT` des octets de la part.
+             */
+            url: string;
+        };
         /** PendingInvitationOut */
         PendingInvitationOut: {
             /**
@@ -618,6 +755,75 @@ export interface components {
             checks: {
                 [key: string]: "ok" | "unavailable";
             };
+        };
+        /** UploadIn */
+        UploadIn: {
+            /** Filename */
+            filename: string;
+            /**
+             * Media Type
+             * @description Type annoncé ; le réel fait foi.
+             */
+            media_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Sha256
+             * @description Empreinte SHA-256 du fichier, en hexadécimal minuscule.
+             */
+            sha256: string;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "block_file" | "import" | "consent_proof";
+        };
+        /** UploadPlanOut */
+        UploadPlanOut: {
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
+            /**
+             * Part Size
+             * @description Octets par part, sauf la dernière.
+             */
+            part_size: number;
+            /** Parts */
+            parts: components["schemas"]["PartUrlOut"][];
+            /**
+             * Expires At
+             * Format: date-time
+             * @description Fin de validité des URL (`parts:refresh` en redonne).
+             */
+            expires_at: string;
+            /**
+             * Upload Expires At
+             * Format: date-time
+             * @description Fin de la possibilité de reprendre.
+             */
+            upload_expires_at: string;
+        };
+        /** UploadStateOut */
+        UploadStateOut: {
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
+            /**
+             * Scan State
+             * @enum {string}
+             */
+            scan_state: "pending" | "scanning" | "clean" | "infected" | "hash_mismatch" | "rejected_type";
+            /**
+             * File Id
+             * @description Renseigné quand le fichier est vérifié (`clean`).
+             */
+            file_id: string | null;
+            /** Media Type */
+            media_type: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1147,6 +1353,206 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuditVerificationOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_upload_api_v1_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_upload_parts_api_v1_uploads__upload_id__parts_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_upload_api_v1_uploads__upload_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_upload_api_v1_uploads__upload_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_download_url_api_v1_uploads__upload_id__download_url_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_file_api_v1_files_content__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -438,7 +438,9 @@ CREATE TABLE app.upload (                    -- DB-09 : suivi d'un téléverseme
 Règles :
 - Un objet du bucket `archive` est toujours chiffré par la clé de sa page (`page_dek`).
 - Un fichier n'est référencé par un bloc, un import ou un consentement que si `scan_state = 'clean'` (contrôle applicatif + trigger §14).
+- Réalisé en E3.3a (ADR 0021, H-32) : `app.organization_key` (DEK d'organisation enveloppée, une ligne par organisation, sans UPDATE ni DELETE) ; `app.upload` ajoute `part_size` et `scan_state` au DDL ci-dessus, n'est visible que de son créateur (politique RESTRICTIVE) et `app_rw` ne modifie que `file_id`, `scan_state` et `completed_at`.
 - `file_object` n'est jamais supprimé ; un fichier de brouillon abandonné reste dans `working` jusqu'à la purge (§13.6).
+- Réalisé en E3.1a : `app_rw` n'a que `SELECT`, `INSERT` et `UPDATE (scan_state, format_details)` ; `scan_state` ne quitte jamais un état final (`file_scan_state_final`) et ne revient pas à `pending` ; contraintes ajoutées : `ck_file_object_sha256` (hexadécimal minuscule), `ck_file_object_key` (relative, sans `..`), `ck_file_object_details`.
 
 ---
 
@@ -1095,6 +1097,8 @@ CREATE TABLE app.fixity_check (              -- ajout seul (dossier §8.3)
 CREATE INDEX ix_fixity_file_last ON app.fixity_check (organization_id, file_object_id, checked_at DESC);
 CREATE INDEX ix_fixity_failures  ON app.fixity_check (organization_id, checked_at) WHERE outcome <> 'ok';
 ```
+
+Implémentation (E3.6, migration `e3_6_private_fixity_check`) : contraintes nommées `pk_fixity_check`, `fk_fixity_check_organization_id`, `fk_fixity_check_file_object_id`, `ck_fixity_check_copy`, `ck_fixity_check_outcome`, `ck_fixity_check_observed` ; index supplémentaire `ix_fixity_check_file_object_id` (clé étrangère). RLS `tenant_isolation` (`ENABLE` + `FORCE`), `GRANT SELECT, INSERT` à `app_rw`, triggers `trg_a_append_only` et `trg_a_append_only_truncate` (`app.refuse_append_only()`, propriétaire compris). `outcome = 'error'` (magasin ou service de clés injoignable) est enregistré mais n'est ni un succès ni une alerte sur l'objet ; `FixityFailed` n'est émis que pour `mismatch`, `missing`, `unreadable`.
 
 Objectif : chaque objet `archive` vérifié sur chaque copie au moins une fois tous les 30 jours (requête de sélection : objets dont la dernière vérification est la plus ancienne).
 

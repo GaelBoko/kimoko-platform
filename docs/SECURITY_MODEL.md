@@ -367,6 +367,7 @@ flowchart TB
 | Rotation des KEK | Annuelle ; les DEK existantes restent valides grâce à `kek_ref` versionné ; réenveloppement progressif optionnel |
 | Effacement cryptographique (H-02) | Suppression de `page_key.wrapped_dek` (+ version de clé si nécessaire), `PAGE_CRYPTO_SHREDDED` ; motif légal ou données personnelles seulement (DB-15) ; **irréversible** |
 | Pilote | `LocalKeyProvider` accepté (clé maître dans un fichier protégé, monté en secret) derrière la même interface ; passage à OpenBao avant la mise en production réelle 🔷 SEC-05 |
+| Format | Conteneur `KMKE` v1 (AES-256-GCM par segments de 64 Kio, nonce `préfixe|compteur|dernier`, AAD = en-tête + clé d'objet) : `docs/storage-format.md` (E3.2) |
 | Sauvegarde | Configuration OpenBao sauvegardée chiffrée ; clés de descellement réparties entre trois personnes désignées (2 sur 3 requises) ; procédure dans `docs/runbooks/` |
 | Accès | Seuls `api` et les workers ont un jeton OpenBao, limité aux opérations `datakey`, `decrypt` sur les clés d'organisation ; `public-api` n'en a aucun |
 
@@ -453,7 +454,7 @@ L'aperçu WeasyPrint de l'API (pool de processus) n'accède qu'aux fichiers déj
 
 ### 12.5 Distribution des fichiers privés
 
-Jamais par chemin statique : URL présignée **GET** de 60 s, `Content-Disposition: attachment` pour les originaux (sauf images et PDF affichés en ligne dans la visionneuse avec `Content-Security-Policy: sandbox` sur la réponse de l'objet), `X-Content-Type-Options: nosniff`, type MIME réel 🔷 SEC-10.
+Jamais par chemin statique : lien signé de 60 s (les objets privés étant chiffrés, l'API déchiffre en flux : ADR 0022 ; une URL présignée **GET** ne sert que le bucket `public`), `Content-Disposition: attachment` pour les originaux (sauf images et PDF affichés en ligne dans la visionneuse avec `Content-Security-Policy: sandbox` sur la réponse de l'objet), `X-Content-Type-Options: nosniff`, type MIME réel 🔷 SEC-10.
 
 ### 12.6 Nettoyage pour la publication
 

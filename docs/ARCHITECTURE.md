@@ -253,7 +253,7 @@ flowchart TB
   provenance --> core
   documents --> identity & storage & provenance
   archiving --> documents & storage & provenance
-  ingestion --> storage & documents
+  ingestion --> identity & storage & documents
   search --> documents
   publication --> archiving & provenance & storage & documents
   knowledge --> archiving & provenance & ai
@@ -522,7 +522,9 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | `core.purge_outbox` | default | Quotidienne, 01:30 | Supprime les événements distribués depuis plus de 90 jours (DB-21) |
 | `core.purge_processed_events` | default | Quotidienne, 01:45 | Supprime les marques `processed_event` de plus de 90 jours |
 | `core.retry_stalled_jobs` | default | Chaque minute | Remet en `todo` les jobs laissés `doing` par un worker sans battement de cœur depuis 30 s (E2.4) |
-| `ingestion.scan_upload` | ingest | `UploadCompleted` | Antivirus + type réel → `file_object.scan_state` |
+| `ingestion.verify_upload` | ingest | `UploadCompleted` | Taille, SHA-256, type réel (magic bytes), limites ZIP ; réécriture chiffrée (DEK d'organisation) sous clé adressée par contenu, `file_object`, `upload.scan_state` → `scanning` ou refus (E3.3c) |
+| `ingestion.cleanup_uploads` | ingest | Horaire, :20 | Annule les téléversements multipart abandonnés après 24 h (E3.3c, H-24) |
+| `ingestion.scan_upload` | ingest | `UploadVerified` | Antivirus ClamAV (`INSTREAM`, texte clair déchiffré en flux) → `file_object.scan_state` et `upload.scan_state` : `clean` ou `infected` (objet supprimé) ; clamd en panne = échec rejoué, jamais un succès (E3.4, INV-11) |
 | `ingestion.convert_import` | ingest | `ImportUploaded` | Conversion, découpe en pages, PDF/A, aperçus → `ImportConverted` |
 | `ingestion.recognize_page` | ingest | `PageArchived` | OCR / transcription / texte natif → `page_text` → `PageTextUpdated` |
 | `ingestion.derivatives` | ingest | `PageArchived` | Miniatures, versions légères |
@@ -537,7 +539,7 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | `publication.unpublish` | publication | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended` | Désactive / supprime la copie publique, purge le cache, OAI-PMH `deleted` |
 | `publication.expire_due` | publication | Quotidienne | Traite les `expires_at` dépassés |
 | `storage.on_page_withdrawn` | default | `PageWithdrawn` avec effacement cryptographique | Destruction de la clé de page |
-| `storage.fixity_sweep` | fixity | Quotidienne | Vérifie une fraction des objets `archive` sur chaque copie (100 % en 30 jours) |
+| `storage.fixity_sweep` | fixity | Quotidienne (E13.2 ; la vérification ciblée d'un objet, `kimoko storage verify-file`, existe dès E3.6) | Vérifie une fraction des objets `archive` sur chaque copie (100 % en 30 jours) |
 | `storage.orphan_sweep` | fixity | Quotidienne | Purge les objets `archive` jamais référencés depuis 24 h |
 | `storage.replication_monitor` | fixity | Horaire | Retard de réplication, âge de la dernière sauvegarde |
 | `audit.verify_chain` | default | Quotidienne (plateforme) | Recalcule chaque chaîne, alerte en cas de rupture |
@@ -554,7 +556,8 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 
 | Événement | Émis par | Écouté par | Phase |
 |---|---|---|---|
-| `UploadCompleted` | `storage` | `ingestion` | 1 |
+| `UploadCompleted` | `ingestion` | `ingestion` | 1 |
+| `UploadVerified` | `ingestion` | `ingestion` | 1 |
 | `ImportUploaded` | `archiving` | `ingestion` | 1 |
 | `ImportConverted` | `ingestion` | `archiving` (passage en `awaiting_review`) | 1 |
 | `PageArchived` | `archiving` | `ingestion`, `documents`, `publication` ; `knowledge`, `watch` (ph. 2–3) | 1 |

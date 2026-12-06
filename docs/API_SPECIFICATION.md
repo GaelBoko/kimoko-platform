@@ -364,7 +364,7 @@ Précisions (E2.6a, DB-20) :
 | POST | `/pages/{id}/archive` | `page.archive` | **O** | | 200 | `ARCHIVE_TOKEN_INVALID`, `ARCHIVE_TOKEN_STALE`, `PAGE_SEALED`, `DOCUMENT_SEALED` | Archive (P3) — §9.2 |
 | POST | `/documents/{id}/pages:archive` | `page.archive` | **O** | | 200 | | Archivage groupé (H-07) — §9.3 |
 | POST | `/pages/{id}/errata` | `page.draft.write` | A | | 201 | `ERRATUM_TARGET_INVALID`, `DOCUMENT_SEALED` | Crée un brouillon d'erratum en fin de document lié à la page (P7) |
-| GET | `/pages/{id}/files/{file_id}:download-url` | `document.read` | | | 200 | | `{ "url", "expires_at" }` (60 s) ; `FILE_ACCESSED` pour un original |
+| GET | `/pages/{id}/files/{file_id}:download-url` | `document.read` | | | 200 | | `{ "url", "expires_at" }` (60 s, lien signé vers `/files/content/{token}`, ADR 0022) ; `FILE_ACCESSED` pour un original |
 | GET | `/pages/{id}/seal` | `document.read` | | | 200 | | Manifeste (JSON), empreinte, dernier résultat d'intégrité |
 | POST | `/pages/{id}/seal:verify` | `document.read` | A | | 202 | | Vérification d'intégrité à la demande (recalcul des empreintes) 🔷 API-08 |
 | GET | `/pages/{id}/text` | `document.read` | | | 200 | | Texte reconnu courant par bloc + positions (URL présignée), moteur, qualité |
@@ -387,6 +387,8 @@ Précisions (E2.6a, DB-20) :
 | POST | `/uploads/{id}/parts:refresh` | créateur | | 200 | `UPLOAD_EXPIRED` | Nouvelles URL présignées pour les parts restantes (reprise en connexion faible) 🔷 API-09 |
 | POST | `/uploads/{id}/complete` | créateur | A | 202 | `UPLOAD_INCOMPLETE` | Lance la vérification ; `Location: /api/v1/uploads/{id}` |
 | GET | `/uploads/{id}` | créateur | | 200 | | `scan_state` (`pending`, `scanning`, `clean`, `infected`, `hash_mismatch`, `rejected_type`), `file_id` quand `clean` |
+| GET | `/uploads/{id}/download-url` | créateur | | 200 | | `{ "url", "expires_at" }` (60 s), `404` tant que le fichier n'est pas `clean` ; `FILE_ACCESSED` (E3.5) |
+| GET | `/files/content/{token}` | lien signé | | 200 | | Contenu déchiffré en flux ; `nosniff`, `Content-Disposition`, `sandbox` en ligne ; `404` si invalide, expiré ou non sain (ADR 0022) |
 
 ### 8.6 Import (R10–R13)
 
@@ -720,14 +722,19 @@ L'archivage des pages se poursuit de façon asynchrone, page par page, dans l'or
   "parts": [ { "part_number": 1, "url": "https://…" }, { "part_number": 2, "url": "https://…" } ],
   "expires_at": "…" }
 
-// POST /api/v1/uploads/{id}/complete
-{ "parts": [ { "part_number": 1, "etag": "…" }, { "part_number": 2, "etag": "…" } ] }
+// POST /api/v1/uploads/{id}/parts:refresh — sans corps ; 200, même forme que la création mais
+// seulement avec les parts que le stockage ne détient pas encore (reprise, API-09)
+
+// POST /api/v1/uploads/{id}/complete — sans corps (E3.3b) : le serveur lit la liste des parts
+// auprès du stockage et ne croit pas celle du navigateur ; Location: /api/v1/uploads/{id}
 // 202
-{ "upload_id": "…", "scan_state": "scanning" }
+{ "upload_id": "…", "scan_state": "pending", "file_id": null, "media_type": "image/tiff" }
 
 // GET /api/v1/uploads/{id}
 { "upload_id": "…", "scan_state": "clean", "file_id": "…", "media_type": "image/tiff" }
 ```
+
+Précisions de la réalisation (E3.3b) : `parts` liste toutes les parts de 1 à N ; les URL valent 15 minutes (`expires_at`) et le téléversement peut être repris pendant 24 heures (`upload_expires_at`, H-24) ; `complete` répond `422 UPLOAD_INCOMPLETE` si une part manque ou si la somme des tailles diffère de l'annonce, `409 UPLOAD_EXPIRED` après l'échéance, et se rejoue sans effet (un seul `UploadCompleted`) ; `scan_state` reste `pending` jusqu'à la vérification (E3.3c) : la tâche `ingestion.verify_upload` contrôle taille, empreinte (`hash_mismatch` si fausse), type réel par *magic bytes* et limites des ZIP (`rejected_type` pour un type interdit ou falsifié, SVG, HEIC, archive dangereuse), réécrit le fichier chiffré et passe à `scanning` (l'antivirus conclut en E3.4) ; un fichier refusé n'est conservé nulle part. Un membre qui n'a que le rôle d'invité de document ne peut pas annoncer de téléversement tant que `documents` (E4) ne vérifie pas une invitation réelle. Un téléversement n'est visible que de son créateur (`404` sinon).
 
 Limites par défaut (paramétrables) : image 200 Mio, PDF 500 Mio, audio 200 Mio, document bureautique 100 Mio ; au-delà `422 FILE_TOO_LARGE`. Types autorisés : listés dans `SECURITY_MODEL.md`. Le type **réel** (magic bytes) fait foi ; une empreinte différente de l'annonce donne `scan_state = hash_mismatch`.
 
