@@ -134,8 +134,10 @@ def job_resources(
 ) -> jobs.JobResources:
     """What the tasks receive; the mailer only where `default` runs (SMTP required, DEP-06)."""
     settings = worker.settings
-    if "default" not in worker.queues or not isinstance(settings, WorkerSettings):
+    if not isinstance(settings, WorkerSettings):
         return jobs.JobResources(sessions)
+    if "default" not in worker.queues:
+        return jobs.JobResources(sessions, settings=settings)
     # `plan` required them for `default`.
     assert settings.smtp_host is not None
     assert settings.smtp_port is not None
@@ -148,7 +150,9 @@ def job_resources(
         password=settings.smtp_password_file,
         sender=settings.mail_from,
     )
-    return jobs.JobResources(sessions, mailer=mailer, app_url=str(settings.kimoko_app_url))
+    return jobs.JobResources(
+        sessions, mailer=mailer, app_url=str(settings.kimoko_app_url), settings=settings
+    )
 
 
 async def run(worker: WorkerPlan) -> None:

@@ -61,6 +61,11 @@ _COMPLETE = text(
     "UPDATE app.upload SET completed_at = :now WHERE id = :id AND organization_id = :org"
     " AND completed_at IS NULL"
 )
+_BY_ID_WORKER = text(_SELECT + " WHERE id = :id AND organization_id = :org FOR UPDATE")
+_SET_STATE = text(
+    "UPDATE app.upload SET scan_state = CAST(:state AS app.scan_state), file_id = :file_id"
+    " WHERE id = :id AND organization_id = :org"
+)
 
 
 def _record(row: Row[Any]) -> UploadRecord:
@@ -137,3 +142,26 @@ async def mark_completed(
     session: AsyncSession, organization_id: UUID, upload_id: UUID, now: datetime
 ) -> None:
     await session.execute(_COMPLETE, {"id": upload_id, "org": organization_id, "now": now})
+
+
+async def get_for_worker(
+    session: AsyncSession, organization_id: UUID, upload_id: UUID
+) -> UploadRecord | None:
+    """The upload of the organisation, whoever created it: the worker has no user, and the
+    creator policy lets a session without user see the whole organisation (E3.3c)."""
+    row = (await session.execute(_BY_ID_WORKER, {"id": upload_id, "org": organization_id})).first()
+    return None if row is None else _record(row)
+
+
+async def set_state(
+    session: AsyncSession,
+    organization_id: UUID,
+    upload_id: UUID,
+    state: ScanState,
+    *,
+    file_id: UUID | None = None,
+) -> None:
+    await session.execute(
+        _SET_STATE,
+        {"id": upload_id, "org": organization_id, "state": state.value, "file_id": file_id},
+    )

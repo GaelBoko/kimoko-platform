@@ -1,4 +1,4 @@
-"""Domain events emitted by module `storage` (ARCHITECTURE.md §11; identifiers only)."""
+"""Domain events emitted by module `ingestion` (ARCHITECTURE.md §11; identifiers only)."""
 
 from __future__ import annotations
 

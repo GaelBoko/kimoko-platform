@@ -15,7 +15,7 @@ Annoncer un téléversement, envoyer les parts directement à MinIO, en perdre u
 
 - [RCT-00](RCT-00-preparer-le-poste.md) jouée ; `make dev` ; migration `e3_3_private_upload` appliquée (`make migrate` puis images `migrate` et `api` reconstruites : voir RCT-00) ; installation amorcée ([RCT-E1-02](RCT-E1-02-amorcer-installation.md)).
 - Un jeton d'un auteur de l'organisation active (`TOKEN`) et son `ORG` (identifiant de l'organisation) ; `API=http://localhost:8080/api/v1` (proxy de développement).
-- Un fichier d'essai de 12 Mio : `head -c 12582912 /dev/urandom > essai.png` (le contenu n'est pas vérifié avant E3.3c), et son empreinte `SHA=$(sha256sum essai.png | cut -d' ' -f1)`.
+- Un fichier d'essai de 12 Mio : `head -c 12582912 /dev/urandom > essai.png` (à partir d'E3.3c ce contenu aléatoire est refusé à la vérification : voir [RCT-E3-02](RCT-E3-02-verifier-un-televersement.md)), et son empreinte `SHA=$(sha256sum essai.png | cut -d' ' -f1)`.
 
 ## Étapes
 
