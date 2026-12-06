@@ -265,6 +265,10 @@ services:
     environment:
       CLAMAV_NO_FRESHCLAMD: "true"
       CLAMAV_NO_MILTERD: "true"
+      # INSTREAM accepts files up to the largest upload (1 GiB ZIP, SECURITY_MODEL §12.2).
+      CLAMD_CONF_StreamMaxLength: 1100M
+      CLAMD_CONF_MaxFileSize: 1100M
+      CLAMD_CONF_MaxScanSize: 1100M
     volumes:
       - clamav-db:/var/lib/clamav
     networks: [private-internal]
@@ -358,7 +362,7 @@ services:
         limits: { cpus: "2", memory: 1g }
 
   # Outbox dispatcher, light handlers and scheduled tasks (ARCHITECTURE.md §10.1, E2.3b).
-  # worker-ingest and worker-publisher join with their first tasks (E3, E11).
+  # worker-publisher joins with its first tasks (E11).
   worker-default:
     <<: *hardening
     build: *backend-build
@@ -412,6 +416,60 @@ services:
     deploy:
       resources:
         limits: { cpus: "1", memory: 1g }
+
+  # File verification, antivirus, conversions (E3.3c, E3.4; CLAUDE.md §10.3): no outbound network
+  # (private-internal is `internal: true`), no SMTP, no mailer. Reaches postgres, minio, openbao
+  # and clamav on the same internal network.
+  worker-ingest:
+    <<: *hardening
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.ingest
+    image: kimoko-backend-ingest:dev
+    container_name: kimoko-worker-ingest
+    command: ["worker", "--queue", "ingest"]
+    read_only: true
+    tmpfs: [/tmp]
+    stop_grace_period: 30s
+    environment:
+      KIMOKO_ENVIRONMENT: ${KIMOKO_ENVIRONMENT:?}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      PRIVATE_DATABASE_URL: ${PRIVATE_DATABASE_URL:?}
+      PRIVATE_DATABASE_PASSWORD_FILE: ${PRIVATE_DATABASE_PASSWORD_FILE:?}
+      S3_ENDPOINT: ${S3_ENDPOINT:?}
+      S3_PRESIGN_ENDPOINT: ${S3_PRESIGN_ENDPOINT:?}
+      KIMOKO_STORAGE_BUCKET_WORKING: ${KIMOKO_STORAGE_BUCKET_WORKING:?}
+      KIMOKO_STORAGE_BUCKET_ARCHIVE: ${KIMOKO_STORAGE_BUCKET_ARCHIVE:?}
+      KIMOKO_STORAGE_BUCKET_DERIVATIVES: ${KIMOKO_STORAGE_BUCKET_DERIVATIVES:?}
+      S3_PRIVATE_ACCESS_KEY_FILE: ${S3_PRIVATE_ACCESS_KEY_FILE:?}
+      S3_PRIVATE_SECRET_KEY_FILE: ${S3_PRIVATE_SECRET_KEY_FILE:?}
+      KEY_PROVIDER: ${KEY_PROVIDER:?}
+      OPENBAO_ADDR: ${OPENBAO_ADDR:?}
+      OPENBAO_TOKEN_FILE: ${OPENBAO_TOKEN_FILE:?}
+      LOCAL_MASTER_KEY_FILE: ${LOCAL_MASTER_KEY_FILE:?}
+      CLAMAV_HOST: ${CLAMAV_HOST:?}
+      CLAMAV_PORT: ${CLAMAV_PORT:?}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+    secrets:
+      - private_database_password
+      - s3_private_access_key
+      - s3_private_secret_key
+      - openbao_token
+      - local_master_key
+    networks: [private-internal]
+    depends_on:
+      postgres: { condition: service_healthy }
+      clamav: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "kimoko", "worker-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 2g }
 
   public-api:
     <<: *hardening

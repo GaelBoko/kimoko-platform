@@ -524,7 +524,7 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | `core.retry_stalled_jobs` | default | Chaque minute | Remet en `todo` les jobs laissés `doing` par un worker sans battement de cœur depuis 30 s (E2.4) |
 | `ingestion.verify_upload` | ingest | `UploadCompleted` | Taille, SHA-256, type réel (magic bytes), limites ZIP ; réécriture chiffrée (DEK d'organisation) sous clé adressée par contenu, `file_object`, `upload.scan_state` → `scanning` ou refus (E3.3c) |
 | `ingestion.cleanup_uploads` | ingest | Horaire, :20 | Annule les téléversements multipart abandonnés après 24 h (E3.3c, H-24) |
-| `ingestion.scan_upload` | ingest | Fin de `verify_upload` (E3.4) | Antivirus → `file_object.scan_state` et `upload.scan_state` |
+| `ingestion.scan_upload` | ingest | `UploadVerified` | Antivirus ClamAV (`INSTREAM`, texte clair déchiffré en flux) → `file_object.scan_state` et `upload.scan_state` : `clean` ou `infected` (objet supprimé) ; clamd en panne = échec rejoué, jamais un succès (E3.4, INV-11) |
 | `ingestion.convert_import` | ingest | `ImportUploaded` | Conversion, découpe en pages, PDF/A, aperçus → `ImportConverted` |
 | `ingestion.recognize_page` | ingest | `PageArchived` | OCR / transcription / texte natif → `page_text` → `PageTextUpdated` |
 | `ingestion.derivatives` | ingest | `PageArchived` | Miniatures, versions légères |
@@ -557,6 +557,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | Événement | Émis par | Écouté par | Phase |
 |---|---|---|---|
 | `UploadCompleted` | `ingestion` | `ingestion` | 1 |
+| `UploadVerified` | `ingestion` | `ingestion` | 1 |
 | `ImportUploaded` | `archiving` | `ingestion` | 1 |
 | `ImportConverted` | `ingestion` | `archiving` (passage en `awaiting_review`) | 1 |
 | `PageArchived` | `archiving` | `ingestion`, `documents`, `publication` ; `knowledge`, `watch` (ph. 2–3) | 1 |

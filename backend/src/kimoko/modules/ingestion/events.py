@@ -18,3 +18,15 @@ class UploadCompleted(DomainEvent):
     aggregate_field = "upload_id"
 
     upload_id: UUID
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class UploadVerified(DomainEvent):
+    """Size, hash and real type are right and the file is stored encrypted (E3.3c): the
+    antivirus scan (`ingestion.scan_upload`, E3.4) follows."""
+
+    event_type = "UploadVerified"
+    aggregate_type = "upload"
+    aggregate_field = "upload_id"
+
+    upload_id: UUID
