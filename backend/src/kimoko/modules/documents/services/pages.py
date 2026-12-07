@@ -1,30 +1,30 @@
 """Pages in construction (API_SPECIFICATION.md §8.3; P2, H-07, R1, R7).
 
-Order of the checks: the document and the page are read with the rights in the query (`404`), then
-`page.draft.write` (`403`), then `If-Match` (API-03), then the state (`PAGE_SEALED`). Writes lock
-the document first, then the page. Each is journalled in the same transaction with identifiers and
-field names only (INV-6).
+The order of the checks and the locks are those of `common.py`. Each write is journalled in the
+same transaction with identifiers and field names only (INV-6). Blocks given with a new page are
+added in the same transaction (E4.4); those of a withdrawn page are not given (H-02).
 """
 
 from __future__ import annotations
 
 import builtins
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core import ids
-from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
+from kimoko.core.audit import AuditOperation
 from kimoko.core.db import UnitOfWork
-from kimoko.core.errors import ErrorCode, FieldError, KimokoError, NotFoundError
-from kimoko.core.etag import check_if_match, etag_of
+from kimoko.core.errors import ErrorCode, FieldError, KimokoError
+from kimoko.core.etag import etag_of
 from kimoko.core.idempotency import CommitHook
 from kimoko.core.pagination import CursorCodec, CursorPosition, query_scope
 from kimoko.core.security.access import AccessPolicy
 from kimoko.core.security.permissions import Permission
+from kimoko.modules.documents.domain.blocks import MAX_BLOCKS, NewBlock
 from kimoko.modules.documents.domain.pages import (
     UNDATED,
     PageDate,
@@ -33,10 +33,18 @@ from kimoko.modules.documents.domain.pages import (
     validate_labels,
 )
 from kimoko.modules.documents.policies import DocumentTarget
-from kimoko.modules.documents.repositories import documents, pages
-from kimoko.modules.documents.repositories.documents import DocumentRecord
+from kimoko.modules.documents.repositories import pages
 from kimoko.modules.documents.repositories.pages import PageRecord
-from kimoko.modules.documents.services.common import load_target, member
+from kimoko.modules.documents.services.blocks import BlockView, insert_block, read_blocks
+from kimoko.modules.documents.services.common import (
+    UploadedFiles,
+    draft_for_write,
+    journal,
+    load_target,
+    member,
+    read_document,
+    read_page,
+)
 
 __all__ = ["PageListing", "PageService", "PageView"]
 
@@ -49,6 +57,7 @@ class PageView:
     record: PageRecord
     etag: str
     can: dict[str, bool]
+    blocks: builtins.list[BlockView] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,10 +67,15 @@ class PageListing:
 
 
 class PageService:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], cursors: CursorCodec) -> None:
+    def __init__(
+        self,
+        sessions: async_sessionmaker[AsyncSession],
+        cursors: CursorCodec,
+        uploads: UploadedFiles | None = None,
+    ) -> None:
         self._sessions = sessions
         self._cursors = cursors
-        self._audit = AuditLog()
+        self._uploads = uploads  # needed to create a page with blocks
 
     async def list(
         self,
@@ -84,7 +98,7 @@ class PageService:
         )  # fmt: skip
         after = None if cursor is None else _after(self._cursors.decode(cursor, scope=scope))
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
-            await self._document(uow, policy, document_id)
+            await read_document(uow, policy, document_id)
             rows = await pages.read_many(
                 uow.session,
                 policy,
@@ -107,9 +121,9 @@ class PageService:
 
     async def get(self, policy: AccessPolicy, page_id: UUID) -> PageView:
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
-            record = await self._page(uow, policy, page_id)
-            document = await self._document(uow, policy, record.document_id)
-            return _view(policy, record, await load_target(uow, document))
+            record = await read_page(uow, policy, page_id)
+            document = await read_document(uow, policy, record.document_id)
+            return await _view(uow, policy, record, await load_target(uow, document))
 
     async def create(
         self,
@@ -121,6 +135,7 @@ class PageService:
         page_date: PageDate | None = None,
         author_label: str | None = None,
         unsourced_accepted: bool = False,
+        blocks: Sequence[NewBlock] = (),
         on_commit: CommitHook[PageView] | None = None,
     ) -> PageView:
         organization_id, user_id = member(policy)
@@ -130,8 +145,13 @@ class PageService:
             if page_date is None
             else validate_date(page_date.start, page_date.end, page_date.precision)
         )
+        if len(blocks) > MAX_BLOCKS:
+            raise KimokoError(
+                ErrorCode.VALIDATION_ERROR,
+                field_errors=[FieldError("blocks", "TOO_MANY", "invalid")],
+            )
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
-            document = await self._document(uow, policy, document_id, lock=True)
+            document = await read_document(uow, policy, document_id, lock=True)
             target = await load_target(uow, document)
             policy.require(Permission.PAGE_DRAFT_WRITE, target)
             if document.state == "sealed":
@@ -149,11 +169,17 @@ class PageService:
                 author_label=author_label,
                 unsourced_accepted=unsourced_accepted,
             )
-            await self._journal(
+            for block in blocks:
+                if self._uploads is None:
+                    raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+                await insert_block(
+                    uow, policy, self._uploads, page_id, block, default_language=document.language
+                )
+            await journal(
                 uow, policy, AuditOperation.PAGE_CREATED, "page", page_id,
-                {"document_id": str(document_id)},
+                {"document_id": str(document_id), "blocks": len(blocks)},
             )  # fmt: skip
-            view = _view(policy, await self._page(uow, policy, page_id), target)
+            view = await _view(uow, policy, await read_page(uow, policy, page_id), target)
             if on_commit is not None:
                 await on_commit(uow, view)
         return view
@@ -171,23 +197,23 @@ class PageService:
         organization_id, _ = member(policy)
         columns = _columns(changes)
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
-            record, target = await self._draft_for_write(uow, policy, page_id, if_match)
+            record, _document, target = await draft_for_write(uow, policy, page_id, if_match)
             columns = {k: v for k, v in columns.items() if getattr(record, k) != v}
             if columns:
                 await pages.update(uow.session, organization_id, page_id, columns)
-                await self._journal(
+                await journal(
                     uow, policy, AuditOperation.PAGE_DRAFT_UPDATED, "page", page_id,
                     {"document_id": str(record.document_id), "fields": sorted(columns)},
                 )  # fmt: skip
-                record = await self._page(uow, policy, page_id)
-            return _view(policy, record, target)
+                record = await read_page(uow, policy, page_id)
+            return await _view(uow, policy, record, target)
 
     async def delete(self, policy: AccessPolicy, page_id: UUID, *, if_match: str | None) -> None:
         organization_id, _ = member(policy)
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
-            record, _target = await self._draft_for_write(uow, policy, page_id, if_match)
+            record, _document, _target = await draft_for_write(uow, policy, page_id, if_match)
             await pages.delete(uow.session, organization_id, page_id)
-            await self._journal(
+            await journal(
                 uow, policy, AuditOperation.PAGE_DELETED_DRAFT, "page", page_id,
                 {"document_id": str(record.document_id)},
             )  # fmt: skip
@@ -203,13 +229,13 @@ class PageService:
         """`draft_page_ids`: every draft the caller sees, in the new order (H-07)."""
         organization_id, _ = member(policy)
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
-            document = await self._document(uow, policy, document_id, lock=True)
+            document = await read_document(uow, policy, document_id, lock=True)
             policy.require(Permission.PAGE_DRAFT_WRITE, await load_target(uow, document))
             current = await pages.draft_positions(uow.session, policy, organization_id, document_id)
             moved = moved_positions(current, draft_page_ids)
             if moved:
                 await pages.set_positions(uow.session, organization_id, moved)
-                await self._journal(
+                await journal(
                     uow, policy, AuditOperation.PAGE_REORDERED, "document", document_id,
                     {"moved": len(moved)},
                 )  # fmt: skip
@@ -219,52 +245,6 @@ class PageService:
             if on_commit is not None:
                 await on_commit(uow, drafts)
         return drafts
-
-    # --- Internals -------------------------------------------------------------------------
-
-    async def _document(
-        self, uow: UnitOfWork, policy: AccessPolicy, document_id: UUID, *, lock: bool = False
-    ) -> DocumentRecord:
-        organization_id, _ = member(policy)
-        record = await documents.read(uow.session, policy, document_id, organization_id, lock=lock)
-        if record is None:
-            raise NotFoundError()
-        return record
-
-    async def _page(
-        self, uow: UnitOfWork, policy: AccessPolicy, page_id: UUID, *, lock: bool = False
-    ) -> PageRecord:
-        organization_id, _ = member(policy)
-        record = await pages.read(uow.session, policy, organization_id, page_id, lock=lock)
-        if record is None:
-            raise NotFoundError()
-        return record
-
-    async def _draft_for_write(
-        self, uow: UnitOfWork, policy: AccessPolicy, page_id: UUID, if_match: str | None
-    ) -> tuple[PageRecord, DocumentTarget]:
-        found = await self._page(uow, policy, page_id)
-        document = await self._document(uow, policy, found.document_id, lock=True)
-        record = await self._page(uow, policy, page_id, lock=True)
-        target = await load_target(uow, document)
-        policy.require(Permission.PAGE_DRAFT_WRITE, target)
-        check_if_match(if_match, etag_of(record.id, record.updated_at))
-        if record.state != "draft":
-            raise KimokoError(ErrorCode.PAGE_SEALED)  # INV-1
-        return record, target
-
-    async def _journal(
-        self,
-        uow: UnitOfWork,
-        policy: AccessPolicy,
-        operation: AuditOperation,
-        object_type: str,
-        object_id: UUID,
-        details: dict[str, Any],
-    ) -> None:
-        await self._audit.append(
-            uow, AuditActor.of(policy.context), operation, object_type, object_id, details
-        )
 
 
 def _columns(changes: dict[str, Any]) -> dict[str, Any]:
@@ -288,9 +268,16 @@ def _columns(changes: dict[str, Any]) -> dict[str, Any]:
     return columns
 
 
-def _view(policy: AccessPolicy, record: PageRecord, target: DocumentTarget) -> PageView:
+async def _view(
+    uow: UnitOfWork, policy: AccessPolicy, record: PageRecord, target: DocumentTarget
+) -> PageView:
+    organization_id, _ = member(policy)
     can = {"edit": record.state == "draft" and policy.can(Permission.PAGE_DRAFT_WRITE, target)}
-    return PageView(record, etag_of(record.id, record.updated_at), can)
+    # Blocks of a withdrawn page stay in quarantine until approvers get their own access (H-02).
+    content = (
+        [] if record.state == "withdrawn" else await read_blocks(uow, organization_id, record.id)
+    )
+    return PageView(record, etag_of(record.id, record.updated_at), can, content)
 
 
 def _after(position: CursorPosition) -> tuple[int, int]:

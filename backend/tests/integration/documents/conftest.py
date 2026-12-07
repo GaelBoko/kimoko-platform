@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import secrets
 from collections.abc import AsyncIterator
+from typing import cast
 from uuid import UUID
 
 import httpx
@@ -14,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from kimoko.core.db import create_engine
 from kimoko.core.pagination import CursorCodec
 from kimoko.main_api import build_app
+from kimoko.modules.storage.api import LocalKeyProvider, ObjectStore
 from tests.fixtures.keycloak import InMemoryIdentityProvider
 from tests.fixtures.postgres import KimokoPostgres
 from tests.integration.identity.test_me_api import (
@@ -46,6 +48,9 @@ async def client(
         verifier=_StubVerifier(),
         cursors=CursorCodec([secrets.token_bytes(32)]),
         identity_provider=identity_provider,
+        # Download links (E4.4) only sign with the organisation key: the store is never read.
+        object_store=cast(ObjectStore, object()),
+        key_provider=LocalKeyProvider(secrets.token_bytes(48)),
     )
     try:
         async with httpx.AsyncClient(

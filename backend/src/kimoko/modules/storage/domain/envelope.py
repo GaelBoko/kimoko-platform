@@ -31,6 +31,7 @@ __all__ = [
     "decrypt_stream",
     "encrypt_stream",
     "encrypted_size",
+    "plaintext_size",
 ]
 
 MAGIC: Final = b"KMKE"
@@ -52,6 +53,13 @@ def encrypted_size(plaintext_size: int, segment_size: int = SEGMENT_BYTES) -> in
     """Size of the container for a clear text of `plaintext_size` bytes."""
     segments = max(1, -(-plaintext_size // segment_size))
     return HEADER_BYTES + plaintext_size + segments * TAG_BYTES
+
+
+def plaintext_size(container_size: int, segment_size: int = SEGMENT_BYTES) -> int:
+    """Inverse of `encrypted_size`: the size of the clear text a container holds."""
+    payload = container_size - HEADER_BYTES
+    segments = max(1, -(-payload // (segment_size + TAG_BYTES)))
+    return payload - segments * TAG_BYTES
 
 
 def _nonce(prefix: bytes, counter: int, last: bool) -> bytes:

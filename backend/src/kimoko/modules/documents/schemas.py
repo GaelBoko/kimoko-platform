@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date as Date
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -94,6 +94,92 @@ class PageDateModel(BaseModel):
     precision: PrecisionOut = "undated"
 
 
+BlockTypeOut = Literal["text", "image", "pdf", "audio"]
+SensitivityOut = Literal[
+    "none", "personal_data", "identifiable_person", "community_knowledge", "restricted", "sacred"
+]
+
+
+class BlockIn(BaseModel):
+    """`text` : `text_content` (document ProseMirror) ; `image`, `pdf`, `audio` : `file_id`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: BlockTypeOut
+    text_content: dict[str, Any] | None = None
+    file_id: UUID | None = Field(
+        default=None, description="Fichier sain téléversé par l'appelant, du type du bloc."
+    )
+    caption: str | None = Field(default=None, max_length=2000)
+    language: str | None = Field(default=None, description="BCP 47 ; défaut : celle du document.")
+    sensitivity: SensitivityOut = "none"
+    sacred_archive_requested: bool = False
+
+
+class BlockPatch(BaseModel):
+    """Champs envoyés seulement ; `null` efface la légende."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text_content: dict[str, Any] | None = None
+    file_id: UUID | None = None
+    caption: str | None = Field(default=None, max_length=2000)
+    language: str | None = None
+    sensitivity: SensitivityOut | None = None
+    sacred_archive_requested: bool | None = None
+
+
+class BlockFileOut(BaseModel):
+    id: UUID
+    media_type: str
+    size_bytes: int
+    sha256: str
+
+
+class TrustOut(BaseModel):
+    """Statut, origine et validation : toujours ensemble (`<ContentBadges>`)."""
+
+    status: Literal[
+        "documented_fact", "interpretation", "hypothesis", "emerging_idea", "experimental_result"
+    ]
+    origin: Literal["human", "ai", "human_ai"]
+    validation_level: Literal["proposed", "under_review", "validated", "contested", "rejected"]
+    validated_by: UUID | None
+    validated_at: datetime | None
+
+
+class BlockOut(BaseModel):
+    id: UUID
+    position: int
+    type: BlockTypeOut
+    text_content: dict[str, Any] | None
+    text_plain: str | None
+    file: BlockFileOut | None
+    caption: str | None
+    language: str
+    trust: TrustOut
+    sensitivity: SensitivityOut
+    sacred_archive_requested: bool
+    unsourced: bool = Field(description="Aucune source : afficher « Non sourcé » (R18).")
+
+
+class BlockOrderIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    block_ids: list[UUID] = Field(
+        max_length=200, description="Tous les blocs de la page, dans le nouvel ordre."
+    )
+
+
+class BlockOrderOut(BaseModel):
+    items: list[BlockOut]
+
+
+class DownloadUrlOut(BaseModel):
+    url: str
+    expires_at: datetime
+
+
 class PageIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -102,6 +188,7 @@ class PageIn(BaseModel):
     date: PageDateModel | None = None
     author_label: str | None = Field(default=None, max_length=500)
     unsourced_accepted: bool = False
+    blocks: list[BlockIn] = Field(default_factory=list, max_length=200)
 
 
 class PagePatch(BaseModel):
@@ -134,6 +221,7 @@ class PageOut(BaseModel):
 
 class PageDetailOut(PageOut):
     can: dict[str, bool]
+    blocks: list[BlockOut] = Field(description="Vide pour une page retirée.")
 
 
 class PageListOut(BaseModel):
