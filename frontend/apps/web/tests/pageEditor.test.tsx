@@ -16,7 +16,7 @@ import {
 resetBetweenTests();
 
 const A = page("a1", "Page A");
-const detail = { ...A, can: { edit: true } };
+const detail = { ...A, can: { edit: true }, blocks: [] };
 
 /** Opens the editor of page A; `answer` takes over `/pages/{A}`. */
 async function openEditor(answer: (request: Request) => Response | null) {

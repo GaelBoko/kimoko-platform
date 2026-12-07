@@ -1,24 +1,21 @@
-// "Éditeur de page" (P2): title, date, section and author of a page in construction, saved with
-// `If-Match` (API-03). The blocks come with E4.4; archiving with E5. On a 412 the typed values
-// stay on screen until the user chooses to reload.
+// "Éditeur de page" (P2): title, date, section, author and blocks of a page in construction,
+// saved with `If-Match` (API-03). Archiving comes with E5. On a 412 the typed values stay on
+// screen until the user chooses to reload.
 import type { components } from "@kimoko/api-private";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
 import { useSession } from "../session/SessionProvider";
+import { Blocks } from "./Blocks";
 import { documentErrorKey } from "./errors";
 import { DateFields } from "./DateFields";
 import { dateValues, pageDate } from "./pageDate";
+import type { Version } from "./version";
 
 type Page = components["schemas"]["PageDetailOut"];
-
-interface Version {
-  record: Page;
-  etag: string;
-}
 
 export function PageEditor({ pageId }: { pageId: string }) {
   const { t } = useTranslation();
@@ -53,13 +50,31 @@ export function PageEditor({ pageId }: { pageId: string }) {
       <Link to="/documents/$documentId" params={{ documentId: record.document_id }}>
         {t("pages.back")}
       </Link>
-      <Form
+      <Editor
         key={revision}
         version={version.data}
         onReload={async () => {
           await version.refetch();
           setRevision((current) => current + 1);
         }}
+      />
+    </>
+  );
+}
+
+// The form and the blocks write the same page: they share its version, so that a write of one
+// does not leave the other with an outdated `ETag`.
+function Editor({ version, onReload }: { version: Version; onReload: () => Promise<void> }) {
+  const [base, setBase] = useState(version);
+  return (
+    <>
+      <Form base={base} onSaved={setBase} onReload={onReload} />
+      <Blocks
+        base={base}
+        onWritten={({ etag, blocks }) =>
+          setBase((current) => ({ etag, record: { ...current.record, blocks } }))
+        }
+        onReload={onReload}
       />
     </>
   );
@@ -74,13 +89,22 @@ function valuesOf(record: Page) {
   };
 }
 
-function Form({ version, onReload }: { version: Version; onReload: () => Promise<void> }) {
+function Form({
+  base,
+  onSaved,
+  onReload,
+}: {
+  base: Version;
+  onSaved: (saved: Version) => void;
+  onReload: () => Promise<void>;
+}) {
   const { t } = useTranslation();
   const { api, activeOrganizationId } = useSession();
   const queryClient = useQueryClient();
   const id = useId();
-  const [base, setBase] = useState(version);
-  const [values, setValues] = useState(() => valuesOf(version.record));
+  const [values, setValues] = useState(() => valuesOf(base.record));
+  const mutationKey = ["page-write", base.record.id];
+  const busy = useIsMutating({ mutationKey }) > 0;
   const editable = base.record.can.edit === true;
 
   // Only what the user changed is sent. An untouched date is never rewritten.
@@ -96,6 +120,7 @@ function Form({ version, onReload }: { version: Version; onReload: () => Promise
   const changed = dateChanged || Object.keys(changes).length > 0;
 
   const save = useMutation({
+    mutationKey,
     // No automatic retry: replaying after a lost answer would report a false conflict.
     retry: false,
     mutationFn: async () => {
@@ -107,7 +132,7 @@ function Form({ version, onReload }: { version: Version; onReload: () => Promise
       return { record: data, etag: response.headers.get("ETag") ?? "" };
     },
     onSuccess: async (saved) => {
-      setBase(saved);
+      onSaved(saved);
       setValues(valuesOf(saved.record));
       await queryClient.invalidateQueries({
         queryKey: ["pages", activeOrganizationId, saved.record.document_id],
@@ -154,7 +179,7 @@ function Form({ version, onReload }: { version: Version; onReload: () => Promise
           </button>
         ) : (
           editable && (
-            <button type="submit" disabled={!changed || date === null || save.isPending}>
+            <button type="submit" disabled={!changed || date === null || busy}>
               {t("documents.edit.save")}
             </button>
           )

@@ -152,7 +152,8 @@
       "VERSION_CONFLICT": "Another change was saved meanwhile. Yours was not applied.",
       "generic": "The operation did not complete. Try again in a moment.",
       "PAGE_SEALED": "This page is no longer in construction: it cannot be changed.",
-      "REORDER_SET_MISMATCH": "The pages changed meanwhile. The list is refreshed: move again."
+      "REORDER_SET_MISMATCH": "The pages changed meanwhile. The list is refreshed: move again.",
+      "PAYLOAD_TOO_LARGE": "This content is too large. Split it into several blocks."
     }
   },
   "pages": {
@@ -195,5 +196,27 @@
         "decade": "First year of the decade, for instance 1950."
       }
     }
+  },
+  "blocks": {
+    "title": "Blocks of the page",
+    "empty": "No block on this page.",
+    "heading": "Block {{number}} · {{type}}",
+    "types": {
+      "text": "Text",
+      "image": "Image",
+      "pdf": "PDF",
+      "audio": "Audio"
+    },
+    "newText": "New text block",
+    "hint": "An empty line separates two paragraphs.",
+    "add": "Add the block",
+    "text": "Text of block {{number}}",
+    "save": "Save block {{number}}",
+    "formatted": "This text has formatting the editor cannot change yet. You can move or delete it.",
+    "moveUp": "Move block {{number}} up",
+    "moveDown": "Move block {{number}} down",
+    "delete": "Delete block {{number}}",
+    "confirmDelete": "Permanently delete block {{number}} of this page in construction?",
+    "reorderMismatch": "The blocks changed meanwhile. Reload the current version, then move again."
   }
 }
