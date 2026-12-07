@@ -55,6 +55,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-03](RCT-E4-03-composer-une-page-avec-des-blocs.md) | Composer une page avec des blocs de texte et de fichier (P2) | E4.4 | E4.4 | jouable (non jouée) |
 | [RCT-E4-04](RCT-E4-04-citer-des-sources.md) | Citer, réutiliser et retirer une source ; invisible des autres (R18) | E4.5a | E4.5a | jouable (non jouée) |
 | [RCT-E4-05](RCT-E4-05-qualifier-et-valider-un-bloc.md) | Qualifier un bloc, demander un examen, historique (R19) | E4.5b | E4.5b | jouable (non jouée) |
+| [RCT-E4-06](RCT-E4-06-enregistrer-un-consentement.md) | Consentement avec preuve, nom protégé, révocation, suppression du brouillon | E4.5c | E4.5c | jouable (non jouée) |
 
 ## Écrire une fiche
 

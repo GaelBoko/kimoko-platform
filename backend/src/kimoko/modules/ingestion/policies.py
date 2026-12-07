@@ -6,8 +6,9 @@ organisation: whoever holds the permission of the purpose (`page.draft.write` fo
 check happens when the file is attached to a block, import or consent (E4, E8): a file nobody
 references is inert.
 
-A permission has one rule: `page.draft.write` belongs to `documents` (its `DraftUploadTarget`: a
-guest needs an actual invitation); this module registers the two others and refuses `invited`.
+A permission has one rule: `page.draft.write` and `consent.manage` belong to `documents` (its
+`DraftUploadTarget`, a guest needing an actual invitation, and `ConsentUploadTarget`); this module
+registers `document.import` and refuses `invited`.
 """
 
 from __future__ import annotations
@@ -55,4 +56,4 @@ class UploadRule:
 
 
 def register_policies(registry: PolicyRegistry) -> None:
-    registry.register((Permission.DOCUMENT_IMPORT, Permission.CONSENT_MANAGE), UploadRule())
+    registry.register((Permission.DOCUMENT_IMPORT,), UploadRule())

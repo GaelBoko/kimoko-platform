@@ -31,6 +31,8 @@ segment i (i = 0, 1, …)
 
 Toute troncature, suppression, duplication, permutation, extension ou modification d'un octet fait échouer l'authentification (`EnvelopeError`). Un segment n'est rendu qu'une fois authentifié.
 
+Le même conteneur protège les **colonnes sensibles** (DB-13), sous la clé de l'organisation : pour `consent.subject_label_enc`, le contexte est `consent.subject_label:` suivi des 16 octets de l'identifiant du consentement, de sorte qu'une valeur recopiée sur une autre ligne ne se déchiffre pas.
+
 ## 3. Clés
 
 | Élément | Valeur |

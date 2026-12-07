@@ -1,7 +1,8 @@
 """Provenance tables as `app_rw` (E4.1b; DATABASE_DESIGN §9, §14, §18.1).
 
 Reference data (source types, DOM-08 transitions), sources linked to blocks, the append-only
-`status_change`, and consents that are revoked once and never modified.
+`status_change`, and consents that are revoked once and never modified (deleted with their draft
+only, ADR 0026).
 """
 
 from __future__ import annotations
@@ -203,7 +204,6 @@ async def test_a_consent_is_only_revoked_once_never_modified(conn: asyncpg.Conne
         "UPDATE app.consent SET scope = 'educational_use' WHERE id = $1",
         CONSENT_A,
     )
-    await _fails(conn, "permission denied", "DELETE FROM app.consent WHERE id = $1", CONSENT_A)
     await _fails(
         conn,
         "ck_consent_revocation",

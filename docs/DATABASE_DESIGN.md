@@ -115,7 +115,7 @@ Par défaut **aucun** droit ; chaque migration qui crée une table accorde expli
 | `block`, `block_source` | ✔ | ✔ | ✔ | ✔ | Idem |
 | `source` | ✔ | ✔ | ✔ | — | |
 | `status_change` | ✔ | ✔ | — | — | Ajout seul |
-| `consent` | ✔ | ✔ | colonne `revoked_at` | — | |
+| `consent` | ✔ | ✔ | colonne `revoked_at` | brouillons (trigger) | ADR 0026 |
 | `page_seal` | ✔ | ✔ | — | — | Ajout seul |
 | `page_key` | ✔ | ✔ | colonnes `wrapped_dek`, `shredded_at`, `shredded_by` | — | Effacement cryptographique |
 | `page_text` | ✔ | ✔ | colonne `is_current` | — | |
@@ -663,6 +663,8 @@ Implémentation (E4.1b, migration `e4_1b_private_provenance`) : types `consent_t
 
 E4.5a (`e4_5a_private_source_touch`) : `trg_block_source_touch_page` touche la page quand une citation change (API-03) ; `app.touch_block_page` ne touche plus que les brouillons.
 
+E4.5c (`e4_5c_private_draft_consents`) : suppression des consentements d'un brouillon (ADR 0026), `trg_consent_same_page` (un consentement de bloc porte la page du bloc, `consent_page_mismatch`), `trg_consent_touch_page` (API-03) ; `app_rw` reçoit `DELETE` sur `consent`.
+
 ---
 
 ## 10. Base privée — scellement, clés, texte reconnu, retrait
@@ -1177,7 +1179,7 @@ RLS : `audit_log` (§4.4), `fixity_check`, `notification`, `upload`.
 | `trg_block_source_immutable` | `block_source` BEFORE INSERT, UPDATE, DELETE | Interdit si la page du bloc n'est pas `draft` (H-22). | `page_sealed` | INV-1 |
 | `trg_documented_fact_requires_source` | `block` contrainte différée (`CONSTRAINT TRIGGER ... DEFERRABLE INITIALLY DEFERRED`) AFTER INSERT, UPDATE | Si `origin IN ('ai','human_ai')` et `status = 'documented_fact'` : au moins une `block_source` dont `source.archived_page_id` pointe vers une page `archived`. | `documented_fact_requires_archived_source` | INV-7 |
 | `trg_source_archived_page` | `source` BEFORE INSERT, UPDATE OF `archived_page_id` | La page référencée est `archived` (même organisation, par RLS). | `source_page_not_archived` | INV-7 |
-| `trg_consent_immutable` | `consent` BEFORE UPDATE, DELETE | `DELETE` interdit ; `UPDATE` limité à `revoked_at`, `revoked_by` (une seule fois). | `consent_immutable` | — |
+| `trg_consent_immutable` | `consent` BEFORE UPDATE, DELETE | `DELETE` seulement si les pages concernées sont `draft` (ADR 0026) ; `UPDATE` limité à `revoked_at`, `revoked_by` (une seule fois). | `consent_immutable` | — |
 | `trg_page_seal_consistency` | `page_seal` BEFORE INSERT | `manifest_sha256 = page.sealed_hash` ; page `archived`. | `seal_mismatch` | INV-1 |
 | `trg_a_append_only` (+ `trg_a_append_only_truncate`) | `audit_log`, `page_seal`, `status_change`, `publication_history`, `fixity_check` BEFORE UPDATE, DELETE (et BEFORE TRUNCATE) | Exception par la fonction partagée `app.refuse_append_only()`, propriétaire compris (double garantie avec `REVOKE`). | `append_only` | INV-6 |
 | `trg_page_key_shred_once` | `page_key` BEFORE UPDATE | Seule transition : `wrapped_dek` non NULL → NULL ; jamais l'inverse ; `kek_ref` immuable. | `page_key_immutable` | H-02 |

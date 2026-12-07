@@ -3231,6 +3231,247 @@
         }
       }
     },
+    "/api/v1/consents": {
+      "post": {
+        "tags": [
+          "consents"
+        ],
+        "summary": "Enregistrer un consentement sur une page ou un bloc",
+        "description": "`Idempotency-Key` acceptée. La réponse ne reprend pas le nom de la personne. `422 CONSENT_PROOF_REQUIRED`, `FILE_NOT_CLEAN`.",
+        "operationId": "record_consent_api_v1_consents_post",
+        "parameters": [
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "consents"
+        ],
+        "summary": "Consentements d'une page (et de ses blocs) ou d'un bloc, avec les noms",
+        "description": "`page_id` ou `block_id`. Réservé à `consent.manage`.",
+        "operationId": "list_consents_api_v1_consents_get",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "block_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Block Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentListOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consents/{consent_id}/revoke": {
+      "post": {
+        "tags": [
+          "consents"
+        ],
+        "summary": "Révoquer un consentement ; la page n'est pas modifiée",
+        "description": "`409 CONSENT_ALREADY_REVOKED`.",
+        "operationId": "revoke_consent_api_v1_consents__consent_id__revoke_post",
+        "parameters": [
+          {
+            "name": "consent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Consent Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/files/content/{token}": {
       "get": {
         "tags": [
@@ -3692,6 +3933,13 @@
             },
             "type": "array",
             "title": "Sources"
+          },
+          "consents": {
+            "items": {
+              "$ref": "#/components/schemas/ConsentSummaryOut"
+            },
+            "type": "array",
+            "title": "Consents"
           }
         },
         "type": "object",
@@ -3708,7 +3956,8 @@
           "sensitivity",
           "sacred_archive_requested",
           "unsourced",
-          "sources"
+          "sources",
+          "consents"
         ],
         "title": "BlockOut"
       },
@@ -3954,6 +4203,484 @@
           "locator"
         ],
         "title": "BlockSourceOut"
+      },
+      "ConsentIn": {
+        "properties": {
+          "page_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Id"
+          },
+          "block_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Id"
+          },
+          "subject_kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "community"
+            ],
+            "title": "Subject Kind"
+          },
+          "subject_label": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Subject Label",
+            "description": "Chiffré en base."
+          },
+          "consent_type": {
+            "type": "string",
+            "enum": [
+              "image_rights",
+              "personal_data",
+              "community_fpic",
+              "author_rights",
+              "other"
+            ],
+            "title": "Consent Type"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "archive_only",
+              "archive_and_publish",
+              "educational_use"
+            ],
+            "title": "Scope"
+          },
+          "proof_file_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof File Id",
+            "description": "Obligatoire pour `community_fpic` ; téléversé par l'appelant."
+          },
+          "given_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "local_contexts_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Contexts Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "subject_kind",
+          "subject_label",
+          "consent_type",
+          "scope"
+        ],
+        "title": "ConsentIn",
+        "description": "Sur une page (`page_id`) ou sur un bloc (`block_id`), l'un ou l'autre."
+      },
+      "ConsentListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConsentWithSubjectOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ConsentListOut"
+      },
+      "ConsentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "consent_type": {
+            "type": "string",
+            "enum": [
+              "image_rights",
+              "personal_data",
+              "community_fpic",
+              "author_rights",
+              "other"
+            ],
+            "title": "Consent Type"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "archive_only",
+              "archive_and_publish",
+              "educational_use"
+            ],
+            "title": "Scope"
+          },
+          "valid": {
+            "type": "boolean",
+            "title": "Valid",
+            "description": "Ni révoqué ni expiré."
+          },
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "block_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Id"
+          },
+          "subject_kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "community"
+            ],
+            "title": "Subject Kind"
+          },
+          "proof_file_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof File Id"
+          },
+          "declared_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Declared By"
+          },
+          "given_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "local_contexts_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Contexts Label"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "consent_type",
+          "scope",
+          "valid",
+          "page_id",
+          "block_id",
+          "subject_kind",
+          "proof_file_id",
+          "declared_by",
+          "given_at",
+          "expires_at",
+          "revoked_at",
+          "local_contexts_label",
+          "created_at"
+        ],
+        "title": "ConsentOut"
+      },
+      "ConsentSummaryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "consent_type": {
+            "type": "string",
+            "enum": [
+              "image_rights",
+              "personal_data",
+              "community_fpic",
+              "author_rights",
+              "other"
+            ],
+            "title": "Consent Type"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "archive_only",
+              "archive_and_publish",
+              "educational_use"
+            ],
+            "title": "Scope"
+          },
+          "valid": {
+            "type": "boolean",
+            "title": "Valid",
+            "description": "Ni révoqué ni expiré."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "consent_type",
+          "scope",
+          "valid"
+        ],
+        "title": "ConsentSummaryOut",
+        "description": "Sans nom ni preuve : ce que montre une page."
+      },
+      "ConsentWithSubjectOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "consent_type": {
+            "type": "string",
+            "enum": [
+              "image_rights",
+              "personal_data",
+              "community_fpic",
+              "author_rights",
+              "other"
+            ],
+            "title": "Consent Type"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "archive_only",
+              "archive_and_publish",
+              "educational_use"
+            ],
+            "title": "Scope"
+          },
+          "valid": {
+            "type": "boolean",
+            "title": "Valid",
+            "description": "Ni révoqué ni expiré."
+          },
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "block_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Id"
+          },
+          "subject_kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "community"
+            ],
+            "title": "Subject Kind"
+          },
+          "proof_file_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof File Id"
+          },
+          "declared_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Declared By"
+          },
+          "given_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "local_contexts_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Contexts Label"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "subject_label": {
+            "type": "string",
+            "title": "Subject Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "consent_type",
+          "scope",
+          "valid",
+          "page_id",
+          "block_id",
+          "subject_kind",
+          "proof_file_id",
+          "declared_by",
+          "given_at",
+          "expires_at",
+          "revoked_at",
+          "local_contexts_label",
+          "created_at",
+          "subject_label"
+        ],
+        "title": "ConsentWithSubjectOut"
       },
       "DocumentDetailOut": {
         "properties": {
@@ -5212,6 +5939,14 @@
             "type": "array",
             "title": "Blocks",
             "description": "Vide pour une page retirée."
+          },
+          "consents": {
+            "items": {
+              "$ref": "#/components/schemas/ConsentSummaryOut"
+            },
+            "type": "array",
+            "title": "Consents",
+            "description": "Ceux de la page elle-même."
           }
         },
         "type": "object",
@@ -5230,7 +5965,8 @@
           "created_at",
           "updated_at",
           "can",
-          "blocks"
+          "blocks",
+          "consents"
         ],
         "title": "PageDetailOut"
       },
