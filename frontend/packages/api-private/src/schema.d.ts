@@ -659,6 +659,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/blocks/{block_id}/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Changer le statut ou le niveau de validation d'un bloc, avec une raison
+         * @description Aussi après archivage. `403 VALIDATION_TRANSITION_FORBIDDEN`, `AI_CANNOT_VALIDATE`, `422 DOCUMENTED_FACT_REQUIRES_ARCHIVED_SOURCE`.
+         */
+        post: operations["change_trust_api_v1_blocks__block_id__trust_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blocks/{block_id}/trust-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historique du statut et de la validation d'un bloc, le plus récent d'abord */
+        get: operations["trust_history_api_v1_blocks__block_id__trust_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/content/{token}": {
         parameters: {
             query?: never;
@@ -1668,6 +1705,66 @@ export interface components {
              * @enum {string}
              */
             source_type: "peer_reviewed" | "institutional" | "book" | "technical_report" | "testimony" | "oral_source" | "personal_document";
+        };
+        /** StatusChangeOut */
+        StatusChangeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "status" | "validation_level" | "origin";
+            /** Old Value */
+            old_value: string | null;
+            /** New Value */
+            new_value: string;
+            /**
+             * Reason
+             * @description Raison écrite, ou `content_changed` : contenu modifié après examen.
+             */
+            reason: string;
+            /**
+             * Changed By
+             * Format: uuid
+             */
+            changed_by: string;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+        };
+        /**
+         * TrustChangeIn
+         * @description Au moins un des deux champs ; l'origine n'est jamais modifiable.
+         */
+        TrustChangeIn: {
+            /** Status */
+            status?: ("documented_fact" | "interpretation" | "hypothesis" | "emerging_idea" | "experimental_result") | null;
+            /** Validation Level */
+            validation_level?: ("proposed" | "under_review" | "validated" | "contested" | "rejected") | null;
+            /** Reason */
+            reason: string;
+        };
+        /** TrustChangeOut */
+        TrustChangeOut: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            trust: components["schemas"]["TrustOut"];
+            /** Status Change Ids */
+            status_change_ids: string[];
+        };
+        /** TrustHistoryOut */
+        TrustHistoryOut: {
+            /** Items */
+            items: components["schemas"]["StatusChangeOut"][];
         };
         /**
          * TrustOut
@@ -3227,6 +3324,78 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_trust_api_v1_blocks__block_id__trust_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustChangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trust_history_api_v1_blocks__block_id__trust_history_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustHistoryOut"];
+                };
             };
             /** @description Validation Error */
             422: {

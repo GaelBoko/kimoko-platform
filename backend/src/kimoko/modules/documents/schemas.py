@@ -220,6 +220,49 @@ class SourceTypeIn(BaseModel):
     source_type: SourceTypeOut
 
 
+class TrustChangeIn(BaseModel):
+    """Au moins un des deux champs ; l'origine n'est jamais modifiable."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: (
+        Literal[
+            "documented_fact",
+            "interpretation",
+            "hypothesis",
+            "emerging_idea",
+            "experimental_result",
+        ]
+        | None
+    ) = None
+    validation_level: (
+        Literal["proposed", "under_review", "validated", "contested", "rejected"] | None
+    ) = None
+    reason: str = Field(min_length=3, max_length=2000)
+
+
+class TrustChangeOut(BaseModel):
+    block_id: UUID
+    trust: TrustOut
+    status_change_ids: list[UUID]
+
+
+class StatusChangeOut(BaseModel):
+    id: UUID
+    field: Literal["status", "validation_level", "origin"]
+    old_value: str | None
+    new_value: str
+    reason: str = Field(
+        description="Raison écrite, ou `content_changed` : contenu modifié après examen."
+    )
+    changed_by: UUID
+    changed_at: datetime
+
+
+class TrustHistoryOut(BaseModel):
+    items: list[StatusChangeOut]
+
+
 class BlockOut(BaseModel):
     id: UUID
     position: int

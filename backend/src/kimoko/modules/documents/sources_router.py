@@ -1,4 +1,5 @@
-"""Endpoints of sources (API_SPECIFICATION.md §8.3, §8.7). No rule and no rights check here."""
+"""Endpoints of sources and of the trust of blocks (API_SPECIFICATION.md §8.3, §8.7, §9.12).
+No rule and no rights check here."""
 
 from __future__ import annotations
 
@@ -21,6 +22,11 @@ from kimoko.modules.documents.schemas import (
     SourceListOut,
     SourceOut,
     SourceTypeIn,
+    StatusChangeOut,
+    TrustChangeIn,
+    TrustChangeOut,
+    TrustHistoryOut,
+    TrustOut,
 )
 from kimoko.modules.documents.services.sources import (
     LinkedView,
@@ -28,6 +34,7 @@ from kimoko.modules.documents.services.sources import (
     SourceView,
     WrittenLink,
 )
+from kimoko.modules.documents.services.trust import TrustChange, TrustService
 from kimoko.modules.identity.api import access_policy, database_sessions, idempotency_key
 from kimoko.modules.provenance.api import NewSource
 
@@ -164,6 +171,49 @@ async def remove_block_source(
         policy, block_id, source_id, if_match=if_match
     )
     return Response(status_code=204, headers={"ETag": etag})
+
+
+@router.post(
+    "/blocks/{block_id}/trust",
+    response_model=TrustChangeOut,
+    summary="Changer le statut ou le niveau de validation d'un bloc, avec une raison",
+    description="Aussi après archivage. `403 VALIDATION_TRANSITION_FORBIDDEN`, "
+    "`AI_CANNOT_VALIDATE`, `422 DOCUMENTED_FACT_REQUIRES_ARCHIVED_SOURCE`.",
+)
+async def change_trust(
+    block_id: UUID,
+    body: TrustChangeIn,
+    policy: Policy,
+    sessions: Sessions,
+    key: OptionalKey,
+) -> JSONResponse:
+    def render(change: TrustChange) -> StoredResponse:
+        return idempotency.render(
+            200,
+            TrustChangeOut(
+                block_id=change.block.id,
+                trust=TrustOut.model_validate(change.block, from_attributes=True),
+                status_change_ids=change.status_change_ids,
+            ),
+        )
+
+    respond = IdempotentResponse(key, render)
+    change = await TrustService(sessions).change(
+        policy, block_id, **body.model_dump(), on_commit=respond
+    )
+    return respond.response(change)
+
+
+@router.get(
+    "/blocks/{block_id}/trust-history",
+    response_model=TrustHistoryOut,
+    summary="Historique du statut et de la validation d'un bloc, le plus récent d'abord",
+)
+async def trust_history(block_id: UUID, policy: Policy, sessions: Sessions) -> TrustHistoryOut:
+    items = await TrustService(sessions).history(policy, block_id)
+    return TrustHistoryOut(
+        items=[StatusChangeOut.model_validate(i, from_attributes=True) for i in items]
+    )
 
 
 def source_out(view: SourceView) -> SourceOut:

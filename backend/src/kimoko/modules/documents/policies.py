@@ -209,7 +209,32 @@ class SourceRule:
         return false()  # sources are listed through the blocks that cite them
 
 
+class TrustRule:
+    """`trust.change`: the author on their documents, the archivist on any content they read.
+    Which transition of validation each may take is data (`validation_transition_rule`)."""
+
+    @property
+    def read_permission(self) -> Permission | None:
+        return None
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        if (
+            not isinstance(resource, DocumentTarget)
+            or context.kind is not ContextKind.ORGANIZATION
+            or resource.organization_id != context.organization_id
+            or context.user_id is None
+        ):
+            return False
+        if grant is Grant.OWN:
+            return resource.author_id == context.user_id
+        return grant is Grant.ALL
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        return false()
+
+
 def register_policies(registry: PolicyRegistry) -> None:
     registry.register(READ_PERMISSIONS, DocumentRule())
     registry.register((Permission.PAGE_DRAFT_WRITE,), PageDraftRule())
     registry.register((Permission.SOURCE_CREATE,), SourceRule())
+    registry.register((Permission.TRUST_CHANGE,), TrustRule())
