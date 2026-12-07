@@ -432,7 +432,7 @@ export interface paths {
         put?: never;
         /**
          * Ajouter une page en construction à la fin (P2)
-         * @description `Idempotency-Key` acceptée. `DOCUMENT_SEALED` sur un document scellé.
+         * @description `Idempotency-Key` acceptée. Blocs facultatifs. `DOCUMENT_SEALED` sur un document scellé, `FILE_NOT_CLEAN` pour un fichier non sain.
          */
         post: operations["create_page_api_v1_documents__document_id__pages_post"];
         delete?: never;
@@ -481,6 +481,87 @@ export interface paths {
          * @description `428` sans `If-Match`, `412 VERSION_CONFLICT` si la version a changé, `409 PAGE_SEALED` sur une page qui n'est plus en construction.
          */
         patch: operations["update_page_api_v1_pages__page_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ajouter un bloc à la fin d'une page en construction (If-Match de la page)
+         * @description `Idempotency-Key` acceptée. L'`ETag` renvoyé est celui de la page. `409 PAGE_SEALED`, `422 FILE_NOT_CLEAN`.
+         */
+        post: operations["create_block_api_v1_pages__page_id__blocks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blocks/{block_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Supprimer un bloc d'une page en construction (If-Match de la page) */
+        delete: operations["delete_block_api_v1_blocks__block_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier un bloc d'une page en construction (If-Match de la page)
+         * @description Champs envoyés seulement ; le type ne change pas. `ETag` : celui de la page.
+         */
+        patch: operations["update_block_api_v1_blocks__block_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/blocks:reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Réordonner les blocs d'une page en construction (If-Match de la page)
+         * @description Tous les blocs de la page, sinon `REORDER_SET_MISMATCH`.
+         */
+        post: operations["reorder_blocks_api_v1_pages__page_id__blocks_reorder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/files/{file_id}:download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lien de 60 secondes vers le fichier d'un bloc
+         * @description Droit de lire la page ; la lecture d'un original est journalisée (`FILE_ACCESSED`).
+         */
+        get: operations["block_file_url_api_v1_pages__page_id__files__file_id__download_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/files/content/{token}": {
@@ -571,6 +652,130 @@ export interface components {
              * @description Cause de la rupture, si `broken`.
              */
             reason: ("seq_gap" | "prev_hash_mismatch" | "entry_hash_mismatch") | null;
+        };
+        /** BlockFileOut */
+        BlockFileOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Media Type */
+            media_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256: string;
+        };
+        /**
+         * BlockIn
+         * @description `text` : `text_content` (document ProseMirror) ; `image`, `pdf`, `audio` : `file_id`.
+         */
+        BlockIn: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "image" | "pdf" | "audio";
+            /** Text Content */
+            text_content?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * File Id
+             * @description Fichier sain téléversé par l'appelant, du type du bloc.
+             */
+            file_id?: string | null;
+            /** Caption */
+            caption?: string | null;
+            /**
+             * Language
+             * @description BCP 47 ; défaut : celle du document.
+             */
+            language?: string | null;
+            /**
+             * Sensitivity
+             * @default none
+             * @enum {string}
+             */
+            sensitivity: "none" | "personal_data" | "identifiable_person" | "community_knowledge" | "restricted" | "sacred";
+            /**
+             * Sacred Archive Requested
+             * @default false
+             */
+            sacred_archive_requested: boolean;
+        };
+        /** BlockOrderIn */
+        BlockOrderIn: {
+            /**
+             * Block Ids
+             * @description Tous les blocs de la page, dans le nouvel ordre.
+             */
+            block_ids: string[];
+        };
+        /** BlockOrderOut */
+        BlockOrderOut: {
+            /** Items */
+            items: components["schemas"]["BlockOut"][];
+        };
+        /** BlockOut */
+        BlockOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Position */
+            position: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "image" | "pdf" | "audio";
+            /** Text Content */
+            text_content: {
+                [key: string]: unknown;
+            } | null;
+            /** Text Plain */
+            text_plain: string | null;
+            file: components["schemas"]["BlockFileOut"] | null;
+            /** Caption */
+            caption: string | null;
+            /** Language */
+            language: string;
+            trust: components["schemas"]["TrustOut"];
+            /**
+             * Sensitivity
+             * @enum {string}
+             */
+            sensitivity: "none" | "personal_data" | "identifiable_person" | "community_knowledge" | "restricted" | "sacred";
+            /** Sacred Archive Requested */
+            sacred_archive_requested: boolean;
+            /**
+             * Unsourced
+             * @description Aucune source : afficher « Non sourcé » (R18).
+             */
+            unsourced: boolean;
+        };
+        /**
+         * BlockPatch
+         * @description Champs envoyés seulement ; `null` efface la légende.
+         */
+        BlockPatch: {
+            /** Text Content */
+            text_content?: {
+                [key: string]: unknown;
+            } | null;
+            /** File Id */
+            file_id?: string | null;
+            /** Caption */
+            caption?: string | null;
+            /** Language */
+            language?: string | null;
+            /** Sensitivity */
+            sensitivity?: ("none" | "personal_data" | "identifiable_person" | "community_knowledge" | "restricted" | "sacred") | null;
+            /** Sacred Archive Requested */
+            sacred_archive_requested?: boolean | null;
         };
         /** DocumentDetailOut */
         DocumentDetailOut: {
@@ -748,6 +953,16 @@ export interface components {
              * Url
              * @description Lien signé de 60 s vers le contenu déchiffré (`/files/content/…`).
              */
+            url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** DownloadUrlOut */
+        DownloadUrlOut: {
+            /** Url */
             url: string;
             /**
              * Expires At
@@ -1087,6 +1302,11 @@ export interface components {
             can: {
                 [key: string]: boolean;
             };
+            /**
+             * Blocks
+             * @description Vide pour une page retirée.
+             */
+            blocks: components["schemas"]["BlockOut"][];
         };
         /** PageIn */
         PageIn: {
@@ -1105,6 +1325,8 @@ export interface components {
              * @default false
              */
             unsourced_accepted: boolean;
+            /** Blocks */
+            blocks?: components["schemas"]["BlockIn"][];
         };
         /** PageListOut */
         PageListOut: {
@@ -1214,6 +1436,31 @@ export interface components {
             checks: {
                 [key: string]: "ok" | "unavailable";
             };
+        };
+        /**
+         * TrustOut
+         * @description Statut, origine et validation : toujours ensemble (`<ContentBadges>`).
+         */
+        TrustOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "documented_fact" | "interpretation" | "hypothesis" | "emerging_idea" | "experimental_result";
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "human" | "ai" | "human_ai";
+            /**
+             * Validation Level
+             * @enum {string}
+             */
+            validation_level: "proposed" | "under_review" | "validated" | "contested" | "rejected";
+            /** Validated By */
+            validated_by: string | null;
+            /** Validated At */
+            validated_at: string | null;
         };
         /** UploadIn */
         UploadIn: {
@@ -2347,6 +2594,188 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_block_api_v1_pages__page_id__blocks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_block_api_v1_blocks__block_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_block_api_v1_blocks__block_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_blocks_api_v1_pages__page_id__blocks_reorder_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    block_file_url_api_v1_pages__page_id__files__file_id__download_url_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadUrlOut"];
                 };
             };
             /** @description Validation Error */

@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from kimoko.core import db
+from kimoko.core.body_limit import BodyLimitMiddleware
 from kimoko.core.config import ApiSettings, secret_lines
 from kimoko.core.health import ReadinessProbe, database_probe, health_router
 from kimoko.core.idempotency import install_idempotency
@@ -33,6 +34,7 @@ from kimoko.modules.identity.api import (
     KeycloakAdminSettings,
 )
 from kimoko.modules.identity.router import router as identity_router
+from kimoko.modules.ingestion.api import BlockFileUploads
 from kimoko.modules.ingestion.api import register_policies as register_ingestion_policies
 from kimoko.modules.ingestion.router import router as ingestion_router
 from kimoko.modules.storage import api as storage
@@ -79,6 +81,7 @@ def build_app(
     )
     install_problem_handlers(app)
     install_idempotency(app)  # replays of `Idempotency-Key` (E2.5)
+    app.add_middleware(BodyLimitMiddleware)  # 1 MiB (SEC-11); inside the correlation
     app.add_middleware(CorrelationMiddleware)
     app.state.sessions = db.session_factory(engine)  # authenticated_user (identity, E1.2c)
     # Rules of the modules (`policies.py`), registered as their epics arrive (E1.3).
@@ -86,6 +89,7 @@ def build_app(
     register_admin_policies(app.state.policies)  # audit.verify (E2.2b)
     register_ingestion_policies(app.state.policies)  # uploads (E3.3b)
     register_documents_policies(app.state.policies)  # document.read/update (E4.2)
+    app.state.uploaded_files = BlockFileUploads()  # file of a block (documents, E4.4)
     if object_store is not None:  # uploads (storage, E3.3b)
         app.state.object_store = object_store
     if key_provider is not None:  # file downloads (storage, E3.5)

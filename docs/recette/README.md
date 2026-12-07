@@ -52,6 +52,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E3-05](RCT-E3-05-demonstration-epic-e3.md) | Démonstration de l'epic E3 (500 Mo repris, EICAR, SVG, octets chiffrés) | E3 | E3.7 | jouable (non jouée) |
 | [RCT-E4-01](RCT-E4-01-creer-un-document.md) | Créer et modifier un document, brouillon invisible des autres (P1) | E4.2 | E4.2 | jouable (non jouée) |
 | [RCT-E4-02](RCT-E4-02-ajouter-des-pages.md) | Ajouter, modifier, réordonner et supprimer des pages en construction (P2) | E4.3 | E4.3 | jouable (non jouée) |
+| [RCT-E4-03](RCT-E4-03-composer-une-page-avec-des-blocs.md) | Composer une page avec des blocs de texte et de fichier (P2) | E4.4 | E4.4 | jouable (non jouée) |
 | [RCT-E4-10](RCT-E4-10-mes-documents.md) | « Mes documents » dans l'application : lister, créer, modifier, conflit | E4.7a | E4.7a | jouable (non jouée) |
 | [RCT-E4-11](RCT-E4-11-atelier.md) | « Atelier » : ajouter, déplacer et supprimer des pages en construction | E4.7b | E4.7b | jouable (non jouée) |
 | [RCT-E4-12](RCT-E4-12-editeur-de-page.md) | « Éditeur de page » : titre, date, section, auteur, conflit de version | E4.7c | E4.7c | jouable (non jouée) |

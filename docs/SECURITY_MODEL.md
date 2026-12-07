@@ -468,7 +468,7 @@ La copie publique est **régénérée** : métadonnées EXIF/XMP/IPTC, propriét
 
 - Validation Pydantic stricte (`extra="forbid"`, longueurs maximales, formats, énumérations).
 - Taille de corps JSON limitée (1 Mio) ; profondeur JSON limitée (contenu ProseMirror : 64 niveaux, 10 000 nœuds) 🔷 SEC-11.
-- Contenu ProseMirror validé contre un **schéma de nœuds et de marques autorisés** côté serveur ; `text_plain` recalculé par le serveur, jamais accepté du client.
+- Contenu ProseMirror validé contre un **schéma de nœuds et de marques autorisés** côté serveur ; `text_plain` recalculé par le serveur, jamais accepté du client. Schéma (E4.4) : nœuds `doc`, `paragraph`, `text`, `heading` (niveau 1 à 6), `blockquote`, `bulletList`, `orderedList`, `listItem`, `codeBlock`, `horizontalRule`, `hardBreak` ; marques `bold`, `italic`, `strike`, `underline`, `code`, `link` (`href` en `http`, `https` ou `mailto`). Tout nœud, marque ou attribut hors de cette liste est **refusé** (`422`), jamais retiré en silence.
 - URL de sources : schémas `http`/`https` seulement ; **jamais récupérées** par le serveur (pas de risque SSRF) 🔷 SEC-12.
 
 ### 13.2 Sorties
