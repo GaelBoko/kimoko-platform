@@ -3,10 +3,10 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -14,15 +14,23 @@ from kimoko.core import idempotency
 from kimoko.core.idempotency import IdempotentRequest, IdempotentResponse, StoredResponse
 from kimoko.core.pagination import CursorCodec, clamp_limit, cursor_codec
 from kimoko.core.security.access import AccessPolicy
+from kimoko.modules.documents.domain.blocks import NewBlock
 from kimoko.modules.documents.domain.pages import PageDate
 from kimoko.modules.documents.repositories.documents import DocumentRecord
 from kimoko.modules.documents.repositories.pages import PageRecord
 from kimoko.modules.documents.schemas import (
+    BlockFileOut,
+    BlockIn,
+    BlockOrderIn,
+    BlockOrderOut,
+    BlockOut,
+    BlockPatch,
     DocumentDetailOut,
     DocumentIn,
     DocumentOut,
     DocumentPageOut,
     DocumentPatch,
+    DownloadUrlOut,
     DraftOrderIn,
     DraftOrderOut,
     PageCountsOut,
@@ -32,7 +40,10 @@ from kimoko.modules.documents.schemas import (
     PageListOut,
     PageOut,
     PagePatch,
+    TrustOut,
 )
+from kimoko.modules.documents.services.blocks import BlockService, BlockView, WrittenBlock
+from kimoko.modules.documents.services.common import UploadedFiles
 from kimoko.modules.documents.services.documents import (
     SORTS,
     DocumentDetail,
@@ -41,6 +52,7 @@ from kimoko.modules.documents.services.documents import (
 )
 from kimoko.modules.documents.services.pages import PageService, PageView
 from kimoko.modules.identity.api import access_policy, database_sessions, idempotency_key
+from kimoko.modules.storage.api import FileDownloads, file_downloads
 
 router = APIRouter(tags=["documents"])
 
@@ -49,6 +61,18 @@ Policy = Annotated[AccessPolicy, Depends(access_policy)]
 Cursors = Annotated[CursorCodec, Depends(cursor_codec)]
 OptionalKey = Annotated[IdempotentRequest | None, Depends(idempotency_key)]
 IfMatch = Annotated[str | None, Header(alias="If-Match")]
+
+
+def uploaded_files(request: Request) -> UploadedFiles:
+    return cast(UploadedFiles, request.app.state.uploaded_files)  # set by `build_app`
+
+
+def downloads(request: Request) -> FileDownloads:
+    return file_downloads(request.app.state)
+
+
+Uploads = Annotated[UploadedFiles, Depends(uploaded_files)]
+Downloads = Annotated[FileDownloads, Depends(downloads)]
 
 
 @router.get(
@@ -162,7 +186,8 @@ async def list_pages(
     status_code=201,
     response_model=PageDetailOut,
     summary="Ajouter une page en construction à la fin (P2)",
-    description="`Idempotency-Key` acceptée. `DOCUMENT_SEALED` sur un document scellé.",
+    description="`Idempotency-Key` acceptée. Blocs facultatifs. `DOCUMENT_SEALED` sur un document "
+    "scellé, `FILE_NOT_CLEAN` pour un fichier non sain.",
 )
 async def create_page(
     document_id: UUID,
@@ -170,13 +195,14 @@ async def create_page(
     policy: Policy,
     sessions: Sessions,
     cursors: Cursors,
+    uploads: Uploads,
     key: OptionalKey,
 ) -> JSONResponse:
     def render(view: PageView) -> StoredResponse:
         return idempotency.render(201, _page_detail(view), {"ETag": view.etag})
 
     respond = IdempotentResponse(key, render)
-    view = await PageService(sessions, cursors).create(
+    view = await PageService(sessions, cursors, uploads).create(
         policy,
         document_id,
         title=body.title,
@@ -184,6 +210,7 @@ async def create_page(
         page_date=_page_date(body.date),
         author_label=body.author_label,
         unsourced_accepted=body.unsourced_accepted,
+        blocks=[_new_block(b) for b in body.blocks],
         on_commit=respond,
     )
     return respond.response(view)
@@ -264,6 +291,143 @@ async def delete_page(
     return Response(status_code=204)
 
 
+@router.post(
+    "/pages/{page_id}/blocks",
+    status_code=201,
+    response_model=BlockOut,
+    summary="Ajouter un bloc à la fin d'une page en construction (If-Match de la page)",
+    description="`Idempotency-Key` acceptée. L'`ETag` renvoyé est celui de la page. "
+    "`409 PAGE_SEALED`, `422 FILE_NOT_CLEAN`.",
+)
+async def create_block(
+    page_id: UUID,
+    body: BlockIn,
+    policy: Policy,
+    sessions: Sessions,
+    uploads: Uploads,
+    key: OptionalKey,
+    if_match: IfMatch = None,
+) -> JSONResponse:
+    def render(written: WrittenBlock) -> StoredResponse:
+        return idempotency.render(201, _block_out(written.block), {"ETag": written.etag})
+
+    respond = IdempotentResponse(key, render)
+    written = await BlockService(sessions, uploads).add(
+        policy, page_id, _new_block(body), if_match=if_match, on_commit=respond
+    )
+    return respond.response(written)
+
+
+@router.patch(
+    "/blocks/{block_id}",
+    response_model=BlockOut,
+    summary="Modifier un bloc d'une page en construction (If-Match de la page)",
+    description="Champs envoyés seulement ; le type ne change pas. `ETag` : celui de la page.",
+)
+async def update_block(
+    block_id: UUID,
+    body: BlockPatch,
+    response: Response,
+    policy: Policy,
+    sessions: Sessions,
+    uploads: Uploads,
+    if_match: IfMatch = None,
+) -> BlockOut:
+    written = await BlockService(sessions, uploads).update(
+        policy, block_id, if_match=if_match, changes=body.model_dump(exclude_unset=True)
+    )
+    response.headers["ETag"] = written.etag
+    return _block_out(written.block)
+
+
+@router.delete(
+    "/blocks/{block_id}",
+    status_code=204,
+    summary="Supprimer un bloc d'une page en construction (If-Match de la page)",
+)
+async def delete_block(
+    block_id: UUID,
+    policy: Policy,
+    sessions: Sessions,
+    uploads: Uploads,
+    if_match: IfMatch = None,
+) -> Response:
+    etag = await BlockService(sessions, uploads).delete(policy, block_id, if_match=if_match)
+    return Response(status_code=204, headers={"ETag": etag})
+
+
+@router.post(
+    "/pages/{page_id}/blocks:reorder",
+    response_model=BlockOrderOut,
+    summary="Réordonner les blocs d'une page en construction (If-Match de la page)",
+    description="Tous les blocs de la page, sinon `REORDER_SET_MISMATCH`.",
+)
+async def reorder_blocks(
+    page_id: UUID,
+    body: BlockOrderIn,
+    response: Response,
+    policy: Policy,
+    sessions: Sessions,
+    uploads: Uploads,
+    if_match: IfMatch = None,
+) -> BlockOrderOut:
+    order = await BlockService(sessions, uploads).reorder(
+        policy, page_id, body.block_ids, if_match=if_match
+    )
+    response.headers["ETag"] = order.etag
+    return BlockOrderOut(items=[_block_out(v) for v in order.items])
+
+
+@router.get(
+    "/pages/{page_id}/files/{file_id}:download-url",
+    response_model=DownloadUrlOut,
+    summary="Lien de 60 secondes vers le fichier d'un bloc",
+    description="Droit de lire la page ; la lecture d'un original est journalisée "
+    "(`FILE_ACCESSED`).",
+)
+async def block_file_url(
+    page_id: UUID,
+    file_id: UUID,
+    request: Request,
+    policy: Policy,
+    sessions: Sessions,
+    uploads: Uploads,
+    service: Downloads,
+) -> DownloadUrlOut:
+    link = await BlockService(sessions, uploads).download_link(policy, page_id, file_id, service)
+    url = str(request.app.url_path_for("read_file", token=link.token))
+    return DownloadUrlOut(url=url, expires_at=link.expires_at)
+
+
+def _new_block(body: BlockIn) -> NewBlock:
+    return NewBlock(**body.model_dump())
+
+
+def _block_out(view: BlockView) -> BlockOut:
+    record, file = view.record, view.file
+    return BlockOut(
+        id=record.id,
+        position=record.position,
+        type=record.type,
+        text_content=record.text_content,
+        text_plain=record.text_plain,
+        file=None
+        if file is None
+        else BlockFileOut(
+            id=file.id,
+            media_type=file.media_type,
+            size_bytes=file.size_bytes,
+            sha256=file.sha256,
+        ),
+        caption=record.caption,
+        language=record.language,
+        trust=TrustOut.model_validate(record, from_attributes=True),
+        sensitivity=record.sensitivity,
+        sacred_archive_requested=record.sacred_archive_requested,
+        unsourced=record.unsourced,
+    )
+
+
 def _page_date(model: PageDateModel | None) -> PageDate | None:
     return None if model is None else PageDate(model.start, model.end, model.precision)
 
@@ -293,7 +457,11 @@ def _page_out(record: PageRecord) -> PageOut:
 
 
 def _page_detail(view: PageView) -> PageDetailOut:
-    return PageDetailOut(**_page_out(view.record).model_dump(), can=view.can)
+    return PageDetailOut(
+        **_page_out(view.record).model_dump(),
+        can=view.can,
+        blocks=[_block_out(b) for b in view.blocks],
+    )
 
 
 def _out(record: DocumentRecord) -> DocumentOut:

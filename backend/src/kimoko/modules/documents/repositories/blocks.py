@@ -1,0 +1,168 @@
+"""`app.block` (DATABASE_DESIGN.md §8). The only code that knows the table (with the delete of a
+whole page in `pages.py`).
+
+No rights here: a block is only reached through its page, which the service reads first with the
+rights in the query (INV-4). `position` given out is the rank in the page (a delete leaves a gap).
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+__all__ = [
+    "BlockRecord",
+    "delete",
+    "insert",
+    "page_of",
+    "positions",
+    "read_many",
+    "set_positions",
+    "update",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class BlockRecord:
+    id: UUID
+    page_id: UUID
+    position: int
+    type: str
+    text_content: dict[str, Any] | None
+    text_plain: str | None
+    file_id: UUID | None
+    caption: str | None
+    language: str
+    status: str
+    origin: str
+    validation_level: str
+    validated_by: UUID | None
+    validated_at: datetime | None
+    sensitivity: str
+    sacred_archive_requested: bool
+    unsourced: bool
+
+
+_READ = text(
+    "SELECT b.id, b.page_id, row_number() OVER (ORDER BY b.position), b.type::text,"
+    " b.text_content, b.text_plain, b.file_id, b.caption, b.language, b.status::text,"
+    " b.origin::text, b.validation_level::text, b.validated_by, b.validated_at,"
+    " b.sensitivity::text, b.sacred_archive_requested,"
+    " NOT EXISTS (SELECT 1 FROM app.block_source s WHERE s.block_id = b.id)"
+    " FROM app.block b WHERE b.organization_id = :org AND b.page_id = :page ORDER BY b.position"
+)
+_PAGE_OF = text("SELECT page_id FROM app.block WHERE organization_id = :org AND id = :id")
+_POSITIONS = text(
+    "SELECT id, position FROM app.block WHERE organization_id = :org AND page_id = :page"
+)
+_INSERT = text(
+    "INSERT INTO app.block (id, organization_id, page_id, position, type, text_content,"
+    " text_plain, file_id, caption, language, sensitivity, sacred_archive_requested)"
+    " VALUES (:id, :org, :page,"
+    " (SELECT coalesce(max(position), 0) + 1 FROM app.block WHERE page_id = :page),"
+    " CAST(:type AS app.block_type), CAST(:content AS jsonb), :plain, :file, :caption,"
+    " :language, CAST(:sensitivity AS app.sensitivity_level), :sacred)"
+)
+# Column -> its SQL assignment: the only columns an update may touch.
+_ASSIGNMENTS = {
+    "text_content": "text_content = CAST(:text_content AS jsonb)",
+    "text_plain": "text_plain = :text_plain",
+    "file_id": "file_id = :file_id",
+    "caption": "caption = :caption",
+    "language": "language = :language",
+    "sensitivity": "sensitivity = CAST(:sensitivity AS app.sensitivity_level)",
+    "sacred_archive_requested": "sacred_archive_requested = :sacred_archive_requested",
+}
+
+
+async def read_many(
+    session: AsyncSession, organization_id: UUID, page_id: UUID
+) -> list[BlockRecord]:
+    rows = await session.execute(_READ, {"org": organization_id, "page": page_id})
+    return [BlockRecord(*row) for row in rows.all()]
+
+
+async def page_of(session: AsyncSession, organization_id: UUID, block_id: UUID) -> UUID | None:
+    params = {"org": organization_id, "id": block_id}
+    found: UUID | None = (await session.execute(_PAGE_OF, params)).scalar_one_or_none()
+    return found
+
+
+async def positions(session: AsyncSession, organization_id: UUID, page_id: UUID) -> dict[UUID, int]:
+    rows = await session.execute(_POSITIONS, {"org": organization_id, "page": page_id})
+    return {row[0]: row[1] for row in rows.all()}
+
+
+async def insert(
+    session: AsyncSession,
+    *,
+    block_id: UUID,
+    organization_id: UUID,
+    page_id: UUID,
+    block_type: str,
+    text_content: object | None,
+    text_plain: str | None,
+    file_id: UUID | None,
+    caption: str | None,
+    language: str,
+    sensitivity: str,
+    sacred_archive_requested: bool,
+) -> None:
+    """At the end of the page; the caller holds the lock of the page."""
+    await session.execute(
+        _INSERT,
+        {
+            "id": block_id,
+            "org": organization_id,
+            "page": page_id,
+            "type": block_type,
+            "content": None if text_content is None else json.dumps(text_content),
+            "plain": text_plain,
+            "file": file_id,
+            "caption": caption,
+            "language": language,
+            "sensitivity": sensitivity,
+            "sacred": sacred_archive_requested,
+        },
+    )
+
+
+async def update(
+    session: AsyncSession, organization_id: UUID, block_id: UUID, changes: Mapping[str, Any]
+) -> None:
+    if not changes or not set(changes) <= set(_ASSIGNMENTS):
+        raise ValueError("invalid block update")
+    assignments = ", ".join(_ASSIGNMENTS[name] for name in changes)
+    parameters = dict(changes) | {"org": organization_id, "id": block_id}
+    if "text_content" in changes:
+        parameters["text_content"] = json.dumps(changes["text_content"])
+    # Fixed fragments of `_ASSIGNMENTS` only: no input enters the statement.
+    statement = f"UPDATE app.block SET {assignments} WHERE organization_id = :org AND id = :id"  # noqa: S608
+    await session.execute(text(statement), parameters)
+
+
+async def delete(session: AsyncSession, organization_id: UUID, block_id: UUID) -> None:
+    """The block and its links to sources (the sources stay)."""
+    parameters = {"org": organization_id, "id": block_id}
+    for statement in (
+        "DELETE FROM app.block_source WHERE organization_id = :org AND block_id = :id",
+        "DELETE FROM app.block WHERE organization_id = :org AND id = :id",
+    ):
+        await session.execute(text(statement), parameters)
+
+
+async def set_positions(
+    session: AsyncSession, organization_id: UUID, new_positions: Mapping[UUID, int]
+) -> None:
+    """`uq_block_page_position` is deferred to the commit: places are swapped directly."""
+    await session.execute(
+        text("UPDATE app.block SET position = :position WHERE organization_id = :org AND id = :id"),
+        [{"org": organization_id, "id": i, "position": p} for i, p in new_positions.items()],
+    )
