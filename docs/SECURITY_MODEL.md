@@ -259,6 +259,7 @@ Notes :
 | `require(perm, resource)` | Avant toute action sur une ressource chargée ; lève `NotFound` si l'utilisateur ne peut pas **lire** la ressource, `ForbiddenAction` s'il peut la lire mais pas agir (API-02) |
 | `filter_query(perm, query)` | Ajoute à une requête SQLAlchemy le prédicat de droits correspondant (jointures `document`, `document_member`, `page.state`, `internal_visibility`) **avant** tout tri, limite ou comptage |
 | `can(perm, resource) -> bool` | Calcul de l'objet `can` des réponses (API-04) ; jamais utilisé pour autoriser |
+| `holds_role(roles) -> bool` | Après `require`, quand des données désignent le rôle requis (`validation_transition_rule`) ; même règle de second facteur |
 
 Règles de décision (E1.3) :
 

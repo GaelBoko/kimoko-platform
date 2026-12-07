@@ -54,6 +54,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-02](RCT-E4-02-ajouter-des-pages.md) | Ajouter, modifier, réordonner et supprimer des pages en construction (P2) | E4.3 | E4.3 | jouable (non jouée) |
 | [RCT-E4-03](RCT-E4-03-composer-une-page-avec-des-blocs.md) | Composer une page avec des blocs de texte et de fichier (P2) | E4.4 | E4.4 | jouable (non jouée) |
 | [RCT-E4-04](RCT-E4-04-citer-des-sources.md) | Citer, réutiliser et retirer une source ; invisible des autres (R18) | E4.5a | E4.5a | jouable (non jouée) |
+| [RCT-E4-05](RCT-E4-05-qualifier-et-valider-un-bloc.md) | Qualifier un bloc, demander un examen, historique (R19) | E4.5b | E4.5b | jouable (non jouée) |
 
 ## Écrire une fiche
 

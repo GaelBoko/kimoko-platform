@@ -424,6 +424,8 @@ Précisions de la réalisation (E4.4, blocs) : `POST /documents/{id}/pages` acce
 
 Précisions de la réalisation (E4.5a, sources) : une source n'est vue que de son créateur et de qui lit un bloc la citant (H-34, ADR 0024) ; `POST /sources` exige `source.create` (matrice), et non `page.draft.write`. `SourceRef` porte `archived_page` `{ document_id, number }`, ou `archived_page_hidden: true` sans rien d'autre quand la cible n'est pas lisible (SEC-03) ; la citation et le passage localisé arrivent avec l'archivage. `POST /blocks/{id}/sources` : `source_id` **ou** `source`, 50 sources par bloc ; refus `422` `UNKNOWN_SOURCE`, `ALREADY_LINKED`, `TOO_MANY`, `UNKNOWN_PAGE`. `url` : `http(s)` seulement, jamais récupérée (SEC-12). Les exports bibliographiques (`/sources/{id}/export`) ne sont pas encore livrés. Journal : `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `PAGE_DRAFT_UPDATED` (`source_linked`, `source_unlinked`).
 
+Précisions de la réalisation (E4.5b, confiance) : `trust.change` (auteur sur ses documents, archiviste), puis la transition doit exister pour un rôle exercé (`validation_transition_rule`, second facteur compris). `validated_by` n'est renseigné que pour `validated` et `rejected`. Un statut inchangé sans niveau est refusé (`422 UNCHANGED`) ; H-35 (ADR 0025) : le statut d'un bloc qui n'est plus `proposed` est réservé à l'archiviste, et modifier son contenu le ramène à `proposed` (raison `content_changed`). `trust-history` renvoie `{ "items": [...] }`, les 200 plus récents. Un bloc de page retirée répond `404`.
+
 ### 8.8 Recherche privée (P10)
 
 | Méthode | Chemin | Permission | Succès | Description |

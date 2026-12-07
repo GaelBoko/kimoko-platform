@@ -30,6 +30,7 @@ __all__ = [
     "positions",
     "read_many",
     "set_positions",
+    "set_trust",
     "update",
     "visible_ids",
 ]
@@ -159,6 +160,27 @@ async def update(
         parameters["text_content"] = json.dumps(changes["text_content"])
     # Fixed fragments of `_ASSIGNMENTS` only: no input enters the statement.
     statement = f"UPDATE app.block SET {assignments} WHERE organization_id = :org AND id = :id"  # noqa: S608
+    await session.execute(text(statement), parameters)
+
+
+_TRUST_ASSIGNMENTS = {
+    "status": "status = CAST(:status AS app.content_status)",
+    "validation_level": "validation_level = CAST(:validation_level AS app.validation_level)",
+    "validated_by": "validated_by = :validated_by",
+    "validated_at": "validated_at = :validated_at",
+}
+
+
+async def set_trust(
+    session: AsyncSession, organization_id: UUID, block_id: UUID, changes: Mapping[str, Any]
+) -> None:
+    """Status and validation only, apart from the content: they evolve after archiving."""
+    if not changes or not set(changes) <= set(_TRUST_ASSIGNMENTS):
+        raise ValueError("invalid trust update")
+    assignments = ", ".join(_TRUST_ASSIGNMENTS[name] for name in changes)
+    # Fixed fragments of `_TRUST_ASSIGNMENTS` only: no input enters the statement.
+    statement = f"UPDATE app.block SET {assignments} WHERE organization_id = :org AND id = :id"  # noqa: S608
+    parameters = dict(changes) | {"org": organization_id, "id": block_id}
     await session.execute(text(statement), parameters)
 
 
