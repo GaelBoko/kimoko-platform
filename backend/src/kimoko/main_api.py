@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from kimoko.core import db
+from kimoko.core.body_limit import BodyLimitMiddleware
 from kimoko.core.config import ApiSettings, secret_lines
 from kimoko.core.health import ReadinessProbe, database_probe, health_router
 from kimoko.core.idempotency import install_idempotency
@@ -79,6 +80,7 @@ def build_app(
     )
     install_problem_handlers(app)
     install_idempotency(app)  # replays of `Idempotency-Key` (E2.5)
+    app.add_middleware(BodyLimitMiddleware)  # 1 MiB (SEC-11); inside the correlation
     app.add_middleware(CorrelationMiddleware)
     app.state.sessions = db.session_factory(engine)  # authenticated_user (identity, E1.2c)
     # Rules of the modules (`policies.py`), registered as their epics arrive (E1.3).
