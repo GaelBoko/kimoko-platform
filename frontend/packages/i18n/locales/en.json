@@ -153,7 +153,11 @@
       "generic": "The operation did not complete. Try again in a moment.",
       "PAGE_SEALED": "This page is no longer in construction: it cannot be changed.",
       "REORDER_SET_MISMATCH": "The pages changed meanwhile. The list is refreshed: move again.",
-      "PAYLOAD_TOO_LARGE": "This content is too large. Split it into several blocks."
+      "PAYLOAD_TOO_LARGE": "This content is too large. Split it into several blocks.",
+      "FILE_NOT_CLEAN": "This file did not pass the check: it cannot be added.",
+      "FILE_TOO_LARGE": "This file is too large.",
+      "UNSUPPORTED_MEDIA_TYPE": "This type of file is not accepted.",
+      "UPLOAD_EXPIRED": "The time to resume has passed. Send the file again."
     }
   },
   "pages": {
@@ -217,6 +221,34 @@
     "moveDown": "Move block {{number}} down",
     "delete": "Delete block {{number}}",
     "confirmDelete": "Permanently delete block {{number}} of this page in construction?",
-    "reorderMismatch": "The blocks changed meanwhile. Reload the current version, then move again."
+    "reorderMismatch": "The blocks changed meanwhile. Reload the current version, then move again.",
+    "files": {
+      "add": "Add a file",
+      "accepted": "Image (JPEG, PNG, TIFF, WebP), PDF or sound (WAV, FLAC, MP3, OGG, WebM, M4A).",
+      "file": "File",
+      "caption": "Caption (optional)",
+      "submit": "Add to the page",
+      "reading": "1 of 3: computing the fingerprint on your device…",
+      "sending": "2 of 3: sending, {{done}} of {{total}}",
+      "checking": "3 of 3: checking type, fingerprint and antivirus…",
+      "progress": "Upload progress",
+      "cancel": "Cancel the upload",
+      "resume": "Resume the upload",
+      "checkAgain": "Check again",
+      "abandon": "Give up",
+      "other": "Choose another file",
+      "interrupted": "The upload was interrupted. What was sent is kept for 24 hours: keep this page open.",
+      "slow": "The check is taking longer than expected. The file did arrive.",
+      "refused": {
+        "infected": "File refused: the antivirus found a threat. It was not kept.",
+        "hash_mismatch": "File refused: it arrived different from the original. Send it again.",
+        "rejected_type": "File refused: its content is not of an accepted type. It was not kept."
+      },
+      "blockCaption": "Caption of block {{number}}",
+      "saveCaption": "Save the caption of block {{number}}",
+      "fingerprint": "Fingerprint {{value}}",
+      "open": "Get a link to file {{number}}",
+      "link": "Open file {{number}} (link valid for 60 seconds)"
+    }
   }
 }

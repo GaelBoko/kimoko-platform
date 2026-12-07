@@ -1,6 +1,6 @@
 // Blocks of a page in construction (P2, E4.4): add, edit, move, delete. Every write of a block
 // carries the `If-Match` of the **page** and gets its new `ETag` (API-03): the blocks share the
-// version of the page with the form above. Files are attached with the upload task.
+// version of the page with the form above. Files are uploaded first (`FileBlock.tsx`).
 import type { components } from "@kimoko/api-private";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
@@ -10,6 +10,7 @@ import { ApiError, codeOf } from "../../api/client";
 import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
 import { documentErrorKey } from "./errors";
+import { AddFile, FileContent, type Attachment } from "./FileBlock";
 import { editableText, textToDoc } from "./richText";
 import type { Version } from "./version";
 
@@ -97,11 +98,33 @@ export function Blocks({
     );
   };
 
-  const save = (block: Block, text: string) =>
+  const attach = ({ fileId, type, caption, key }: Attachment, done: () => void) =>
+    write.mutate(
+      async () => {
+        const { data, error, response } = await api.POST("/api/v1/pages/{page_id}/blocks", {
+          params: {
+            path: { page_id: record.id },
+            header: { ...header, [IDEMPOTENCY_HEADER]: key },
+          },
+          body: {
+            type,
+            file_id: fileId,
+            caption,
+            sensitivity: "none",
+            sacred_archive_requested: false,
+          },
+        });
+        if (data === undefined) throw refused(response, error);
+        return { etag: etagOf(response), blocks: [...blocks, data] };
+      },
+      { onSuccess: done },
+    );
+
+  const save = (block: Block, body: components["schemas"]["BlockPatch"]) =>
     write.mutate(async () => {
       const { data, error, response } = await api.PATCH("/api/v1/blocks/{block_id}", {
         params: { path: { block_id: block.id }, header },
-        body: { text_content: textToDoc(text) },
+        body,
       });
       if (data === undefined) throw refused(response, error);
       return {
@@ -154,13 +177,24 @@ export function Blocks({
           return (
             <li key={block.id}>
               <h4>{t("blocks.heading", { number, type: t(`blocks.types.${block.type}`) })}</h4>
-              <Content
-                block={block}
-                number={number}
-                editable={editable}
-                busy={busy}
-                onSave={(text) => save(block, text)}
-              />
+              {block.type === "text" ? (
+                <Content
+                  block={block}
+                  number={number}
+                  editable={editable}
+                  busy={busy}
+                  onSave={(text) => save(block, { text_content: textToDoc(text) })}
+                />
+              ) : (
+                <FileContent
+                  pageId={record.id}
+                  block={block}
+                  number={number}
+                  editable={editable}
+                  busy={busy}
+                  onCaption={(caption) => save(block, { caption })}
+                />
+              )}
               {editable && (
                 <p>
                   {/* aria-disabled rather than disabled: a keyboard user keeps the focus. */}
@@ -217,6 +251,7 @@ export function Blocks({
           </button>
         </form>
       )}
+      {editable && <AddFile busy={busy} onAttach={attach} />}
     </section>
   );
 }
@@ -235,26 +270,11 @@ function Content({
   busy: boolean;
   onSave: (text: string) => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const id = useId();
-  const initial = block.type === "text" ? editableText(block.text_content) : null;
+  const initial = editableText(block.text_content);
   const [text, setText] = useState(initial ?? "");
 
-  if (block.type !== "text") {
-    const size = new Intl.NumberFormat(i18n.language, {
-      style: "unit",
-      unit: "kilobyte",
-      maximumFractionDigits: 0,
-    }).format(Math.max(1, (block.file?.size_bytes ?? 0) / 1000));
-    return (
-      <>
-        <p className="muted">
-          {block.file?.media_type} · {size}
-        </p>
-        {block.caption !== null && <p>{block.caption}</p>}
-      </>
-    );
-  }
   if (!editable || initial === null) {
     return (
       <>

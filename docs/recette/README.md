@@ -57,6 +57,9 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-11](RCT-E4-11-atelier.md) | « Atelier » : ajouter, déplacer et supprimer des pages en construction | E4.7b | E4.7b | jouable (non jouée) |
 | [RCT-E4-12](RCT-E4-12-editeur-de-page.md) | « Éditeur de page » : titre, date, section, auteur, conflit de version | E4.7c | E4.7c | jouable (non jouée) |
 | [RCT-E4-13](RCT-E4-13-blocs-de-texte.md) | « Éditeur de page » : blocs de texte, mise en forme préservée, conflit de version (P2) | E4.7d | E4.7d | jouable (non jouée) |
+| [RCT-E4-14](RCT-E4-14-ajouter-un-fichier.md) | « Éditeur de page » : ajouter une image, un PDF et un son (P2) | E4.7e | E4.7e | jouable (non jouée) |
+| [RCT-E4-15](RCT-E4-15-fichier-refuse-ou-envoi-interrompu.md) | « Éditeur de page » : fichier refusé, envoi interrompu et repris | E4.7e | E4.7e | jouable (non jouée) |
+| [RCT-E4-16](RCT-E4-16-ouvrir-et-legender-un-fichier.md) | « Éditeur de page » : ouvrir un fichier et modifier sa légende | E4.7e | E4.7e | jouable (non jouée) |
 
 ## Écrire une fiche
 
