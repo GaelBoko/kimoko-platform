@@ -49,8 +49,9 @@ RETENTION: Final = timedelta(days=7)
 PURGE_BATCH: Final = 5000
 # 8 to 128 visible ASCII characters (§5.1); the PWA sends a UUIDv7.
 _KEY: Final = re.compile(r"^[\x21-\x7e]{8,128}$")
-# Headers a replay must give back; anything else is recomputed by the proxy or the application.
-REPLAYED_HEADERS: Final = frozenset({"location"})
+# Headers a replay must give back (`ETag`: the creation of an editable resource, E4.2); anything
+# else is recomputed by the proxy or the application.
+REPLAYED_HEADERS: Final = frozenset({"location", "etag"})
 
 _log = structlog.get_logger(__name__)
 

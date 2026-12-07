@@ -241,6 +241,12 @@ _DB_MESSAGE_CODES: Final[Mapping[str, ErrorCode]] = {
     ),
     "scope_not_archived": ErrorCode.SCOPE_NOT_ARCHIVED,
 }
+# Unique constraints a user can meet, by name (a duplicate key is a business outcome there).
+_DB_CONSTRAINT_CODES: Final[Mapping[str, ErrorCode]] = {
+    "uq_document_org_slug": ErrorCode.SLUG_TAKEN,
+}
+_UNIQUE_VIOLATION_SQLSTATE: Final = "23505"
+_UNIQUE_CONSTRAINT = re.compile(r'unique constraint "([a-z][a-z0-9_]*)"')
 _RAISE_EXCEPTION_SQLSTATE: Final = "P0001"
 _TRIGGER_MESSAGE = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -257,4 +263,10 @@ def translate_database_error(sqlstate: str | None, message: str | None) -> Datab
         stable = message.strip()
         if _TRIGGER_MESSAGE.fullmatch(stable) and stable in _DB_MESSAGE_CODES:
             return DatabaseErrorTranslation(KimokoError(_DB_MESSAGE_CODES[stable]), known=True)
+    if sqlstate == _UNIQUE_VIOLATION_SQLSTATE and message is not None:
+        found = _UNIQUE_CONSTRAINT.search(message)
+        if found is not None and found.group(1) in _DB_CONSTRAINT_CODES:
+            return DatabaseErrorTranslation(
+                KimokoError(_DB_CONSTRAINT_CODES[found.group(1)]), known=True
+            )
     return DatabaseErrorTranslation(KimokoError(ErrorCode.INTERNAL_ERROR), known=False)

@@ -132,3 +132,16 @@ def test_request_id_from_client_is_kept_only_if_well_formed():
     generated = correlation.accept_or_generate("bad id\nforged")
     assert generated.startswith("req_")
     assert correlation.accept_or_generate(None).startswith("req_")
+
+
+def test_a_known_unique_constraint_is_a_business_error_and_others_are_not():
+    taken = translate_database_error(
+        "23505", 'duplicate key value violates unique constraint "uq_document_org_slug"'
+    )
+    assert taken.known
+    assert taken.error.code is ErrorCode.SLUG_TAKEN
+    other = translate_database_error(
+        "23505", 'duplicate key value violates unique constraint "uq_page_document_number"'
+    )
+    assert not other.known
+    assert other.error.code is ErrorCode.INTERNAL_ERROR
