@@ -1,8 +1,9 @@
 """`app.block` (DATABASE_DESIGN.md §8). The only code that knows the table (with the delete of a
 whole page in `pages.py`).
 
-No rights here: a block is only reached through its page, which the service reads first with the
-rights in the query (INV-4). `position` given out is the rank in the page (a delete leaves a gap).
+A block is only reached through its page, which the service reads first with the rights in the
+query (INV-4); `visible_ids` is that condition for a search across pages. `position` given out is
+the rank in the page (a delete leaves a gap).
 """
 
 from __future__ import annotations
@@ -14,8 +15,12 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Select, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from kimoko.core.security.access import AccessPolicy
+from kimoko.modules.documents.repositories import pages
+from kimoko.modules.documents.repositories.tables import block
 
 __all__ = [
     "BlockRecord",
@@ -26,6 +31,7 @@ __all__ = [
     "read_many",
     "set_positions",
     "update",
+    "visible_ids",
 ]
 
 
@@ -80,6 +86,14 @@ _ASSIGNMENTS = {
     "sensitivity": "sensitivity = CAST(:sensitivity AS app.sensitivity_level)",
     "sacred_archive_requested": "sacred_archive_requested = :sacred_archive_requested",
 }
+
+
+def visible_ids(policy: AccessPolicy, organization_id: UUID) -> Select[Any]:
+    """Ids of the blocks the caller reads, to filter in the same statement (INV-4)."""
+    return select(block.c.id).where(
+        block.c.organization_id == organization_id,
+        block.c.page_id.in_(pages.visible_ids(policy, organization_id)),
+    )
 
 
 async def read_many(

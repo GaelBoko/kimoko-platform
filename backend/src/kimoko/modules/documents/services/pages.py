@@ -271,12 +271,9 @@ def _columns(changes: dict[str, Any]) -> dict[str, Any]:
 async def _view(
     uow: UnitOfWork, policy: AccessPolicy, record: PageRecord, target: DocumentTarget
 ) -> PageView:
-    organization_id, _ = member(policy)
     can = {"edit": record.state == "draft" and policy.can(Permission.PAGE_DRAFT_WRITE, target)}
     # Blocks of a withdrawn page stay in quarantine until approvers get their own access (H-02).
-    content = (
-        [] if record.state == "withdrawn" else await read_blocks(uow, organization_id, record.id)
-    )
+    content = [] if record.state == "withdrawn" else await read_blocks(uow, policy, record.id)
     return PageView(record, etag_of(record.id, record.updated_at), can, content)
 
 

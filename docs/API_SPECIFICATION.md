@@ -422,6 +422,8 @@ Précisions de la réalisation (E4.4, blocs) : `POST /documents/{id}/pages` acce
 | GET | `/consents?page_id=&block_id=` | `consent.manage` | | 200 | | Consentements (nom de la personne déchiffré pour ce rôle seulement) |
 | POST | `/consents/{id}/revoke` | `consent.manage` | A | 200 | `CONSENT_ALREADY_REVOKED` | Révoque → retrait automatique des publications concernées |
 
+Précisions de la réalisation (E4.5a, sources) : une source n'est vue que de son créateur et de qui lit un bloc la citant (H-34, ADR 0024) ; `POST /sources` exige `source.create` (matrice), et non `page.draft.write`. `SourceRef` porte `archived_page` `{ document_id, number }`, ou `archived_page_hidden: true` sans rien d'autre quand la cible n'est pas lisible (SEC-03) ; la citation et le passage localisé arrivent avec l'archivage. `POST /blocks/{id}/sources` : `source_id` **ou** `source`, 50 sources par bloc ; refus `422` `UNKNOWN_SOURCE`, `ALREADY_LINKED`, `TOO_MANY`, `UNKNOWN_PAGE`. `url` : `http(s)` seulement, jamais récupérée (SEC-12). Les exports bibliographiques (`/sources/{id}/export`) ne sont pas encore livrés. Journal : `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `PAGE_DRAFT_UPDATED` (`source_linked`, `source_unlinked`).
+
 ### 8.8 Recherche privée (P10)
 
 | Méthode | Chemin | Permission | Succès | Description |

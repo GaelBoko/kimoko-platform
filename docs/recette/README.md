@@ -53,6 +53,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-01](RCT-E4-01-creer-un-document.md) | Créer et modifier un document, brouillon invisible des autres (P1) | E4.2 | E4.2 | jouable (non jouée) |
 | [RCT-E4-02](RCT-E4-02-ajouter-des-pages.md) | Ajouter, modifier, réordonner et supprimer des pages en construction (P2) | E4.3 | E4.3 | jouable (non jouée) |
 | [RCT-E4-03](RCT-E4-03-composer-une-page-avec-des-blocs.md) | Composer une page avec des blocs de texte et de fichier (P2) | E4.4 | E4.4 | jouable (non jouée) |
+| [RCT-E4-04](RCT-E4-04-citer-des-sources.md) | Citer, réutiliser et retirer une source ; invisible des autres (R18) | E4.5a | E4.5a | jouable (non jouée) |
 
 ## Écrire une fiche
 

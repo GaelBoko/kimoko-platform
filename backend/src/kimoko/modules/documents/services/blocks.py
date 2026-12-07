@@ -40,6 +40,7 @@ from kimoko.modules.documents.services.common import (
     member,
     read_page,
 )
+from kimoko.modules.documents.services.sources import LinkedView, block_sources
 from kimoko.modules.storage.api import (
     DownloadLink,
     FileDownloads,
@@ -73,6 +74,7 @@ class BlockFile:
 class BlockView:
     record: BlockRecord
     file: BlockFile | None
+    sources: list[LinkedView]
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,14 +89,17 @@ class BlockOrder:
     etag: str
 
 
-async def read_blocks(uow: UnitOfWork, organization_id: UUID, page_id: UUID) -> list[BlockView]:
+async def read_blocks(uow: UnitOfWork, policy: AccessPolicy, page_id: UUID) -> list[BlockView]:
     """The blocks of a page the caller may see (checked by the caller of this function)."""
+    organization_id, _ = member(policy)
     records = await blocks.read_many(uow.session, organization_id, page_id)
     files = await file_records(
         uow, organization_id, [r.file_id for r in records if r.file_id is not None]
     )
+    cited = await block_sources(uow, policy, [r.id for r in records])
     return [
-        BlockView(r, None if r.file_id is None else _block_file(files[r.file_id])) for r in records
+        BlockView(r, None if r.file_id is None else _block_file(files[r.file_id]), cited[r.id])
+        for r in records
     ]
 
 
@@ -229,7 +234,7 @@ class BlockService:
             if moved:
                 await blocks.set_positions(uow.session, organization_id, moved)
                 await _journal(uow, policy, page.document_id, page_id, "blocks_reordered")
-            items = await read_blocks(uow, organization_id, page_id)
+            items = await read_blocks(uow, policy, page_id)
             return BlockOrder(items, await _etag(uow, policy, page_id))
 
     async def download_link(
@@ -313,8 +318,7 @@ async def _etag(uow: UnitOfWork, policy: AccessPolicy, page_id: UUID) -> str:
 async def _written(
     uow: UnitOfWork, policy: AccessPolicy, page_id: UUID, block_id: UUID
 ) -> WrittenBlock:
-    organization_id, _ = member(policy)
-    views = await read_blocks(uow, organization_id, page_id)
+    views = await read_blocks(uow, policy, page_id)
     view = next(v for v in views if v.record.id == block_id)
     return WrittenBlock(view, await _etag(uow, policy, page_id))
 

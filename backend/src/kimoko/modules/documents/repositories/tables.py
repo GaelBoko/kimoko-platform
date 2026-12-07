@@ -1,4 +1,5 @@
-"""Lightweight Core tables of `app.document`, `app.document_member` and `app.page`.
+"""Lightweight Core tables of `app.document`, `app.document_member`, `app.page` and
+`app.block`.
 
 `AccessPolicy.filter_query` needs a `Select` over columns (INV-4): the rule of `policies.py` adds
 its condition to the same statement. These objects never leave the module.
@@ -46,6 +47,14 @@ document = table(
     column("continues_document_id", Uuid),
     column("created_at", DateTime(timezone=True)),
     column("updated_at", DateTime(timezone=True)),
+    schema="app",
+)
+
+block = table(
+    "block",
+    column("id", Uuid),
+    column("organization_id", Uuid),
+    column("page_id", Uuid),
     schema="app",
 )
 

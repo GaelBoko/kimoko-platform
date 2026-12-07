@@ -28,6 +28,7 @@ from kimoko.modules.admin.api import register_policies as register_admin_policie
 from kimoko.modules.admin.router import router as admin_router
 from kimoko.modules.documents.api import register_policies as register_documents_policies
 from kimoko.modules.documents.router import router as documents_router
+from kimoko.modules.documents.sources_router import router as sources_router
 from kimoko.modules.identity.api import (
     IdentityProvider,
     KeycloakAdminClient,
@@ -107,6 +108,7 @@ def build_app(
     app.include_router(admin_router, prefix=PREFIX)  # /audit:verify, /platform/audit (E2.2b)
     app.include_router(ingestion_router, prefix=PREFIX)  # /uploads (E3.3b)
     app.include_router(documents_router, prefix=PREFIX)  # /documents (E4.2)
+    app.include_router(sources_router, prefix=PREFIX)  # /sources (E4.5)
     app.include_router(storage_router, prefix=PREFIX)  # /files/content/{token} (E3.5)
     return app
 

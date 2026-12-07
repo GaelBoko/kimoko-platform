@@ -51,6 +51,7 @@ from kimoko.modules.documents.services.documents import (
     DocumentView,
 )
 from kimoko.modules.documents.services.pages import PageService, PageView
+from kimoko.modules.documents.sources_router import linked_out
 from kimoko.modules.identity.api import access_policy, database_sessions, idempotency_key
 from kimoko.modules.storage.api import FileDownloads, file_downloads
 
@@ -425,6 +426,7 @@ def _block_out(view: BlockView) -> BlockOut:
         sensitivity=record.sensitivity,
         sacred_archive_requested=record.sacred_archive_requested,
         unsourced=record.unsourced,
+        sources=[linked_out(item) for item in view.sources],
     )
 
 
