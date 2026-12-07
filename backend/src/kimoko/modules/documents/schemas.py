@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date as Date
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -77,3 +78,76 @@ class DocumentDetailOut(DocumentOut):
 class DocumentPageOut(BaseModel):
     items: list[DocumentOut]
     next_cursor: str | None
+
+
+PageStateOut = Literal["draft", "archived", "withdrawn"]
+PrecisionOut = Literal["day", "month", "year", "decade", "undated"]
+
+
+class PageDateModel(BaseModel):
+    """`undated` sans dates ; sinon `start` obligatoire, `end` facultative."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start: Date | None = None
+    end: Date | None = None
+    precision: PrecisionOut = "undated"
+
+
+class PageIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(default="", max_length=500)
+    section_label: str | None = Field(default=None, max_length=500)
+    date: PageDateModel | None = None
+    author_label: str | None = Field(default=None, max_length=500)
+    unsourced_accepted: bool = False
+
+
+class PagePatch(BaseModel):
+    """Champs envoyés seulement ; `null` efface la section, l'auteur affiché et la date."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=500)
+    section_label: str | None = Field(default=None, max_length=500)
+    date: PageDateModel | None = None
+    author_label: str | None = Field(default=None, max_length=500)
+    unsourced_accepted: bool | None = None
+
+
+class PageOut(BaseModel):
+    id: UUID
+    document_id: UUID
+    state: PageStateOut
+    number: int | None
+    draft_position: int | None = Field(description="Rang parmi les brouillons visibles.")
+    title: str
+    section_label: str | None
+    date: PageDateModel
+    author_label: str | None
+    unsourced_accepted: bool
+    corrects_page_id: UUID | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class PageDetailOut(PageOut):
+    can: dict[str, bool]
+
+
+class PageListOut(BaseModel):
+    items: list[PageOut]
+    next_cursor: str | None
+
+
+class DraftOrderIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    draft_page_ids: list[UUID] = Field(
+        max_length=5000, description="Tous les brouillons visibles, dans le nouvel ordre."
+    )
+
+
+class DraftOrderOut(BaseModel):
+    items: list[PageOut]

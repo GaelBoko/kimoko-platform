@@ -12,18 +12,21 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, and_, or_, select, text
+from sqlalchemy import Select, and_, func, or_, select, text
 from sqlalchemy import update as sql_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kimoko.core.security.access import AccessPolicy
 from kimoko.core.security.permissions import Permission
-from kimoko.modules.documents.repositories.tables import document
+from kimoko.core.tenancy import TenantContext
+from kimoko.modules.documents.policies import draft_visibility
+from kimoko.modules.documents.repositories.tables import document, page
 
 __all__ = [
     "DocumentRecord",
     "PageCounts",
     "guest_ids",
+    "has_invitation",
     "insert",
     "page_counts",
     "read",
@@ -197,18 +200,29 @@ async def guest_ids(session: AsyncSession, document_id: UUID) -> frozenset[UUID]
     return frozenset(row[0] for row in rows)
 
 
-async def page_counts(session: AsyncSession, document_id: UUID, *, sees_drafts: bool) -> PageCounts:
-    row = (
-        await session.execute(
-            text(
-                "SELECT count(*) FILTER (WHERE state <> 'draft') AS archived,"
-                " count(*) FILTER (WHERE state = 'draft') AS drafts"
-                " FROM app.page WHERE document_id = :id"
-            ),
-            {"id": document_id},
-        )
-    ).one()
-    return PageCounts(row.archived, row.drafts if sees_drafts else 0)
+async def page_counts(
+    session: AsyncSession, context: TenantContext, document_id: UUID
+) -> PageCounts:
+    """Counted with the same rights as the reads (INV-4): only the drafts the context sees."""
+    visible_draft = and_(page.c.state == "draft", draft_visibility(context, page))
+    query = (
+        select(func.count().filter(page.c.state != "draft"), func.count().filter(visible_draft))
+        .select_from(page.join(document, page.c.document_id == document.c.id))
+        .where(page.c.document_id == document_id)
+    )
+    row = (await session.execute(query)).one()
+    return PageCounts(row[0], row[1])
+
+
+async def has_invitation(session: AsyncSession, organization_id: UUID, user_id: UUID) -> bool:
+    found = await session.execute(
+        text(
+            "SELECT 1 FROM app.document_member WHERE organization_id = :org AND user_id = :user"
+            " AND revoked_at IS NULL LIMIT 1"
+        ),
+        {"org": organization_id, "user": user_id},
+    )
+    return found.first() is not None
 
 
 async def update(

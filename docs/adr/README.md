@@ -36,6 +36,7 @@
 | 0020 | Copie des notifications par e-mail, choisie par type et par organisation (H-31) | accepté | E2.6b | [0020-notifications-par-e-mail-par-type.md](0020-notifications-par-e-mail-par-type.md) |
 | 0021 | Clé de données d'organisation et suivi des téléversements (H-32) | accepté | E3.3 | [0021-cle-d-organisation-et-televersement.md](0021-cle-d-organisation-et-televersement.md) |
 | 0022 | Liens de téléchargement signés, déchiffrés par l'API | accepté | E3.5 | [0022-liens-de-telechargement-signes-et-dechiffres.md](0022-liens-de-telechargement-signes-et-dechiffres.md) |
+| 0023 | Brouillons des fonds institutionnels : chacun voit les siens (H-33) | proposé | E4.3 | [0023-brouillons-des-fonds-institutionnels.md](0023-brouillons-des-fonds-institutionnels.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

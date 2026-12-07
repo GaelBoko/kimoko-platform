@@ -31,9 +31,9 @@ from kimoko.modules.documents.domain.documents import (
     validate_fields,
     validate_slug,
 )
-from kimoko.modules.documents.policies import DocumentTarget
 from kimoko.modules.documents.repositories import documents
 from kimoko.modules.documents.repositories.documents import DocumentRecord, PageCounts
+from kimoko.modules.documents.services.common import load_target, member
 
 __all__ = ["DocumentDetail", "DocumentPage", "DocumentService", "DocumentView"]
 
@@ -85,7 +85,7 @@ class DocumentService:
         on_commit: CommitHook[DocumentView] | None = None,
     ) -> DocumentView:
         policy.require(Permission.DOCUMENT_CREATE)
-        organization_id, user_id = _member(policy)
+        organization_id, user_id = member(policy)
         title = title.strip()
         validate_fields(
             title=title,
@@ -151,7 +151,7 @@ class DocumentService:
         limit: int,
         cursor: str | None,
     ) -> DocumentPage:
-        organization_id, user_id = _member(policy)
+        organization_id, user_id = member(policy)
         if sort not in SORTS or state not in (None, "in_construction", "archived", "sealed"):
             raise _invalid("sort" if sort not in SORTS else "state")
         scope = query_scope(
@@ -180,12 +180,12 @@ class DocumentService:
         return DocumentPage(items, next_cursor)
 
     async def get(self, policy: AccessPolicy, document_id: UUID) -> DocumentDetail:
-        organization_id, user_id = _member(policy)
+        organization_id, _ = member(policy)
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
             record = await documents.read(uow.session, policy, document_id, organization_id)
             if record is None:
                 raise NotFoundError()
-            return await self._detail(uow, policy, record, user_id)
+            return await self._detail(uow, policy, record)
 
     # --- Update ----------------------------------------------------------------------------
 
@@ -197,7 +197,7 @@ class DocumentService:
         if_match: str | None,
         changes: dict[str, Any],
     ) -> DocumentDetail:
-        organization_id, user_id = _member(policy)
+        organization_id, _ = member(policy)
         validate_fields(
             title=changes.get("title"),
             description=changes.get("description"),
@@ -216,7 +216,7 @@ class DocumentService:
             )
             if record is None:
                 raise NotFoundError()
-            target = await self._target(uow, record)
+            target = await load_target(uow, record)
             policy.require(Permission.DOCUMENT_UPDATE, target)
             check_if_match(if_match, etag_of(record.id, record.updated_at))
             if record.state == "sealed" and set(changes) - {"internal_visibility"}:
@@ -236,26 +236,15 @@ class DocumentService:
                 )
                 record = await documents.read(uow.session, policy, document_id, organization_id)
                 assert record is not None
-            return await self._detail(uow, policy, record, user_id)
+            return await self._detail(uow, policy, record)
 
     # --- Internals -------------------------------------------------------------------------
 
-    async def _target(self, uow: UnitOfWork, record: DocumentRecord) -> DocumentTarget:
-        return DocumentTarget(
-            organization_id=record.organization_id,
-            author_id=record.author_id,
-            is_institutional=record.is_institutional,
-            internal_visibility=record.internal_visibility,
-            state=record.state,
-            guest_ids=await documents.guest_ids(uow.session, record.id),
-        )
-
     async def _detail(
-        self, uow: UnitOfWork, policy: AccessPolicy, record: DocumentRecord, user_id: UUID
+        self, uow: UnitOfWork, policy: AccessPolicy, record: DocumentRecord
     ) -> DocumentDetail:
-        target = await self._target(uow, record)
-        sees_drafts = user_id == record.author_id or user_id in target.guest_ids  # R1, DOM-12
-        counts = await documents.page_counts(uow.session, record.id, sees_drafts=sees_drafts)
+        target = await load_target(uow, record)
+        counts = await documents.page_counts(uow.session, policy.context, record.id)
         can = {"update": policy.can(Permission.DOCUMENT_UPDATE, target)}
         return DocumentDetail(record, etag_of(record.id, record.updated_at), counts, can)
 
@@ -263,16 +252,9 @@ class DocumentService:
         self, uow: UnitOfWork, policy: AccessPolicy, document_id: UUID
     ) -> None:
         """A continuation targets a document the author may read, else it does not exist (INV-4)."""
-        organization_id, _ = _member(policy)
+        organization_id, _ = member(policy)
         if await documents.read(uow.session, policy, document_id, organization_id) is None:
             raise _invalid("continues_document_id")
-
-
-def _member(policy: AccessPolicy) -> tuple[UUID, UUID]:
-    context = policy.context
-    if context.organization_id is None or context.user_id is None:
-        raise KimokoError(ErrorCode.ORGANIZATION_REQUIRED)
-    return context.organization_id, context.user_id
 
 
 def _view(record: DocumentRecord) -> DocumentView:

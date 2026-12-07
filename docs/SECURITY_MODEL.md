@@ -236,7 +236,7 @@ Notes :
 
 | Règle | Effet |
 |---|---|
-| Brouillon (R1) | Lisible et modifiable par l'auteur du document et les invités actifs **seulement** |
+| Brouillon (R1) | Lisible et modifiable par l'auteur du document et les invités actifs **seulement** ; sur un fonds institutionnel, l'archiviste ou l'administrateur voit et modifie aussi les seuls brouillons qu'il a créés (H-33, ADR 0023) |
 | Document `restricted` (H-21) | Lisible par auteur, invités, archivistes, administrateurs |
 | Page `withdrawn` (H-02) | Mention visible de ceux qui voyaient la page ; contenu lisible des deux approbateurs seulement (quarantaine) |
 | Document scellé | Plus aucune écriture sauf `internal_visibility` (DB-23) |
