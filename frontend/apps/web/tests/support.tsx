@@ -74,6 +74,8 @@ export function resetBetweenTests() {
     window.history.replaceState(null, "", "/");
     // The router restores the scroll position; jsdom does not implement it.
     window.scrollTo = () => undefined;
+    // axe probes a canvas, which jsdom does not draw.
+    HTMLCanvasElement.prototype.getContext = () => null;
   });
   afterEach(() => {
     cleanup();

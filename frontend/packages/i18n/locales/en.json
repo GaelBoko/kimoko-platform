@@ -150,7 +150,22 @@
       "SLUG_TAKEN": "This readable identifier is already used in the organisation.",
       "VALIDATION_ERROR": "Check the fields.",
       "VERSION_CONFLICT": "Another change was saved meanwhile. Yours was not applied.",
-      "generic": "The operation did not complete. Try again in a moment."
+      "generic": "The operation did not complete. Try again in a moment.",
+      "PAGE_SEALED": "This page is no longer in construction: it cannot be changed.",
+      "REORDER_SET_MISMATCH": "The pages changed meanwhile. The list is refreshed: move again."
     }
+  },
+  "pages": {
+    "workshop": "Workshop: pages in construction",
+    "empty": "No visible page in construction.",
+    "untitled": "Untitled page",
+    "newTitle": "Title of the new page",
+    "add": "Add the page",
+    "moveUp": "Move “{{title}}” up",
+    "moveDown": "Move “{{title}}” down",
+    "moved": "“{{title}}” is now at position {{position}}.",
+    "delete": "Delete “{{title}}”",
+    "deleteShort": "Delete",
+    "confirmDelete": "Permanently delete the page in construction “{{title}}”?"
   }
 }

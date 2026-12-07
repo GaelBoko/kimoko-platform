@@ -150,7 +150,22 @@
       "SLUG_TAKEN": "Cet identifiant lisible est déjà utilisé dans l'organisation.",
       "VALIDATION_ERROR": "Vérifiez les champs saisis.",
       "VERSION_CONFLICT": "Une autre modification a été enregistrée entre-temps. La vôtre n'a pas été appliquée.",
-      "generic": "L'opération n'a pas abouti. Réessayez dans un instant."
+      "generic": "L'opération n'a pas abouti. Réessayez dans un instant.",
+      "PAGE_SEALED": "Cette page n'est plus en construction : elle ne peut plus être modifiée.",
+      "REORDER_SET_MISMATCH": "Les pages ont changé entre-temps. La liste est actualisée : refaites le déplacement."
     }
+  },
+  "pages": {
+    "workshop": "Atelier : pages en construction",
+    "empty": "Aucune page en construction visible.",
+    "untitled": "Page sans titre",
+    "newTitle": "Titre de la nouvelle page",
+    "add": "Ajouter la page",
+    "moveUp": "Monter « {{title}} »",
+    "moveDown": "Descendre « {{title}} »",
+    "moved": "« {{title}} » est maintenant en position {{position}}.",
+    "delete": "Supprimer « {{title}} »",
+    "deleteShort": "Supprimer",
+    "confirmDelete": "Supprimer définitivement la page en construction « {{title}} » ?"
   }
 }
