@@ -417,6 +417,72 @@ export interface paths {
         patch: operations["update_document_api_v1_documents__document_id__patch"];
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pages d'un document : archivées par numéro, puis brouillons visibles
+         * @description Un brouillon n'est visible que de l'auteur et des invités (R1) ; sur un fonds institutionnel, aussi de l'archiviste ou de l'administrateur qui l'a créé (ADR 0023).
+         */
+        get: operations["list_pages_api_v1_documents__document_id__pages_get"];
+        put?: never;
+        /**
+         * Ajouter une page en construction à la fin (P2)
+         * @description `Idempotency-Key` acceptée. `DOCUMENT_SEALED` sur un document scellé.
+         */
+        post: operations["create_page_api_v1_documents__document_id__pages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/pages:reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Réordonner les brouillons (H-07)
+         * @description Tous les brouillons visibles, dans le nouvel ordre, sinon `REORDER_SET_MISMATCH`.
+         */
+        post: operations["reorder_pages_api_v1_documents__document_id__pages_reorder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Une page et son ETag */
+        get: operations["get_page_api_v1_pages__page_id__get"];
+        put?: never;
+        post?: never;
+        /** Supprimer une page en construction (If-Match obligatoire) */
+        delete: operations["delete_page_api_v1_pages__page_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Modifier une page en construction (If-Match obligatoire)
+         * @description `428` sans `If-Match`, `412 VERSION_CONFLICT` si la version a changé, `409 PAGE_SEALED` sur une page qui n'est plus en construction.
+         */
+        patch: operations["update_page_api_v1_pages__page_id__patch"];
+        trace?: never;
+    };
     "/api/v1/files/content/{token}": {
         parameters: {
             query?: never;
@@ -689,6 +755,19 @@ export interface components {
              */
             expires_at: string;
         };
+        /** DraftOrderIn */
+        DraftOrderIn: {
+            /**
+             * Draft Page Ids
+             * @description Tous les brouillons visibles, dans le nouvel ordre.
+             */
+            draft_page_ids: string[];
+        };
+        /** DraftOrderOut */
+        DraftOrderOut: {
+            /** Items */
+            items: components["schemas"]["PageOut"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -942,6 +1021,158 @@ export interface components {
              * @description Brouillons visibles de l'appelant (auteur, invités), sinon 0.
              */
             drafts: number;
+        };
+        /**
+         * PageDateModel
+         * @description `undated` sans dates ; sinon `start` obligatoire, `end` facultative.
+         */
+        PageDateModel: {
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /**
+             * Precision
+             * @default undated
+             * @enum {string}
+             */
+            precision: "day" | "month" | "year" | "decade" | "undated";
+        };
+        /** PageDetailOut */
+        PageDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "archived" | "withdrawn";
+            /** Number */
+            number: number | null;
+            /**
+             * Draft Position
+             * @description Rang parmi les brouillons visibles.
+             */
+            draft_position: number | null;
+            /** Title */
+            title: string;
+            /** Section Label */
+            section_label: string | null;
+            date: components["schemas"]["PageDateModel"];
+            /** Author Label */
+            author_label: string | null;
+            /** Unsourced Accepted */
+            unsourced_accepted: boolean;
+            /** Corrects Page Id */
+            corrects_page_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Can */
+            can: {
+                [key: string]: boolean;
+            };
+        };
+        /** PageIn */
+        PageIn: {
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Section Label */
+            section_label?: string | null;
+            date?: components["schemas"]["PageDateModel"] | null;
+            /** Author Label */
+            author_label?: string | null;
+            /**
+             * Unsourced Accepted
+             * @default false
+             */
+            unsourced_accepted: boolean;
+        };
+        /** PageListOut */
+        PageListOut: {
+            /** Items */
+            items: components["schemas"]["PageOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** PageOut */
+        PageOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "archived" | "withdrawn";
+            /** Number */
+            number: number | null;
+            /**
+             * Draft Position
+             * @description Rang parmi les brouillons visibles.
+             */
+            draft_position: number | null;
+            /** Title */
+            title: string;
+            /** Section Label */
+            section_label: string | null;
+            date: components["schemas"]["PageDateModel"];
+            /** Author Label */
+            author_label: string | null;
+            /** Unsourced Accepted */
+            unsourced_accepted: boolean;
+            /** Corrects Page Id */
+            corrects_page_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * PagePatch
+         * @description Champs envoyés seulement ; `null` efface la section, l'auteur affiché et la date.
+         */
+        PagePatch: {
+            /** Title */
+            title?: string | null;
+            /** Section Label */
+            section_label?: string | null;
+            date?: components["schemas"]["PageDateModel"] | null;
+            /** Author Label */
+            author_label?: string | null;
+            /** Unsourced Accepted */
+            unsourced_accepted?: boolean | null;
         };
         /** PartUrlOut */
         PartUrlOut: {
@@ -1898,6 +2129,224 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pages_api_v1_documents__document_id__pages_get: {
+        parameters: {
+            query?: {
+                state?: string | null;
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_page_api_v1_documents__document_id__pages_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_pages_api_v1_documents__document_id__pages_reorder_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_page_api_v1_pages__page_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_page_api_v1_pages__page_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_page_api_v1_pages__page_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PagePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDetailOut"];
                 };
             };
             /** @description Validation Error */

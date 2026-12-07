@@ -17,6 +17,7 @@ before E5, so that path is exercised by tests that archive through the owner.
 Self-contained on purpose: a migration never imports code that may change after it.
 """
 
+# ruff: noqa: S608 - literal DDL, no input enters these statements
 from __future__ import annotations
 
 from collections.abc import Sequence

@@ -10,6 +10,11 @@ administrator) reads it whatever its visibility, an author reads it when it is `
 
 `predicate` is the same decision as a SQL condition: it joins the query before sort, cursor and
 count (INV-4). `allows` is the decision for a loaded `DocumentTarget`.
+
+`page.draft.write` (E4.3): the author, the active guests (DOM-05), archivists and administrators on
+an institutional holding (DOM-04). Reading a draft is `draft_visibility`: author and active guests
+(R1), plus, on an institutional holding, the archivist or administrator who created that draft, who
+never sees the drafts of others (DOM-12, H-33, ADR 0023).
 """
 
 from __future__ import annotations
@@ -17,11 +22,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, exists, false, or_
+from sqlalchemy import ColumnElement, FromClause, and_, exists, false, or_
 
 from kimoko.core.security.access import PolicyRegistry
 from kimoko.core.security.permissions import Grant, Permission
 from kimoko.core.tenancy import ContextKind, TenantContext
+from kimoko.modules.documents.domain.documents import INSTITUTIONAL_ROLES
 from kimoko.modules.documents.repositories.tables import document, document_member
 
 READ_PERMISSIONS = (Permission.DOCUMENT_READ, Permission.DOCUMENT_UPDATE)
@@ -40,6 +46,41 @@ class DocumentTarget:
     @property
     def has_archived_page(self) -> bool:
         return self.state in _ARCHIVED_STATES
+
+
+@dataclass(frozen=True, slots=True)
+class DraftUploadTarget:
+    """A file for a block, announced before its document is chosen (E3.3): checked at the level
+    of the organisation; a guest needs an actual invitation to one of its documents."""
+
+    organization_id: UUID
+    has_invitation: bool
+
+
+def _active_guest(user: UUID) -> ColumnElement[bool]:
+    return (
+        exists()
+        .where(
+            and_(
+                document_member.c.document_id == document.c.id,
+                document_member.c.organization_id == document.c.organization_id,
+                document_member.c.user_id == user,
+                document_member.c.revoked_at.is_(None),
+            )
+        )
+        .correlate(document)
+    )
+
+
+def draft_visibility(context: TenantContext, drafts: FromClause) -> ColumnElement[bool]:
+    """Which rows of `drafts` (`app.page` or an alias), joined to `document`, the context sees."""
+    user = context.user_id
+    if context.kind is not ContextKind.ORGANIZATION or user is None:
+        return false()
+    clauses: list[ColumnElement[bool]] = [document.c.author_id == user, _active_guest(user)]
+    if context.roles & INSTITUTIONAL_ROLES:
+        clauses.append(and_(document.c.is_institutional.is_(True), drafts.c.created_by == user))
+    return or_(*clauses)
 
 
 class DocumentRule:
@@ -82,16 +123,7 @@ class DocumentRule:
         if grants & {Grant.OWN, Grant.OWN_OR_ORG_ARCHIVED, Grant.ALL}:
             clauses.append(document.c.author_id == user)
         if Grant.INVITED in grants or Grant.ALL in grants:
-            clauses.append(
-                exists().where(
-                    and_(
-                        document_member.c.document_id == document.c.id,
-                        document_member.c.organization_id == document.c.organization_id,
-                        document_member.c.user_id == user,
-                        document_member.c.revoked_at.is_(None),
-                    )
-                )
-            )
+            clauses.append(_active_guest(user))
         if Grant.OWN_OR_ORG_ARCHIVED in grants:
             clauses.append(and_(archived, document.c.internal_visibility == "org"))
         if Grant.ALL in grants:
@@ -103,5 +135,40 @@ class DocumentRule:
         return and_(document.c.organization_id == context.organization_id, or_(*clauses))
 
 
+class PageDraftRule:
+    """No `read_permission`: services check `document.read` and `draft_visibility` first (404),
+    then this rule (403)."""
+
+    @property
+    def read_permission(self) -> Permission | None:
+        return None
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        if (
+            not isinstance(resource, (DocumentTarget, DraftUploadTarget))
+            or context.kind is not ContextKind.ORGANIZATION
+            or resource.organization_id != context.organization_id
+            or context.user_id is None
+        ):
+            return False
+        if isinstance(resource, DraftUploadTarget):
+            if grant is Grant.INVITED:
+                return resource.has_invitation
+            return grant in (Grant.OWN, Grant.INSTITUTIONAL)
+        match grant:
+            case Grant.OWN:
+                return resource.author_id == context.user_id
+            case Grant.INVITED:
+                return context.user_id in resource.guest_ids
+            case Grant.INSTITUTIONAL:
+                return resource.is_institutional
+            case _:
+                return False
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        return false()  # drafts are never listed through the write permission
+
+
 def register_policies(registry: PolicyRegistry) -> None:
     registry.register(READ_PERMISSIONS, DocumentRule())
+    registry.register((Permission.PAGE_DRAFT_WRITE,), PageDraftRule())

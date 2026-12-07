@@ -26,6 +26,7 @@ Triggers (stable codes, `P0001`), the ones due before archiving:
 - `trg_block_file_clean`: a block only carries a `clean` file of its organisation (INV-11 spirit).
 """
 
+# ruff: noqa: E501, S608 - literal DDL, no input enters these statements
 from __future__ import annotations
 
 from collections.abc import Sequence
