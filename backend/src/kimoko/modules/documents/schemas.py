@@ -263,6 +263,62 @@ class TrustHistoryOut(BaseModel):
     items: list[StatusChangeOut]
 
 
+ConsentTypeOut = Literal[
+    "image_rights", "personal_data", "community_fpic", "author_rights", "other"
+]
+ConsentScopeOut = Literal["archive_only", "archive_and_publish", "educational_use"]
+SubjectKindOut = Literal["person", "community"]
+
+
+class ConsentIn(BaseModel):
+    """Sur une page (`page_id`) ou sur un bloc (`block_id`), l'un ou l'autre."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_id: UUID | None = None
+    block_id: UUID | None = None
+    subject_kind: SubjectKindOut
+    subject_label: str = Field(min_length=1, max_length=500, description="Chiffré en base.")
+    consent_type: ConsentTypeOut
+    scope: ConsentScopeOut
+    proof_file_id: UUID | None = Field(
+        default=None, description="Obligatoire pour `community_fpic` ; téléversé par l'appelant."
+    )
+    given_at: Date | None = None
+    expires_at: Date | None = None
+    local_contexts_label: str | None = Field(default=None, max_length=200)
+
+
+class ConsentSummaryOut(BaseModel):
+    """Sans nom ni preuve : ce que montre une page."""
+
+    id: UUID
+    consent_type: ConsentTypeOut
+    scope: ConsentScopeOut
+    valid: bool = Field(description="Ni révoqué ni expiré.")
+
+
+class ConsentOut(ConsentSummaryOut):
+    page_id: UUID
+    block_id: UUID | None
+    subject_kind: SubjectKindOut
+    proof_file_id: UUID | None
+    declared_by: UUID
+    given_at: Date | None
+    expires_at: Date | None
+    revoked_at: datetime | None
+    local_contexts_label: str | None
+    created_at: datetime
+
+
+class ConsentWithSubjectOut(ConsentOut):
+    subject_label: str
+
+
+class ConsentListOut(BaseModel):
+    items: list[ConsentWithSubjectOut]
+
+
 class BlockOut(BaseModel):
     id: UUID
     position: int
@@ -277,6 +333,7 @@ class BlockOut(BaseModel):
     sacred_archive_requested: bool
     unsourced: bool = Field(description="Aucune source : afficher « Non sourcé » (R18).")
     sources: list[BlockSourceOut]
+    consents: list[ConsentSummaryOut]
 
 
 class BlockOrderIn(BaseModel):
@@ -338,6 +395,7 @@ class PageOut(BaseModel):
 class PageDetailOut(PageOut):
     can: dict[str, bool]
     blocks: list[BlockOut] = Field(description="Vide pour une page retirée.")
+    consents: list[ConsentSummaryOut] = Field(description="Ceux de la page elle-même.")
 
 
 class PageListOut(BaseModel):

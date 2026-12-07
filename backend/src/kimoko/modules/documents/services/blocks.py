@@ -40,6 +40,11 @@ from kimoko.modules.documents.services.common import (
     member,
     read_page,
 )
+from kimoko.modules.documents.services.consents import (
+    ConsentView,
+    delete_with_draft,
+    page_consents,
+)
 from kimoko.modules.documents.services.sources import LinkedView, block_sources
 from kimoko.modules.documents.services.trust import reset_validation
 from kimoko.modules.storage.api import (
@@ -76,6 +81,7 @@ class BlockView:
     record: BlockRecord
     file: BlockFile | None
     sources: list[LinkedView]
+    consents: list[ConsentView]
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,8 +104,14 @@ async def read_blocks(uow: UnitOfWork, policy: AccessPolicy, page_id: UUID) -> l
         uow, organization_id, [r.file_id for r in records if r.file_id is not None]
     )
     cited = await block_sources(uow, policy, [r.id for r in records])
+    agreed = await page_consents(uow, policy, page_id)
     return [
-        BlockView(r, None if r.file_id is None else _block_file(files[r.file_id]), cited[r.id])
+        BlockView(
+            r,
+            None if r.file_id is None else _block_file(files[r.file_id]),
+            cited[r.id],
+            [c for c in agreed if c.record.block_id == r.id],
+        )
         for r in records
     ]
 
@@ -216,6 +228,7 @@ class BlockService:
             page_id = await _page_of(uow, policy, block_id)
             page, _document, _target = await draft_for_write(uow, policy, page_id, if_match)
             await _block(uow, organization_id, page_id, block_id)
+            await delete_with_draft(uow, policy, page_id, block_id)  # ADR 0026
             await blocks.delete(uow.session, organization_id, block_id)
             await _journal(uow, policy, page.document_id, page_id, "block_removed", block_id)
             return await _etag(uow, policy, page_id)
@@ -357,7 +370,9 @@ async def _check_attachable(
     if (
         record is None
         or record.role is not FileRole.BLOCK_FILE
-        or not await uploads.uploaded_by(uow, organization_id, user_id, file_id)
+        or not await uploads.uploaded_by(
+            uow, organization_id, user_id, file_id, purpose=FileRole.BLOCK_FILE.value
+        )
     ):
         raise _file_error("UNKNOWN_FILE")
     if record.scan_state is not ScanState.CLEAN:

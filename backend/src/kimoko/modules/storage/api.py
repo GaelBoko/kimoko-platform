@@ -89,6 +89,7 @@ __all__ = [
     "key_provider",
     "object_context",
     "object_store",
+    "organization_keys",
     "plaintext_size",
 ]
 
@@ -115,6 +116,14 @@ def file_downloads(state: object) -> FileDownloads:
     if store is None or provider is None:
         raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
     return FileDownloads(store, OrganizationKeys(provider))
+
+
+def organization_keys(state: object) -> OrganizationKeys:
+    """The organisation keys from the state of an application; `503` if unwired."""
+    provider: KeyProvider | None = getattr(state, "key_provider", None)
+    if provider is None:
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    return OrganizationKeys(provider)
 
 
 def key_provider(settings: ApiSettings | WorkerSettings) -> KeyProvider:

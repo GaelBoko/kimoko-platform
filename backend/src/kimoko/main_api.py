@@ -27,6 +27,7 @@ from kimoko.core.security.tokens import TokenSettings, TokenVerifier
 from kimoko.modules.admin.api import register_policies as register_admin_policies
 from kimoko.modules.admin.router import router as admin_router
 from kimoko.modules.documents.api import register_policies as register_documents_policies
+from kimoko.modules.documents.consents_router import router as consents_router
 from kimoko.modules.documents.router import router as documents_router
 from kimoko.modules.documents.sources_router import router as sources_router
 from kimoko.modules.identity.api import (
@@ -35,7 +36,7 @@ from kimoko.modules.identity.api import (
     KeycloakAdminSettings,
 )
 from kimoko.modules.identity.router import router as identity_router
-from kimoko.modules.ingestion.api import BlockFileUploads
+from kimoko.modules.ingestion.api import OwnUploads
 from kimoko.modules.ingestion.api import register_policies as register_ingestion_policies
 from kimoko.modules.ingestion.router import router as ingestion_router
 from kimoko.modules.storage import api as storage
@@ -90,7 +91,7 @@ def build_app(
     register_admin_policies(app.state.policies)  # audit.verify (E2.2b)
     register_ingestion_policies(app.state.policies)  # uploads (E3.3b)
     register_documents_policies(app.state.policies)  # document.read/update (E4.2)
-    app.state.uploaded_files = BlockFileUploads()  # file of a block (documents, E4.4)
+    app.state.uploaded_files = OwnUploads()  # own files (documents, E4.4)
     if object_store is not None:  # uploads (storage, E3.3b)
         app.state.object_store = object_store
     if key_provider is not None:  # file downloads (storage, E3.5)
@@ -109,6 +110,7 @@ def build_app(
     app.include_router(ingestion_router, prefix=PREFIX)  # /uploads (E3.3b)
     app.include_router(documents_router, prefix=PREFIX)  # /documents (E4.2)
     app.include_router(sources_router, prefix=PREFIX)  # /sources (E4.5)
+    app.include_router(consents_router, prefix=PREFIX)  # /consents (E4.5)
     app.include_router(storage_router, prefix=PREFIX)  # /files/content/{token} (E3.5)
     return app
 

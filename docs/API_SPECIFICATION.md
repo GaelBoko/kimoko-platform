@@ -426,6 +426,8 @@ Précisions de la réalisation (E4.5a, sources) : une source n'est vue que de so
 
 Précisions de la réalisation (E4.5b, confiance) : `trust.change` (auteur sur ses documents, archiviste), puis la transition doit exister pour un rôle exercé (`validation_transition_rule`, second facteur compris). `validated_by` n'est renseigné que pour `validated` et `rejected`. Un statut inchangé sans niveau est refusé (`422 UNCHANGED`) ; H-35 (ADR 0025) : le statut d'un bloc qui n'est plus `proposed` est réservé à l'archiviste, et modifier son contenu le ramène à `proposed` (raison `content_changed`). `trust-history` renvoie `{ "items": [...] }`, les 200 plus récents. Un bloc de page retirée répond `404`.
 
+Précisions de la réalisation (E4.5c, consentements) : `POST /consents` prend `page_id` **ou** `block_id` et répond **sans** `subject_label` (la réponse est conservée pour les rejeux) ; le nom n'est rendu que par `GET /consents` (`page_id` : la page et ses blocs ; ou `block_id`), réponse `{ "items": [...] }`. La preuve est un fichier « preuve de consentement » téléversé par l'appelant (`422 UNKNOWN_FILE` sinon). `GET /pages/{id}` renvoie les consentements sans nom ni preuve, par bloc et pour la page (`consents`). Un consentement peut être ajouté ou révoqué après l'archivage ; ceux d'un brouillon supprimé disparaissent avec lui (ADR 0026). La lecture du fichier de preuve par l'API arrive avec les contrôles de publication (E10).
+
 ### 8.8 Recherche privée (P10)
 
 | Méthode | Chemin | Permission | Succès | Description |

@@ -24,7 +24,11 @@ from kimoko.core.errors import ErrorCode, KimokoError, NotFoundError
 from kimoko.core.events import Outbox
 from kimoko.core.idempotency import CommitHook
 from kimoko.core.security.access import AccessPolicy
-from kimoko.modules.documents.api import DraftUploadTarget, has_invitation
+from kimoko.modules.documents.api import (
+    ConsentUploadTarget,
+    DraftUploadTarget,
+    has_invitation,
+)
 from kimoko.modules.ingestion.domain.uploads import (
     UploadPurpose,
     part_size_for,
@@ -123,6 +127,8 @@ class UploadService:
             async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
                 invited = await has_invitation(uow.session, organization_id, user_id)
             target = DraftUploadTarget(organization_id, invited)
+        elif purpose is UploadPurpose.CONSENT_PROOF:
+            target = ConsentUploadTarget(organization_id)
         policy.require(UPLOAD_PERMISSIONS[purpose], target)
 
     async def refresh(self, policy: AccessPolicy, upload_id: UUID) -> UploadPlan:

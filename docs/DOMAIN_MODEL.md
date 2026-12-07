@@ -848,6 +848,7 @@ Dans tous les cas : **la page archivée n'est pas touchée**, l'historique et le
 | Créer une source, la lier à un bloc | auteur, invités (sur un brouillon) | Bloc `draft` uniquement | `PAGE_DRAFT_UPDATED` |
 | Confirmer un type de source | `source.type.confirm` (archiviste) | Possible après archivage | `SOURCE_TYPE_CONFIRMED` |
 | Enregistrer un consentement | `consent.manage` (auteur sur ses documents, archiviste, org_admin) | Preuve obligatoire pour `community_fpic` | `CONSENT_RECORDED` |
+| Supprimer un brouillon qui en porte | qui peut supprimer le brouillon | Les consentements disparaissent avec lui (ADR 0026) | `CONSENT_DELETED_DRAFT` |
 | Révoquer un consentement | mêmes rôles | Retrait automatique des publications concernées | `CONSENT_REVOKED` + `ConsentRevoked` |
 
 ### 9.19 Changer un statut ou un niveau de validation (R19, H-01)
@@ -932,7 +933,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 | Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED` |
 | Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
 | Import | `IMPORT_UPLOADED`, `IMPORT_ACCEPTED`, `IMPORT_REJECTED` |
-| Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED` |
+| Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |
 | Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORT_HANDLED` |
 | Accès et intégrité | `FILE_ACCESSED`, `FIXITY_CHECKED`, `FIXITY_FAILED`, `EXPORT_CREATED`, `AUDIT_CHAIN_VERIFIED` |
 | Paramètres | `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` |

@@ -696,6 +696,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consentements d'une page (et de ses blocs) ou d'un bloc, avec les noms
+         * @description `page_id` ou `block_id`. Réservé à `consent.manage`.
+         */
+        get: operations["list_consents_api_v1_consents_get"];
+        put?: never;
+        /**
+         * Enregistrer un consentement sur une page ou un bloc
+         * @description `Idempotency-Key` acceptée. La réponse ne reprend pas le nom de la personne. `422 CONSENT_PROOF_REQUIRED`, `FILE_NOT_CLEAN`.
+         */
+        post: operations["record_consent_api_v1_consents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/consents/{consent_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Révoquer un consentement ; la page n'est pas modifiée
+         * @description `409 CONSENT_ALREADY_REVOKED`.
+         */
+        post: operations["revoke_consent_api_v1_consents__consent_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/content/{token}": {
         parameters: {
             query?: never;
@@ -900,6 +944,8 @@ export interface components {
             unsourced: boolean;
             /** Sources */
             sources: components["schemas"]["BlockSourceOut"][];
+            /** Consents */
+            consents: components["schemas"]["ConsentSummaryOut"][];
         };
         /**
          * BlockPatch
@@ -966,6 +1012,190 @@ export interface components {
             date_known: boolean | null;
             /** Locator */
             locator: string | null;
+        };
+        /**
+         * ConsentIn
+         * @description Sur une page (`page_id`) ou sur un bloc (`block_id`), l'un ou l'autre.
+         */
+        ConsentIn: {
+            /** Page Id */
+            page_id?: string | null;
+            /** Block Id */
+            block_id?: string | null;
+            /**
+             * Subject Kind
+             * @enum {string}
+             */
+            subject_kind: "person" | "community";
+            /**
+             * Subject Label
+             * @description Chiffré en base.
+             */
+            subject_label: string;
+            /**
+             * Consent Type
+             * @enum {string}
+             */
+            consent_type: "image_rights" | "personal_data" | "community_fpic" | "author_rights" | "other";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "archive_only" | "archive_and_publish" | "educational_use";
+            /**
+             * Proof File Id
+             * @description Obligatoire pour `community_fpic` ; téléversé par l'appelant.
+             */
+            proof_file_id?: string | null;
+            /** Given At */
+            given_at?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Local Contexts Label */
+            local_contexts_label?: string | null;
+        };
+        /** ConsentListOut */
+        ConsentListOut: {
+            /** Items */
+            items: components["schemas"]["ConsentWithSubjectOut"][];
+        };
+        /** ConsentOut */
+        ConsentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Consent Type
+             * @enum {string}
+             */
+            consent_type: "image_rights" | "personal_data" | "community_fpic" | "author_rights" | "other";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "archive_only" | "archive_and_publish" | "educational_use";
+            /**
+             * Valid
+             * @description Ni révoqué ni expiré.
+             */
+            valid: boolean;
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Block Id */
+            block_id: string | null;
+            /**
+             * Subject Kind
+             * @enum {string}
+             */
+            subject_kind: "person" | "community";
+            /** Proof File Id */
+            proof_file_id: string | null;
+            /**
+             * Declared By
+             * Format: uuid
+             */
+            declared_by: string;
+            /** Given At */
+            given_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Local Contexts Label */
+            local_contexts_label: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ConsentSummaryOut
+         * @description Sans nom ni preuve : ce que montre une page.
+         */
+        ConsentSummaryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Consent Type
+             * @enum {string}
+             */
+            consent_type: "image_rights" | "personal_data" | "community_fpic" | "author_rights" | "other";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "archive_only" | "archive_and_publish" | "educational_use";
+            /**
+             * Valid
+             * @description Ni révoqué ni expiré.
+             */
+            valid: boolean;
+        };
+        /** ConsentWithSubjectOut */
+        ConsentWithSubjectOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Consent Type
+             * @enum {string}
+             */
+            consent_type: "image_rights" | "personal_data" | "community_fpic" | "author_rights" | "other";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "archive_only" | "archive_and_publish" | "educational_use";
+            /**
+             * Valid
+             * @description Ni révoqué ni expiré.
+             */
+            valid: boolean;
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Block Id */
+            block_id: string | null;
+            /**
+             * Subject Kind
+             * @enum {string}
+             */
+            subject_kind: "person" | "community";
+            /** Proof File Id */
+            proof_file_id: string | null;
+            /**
+             * Declared By
+             * Format: uuid
+             */
+            declared_by: string;
+            /** Given At */
+            given_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Local Contexts Label */
+            local_contexts_label: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Subject Label */
+            subject_label: string;
         };
         /** DocumentDetailOut */
         DocumentDetailOut: {
@@ -1497,6 +1727,11 @@ export interface components {
              * @description Vide pour une page retirée.
              */
             blocks: components["schemas"]["BlockOut"][];
+            /**
+             * Consents
+             * @description Ceux de la page elle-même.
+             */
+            consents: components["schemas"]["ConsentSummaryOut"][];
         };
         /** PageIn */
         PageIn: {
@@ -3395,6 +3630,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrustHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_consents_api_v1_consents_get: {
+        parameters: {
+            query?: {
+                page_id?: string | null;
+                block_id?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_consent_api_v1_consents_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_consent_api_v1_consents__consent_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                consent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOut"];
                 };
             };
             /** @description Validation Error */
