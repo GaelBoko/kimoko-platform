@@ -166,6 +166,34 @@
     "moved": "“{{title}}” is now at position {{position}}.",
     "delete": "Delete “{{title}}”",
     "deleteShort": "Delete",
-    "confirmDelete": "Permanently delete the page in construction “{{title}}”?"
+    "confirmDelete": "Permanently delete the page in construction “{{title}}”?",
+    "edit": "Edit “{{title}}”",
+    "editShort": "Edit",
+    "back": "Back to the workshop",
+    "readOnly": "You can read this page, not change it.",
+    "fields": {
+      "title": "Title",
+      "section_label": "Section",
+      "author_label": "Author"
+    },
+    "date": {
+      "precision": "Date precision",
+      "start": "Start",
+      "end": "End (optional)",
+      "decadeValue": "{{year}}s",
+      "precisions": {
+        "undated": "Undated",
+        "day": "Day",
+        "month": "Month",
+        "year": "Year",
+        "decade": "Decade"
+      },
+      "hints": {
+        "day": "A full date.",
+        "month": "As YYYY-MM.",
+        "year": "A four-digit year.",
+        "decade": "First year of the decade, for instance 1950."
+      }
+    }
   }
 }

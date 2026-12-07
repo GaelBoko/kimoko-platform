@@ -163,6 +163,10 @@ button[aria-disabled="true"] {
   gap: 0.25rem;
 }
 
+fieldset.stack {
+  display: block;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

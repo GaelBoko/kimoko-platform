@@ -166,6 +166,34 @@
     "moved": "« {{title}} » est maintenant en position {{position}}.",
     "delete": "Supprimer « {{title}} »",
     "deleteShort": "Supprimer",
-    "confirmDelete": "Supprimer définitivement la page en construction « {{title}} » ?"
+    "confirmDelete": "Supprimer définitivement la page en construction « {{title}} » ?",
+    "edit": "Modifier « {{title}} »",
+    "editShort": "Modifier",
+    "back": "Retour à l'atelier",
+    "readOnly": "Vous pouvez lire cette page, pas la modifier.",
+    "fields": {
+      "title": "Titre",
+      "section_label": "Section",
+      "author_label": "Auteur"
+    },
+    "date": {
+      "precision": "Précision de la date",
+      "start": "Début",
+      "end": "Fin (facultative)",
+      "decadeValue": "années {{year}}",
+      "precisions": {
+        "undated": "Non datée",
+        "day": "Jour",
+        "month": "Mois",
+        "year": "Année",
+        "decade": "Décennie"
+      },
+      "hints": {
+        "day": "Une date complète.",
+        "month": "Au format AAAA-MM.",
+        "year": "Une année sur quatre chiffres.",
+        "decade": "La première année de la décennie, par exemple 1950."
+      }
+    }
   }
 }
