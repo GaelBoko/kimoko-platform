@@ -79,5 +79,78 @@
         "generic": "The acceptance did not complete. Try again in a moment."
       }
     }
+  },
+  "navigation": {
+    "label": "Main navigation",
+    "home": "Home",
+    "documents": "My documents"
+  },
+  "documents": {
+    "title": "My documents",
+    "back": "Back to my documents",
+    "empty": "No document to show.",
+    "more": "Show more documents",
+    "youAreAuthor": "You are the author",
+    "institutional": "Institutional holding",
+    "updated": "Updated on {{date}}",
+    "state": {
+      "in_construction": "In construction",
+      "archived": "Living archive",
+      "sealed": "Sealed"
+    },
+    "visibility": {
+      "org": "Visible in the organisation",
+      "restricted": "Restricted access"
+    },
+    "sort": {
+      "updated": "Last change",
+      "created": "Creation date",
+      "title": "Title"
+    },
+    "filters": {
+      "scope": "Show",
+      "mine": "Those I authored",
+      "all": "All I may read",
+      "state": "State",
+      "anyState": "All states",
+      "sort": "Sort by",
+      "search": "Search in titles",
+      "submit": "Search"
+    },
+    "fields": {
+      "title": "Title",
+      "description": "Description",
+      "category": "Category",
+      "doc_type": "Document type",
+      "language": "Language (code, for instance fr or ln)",
+      "internal_visibility": "Internal visibility",
+      "is_institutional": "Institutional holding",
+      "slug": "Readable identifier"
+    },
+    "create": {
+      "open": "New document",
+      "title": "Create a document",
+      "submit": "Create the document"
+    },
+    "edit": {
+      "open": "Edit the document",
+      "close": "Close editing",
+      "title": "Edit the document",
+      "save": "Save",
+      "saved": "Changes saved.",
+      "reload": "Reload the current version (replaces what I typed)",
+      "sealed": "The document is sealed: only the internal visibility can still change.",
+      "slugHint": "Lowercase letters, digits and hyphens. Frozen after the first archived page."
+    },
+    "errors": {
+      "DOCUMENT_SEALED": "The document is sealed: this action is no longer possible.",
+      "FORBIDDEN_ACTION": "You are not allowed to do this.",
+      "NOT_FOUND": "Not found, or you have no access to it.",
+      "SLUG_FROZEN": "The readable identifier is frozen since the first archived page.",
+      "SLUG_TAKEN": "This readable identifier is already used in the organisation.",
+      "VALIDATION_ERROR": "Check the fields.",
+      "VERSION_CONFLICT": "Another change was saved meanwhile. Yours was not applied.",
+      "generic": "The operation did not complete. Try again in a moment."
+    }
   }
 }

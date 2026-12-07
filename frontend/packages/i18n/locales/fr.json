@@ -79,5 +79,78 @@
         "generic": "L'acceptation n'a pas abouti. Réessayez dans un instant."
       }
     }
+  },
+  "navigation": {
+    "label": "Navigation principale",
+    "home": "Accueil",
+    "documents": "Mes documents"
+  },
+  "documents": {
+    "title": "Mes documents",
+    "back": "Retour à mes documents",
+    "empty": "Aucun document à afficher.",
+    "more": "Afficher plus de documents",
+    "youAreAuthor": "Vous en êtes l'auteur",
+    "institutional": "Fonds institutionnel",
+    "updated": "Modifié le {{date}}",
+    "state": {
+      "in_construction": "En construction",
+      "archived": "Archive vivante",
+      "sealed": "Scellé"
+    },
+    "visibility": {
+      "org": "Visible dans l'organisation",
+      "restricted": "Accès restreint"
+    },
+    "sort": {
+      "updated": "Dernière modification",
+      "created": "Date de création",
+      "title": "Titre"
+    },
+    "filters": {
+      "scope": "Afficher",
+      "mine": "Ceux dont je suis l'auteur",
+      "all": "Tous ceux que je peux lire",
+      "state": "État",
+      "anyState": "Tous les états",
+      "sort": "Trier par",
+      "search": "Chercher dans les titres",
+      "submit": "Chercher"
+    },
+    "fields": {
+      "title": "Titre",
+      "description": "Description",
+      "category": "Catégorie",
+      "doc_type": "Type de document",
+      "language": "Langue (code, par exemple fr ou ln)",
+      "internal_visibility": "Visibilité interne",
+      "is_institutional": "Fonds institutionnel",
+      "slug": "Identifiant lisible"
+    },
+    "create": {
+      "open": "Nouveau document",
+      "title": "Créer un document",
+      "submit": "Créer le document"
+    },
+    "edit": {
+      "open": "Modifier le document",
+      "close": "Fermer la modification",
+      "title": "Modifier le document",
+      "save": "Enregistrer",
+      "saved": "Modifications enregistrées.",
+      "reload": "Recharger la version actuelle (remplace ma saisie)",
+      "sealed": "Le document est scellé : seule la visibilité interne peut encore changer.",
+      "slugHint": "Minuscules, chiffres et tirets. Figé après la première page archivée."
+    },
+    "errors": {
+      "DOCUMENT_SEALED": "Le document est scellé : cette action n'est plus possible.",
+      "FORBIDDEN_ACTION": "Vous n'avez pas le droit de faire cette action.",
+      "NOT_FOUND": "Introuvable, ou vous n'y avez pas accès.",
+      "SLUG_FROZEN": "L'identifiant lisible est figé depuis la première page archivée.",
+      "SLUG_TAKEN": "Cet identifiant lisible est déjà utilisé dans l'organisation.",
+      "VALIDATION_ERROR": "Vérifiez les champs saisis.",
+      "VERSION_CONFLICT": "Une autre modification a été enregistrée entre-temps. La vôtre n'a pas été appliquée.",
+      "generic": "L'opération n'a pas abouti. Réessayez dans un instant."
+    }
   }
 }
