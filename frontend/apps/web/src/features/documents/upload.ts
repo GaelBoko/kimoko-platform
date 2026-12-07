@@ -38,6 +38,63 @@ export interface UploadOptions {
   wait?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
 }
 
+// What the server accepts for a block (ingestion `UploadPurpose.BLOCK_FILE`).
+const EXTENSIONS: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  tif: "image/tiff",
+  tiff: "image/tiff",
+  webp: "image/webp",
+  pdf: "application/pdf",
+  wav: "audio/wav",
+  flac: "audio/flac",
+  mp3: "audio/mpeg",
+  ogg: "audio/ogg",
+  webm: "audio/webm",
+  m4a: "audio/mp4",
+};
+
+export const ACCEPTED_FILES = Object.keys(EXTENSIONS)
+  .map((extension) => `.${extension}`)
+  .join(",");
+
+/**
+ * Type to announce. The extension comes first because browsers name audio types differently
+ * from one system to another; the server decides on the real content anyway.
+ */
+export function mediaTypeOf(file: File): string {
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return EXTENSIONS[extension] ?? (file.type || "application/octet-stream");
+}
+
+export function blockTypeOf(mediaType: string): "image" | "audio" | "pdf" {
+  if (mediaType.startsWith("image/")) return "image";
+  return mediaType.startsWith("audio/") ? "audio" : "pdf";
+}
+
+/**
+ * SHA-256 with WebCrypto, which needs the whole file in memory: very large files can exceed
+ * what a phone holds. An incremental implementation would be a new dependency.
+ */
+export async function sha256Of(
+  file: File,
+  onRead: (bytes: number) => void,
+  signal: AbortSignal,
+): Promise<string> {
+  const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onprogress = (event) => onRead(event.loaded);
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error as Error);
+    signal.addEventListener("abort", () => reader.abort(), { once: true });
+    reader.onabort = () => reject(signal.reason as Error);
+    reader.readAsArrayBuffer(file);
+  });
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 const SEND_ROUNDS = 3;
 const CHECK_ATTEMPTS = 40;
 

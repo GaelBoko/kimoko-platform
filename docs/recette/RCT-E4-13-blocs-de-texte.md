@@ -33,7 +33,7 @@
 ## Limites connues
 
 - Pas encore de mise en forme (gras, titres, listes, liens) : l'éditeur riche n'est pas ajouté.
-- Pas encore d'ajout de fichier (image, PDF, audio) dans l'application : tâche suivante.
+- Fichiers (image, PDF, audio) : voir [RCT-E4-14](RCT-E4-14-ajouter-un-fichier.md).
 - Ni source, ni mention « Non sourcé », ni sensibilité : E4.5.
 
 ## Remise en état

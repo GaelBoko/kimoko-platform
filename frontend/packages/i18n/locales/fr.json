@@ -153,7 +153,11 @@
       "generic": "L'opération n'a pas abouti. Réessayez dans un instant.",
       "PAGE_SEALED": "Cette page n'est plus en construction : elle ne peut plus être modifiée.",
       "REORDER_SET_MISMATCH": "Les pages ont changé entre-temps. La liste est actualisée : refaites le déplacement.",
-      "PAYLOAD_TOO_LARGE": "Ce contenu est trop volumineux. Répartissez-le en plusieurs blocs."
+      "PAYLOAD_TOO_LARGE": "Ce contenu est trop volumineux. Répartissez-le en plusieurs blocs.",
+      "FILE_NOT_CLEAN": "Ce fichier n'a pas passé la vérification : il ne peut pas être ajouté.",
+      "FILE_TOO_LARGE": "Ce fichier est trop volumineux.",
+      "UNSUPPORTED_MEDIA_TYPE": "Ce type de fichier n'est pas accepté.",
+      "UPLOAD_EXPIRED": "Le délai de reprise est dépassé. Envoyez le fichier à nouveau."
     }
   },
   "pages": {
@@ -217,6 +221,34 @@
     "moveDown": "Descendre le bloc {{number}}",
     "delete": "Supprimer le bloc {{number}}",
     "confirmDelete": "Supprimer définitivement le bloc {{number}} de cette page en construction ?",
-    "reorderMismatch": "Les blocs ont changé entre-temps. Rechargez la version actuelle, puis refaites le déplacement."
+    "reorderMismatch": "Les blocs ont changé entre-temps. Rechargez la version actuelle, puis refaites le déplacement.",
+    "files": {
+      "add": "Ajouter un fichier",
+      "accepted": "Image (JPEG, PNG, TIFF, WebP), PDF ou son (WAV, FLAC, MP3, OGG, WebM, M4A).",
+      "file": "Fichier",
+      "caption": "Légende (facultative)",
+      "submit": "Ajouter à la page",
+      "reading": "1 sur 3 : calcul de l'empreinte sur votre appareil…",
+      "sending": "2 sur 3 : envoi, {{done}} sur {{total}}",
+      "checking": "3 sur 3 : vérification du type, de l'empreinte et antivirus…",
+      "progress": "Progression de l'envoi",
+      "cancel": "Annuler l'envoi",
+      "resume": "Reprendre l'envoi",
+      "checkAgain": "Vérifier à nouveau",
+      "abandon": "Abandonner",
+      "other": "Choisir un autre fichier",
+      "interrupted": "L'envoi s'est interrompu. Ce qui est déjà envoyé est conservé pendant 24 heures : gardez cette page ouverte.",
+      "slow": "La vérification prend plus de temps que prévu. Le fichier est bien arrivé.",
+      "refused": {
+        "infected": "Fichier refusé : l'antivirus a détecté une menace. Il n'a pas été conservé.",
+        "hash_mismatch": "Fichier refusé : il est arrivé différent de l'original. Envoyez-le à nouveau.",
+        "rejected_type": "Fichier refusé : son contenu ne correspond pas à un type autorisé. Il n'a pas été conservé."
+      },
+      "blockCaption": "Légende du bloc {{number}}",
+      "saveCaption": "Enregistrer la légende du bloc {{number}}",
+      "fingerprint": "Empreinte {{value}}",
+      "open": "Préparer l'ouverture du fichier {{number}}",
+      "link": "Ouvrir le fichier {{number}} (lien valable 60 secondes)"
+    }
   }
 }
