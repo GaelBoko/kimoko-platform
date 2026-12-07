@@ -153,6 +153,11 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
+button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .field {
   display: grid;
   gap: 0.25rem;

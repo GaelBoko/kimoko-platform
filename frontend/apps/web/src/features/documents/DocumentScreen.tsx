@@ -8,6 +8,7 @@ import { ApiError, codeOf } from "../../api/client";
 import { useSession } from "../session/SessionProvider";
 import { EditDocumentForm } from "./EditDocumentForm";
 import { documentErrorKey } from "./errors";
+import { Workshop } from "./Workshop";
 
 export function DocumentScreen({ documentId }: { documentId: string }) {
   const { t } = useTranslation();
@@ -46,6 +47,10 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
           )}
           {editing && <EditDocumentForm documentId={documentId} />}
         </section>
+      )}
+      {/* A sealed document accepts no page any more (INV-10). */}
+      {document.data !== undefined && document.data.state !== "sealed" && (
+        <Workshop documentId={documentId} />
       )}
     </>
   );

@@ -41,6 +41,24 @@ export const document = {
   can: { update: true },
 };
 
+export function page(suffix: string, title: string) {
+  return {
+    id: `0193a000-0000-7000-8000-0000000000${suffix}`,
+    document_id: DOC,
+    state: "draft",
+    number: null,
+    draft_position: 1,
+    title,
+    section_label: null,
+    date: { start: null, end: null, precision: "undated" },
+    author_label: null,
+    unsourced_accepted: false,
+    corrects_page_id: null,
+    created_at: "2026-12-01T08:00:00Z",
+    updated_at: "2026-12-01T08:00:00Z",
+  };
+}
+
 /** One document of mine; `answer` takes over the document and page routes. */
 export function documentsApi(answer: (request: Request) => Response | null = () => null): Api {
   return (request) => {
