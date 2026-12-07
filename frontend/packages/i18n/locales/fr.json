@@ -152,7 +152,8 @@
       "VERSION_CONFLICT": "Une autre modification a été enregistrée entre-temps. La vôtre n'a pas été appliquée.",
       "generic": "L'opération n'a pas abouti. Réessayez dans un instant.",
       "PAGE_SEALED": "Cette page n'est plus en construction : elle ne peut plus être modifiée.",
-      "REORDER_SET_MISMATCH": "Les pages ont changé entre-temps. La liste est actualisée : refaites le déplacement."
+      "REORDER_SET_MISMATCH": "Les pages ont changé entre-temps. La liste est actualisée : refaites le déplacement.",
+      "PAYLOAD_TOO_LARGE": "Ce contenu est trop volumineux. Répartissez-le en plusieurs blocs."
     }
   },
   "pages": {
@@ -195,5 +196,27 @@
         "decade": "La première année de la décennie, par exemple 1950."
       }
     }
+  },
+  "blocks": {
+    "title": "Blocs de la page",
+    "empty": "Aucun bloc sur cette page.",
+    "heading": "Bloc {{number}} · {{type}}",
+    "types": {
+      "text": "Texte",
+      "image": "Image",
+      "pdf": "PDF",
+      "audio": "Audio"
+    },
+    "newText": "Nouveau bloc de texte",
+    "hint": "Une ligne vide sépare deux paragraphes.",
+    "add": "Ajouter le bloc",
+    "text": "Texte du bloc {{number}}",
+    "save": "Enregistrer le bloc {{number}}",
+    "formatted": "Ce texte a une mise en forme que l'éditeur ne sait pas encore modifier. Vous pouvez le déplacer ou le supprimer.",
+    "moveUp": "Monter le bloc {{number}}",
+    "moveDown": "Descendre le bloc {{number}}",
+    "delete": "Supprimer le bloc {{number}}",
+    "confirmDelete": "Supprimer définitivement le bloc {{number}} de cette page en construction ?",
+    "reorderMismatch": "Les blocs ont changé entre-temps. Rechargez la version actuelle, puis refaites le déplacement."
   }
 }

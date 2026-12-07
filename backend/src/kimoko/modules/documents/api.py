@@ -2,6 +2,7 @@
 
 E4.2: documents in construction (create, list, read, update), their rights rule and the
 `DocumentTarget` the other modules of E4 build their own checks on.
+E4.4: blocks (`BlockService`) and the `UploadedFiles` port that `ingestion` fills.
 E4.3: pages in construction, and `DraftUploadTarget` / `has_invitation` for the upload of a block
 file (`ingestion`).
 """
@@ -14,6 +15,8 @@ from kimoko.modules.documents.policies import (
     register_policies,
 )
 from kimoko.modules.documents.repositories.documents import has_invitation
+from kimoko.modules.documents.services.blocks import BlockService, BlockView
+from kimoko.modules.documents.services.common import UploadedFiles
 from kimoko.modules.documents.services.documents import (
     DocumentDetail,
     DocumentPage,
@@ -23,6 +26,8 @@ from kimoko.modules.documents.services.documents import (
 from kimoko.modules.documents.services.pages import PageListing, PageService, PageView
 
 __all__ = [
+    "BlockService",
+    "BlockView",
     "DocumentDetail",
     "DocumentPage",
     "DocumentService",
@@ -32,6 +37,7 @@ __all__ = [
     "PageListing",
     "PageService",
     "PageView",
+    "UploadedFiles",
     "has_invitation",
     "register_policies",
 ]

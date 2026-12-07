@@ -165,3 +165,16 @@ async def set_state(
         _SET_STATE,
         {"id": upload_id, "org": organization_id, "state": state.value, "file_id": file_id},
     )
+
+
+_HAS_BLOCK_FILE = text(
+    "SELECT 1 FROM app.upload WHERE organization_id = :org AND created_by = :user"
+    " AND file_id = :file AND purpose = 'block_file' LIMIT 1"
+)
+
+
+async def has_block_file(
+    session: AsyncSession, organization_id: UUID, user_id: UUID, file_id: UUID
+) -> bool:
+    params = {"org": organization_id, "user": user_id, "file": file_id}
+    return (await session.execute(_HAS_BLOCK_FILE, params)).first() is not None
