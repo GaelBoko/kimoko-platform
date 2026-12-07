@@ -87,7 +87,7 @@ function Form({ version, onReload }: { version: Version; onReload: () => Promise
   const initial = valuesOf(base.record);
   const date = pageDate(values.date);
   const dateChanged = JSON.stringify(values.date) !== JSON.stringify(initial.date);
-  const changes: Partial<components["schemas"]["PagePatch"]> = {};
+  const changes: components["schemas"]["PagePatch"] = {};
   if (values.title !== initial.title) changes.title = values.title.trim();
   for (const name of ["section_label", "author_label"] as const) {
     if (values[name] !== initial[name]) changes[name] = values[name].trim() || null;
@@ -101,8 +101,7 @@ function Form({ version, onReload }: { version: Version; onReload: () => Promise
     mutationFn: async () => {
       const { data, error, response } = await api.PATCH("/api/v1/pages/{page_id}", {
         params: { path: { page_id: base.record.id }, header: { "If-Match": base.etag } },
-        // The generated type marks defaulted fields as required; a PATCH sends changes only.
-        body: changes as components["schemas"]["PagePatch"],
+        body: changes,
       });
       if (data === undefined) throw new ApiError(response.status, codeOf(error));
       return { record: data, etag: response.headers.get("ETag") ?? "" };
