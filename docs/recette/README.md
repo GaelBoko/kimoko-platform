@@ -50,6 +50,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E3-03](RCT-E3-03-relire-un-fichier-prive.md) | Relire un fichier privé par un lien signé de 60 secondes | E3.5 | E3.5 | jouable (non jouée) |
 | [RCT-E3-04](RCT-E3-04-verifier-l-integrite-d-un-fichier.md) | Vérifier l'intégrité d'un fichier stocké (intact, altéré, absent) | E3.6 | E3.6 | jouable (non jouée) |
 | [RCT-E3-05](RCT-E3-05-demonstration-epic-e3.md) | Démonstration de l'epic E3 (500 Mo repris, EICAR, SVG, octets chiffrés) | E3 | E3.7 | jouable (non jouée) |
+| [RCT-E4-01](RCT-E4-01-creer-un-document.md) | Créer et modifier un document, brouillon invisible des autres (P1) | E4.2 | E4.2 | jouable (non jouée) |
 
 ## Écrire une fiche
 

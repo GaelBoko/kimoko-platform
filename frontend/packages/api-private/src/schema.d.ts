@@ -372,6 +372,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mes documents et documents lisibles de l'organisation
+         * @description Les droits sont appliqués dans la requête (INV-4) : un document en construction n'est listé que pour son auteur et ses invités (R1, DOM-12). `mine=true` : les miens.
+         */
+        get: operations["list_documents_api_v1_documents_get"];
+        put?: never;
+        /**
+         * Créer un document en construction (P1)
+         * @description `Idempotency-Key` acceptée. `SLUG_TAKEN` si le slug demandé existe déjà.
+         */
+        post: operations["create_document_api_v1_documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'un document, compteurs de pages et actions permises */
+        get: operations["get_document_api_v1_documents__document_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Modifier un document (If-Match obligatoire)
+         * @description Champs envoyés seulement. `428` sans `If-Match`, `412 VERSION_CONFLICT` si la version a changé, `409 SLUG_FROZEN` après la 1re page archivée, `DOCUMENT_SEALED` si scellé (seule la visibilité interne change alors).
+         */
+        patch: operations["update_document_api_v1_documents__document_id__patch"];
+        trace?: never;
+    };
     "/api/v1/files/content/{token}": {
         parameters: {
             query?: never;
@@ -460,6 +505,176 @@ export interface components {
              * @description Cause de la rupture, si `broken`.
              */
             reason: ("seq_gap" | "prev_hash_mismatch" | "entry_hash_mismatch") | null;
+        };
+        /** DocumentDetailOut */
+        DocumentDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Author Id
+             * Format: uuid
+             */
+            author_id: string;
+            /** Is Institutional */
+            is_institutional: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "in_construction" | "archived" | "sealed";
+            /**
+             * Internal Visibility
+             * @enum {string}
+             */
+            internal_visibility: "org" | "restricted";
+            /** Language */
+            language: string;
+            /** Category */
+            category: string | null;
+            /** Doc Type */
+            doc_type: string | null;
+            /** Continues Document Id */
+            continues_document_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            pages: components["schemas"]["PageCountsOut"];
+            /** Can */
+            can: {
+                [key: string]: boolean;
+            };
+        };
+        /** DocumentIn */
+        DocumentIn: {
+            /** Title */
+            title: string;
+            /**
+             * Slug
+             * @description Lisible, stable après la 1re page archivée ; déduit du titre.
+             */
+            slug?: string | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * Is Institutional
+             * @description Fonds institutionnel : archiviste ou administrateur (DOM-04).
+             * @default false
+             */
+            is_institutional: boolean;
+            /**
+             * Internal Visibility
+             * @default org
+             * @enum {string}
+             */
+            internal_visibility: "org" | "restricted";
+            /**
+             * Language
+             * @default fr
+             */
+            language: string;
+            /** Category */
+            category?: string | null;
+            /** Doc Type */
+            doc_type?: string | null;
+            /**
+             * Continues Document Id
+             * @description Document « suite », de la même organisation (DOM-02).
+             */
+            continues_document_id?: string | null;
+        };
+        /** DocumentOut */
+        DocumentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Author Id
+             * Format: uuid
+             */
+            author_id: string;
+            /** Is Institutional */
+            is_institutional: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "in_construction" | "archived" | "sealed";
+            /**
+             * Internal Visibility
+             * @enum {string}
+             */
+            internal_visibility: "org" | "restricted";
+            /** Language */
+            language: string;
+            /** Category */
+            category: string | null;
+            /** Doc Type */
+            doc_type: string | null;
+            /** Continues Document Id */
+            continues_document_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** DocumentPageOut */
+        DocumentPageOut: {
+            /** Items */
+            items: components["schemas"]["DocumentOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * DocumentPatch
+         * @description Champs envoyés seulement ; `null` efface description, catégorie, type et suite.
+         */
+        DocumentPatch: {
+            /** Title */
+            title?: string | null;
+            /** Slug */
+            slug?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Doc Type */
+            doc_type?: string | null;
+            /** Language */
+            language?: string | null;
+            /** Internal Visibility */
+            internal_visibility?: ("org" | "restricted") | null;
+            /** Continues Document Id */
+            continues_document_id?: string | null;
         };
         /** DownloadLinkOut */
         DownloadLinkOut: {
@@ -714,6 +929,19 @@ export interface components {
             name: string;
             /** Is Main */
             is_main: boolean;
+        };
+        /** PageCountsOut */
+        PageCountsOut: {
+            /**
+             * Archived
+             * @description Pages archivées ou retirées.
+             */
+            archived: number;
+            /**
+             * Drafts
+             * @description Brouillons visibles de l'appelant (auteur, invités), sinon 0.
+             */
+            drafts: number;
         };
         /** PartUrlOut */
         PartUrlOut: {
@@ -1523,6 +1751,153 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_documents_api_v1_documents_get: {
+        parameters: {
+            query?: {
+                mine?: boolean;
+                state?: string | null;
+                q?: string | null;
+                /** @description Parmi updated, created, title. */
+                sort?: string;
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_document_api_v1_documents_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_document_api_v1_documents__document_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_document_api_v1_documents__document_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetailOut"];
                 };
             };
             /** @description Validation Error */

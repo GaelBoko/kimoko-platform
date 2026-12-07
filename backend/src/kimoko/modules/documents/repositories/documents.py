@@ -1,0 +1,234 @@
+"""`app.document` (DATABASE_DESIGN.md §8). The only code that knows the table.
+
+Reads go through `AccessPolicy.filter_query` (INV-4): the rights condition is in the statement
+that sorts, pages and counts. Writes name the organisation; RLS isolates it anyway (INV-5).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import Select, and_, or_, select, text
+from sqlalchemy import update as sql_update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kimoko.core.security.access import AccessPolicy
+from kimoko.core.security.permissions import Permission
+from kimoko.modules.documents.repositories.tables import document
+
+__all__ = [
+    "DocumentRecord",
+    "PageCounts",
+    "guest_ids",
+    "insert",
+    "page_counts",
+    "read",
+    "read_many",
+    "update",
+]
+
+_COLUMNS = (
+    document.c.id,
+    document.c.organization_id,
+    document.c.slug,
+    document.c.title,
+    document.c.description,
+    document.c.author_id,
+    document.c.is_institutional,
+    document.c.origin,
+    document.c.state,
+    document.c.internal_visibility,
+    document.c.language,
+    document.c.category,
+    document.c.doc_type,
+    document.c.continues_document_id,
+    document.c.created_at,
+    document.c.updated_at,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class DocumentRecord:
+    id: UUID
+    organization_id: UUID
+    slug: str
+    title: str
+    description: str | None
+    author_id: UUID
+    is_institutional: bool
+    origin: str
+    state: str
+    internal_visibility: str
+    language: str
+    category: str | None
+    doc_type: str | None
+    continues_document_id: UUID | None
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class PageCounts:
+    archived: int
+    drafts: int  # only what the reader may see (R1); 0 for anyone else
+
+
+def _record(row: Sequence[Any]) -> DocumentRecord:
+    return DocumentRecord(*row)
+
+
+async def insert(
+    session: AsyncSession,
+    *,
+    document_id: UUID,
+    organization_id: UUID,
+    slug: str,
+    title: str,
+    description: str | None,
+    author_id: UUID,
+    is_institutional: bool,
+    internal_visibility: str,
+    language: str,
+    category: str | None,
+    doc_type: str | None,
+    continues_document_id: UUID | None,
+) -> None:
+    await session.execute(
+        text(
+            "INSERT INTO app.document (id, organization_id, slug, title, description, author_id,"
+            " is_institutional, origin, internal_visibility, language, category, doc_type,"
+            " continues_document_id, created_by) VALUES (:id, :org, :slug, :title, :description,"
+            " :author, :institutional, 'direct', :visibility, :language, :category, :doc_type,"
+            " :continues, :author)"
+        ),
+        {
+            "id": document_id,
+            "org": organization_id,
+            "slug": slug,
+            "title": title,
+            "description": description,
+            "author": author_id,
+            "institutional": is_institutional,
+            "visibility": internal_visibility,
+            "language": language,
+            "category": category,
+            "doc_type": doc_type,
+            "continues": continues_document_id,
+        },
+    )
+
+
+async def read(
+    session: AsyncSession,
+    policy: AccessPolicy,
+    document_id: UUID,
+    organization_id: UUID,
+    *,
+    lock: bool = False,
+) -> DocumentRecord | None:
+    """The document if the caller may read it, else `None` (absent and hidden look alike).
+
+    `lock` holds the row until the end of the transaction: two edits with the same ETag cannot
+    both pass the `If-Match` check (API-03).
+    """
+    query = policy.filter_query(
+        Permission.DOCUMENT_READ,
+        select(*_COLUMNS).where(
+            document.c.id == document_id, document.c.organization_id == organization_id
+        ),
+    )
+    if lock:
+        query = query.with_for_update()
+    row = (await session.execute(query)).first()
+    return None if row is None else _record(row)
+
+
+async def read_many(
+    session: AsyncSession,
+    policy: AccessPolicy,
+    organization_id: UUID,
+    *,
+    author_id: UUID | None,
+    state: str | None,
+    title_contains: str | None,
+    sort: str,
+    after: tuple[Any, UUID] | None,
+    limit: int,
+) -> list[DocumentRecord]:
+    query: Select[Any] = select(*_COLUMNS).where(document.c.organization_id == organization_id)
+    if author_id is not None:
+        query = query.where(document.c.author_id == author_id)
+    if state is not None:
+        query = query.where(document.c.state == state)
+    if title_contains:
+        escaped = title_contains.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.where(document.c.title.ilike(f"%{escaped}%", escape="\\"))
+    query = policy.filter_query(Permission.DOCUMENT_READ, query)  # INV-4: before sort and limit
+    key = {"updated": document.c.updated_at, "created": document.c.created_at}.get(sort)
+    if key is not None:  # newest first
+        if after is not None:
+            query = query.where(
+                or_(key < after[0], and_(key == after[0], document.c.id < after[1]))
+            )
+        query = query.order_by(key.desc(), document.c.id.desc())
+    else:  # `title`, A to Z
+        if after is not None:
+            query = query.where(
+                or_(
+                    document.c.title > after[0],
+                    and_(document.c.title == after[0], document.c.id > after[1]),
+                )
+            )
+        query = query.order_by(document.c.title.asc(), document.c.id.asc())
+    return [_record(row) for row in (await session.execute(query.limit(limit))).all()]
+
+
+async def guest_ids(session: AsyncSession, document_id: UUID) -> frozenset[UUID]:
+    rows = await session.execute(
+        text(
+            "SELECT user_id FROM app.document_member WHERE document_id = :id AND revoked_at IS NULL"
+        ),
+        {"id": document_id},
+    )
+    return frozenset(row[0] for row in rows)
+
+
+async def page_counts(session: AsyncSession, document_id: UUID, *, sees_drafts: bool) -> PageCounts:
+    row = (
+        await session.execute(
+            text(
+                "SELECT count(*) FILTER (WHERE state <> 'draft') AS archived,"
+                " count(*) FILTER (WHERE state = 'draft') AS drafts"
+                " FROM app.page WHERE document_id = :id"
+            ),
+            {"id": document_id},
+        )
+    ).one()
+    return PageCounts(row.archived, row.drafts if sees_drafts else 0)
+
+
+async def update(
+    session: AsyncSession, organization_id: UUID, document_id: UUID, changes: dict[str, Any]
+) -> None:
+    """`changes` maps column names (a fixed set, checked by the service) to new values."""
+    allowed = {
+        "slug",
+        "title",
+        "description",
+        "category",
+        "doc_type",
+        "language",
+        "internal_visibility",
+        "continues_document_id",
+    }
+    if not changes or not set(changes) <= allowed:
+        raise ValueError("invalid document update")
+    await session.execute(
+        sql_update(document)
+        .where(document.c.id == document_id, document.c.organization_id == organization_id)
+        .values(**changes)
+    )

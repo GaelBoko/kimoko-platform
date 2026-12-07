@@ -1077,7 +1077,7 @@ CREATE TABLE app.idempotency_key (
   request_hash       char(64) NOT NULL,
   response_status    integer NOT NULL,
   response_body      jsonb NOT NULL,
-  response_headers   jsonb NOT NULL DEFAULT '{}'::jsonb,   -- E2.5 : en-têtes rejoués (`Location` seul)
+  response_headers   jsonb NOT NULL DEFAULT '{}'::jsonb,   -- E2.5 : en-têtes rejoués (`Location`, `ETag` depuis E4.2)
   created_at         timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, key)
 );
