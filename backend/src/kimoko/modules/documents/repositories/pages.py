@@ -12,7 +12,7 @@ holds the lock of the document, which serialises appends, deletes and reorders.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
@@ -34,10 +34,12 @@ __all__ = [
     "delete",
     "draft_positions",
     "insert",
+    "numbers_of",
     "read",
     "read_many",
     "set_positions",
     "update",
+    "visible_ids",
 ]
 
 
@@ -125,6 +127,30 @@ async def read(
         query = query.with_for_update(of=page)
     row = (await session.execute(query)).first()
     return None if row is None else PageRecord(*row)
+
+
+async def numbers_of(
+    session: AsyncSession,
+    policy: AccessPolicy,
+    organization_id: UUID,
+    page_ids: Sequence[UUID],
+) -> dict[UUID, tuple[UUID, int]]:
+    """(document, number) of the archived pages among `page_ids` the caller may read (SEC-03)."""
+    if not page_ids:
+        return {}
+    query = _visible(policy, organization_id, _rank(policy.context)).where(
+        page.c.id.in_(list(page_ids)), page.c.state == "archived"
+    )
+    rows = (await session.execute(query)).all()
+    return {row.id: (row.document_id, row.number) for row in rows}
+
+
+def visible_ids(policy: AccessPolicy, organization_id: UUID) -> Select[Any]:
+    """Ids of the pages whose content the caller reads: not the withdrawn ones (H-02)."""
+    query = _visible(policy, organization_id, _rank(policy.context)).where(
+        page.c.state != "withdrawn"
+    )
+    return query.with_only_columns(page.c.id, maintain_column_froms=True)
 
 
 async def read_many(

@@ -57,6 +57,14 @@ class DraftUploadTarget:
     has_invitation: bool
 
 
+@dataclass(frozen=True, slots=True)
+class SourceTarget:
+    """A source created on its own, tied to no document yet: like `DraftUploadTarget`."""
+
+    organization_id: UUID
+    has_invitation: bool
+
+
 def _active_guest(user: UUID) -> ColumnElement[bool]:
     return (
         exists()
@@ -169,6 +177,39 @@ class PageDraftRule:
         return false()  # drafts are never listed through the write permission
 
 
+class SourceRule:
+    """`source.create`: on a document when the source is cited from one of its blocks, else on
+    the organisation (`SourceTarget`)."""
+
+    @property
+    def read_permission(self) -> Permission | None:
+        return None
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        if (
+            not isinstance(resource, (DocumentTarget, SourceTarget))
+            or context.kind is not ContextKind.ORGANIZATION
+            or resource.organization_id != context.organization_id
+            or context.user_id is None
+        ):
+            return False
+        match grant:
+            case Grant.ALL:
+                return True
+            case Grant.OWN:
+                return isinstance(resource, SourceTarget) or resource.author_id == context.user_id
+            case Grant.INVITED:
+                if isinstance(resource, SourceTarget):
+                    return resource.has_invitation
+                return context.user_id in resource.guest_ids
+            case _:
+                return False
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        return false()  # sources are listed through the blocks that cite them
+
+
 def register_policies(registry: PolicyRegistry) -> None:
     registry.register(READ_PERMISSIONS, DocumentRule())
     registry.register((Permission.PAGE_DRAFT_WRITE,), PageDraftRule())
+    registry.register((Permission.SOURCE_CREATE,), SourceRule())

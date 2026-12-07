@@ -148,6 +148,78 @@ class TrustOut(BaseModel):
     validated_at: datetime | None
 
 
+SourceTypeOut = Literal[
+    "peer_reviewed",
+    "institutional",
+    "book",
+    "technical_report",
+    "testimony",
+    "oral_source",
+    "personal_document",
+]
+
+
+class SourceIn(BaseModel):
+    """Type proposé ; l'URL est conservée, jamais récupérée par le serveur (SEC-12)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_type: SourceTypeOut
+    reference_text: str = Field(min_length=1, max_length=4000)
+    url: str | None = Field(default=None, max_length=2000, description="`http` ou `https`.")
+    csl_json: dict[str, Any] | None = None
+    archived_page_id: UUID | None = Field(
+        default=None, description="Page archivée de la plateforme, lisible par l'appelant."
+    )
+    author_identified: bool | None = None
+    date_known: bool | None = None
+
+
+class ArchivedPageOut(BaseModel):
+    document_id: UUID
+    number: int
+
+
+class SourceOut(BaseModel):
+    id: UUID
+    source_type: SourceTypeOut
+    type_confirmed: bool
+    reference_text: str
+    url: str | None
+    csl_json: dict[str, Any] | None
+    archived_page: ArchivedPageOut | None
+    archived_page_hidden: bool = Field(
+        description="Source interne non accessible à l'appelant : ni titre ni numéro (SEC-03)."
+    )
+    author_identified: bool | None
+    date_known: bool | None
+
+
+class BlockSourceOut(SourceOut):
+    locator: str | None
+
+
+class SourceListOut(BaseModel):
+    items: list[SourceOut]
+    next_cursor: str | None
+
+
+class BlockSourceIn(BaseModel):
+    """Une source existante (`source_id`) ou nouvelle (`source`), l'une ou l'autre."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: UUID | None = None
+    source: SourceIn | None = None
+    locator: str | None = Field(default=None, max_length=500)
+
+
+class SourceTypeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_type: SourceTypeOut
+
+
 class BlockOut(BaseModel):
     id: UUID
     position: int
@@ -161,6 +233,7 @@ class BlockOut(BaseModel):
     sensitivity: SensitivityOut
     sacred_archive_requested: bool
     unsourced: bool = Field(description="Aucune source : afficher « Non sourcé » (R18).")
+    sources: list[BlockSourceOut]
 
 
 class BlockOrderIn(BaseModel):
