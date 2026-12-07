@@ -4,6 +4,7 @@ import { createRootRoute, createRoute, createRouter } from "@tanstack/react-rout
 
 import { DocumentScreen } from "../features/documents/DocumentScreen";
 import { DocumentsScreen } from "../features/documents/DocumentsScreen";
+import { PageEditor } from "../features/documents/PageEditor";
 import { HomeScreen } from "../features/session/HomeScreen";
 import { MembersRoute } from "../features/session/MembersRoute";
 import { Workspace } from "../features/session/Workspace";
@@ -34,7 +35,22 @@ const documentRoute = createRoute({
   },
 });
 
-const routeTree = rootRoute.addChildren([homeRoute, membersRoute, documentsRoute, documentRoute]);
+const pageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/pages/$pageId",
+  component: function PageRoute() {
+    const { pageId } = pageRoute.useParams();
+    return <PageEditor key={pageId} pageId={pageId} />;
+  },
+});
+
+const routeTree = rootRoute.addChildren([
+  homeRoute,
+  membersRoute,
+  documentsRoute,
+  documentRoute,
+  pageRoute,
+]);
 
 export const createAppRouter = () => createRouter({ routeTree });
 

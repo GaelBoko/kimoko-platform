@@ -2,6 +2,7 @@
 // The API shows the drafts the caller may see (R1) and decides every write.
 import type { components, PrivateApiClient } from "@kimoko/api-private";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,6 +10,7 @@ import { ApiError, codeOf } from "../../api/client";
 import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
 import { documentErrorKey } from "./errors";
+import { formatPageDate } from "./pageDate";
 
 type Page = components["schemas"]["PageOut"];
 
@@ -34,7 +36,7 @@ async function readDrafts(api: PrivateApiClient, documentId: string): Promise<Pa
 }
 
 export function Workshop({ documentId }: { documentId: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { api, activeOrganizationId } = useSession();
   const queryClient = useQueryClient();
   const queryKey = ["pages", activeOrganizationId, documentId];
@@ -87,6 +89,14 @@ export function Workshop({ documentId }: { documentId: string }) {
   const failure = drafts.error ?? reorder.error ?? remove.error;
   const message = failure === null ? null : documentErrorKey(failure);
   const nameOf = (page: Page) => page.title || t("pages.untitled");
+  const detailsOf = (page: Page) =>
+    [
+      page.section_label,
+      formatPageDate(page.date, i18n.language, (year) => t("pages.date.decadeValue", { year })),
+      page.author_label,
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
   const move = (index: number, offset: -1 | 1) => {
     const target = index + offset;
@@ -122,9 +132,15 @@ export function Workshop({ documentId }: { documentId: string }) {
         {items.map((page, index) => (
           <li key={page.id}>
             <p>
-              <strong>{nameOf(page)}</strong>{" "}
-              {page.section_label !== null && <span className="muted">{page.section_label}</span>}
+              <strong>{nameOf(page)}</strong> <span className="muted">{detailsOf(page)}</span>
             </p>
+            <Link
+              to="/pages/$pageId"
+              params={{ pageId: page.id }}
+              aria-label={t("pages.edit", { title: nameOf(page) })}
+            >
+              {t("pages.editShort")}
+            </Link>{" "}
             {/* aria-disabled rather than disabled: a keyboard user keeps the focus. */}
             <button
               type="button"
