@@ -1,0 +1,52 @@
+// A document: its description and what the caller may do with it (`can`, API-04).
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { ApiError, codeOf } from "../../api/client";
+import { useSession } from "../session/SessionProvider";
+import { EditDocumentForm } from "./EditDocumentForm";
+import { documentErrorKey } from "./errors";
+
+export function DocumentScreen({ documentId }: { documentId: string }) {
+  const { t } = useTranslation();
+  const { api, activeOrganizationId } = useSession();
+  const [editing, setEditing] = useState(false);
+  const document = useQuery({
+    queryKey: ["document", activeOrganizationId, documentId],
+    enabled: activeOrganizationId !== null,
+    queryFn: async () => {
+      const { data, error, response } = await api.GET("/api/v1/documents/{document_id}", {
+        params: { path: { document_id: documentId } },
+      });
+      if (data === undefined) throw new ApiError(response.status, codeOf(error));
+      return data;
+    },
+  });
+  const error = document.isError ? documentErrorKey(document.error) : null;
+
+  return (
+    <>
+      <Link to="/documents">{t("documents.back")}</Link>
+      {document.isPending && <p role="status">{t("auth.loading")}</p>}
+      {error !== null && <p role="alert">{t(error)}</p>}
+      {document.data !== undefined && (
+        <section aria-labelledby="document-title">
+          <h2 id="document-title">{document.data.title}</h2>
+          <p className="muted">
+            {t(`documents.state.${document.data.state}`)} ·{" "}
+            {t(`documents.visibility.${document.data.internal_visibility}`)}
+          </p>
+          {document.data.description !== null && <p>{document.data.description}</p>}
+          {document.data.can.update === true && (
+            <button type="button" aria-expanded={editing} onClick={() => setEditing(!editing)}>
+              {t(editing ? "documents.edit.close" : "documents.edit.open")}
+            </button>
+          )}
+          {editing && <EditDocumentForm documentId={documentId} />}
+        </section>
+      )}
+    </>
+  );
+}
