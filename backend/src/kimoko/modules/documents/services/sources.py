@@ -29,6 +29,7 @@ from kimoko.core.security.permissions import Permission
 from kimoko.modules.documents.policies import SourceTarget
 from kimoko.modules.documents.repositories import blocks, documents, pages
 from kimoko.modules.documents.services.common import draft_for_write, journal, member, read_page
+from kimoko.modules.documents.services.examination import SOURCE_REMOVED, reset_validation
 from kimoko.modules.provenance.api import (
     MAX_SOURCES_PER_BLOCK,
     NewSource,
@@ -290,13 +291,18 @@ class SourceService:
     async def unlink(
         self, policy: AccessPolicy, block_id: UUID, source_id: UUID, *, if_match: str | None
     ) -> str:
-        """The source itself stays. Returns the new `ETag` of the page."""
+        """The source itself stays, but the block is no longer examined (H-35).
+
+        Returns the new `ETag` of the page."""
         organization_id, _ = member(policy)
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
             page_id = await self._page_of(uow, policy, block_id)
             page, _document, _target = await draft_for_write(uow, policy, page_id, if_match)
             if not await sources.unlink(uow.session, organization_id, block_id, source_id):
                 raise NotFoundError()
+            records = await blocks.read_many(uow.session, organization_id, page_id)
+            block = next(r for r in records if r.id == block_id)
+            await reset_validation(uow, policy, block, SOURCE_REMOVED)
             await self._journal(uow, policy, page.document_id, page_id, "source_unlinked",
                                 block_id, source_id)  # fmt: skip
             return await self._etag(uow, policy, page_id)

@@ -1,6 +1,6 @@
 # 0023 — Brouillons des fonds institutionnels : chacun voit les siens (H-33)
 
-- Statut : proposé
+- Statut : accepté
 - Date : 07/12/2026
 - Tâche : E4.3
 - Règles concernées : R1, INV-4, DOM-04, DOM-12, **H-33** (nouvelle hypothèse)

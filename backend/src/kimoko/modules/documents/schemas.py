@@ -273,7 +273,7 @@ class StatusChangeOut(BaseModel):
     old_value: str | None
     new_value: str
     reason: str = Field(
-        description="Raison écrite, ou `content_changed` : contenu modifié après examen."
+        description="Raison écrite, ou `content_changed` / `source_removed` après examen."
     )
     changed_by: UUID
     changed_at: datetime

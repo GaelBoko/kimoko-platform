@@ -1,6 +1,6 @@
 # 0027 — Un contributeur invité est un membre actif de l'organisation (H-36)
 
-- Statut : proposé
+- Statut : accepté
 - Date : 07/12/2026
 - Tâche : E4.6
 - Règles concernées : H-08, DOM-12, INV-5, **H-36** (nouvelle hypothèse)

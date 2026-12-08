@@ -6893,7 +6893,7 @@
           "reason": {
             "type": "string",
             "title": "Reason",
-            "description": "Raison écrite, ou `content_changed` : contenu modifié après examen."
+            "description": "Raison écrite, ou `content_changed` / `source_removed` après examen."
           },
           "changed_by": {
             "type": "string",

@@ -1,6 +1,6 @@
-# 0025 — Un contenu modifié n'est plus examiné ; un contenu examiné ne change de statut que par l'archiviste (H-35)
+# 0025 — Un contenu modifié ou privé d'une source n'est plus examiné ; un contenu examiné ne change de statut que par l'archiviste (H-35)
 
-- Statut : proposé
+- Statut : accepté
 - Date : 07/12/2026
 - Tâche : E4.5b
 - Règles concernées : INV-7, R19, H-01, DOM-08, **H-35** (nouvelle hypothèse)
@@ -19,7 +19,9 @@ Statut et niveau de validation sont indépendants (`DOMAIN_MODEL.md` §7). Le pa
 1. Modifier le **contenu** d'un bloc (texte ou fichier) ramène sa validation à `proposed`, quel que soit son niveau. L'historique (`status_change`) et le journal le notent avec la raison codée `content_changed`.
 2. Dès qu'un bloc n'est plus `proposed`, son **statut** ne se change que par un archiviste (`403` pour l'auteur).
 
-La légende, la langue et la sensibilité ne remettent pas la validation en cause.
+3. **Retirer une source** d'un bloc ramène aussi sa validation à `proposed`, quel que soit son niveau, avec la raison codée `source_removed` (décision de Gael du 08/12/2026). Remplacer une source ou changer sa localisation passe par un retrait.
+
+L'ajout d'une source, la légende, la langue et la sensibilité ne remettent pas la validation en cause.
 
 ## Options écartées
 
@@ -28,6 +30,6 @@ La légende, la langue et la sensibilité ne remettent pas la validation en caus
 
 ## Conséquences (code, données, migration, réversibilité)
 
-- `provenance.domain.trust` (`EXAMINER_ROLES`) et `documents.services.trust.reset_validation` ; aucune colonne nouvelle.
-- Le retour à `proposed` n'est pas une transition de `validation_transition_rule` : c'est un effet de la modification, jamais demandé par l'API.
-- Les sources ajoutées ou retirées ne remettent pas la validation en cause : à confirmer avec cet ADR.
+- `provenance.domain.trust` (`EXAMINER_ROLES`) et `documents.services.examination.reset_validation` ; aucune colonne nouvelle.
+- Le retour à `proposed` n'est pas une transition de `validation_transition_rule` : c'est un effet de la modification ou du retrait, jamais demandé par l'API.
+- Écarté : laisser la validation après un retrait de source ; le badge couvrirait un contenu privé de ce qui a été examiné.

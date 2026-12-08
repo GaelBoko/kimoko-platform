@@ -2035,7 +2035,7 @@ export interface components {
             new_value: string;
             /**
              * Reason
-             * @description Raison écrite, ou `content_changed` : contenu modifié après examen.
+             * @description Raison écrite, ou `content_changed` / `source_removed` après examen.
              */
             reason: string;
             /**
