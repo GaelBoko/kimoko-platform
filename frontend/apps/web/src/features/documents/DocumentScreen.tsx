@@ -10,6 +10,7 @@ import { ScreenTitle } from "../session/ScreenTitle";
 import { useSession } from "../session/SessionProvider";
 import { EditDocumentForm } from "./EditDocumentForm";
 import { readErrorKey } from "./errors";
+import { Guests } from "./Guests";
 import { Workshop } from "./Workshop";
 
 export function DocumentScreen({ documentId }: { documentId: string }) {
@@ -62,6 +63,9 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
       {/* A sealed document accepts no page any more (INV-10). */}
       {document.data !== undefined && document.data.state !== "sealed" && (
         <Workshop documentId={documentId} />
+      )}
+      {document.data !== undefined && document.data.can.invite === true && (
+        <Guests documentId={documentId} sealed={document.data.state === "sealed"} />
       )}
     </>
   );

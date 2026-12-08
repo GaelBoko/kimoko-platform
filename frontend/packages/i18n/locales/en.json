@@ -336,5 +336,24 @@
       "oral_source": "Oral source",
       "personal_document": "Personal document"
     }
+  },
+  "guests": {
+    "title": "Invited contributors",
+    "intro": "A guest prepares pages in construction. Only the author archives and seals.",
+    "empty": "Nobody is invited on this document.",
+    "since": "Invited on {{date}}",
+    "remove": "Remove",
+    "removeOf": "Remove {{name}}",
+    "confirm": "Remove the invitation of {{name}}? This person will no longer see the pages in construction of this document.",
+    "address": "Address of a member of the organization",
+    "addressMissing": "Write an e-mail address.",
+    "invite": "Invite",
+    "invited": "Invitation recorded.",
+    "sealed": "Sealed document: no more invitations. Removal is still possible.",
+    "errors": {
+      "UNKNOWN_MEMBER": "No member of the organization has this address. An administrator must first invite them into the organization.",
+      "CANNOT_INVITE": "You cannot invite yourself, nor the author of the document.",
+      "ALREADY_INVITED": "This person is already invited."
+    }
   }
 }
