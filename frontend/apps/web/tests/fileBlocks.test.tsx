@@ -37,6 +37,8 @@ const IMAGE = {
   sensitivity: "none",
   sacred_archive_requested: false,
   unsourced: true,
+  sources: [],
+  consents: [],
 };
 
 interface Server {

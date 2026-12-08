@@ -1,6 +1,7 @@
 import { ApiError } from "../../api/client";
 
 const KNOWN_ERRORS = [
+  "ALREADY_LINKED",
   "DOCUMENT_SEALED",
   "FILE_NOT_CLEAN",
   "FILE_TOO_LARGE",
@@ -11,6 +12,8 @@ const KNOWN_ERRORS = [
   "REORDER_SET_MISMATCH",
   "SLUG_FROZEN",
   "SLUG_TAKEN",
+  "TOO_MANY",
+  "UNKNOWN_SOURCE",
   "UNSUPPORTED_MEDIA_TYPE",
   "UPLOAD_EXPIRED",
   "VALIDATION_ERROR",

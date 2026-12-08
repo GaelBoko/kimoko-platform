@@ -158,7 +158,10 @@
       "FILE_NOT_CLEAN": "Ce fichier n'a pas passé la vérification : il ne peut pas être ajouté.",
       "FILE_TOO_LARGE": "Ce fichier est trop volumineux.",
       "UNSUPPORTED_MEDIA_TYPE": "Ce type de fichier n'est pas accepté.",
-      "UPLOAD_EXPIRED": "Le délai de reprise est dépassé. Envoyez le fichier à nouveau."
+      "UPLOAD_EXPIRED": "Le délai de reprise est dépassé. Envoyez le fichier à nouveau.",
+      "ALREADY_LINKED": "Cette source est déjà citée dans ce bloc.",
+      "UNKNOWN_SOURCE": "Cette source n'est plus disponible.",
+      "TOO_MANY": "Ce bloc a atteint le nombre maximal de sources."
     },
     "fallbackTitle": "Document",
     "noMatch": "Aucun document ne correspond à ces filtres. Modifiez la recherche ou l'état."
@@ -259,5 +262,79 @@
     "title": "Adresse introuvable",
     "message": "Cette adresse ne correspond à aucun écran.",
     "home": "Retour à l'accueil"
+  },
+  "trust": {
+    "label": "Statut, origine et validation",
+    "status": "Statut",
+    "origin": "Origine",
+    "validation": "Validation",
+    "statuses": {
+      "documented_fact": "Fait documenté",
+      "interpretation": "Interprétation",
+      "hypothesis": "Hypothèse",
+      "emerging_idea": "Idée émergente",
+      "experimental_result": "Résultat expérimental"
+    },
+    "origins": {
+      "human": "Humaine",
+      "ai": "IA",
+      "human_ai": "Humaine et IA"
+    },
+    "levels": {
+      "proposed": "Proposé",
+      "under_review": "En examen",
+      "validated": "Validé",
+      "contested": "Contesté",
+      "rejected": "Rejeté"
+    },
+    "unsourced": "Non sourcé",
+    "cite": "Citer",
+    "copied": "Référence copiée.",
+    "copyFailed": "Copie impossible : sélectionnez la référence."
+  },
+  "sources": {
+    "list": "Sources du bloc {{number}}",
+    "add": "Ajouter une source",
+    "addTo": "Ajouter une source au bloc {{number}}",
+    "remove": "Retirer",
+    "removeFrom": "Retirer la source {{index}} du bloc {{number}}",
+    "unconfirmed": "type à confirmer par un archiviste",
+    "archivedPage": "Page {{number}} d'un document archivé",
+    "hiddenPage": "Renvoie à une page que vous ne pouvez pas lire",
+    "form": "Ajouter une source au bloc {{number}}",
+    "origin": "Origine de la source",
+    "new": "Nouvelle source",
+    "existing": "Reprendre une source",
+    "type": "Type de source",
+    "choose": "Choisir…",
+    "typeMissing": "Choisissez un type.",
+    "reference": "Référence",
+    "referenceHint": "Qui, quoi, où, quand",
+    "referenceMissing": "Écrivez la référence.",
+    "url": "Adresse web (facultative)",
+    "urlInvalid": "L'adresse doit commencer par http:// ou https://.",
+    "locator": "Emplacement dans la source (facultatif)",
+    "locatorHint": "page, minute, folio",
+    "authorIdentified": "Auteur de la source identifié",
+    "dateKnown": "Date de la source connue",
+    "search": "Chercher une référence",
+    "searchScope": "Vos sources et celles des pages que vous pouvez lire.",
+    "searching": "Recherche…",
+    "searchFailed": "La recherche de sources a échoué.",
+    "retry": "Réessayer",
+    "noResult": "Aucune source ne correspond.",
+    "results": "Sources trouvées",
+    "pickMissing": "Choisissez une source.",
+    "submit": "Citer cette source",
+    "cancel": "Annuler",
+    "types": {
+      "peer_reviewed": "Article évalué par les pairs",
+      "institutional": "Document institutionnel",
+      "book": "Livre",
+      "technical_report": "Rapport technique",
+      "testimony": "Témoignage",
+      "oral_source": "Source orale",
+      "personal_document": "Document personnel"
+    }
   }
 }

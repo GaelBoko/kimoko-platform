@@ -37,6 +37,8 @@ function block(id: string, text: string, content: unknown = textToDoc(text)) {
     sensitivity: "none",
     sacred_archive_requested: false,
     unsourced: true,
+    sources: [],
+    consents: [],
   };
 }
 

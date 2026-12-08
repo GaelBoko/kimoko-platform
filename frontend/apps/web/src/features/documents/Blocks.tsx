@@ -12,6 +12,7 @@ import { useSession } from "../session/SessionProvider";
 import { documentErrorKey } from "./errors";
 import { AddFile, FileContent, type Attachment } from "./FileBlock";
 import { editableText, textToDoc } from "./richText";
+import { type Citing, Sources } from "./Sources";
 import type { Version } from "./version";
 
 type Block = components["schemas"]["BlockOut"];
@@ -22,8 +23,12 @@ interface Written {
 }
 
 const etagOf = (response: Response) => response.headers.get("ETag") ?? "";
-const refused = (response: Response, error: unknown) =>
-  new ApiError(response.status, codeOf(error));
+const LINK_CODES = ["ALREADY_LINKED", "TOO_MANY", "UNKNOWN_SOURCE"];
+const refused = (response: Response, error: unknown) => {
+  const fields = (error as { errors?: { code: string }[] } | undefined)?.errors ?? [];
+  const field = fields.find(({ code }) => LINK_CODES.includes(code));
+  return new ApiError(response.status, field?.code ?? codeOf(error));
+};
 
 export function Blocks({
   base,
@@ -150,6 +155,39 @@ export function Blocks({
     });
   };
 
+  // The cited source changes the block: its list and whether it is "Non sourcé" (R18).
+  const withSources = (block: Block, sources: Block["sources"]) =>
+    blocks.map((item) =>
+      item.id === block.id ? { ...item, sources, unsourced: sources.length === 0 } : item,
+    );
+
+  const cite = (block: Block, body: Citing, key: string, done: () => void) =>
+    write.mutate(
+      async () => {
+        const { data, error, response } = await api.POST("/api/v1/blocks/{block_id}/sources", {
+          params: {
+            path: { block_id: block.id },
+            header: { ...header, [IDEMPOTENCY_HEADER]: key },
+          },
+          body,
+        });
+        if (data === undefined) throw refused(response, error);
+        return { etag: etagOf(response), blocks: withSources(block, [...block.sources, data]) };
+      },
+      { onSuccess: done },
+    );
+
+  const uncite = (block: Block, sourceId: string) =>
+    write.mutate(async () => {
+      const { error, response } = await api.DELETE(
+        "/api/v1/blocks/{block_id}/sources/{source_id}",
+        { params: { path: { block_id: block.id, source_id: sourceId }, header } },
+      );
+      if (!response.ok) throw refused(response, error);
+      const left = block.sources.filter((source) => source.id !== sourceId);
+      return { etag: etagOf(response), blocks: withSources(block, left) };
+    });
+
   const remove = (block: Block, number: number) => {
     if (busy || !window.confirm(t("blocks.confirmDelete", { number }))) return;
     write.mutate(async () => {
@@ -195,6 +233,14 @@ export function Blocks({
                   onCaption={(caption) => save(block, { caption })}
                 />
               )}
+              <Sources
+                block={block}
+                number={number}
+                editable={editable}
+                busy={busy}
+                onCite={(body, key, done) => cite(block, body, key, done)}
+                onRemove={(sourceId) => uncite(block, sourceId)}
+              />
               {editable && (
                 <p>
                   {/* aria-disabled rather than disabled: a keyboard user keeps the focus. */}
