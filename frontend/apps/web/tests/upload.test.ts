@@ -5,12 +5,52 @@ import {
   FileRefused,
   fileUpload,
   SendingInterrupted,
+  sha256Of,
   StillChecking,
   type UploadStep,
 } from "../src/features/documents/upload";
 import { json, resetBetweenTests } from "./support";
 
 resetBetweenTests();
+
+describe("fingerprint of a file", () => {
+  const SLICE = 512 * 1024;
+  const never = new AbortController().signal;
+
+  const referenceOf = async (bytes: Uint8Array<ArrayBuffer>) =>
+    Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+
+  it.each([0, 3, SLICE, 2 * SLICE + 5])("equals the SHA-256 of %i bytes", async (size) => {
+    const bytes = Uint8Array.from({ length: size }, (_, index) => index % 251);
+
+    await expect(sha256Of(new File([bytes], "scan.pdf"), () => undefined, never)).resolves.toBe(
+      await referenceOf(bytes),
+    );
+  });
+
+  it("reads slice by slice and reports how far it is", async () => {
+    const file = new File([new Uint8Array(2 * SLICE + 5)], "scan.pdf");
+    const slice = vi.spyOn(file, "slice");
+    const read: number[] = [];
+
+    await sha256Of(file, (bytes) => read.push(bytes), never);
+
+    expect(read).toEqual([SLICE, 2 * SLICE, 2 * SLICE + 5]);
+    expect(slice).toHaveBeenCalledTimes(3);
+  });
+
+  it("stops reading when the sending is cancelled", async () => {
+    const controller = new AbortController();
+    const read = vi.fn(() => controller.abort());
+
+    await expect(
+      sha256Of(new File([new Uint8Array(3 * SLICE)], "scan.pdf"), read, controller.signal),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+});
 
 const PART_SIZE = 4;
 const STORAGE = "https://files.test/part-";
