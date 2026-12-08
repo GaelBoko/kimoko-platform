@@ -17,6 +17,8 @@ Compte `author@dev.local` avec un document à soi contenant une page en construc
 
 ## Étapes
 
+Avant l'étape 5, le second membre ne trouve pas le document (aucune page archivée).
+
 | N° | Action | Résultat attendu | OK/KO | Observé |
 |---|---|---|---|---|
 | 1 | Auteur : ouvrir le document | Section « Contributeurs invités », « Personne n'est invité sur ce document. » | | |
@@ -25,10 +27,10 @@ Compte `author@dev.local` avec un document à soi contenant une page en construc
 | 4 | Inviter sa propre adresse | « Vous ne pouvez pas vous inviter, ni inviter l'auteur du document. » | | |
 | 5 | Inviter le second membre | Il apparaît avec la date ; « Invitation enregistrée. » | | |
 | 6 | L'inviter de nouveau | « Cette personne est déjà invitée. » | | |
-| 7 | Second membre : ouvrir le document | La page en construction est visible ; aucune section « Contributeurs invités ». | | |
+| 7 | Second membre : « Mes documents », « Tous ceux que je peux lire », ouvrir le document | La page en construction est visible ; aucune section « Contributeurs invités ». | | |
 | 8 | Auteur : « Retirer », puis annuler la confirmation | Rien ne change. | | |
 | 9 | Auteur : « Retirer », puis confirmer | La personne disparaît de la liste. | | |
-| 10 | Second membre : recharger | La page en construction n'est plus visible. | | |
+| 10 | Second membre : recharger et chercher le document | Il n'apparaît plus : un document sans page archivée n'existe pas pour les autres. | | |
 
 ## Limites connues
 
@@ -43,4 +45,4 @@ Retirer l'invitation si elle subsiste.
 
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
-| 08/12/2026 | `task/E4.7g-guests` | Claude | non jouée | Couvert par `apps/web/tests/guests.test.tsx` (API simulée) |
+| 08/12/2026 | `task/E4.7g-guests` | Claude | non jouée | Couvert par `apps/web/tests/guests.test.tsx` (API simulée) ; étapes 1, 5, 7, 9 et 10 essayées par un navigateur piloté contre l'API réelle sur une pile jetable (`frontend/e2e`) |
