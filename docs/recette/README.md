@@ -57,6 +57,17 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-05](RCT-E4-05-qualifier-et-valider-un-bloc.md) | Qualifier un bloc, demander un examen, historique (R19) | E4.5b | E4.5b | jouable (non jouée) |
 | [RCT-E4-06](RCT-E4-06-enregistrer-un-consentement.md) | Consentement avec preuve, nom protégé, révocation, suppression du brouillon | E4.5c | E4.5c | jouable (non jouée) |
 | [RCT-E4-07](RCT-E4-07-inviter-un-contributeur.md) | Inviter un membre sur un document, puis le retirer (H-08) | E4.6 | E4.6 | jouable (non jouée) |
+| [RCT-E4-10](RCT-E4-10-mes-documents.md) | « Mes documents » dans l'application : lister, créer, modifier, conflit | E4.7a | E4.7a | jouable (non jouée) |
+| [RCT-E4-11](RCT-E4-11-atelier.md) | « Atelier » : ajouter, déplacer et supprimer des pages en construction | E4.7b | E4.7b | jouable (non jouée) |
+| [RCT-E4-12](RCT-E4-12-editeur-de-page.md) | « Éditeur de page » : titre, date, section, auteur, conflit de version | E4.7c | E4.7c | jouable (non jouée) |
+| [RCT-E4-13](RCT-E4-13-blocs-de-texte.md) | « Éditeur de page » : blocs de texte, mise en forme préservée, conflit de version (P2) | E4.7d | E4.7d | jouable (non jouée) |
+| [RCT-E4-14](RCT-E4-14-ajouter-un-fichier.md) | « Éditeur de page » : ajouter une image, un PDF et un son (P2) | E4.7e | E4.7e | jouable (non jouée) |
+| [RCT-E4-15](RCT-E4-15-fichier-refuse-ou-envoi-interrompu.md) | « Éditeur de page » : fichier refusé, envoi interrompu et repris | E4.7e | E4.7e | jouable (non jouée) |
+| [RCT-E4-16](RCT-E4-16-ouvrir-et-legender-un-fichier.md) | « Éditeur de page » : ouvrir un fichier et modifier sa légende | E4.7e | E4.7e | jouable (non jouée) |
+| [RCT-E4-17](RCT-E4-17-confort-de-navigation.md) | Naviguer dans l'application : titres, mobile, erreurs en français, retour après reconnexion | F1 | F1 | jouable (non jouée) |
+| [RCT-E4-18](RCT-E4-18-apparence-le-registre.md) | Apparence « Le Registre » : couleurs, polices, français et lingala | F2 | F2 | jouable (non jouée) |
+| [RCT-E4-19](RCT-E4-19-citer-des-sources-dans-l-editeur.md) | « Éditeur de page » : statut d'un bloc, citer et retirer une source (R18) | E4.7f | E4.7f | jouable (non jouée) |
+| [RCT-E4-20](RCT-E4-20-inviter-un-contributeur-dans-l-atelier.md) | « Atelier » : inviter un contributeur par son adresse puis le retirer (H-08) | E4.7g | E4.7g | jouable (non jouée) |
 
 ## Écrire une fiche
 

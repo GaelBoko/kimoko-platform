@@ -45,6 +45,8 @@ export function createAuthClient(config: OidcConfig): AuthClient {
     response_type: "code",
     scope: "openid",
     userStore: new WebStorageStateStore({ store: new InMemoryWebStorage() }),
+    // The library's default is localStorage (ARCHITECTURE.md §16.2).
+    stateStore: new WebStorageStateStore({ store: window.sessionStorage }),
     automaticSilentRenew: true,
   });
 }
@@ -63,6 +65,11 @@ export interface AuthState {
   logout(): Promise<void>;
   /** The API refused the token (401): the session is over. */
   expire(): void;
+}
+
+/** An address of this application, never another origin. */
+function returnPath(state: unknown): string {
+  return typeof state === "string" && /^\/(?![/\\])/.test(state) ? state : "/";
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -98,7 +105,7 @@ export function AuthProvider({ client, location, replaceUrl, children }: AuthPro
         try {
           callback.current ??= client.signinRedirectCallback(where.href);
           const loaded = await callback.current;
-          replace("/");
+          replace(returnPath(loaded.state));
           signedIn(loaded);
         } catch {
           // Cancelled, replayed or expired code: the details stay out of the interface.
@@ -131,7 +138,13 @@ export function AuthProvider({ client, location, replaceUrl, children }: AuthPro
     async (options?: { secondFactor?: boolean }) => {
       // Step-up (SEC-01, H-27): the realm maps acr `mfa` to the level that asks for the second
       // factor, even when a session without it is still open.
-      await client.signinRedirect(options?.secondFactor ? { acr_values: MFA_ACR_VALUE } : {});
+      // A reload or an expired session comes back to the screen it left.
+      const { pathname, search } = window.location;
+      const from = pathname === CALLBACK_PATH ? "/" : returnPath(pathname + search);
+      await client.signinRedirect({
+        ...(options?.secondFactor && { acr_values: MFA_ACR_VALUE }),
+        ...(from !== "/" && { state: from }),
+      });
     },
     [client],
   );
