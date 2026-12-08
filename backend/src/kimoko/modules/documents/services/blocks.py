@@ -45,8 +45,8 @@ from kimoko.modules.documents.services.consents import (
     delete_with_draft,
     page_consents,
 )
+from kimoko.modules.documents.services.examination import CONTENT_CHANGED, reset_validation
 from kimoko.modules.documents.services.sources import LinkedView, block_sources
-from kimoko.modules.documents.services.trust import reset_validation
 from kimoko.modules.storage.api import (
     DownloadLink,
     FileDownloads,
@@ -214,7 +214,7 @@ class BlockService:
                 columns = await self._columns(uow, policy, current, changed)
                 await blocks.update(uow.session, organization_id, block_id, columns)
                 if changed.keys() & {"text_content", "file_id"}:
-                    await reset_validation(uow, policy, current)  # H-35
+                    await reset_validation(uow, policy, current, CONTENT_CHANGED)  # H-35
                 await _journal(
                     uow, policy, page.document_id, page_id, "block_updated", block_id,
                     fields=sorted(changed),

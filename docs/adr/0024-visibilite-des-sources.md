@@ -1,6 +1,6 @@
 # 0024 — Visibilité des sources : les siennes et celles d'un bloc lisible (H-34)
 
-- Statut : proposé
+- Statut : accepté
 - Date : 07/12/2026
 - Tâche : E4.5a
 - Règles concernées : R1, INV-4, INV-9, SEC-03, **H-34** (nouvelle hypothèse)
