@@ -56,6 +56,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-04](RCT-E4-04-citer-des-sources.md) | Citer, réutiliser et retirer une source ; invisible des autres (R18) | E4.5a | E4.5a | jouable (non jouée) |
 | [RCT-E4-05](RCT-E4-05-qualifier-et-valider-un-bloc.md) | Qualifier un bloc, demander un examen, historique (R19) | E4.5b | E4.5b | jouable (non jouée) |
 | [RCT-E4-06](RCT-E4-06-enregistrer-un-consentement.md) | Consentement avec preuve, nom protégé, révocation, suppression du brouillon | E4.5c | E4.5c | jouable (non jouée) |
+| [RCT-E4-07](RCT-E4-07-inviter-un-contributeur.md) | Inviter un membre sur un document, puis le retirer (H-08) | E4.6 | E4.6 | jouable (non jouée) |
 
 ## Écrire une fiche
 

@@ -245,7 +245,10 @@ class DocumentService:
     ) -> DocumentDetail:
         target = await load_target(uow, record)
         counts = await documents.page_counts(uow.session, policy.context, record.id)
-        can = {"update": policy.can(Permission.DOCUMENT_UPDATE, target)}
+        can = {
+            "update": policy.can(Permission.DOCUMENT_UPDATE, target),
+            "invite": policy.can(Permission.DOCUMENT_INVITE, target),
+        }
         return DocumentDetail(record, etag_of(record.id, record.updated_at), counts, can)
 
     async def _require_readable(

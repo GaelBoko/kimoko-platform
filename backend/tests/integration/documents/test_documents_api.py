@@ -73,7 +73,7 @@ async def test_an_author_creates_a_document_in_construction(
     detail = await _get(client, body["id"], "sub-ben")
     assert detail.status_code == 200
     assert detail.json()["pages"] == {"archived": 0, "drafts": 0}
-    assert detail.json()["can"] == {"update": True}
+    assert detail.json()["can"] == {"update": True, "invite": True}
 
 
 async def test_the_slug_is_explicit_unique_and_well_formed(
@@ -142,7 +142,7 @@ async def test_nobody_but_the_author_and_guests_sees_a_document_in_construction(
     )
     seen = await _get(client, document["id"], "sub-ada")
     assert seen.status_code == 200
-    assert seen.json()["can"] == {"update": False}
+    assert seen.json()["can"] == {"update": False, "invite": False}
     assert [d["id"] for d in (await _list(client, "sub-ada")).json()["items"]] == [document["id"]]
     patch = await client.patch(
         f"{PREFIX}/documents/{document['id']}",

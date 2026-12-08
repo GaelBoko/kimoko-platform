@@ -28,6 +28,7 @@ from kimoko.modules.admin.api import register_policies as register_admin_policie
 from kimoko.modules.admin.router import router as admin_router
 from kimoko.modules.documents.api import register_policies as register_documents_policies
 from kimoko.modules.documents.consents_router import router as consents_router
+from kimoko.modules.documents.guests_router import router as guests_router
 from kimoko.modules.documents.router import router as documents_router
 from kimoko.modules.documents.sources_router import router as sources_router
 from kimoko.modules.identity.api import (
@@ -111,6 +112,7 @@ def build_app(
     app.include_router(documents_router, prefix=PREFIX)  # /documents (E4.2)
     app.include_router(sources_router, prefix=PREFIX)  # /sources (E4.5)
     app.include_router(consents_router, prefix=PREFIX)  # /consents (E4.5)
+    app.include_router(guests_router, prefix=PREFIX)  # /documents/{id}/members (E4.6)
     app.include_router(storage_router, prefix=PREFIX)  # /files/content/{token} (E3.5)
     return app
 
