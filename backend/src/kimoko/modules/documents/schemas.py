@@ -65,6 +65,26 @@ class DocumentOut(BaseModel):
     updated_at: datetime
 
 
+class GuestIn(BaseModel):
+    """Un membre actif de l'organisation : `user_id` ou `email`, l'un ou l'autre."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: UUID | None = None
+    email: str | None = Field(default=None, min_length=3, max_length=320)
+
+
+class GuestOut(BaseModel):
+    user_id: UUID
+    display_name: str
+    invited_by: UUID
+    invited_at: datetime
+
+
+class GuestListOut(BaseModel):
+    items: list[GuestOut]
+
+
 class PageCountsOut(BaseModel):
     archived: int = Field(description="Pages archivées ou retirées.")
     drafts: int = Field(description="Brouillons visibles de l'appelant (auteur, invités), sinon 0.")

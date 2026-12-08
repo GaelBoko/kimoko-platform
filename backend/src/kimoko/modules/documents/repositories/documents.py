@@ -246,3 +246,69 @@ async def update(
         .where(document.c.id == document_id, document.c.organization_id == organization_id)
         .values(**changes)
     )
+
+
+@dataclass(frozen=True, slots=True)
+class GuestRecord:
+    user_id: UUID
+    invited_by: UUID
+    invited_at: datetime
+
+
+async def guests(
+    session: AsyncSession, organization_id: UUID, document_id: UUID
+) -> list[GuestRecord]:
+    """Active guests, oldest invitation first. The caller checked the rights on the document."""
+    rows = await session.execute(
+        text(
+            "SELECT user_id, invited_by, invited_at FROM app.document_member"
+            " WHERE organization_id = :org AND document_id = :id AND revoked_at IS NULL"
+            " ORDER BY invited_at, user_id"
+        ),
+        {"org": organization_id, "id": document_id},
+    )
+    return [GuestRecord(*row) for row in rows.all()]
+
+
+async def invite(
+    session: AsyncSession,
+    organization_id: UUID,
+    document_id: UUID,
+    *,
+    user_id: UUID,
+    invited_by: UUID,
+    invited_at: datetime,
+) -> None:
+    """A new invitation, or the renewal of a revoked one."""
+    await session.execute(
+        text(
+            "INSERT INTO app.document_member (document_id, organization_id, user_id, role_code,"
+            " invited_by, invited_at) VALUES (:id, :org, :user, 'guest_contributor', :by, :at)"
+            " ON CONFLICT (document_id, user_id) DO UPDATE SET invited_by = excluded.invited_by,"
+            " invited_at = excluded.invited_at, revoked_at = NULL"
+        ),
+        {
+            "id": document_id,
+            "org": organization_id,
+            "user": user_id,
+            "by": invited_by,
+            "at": invited_at,
+        },
+    )
+
+
+async def revoke_guest(
+    session: AsyncSession,
+    organization_id: UUID,
+    document_id: UUID,
+    user_id: UUID,
+    revoked_at: datetime,
+) -> bool:
+    revoked = await session.execute(
+        text(
+            "UPDATE app.document_member SET revoked_at = :at WHERE organization_id = :org"
+            " AND document_id = :id AND user_id = :user AND revoked_at IS NULL RETURNING 1"
+        ),
+        {"at": revoked_at, "org": organization_id, "id": document_id, "user": user_id},
+    )
+    return revoked.first() is not None
