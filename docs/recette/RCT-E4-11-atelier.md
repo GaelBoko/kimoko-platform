@@ -24,7 +24,7 @@ Préparer les pages d'un document depuis l'application.
 | 3 | Au clavier (Tab puis Entrée), « Monter » la page `C` deux fois | Ordre `C`, `A`, `B` ; la position est annoncée ; le bouton garde le focus. | | |
 | 4 | Recharger la page, se reconnecter, rouvrir le document | L'ordre est conservé. | | |
 | 5 | « Supprimer » la page `A`, annuler, puis confirmer | Rien à l'annulation ; la page disparaît à la confirmation. | | |
-| 6 | Se connecter avec B | Le document n'apparaît pas dans « Tous ceux que je peux lire » ; aucune page n'est visible. | | |
+| 6 | Se connecter avec B | Le document n'apparaît pas dans « Tous les lisibles » ; aucune page n'est visible. | | |
 
 ## Remise en état
 

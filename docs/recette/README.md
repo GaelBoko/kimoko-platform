@@ -69,6 +69,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-19](RCT-E4-19-citer-des-sources-dans-l-editeur.md) | « Éditeur de page » : statut d'un bloc, citer et retirer une source (R18) | E4.7f | E4.7f | jouable (non jouée) |
 | [RCT-E4-20](RCT-E4-20-inviter-un-contributeur-dans-l-atelier.md) | « Atelier » : inviter un contributeur par son adresse puis le retirer (H-08) | E4.7g | E4.7g | jouable (non jouée) |
 | [RCT-E4-21](RCT-E4-21-ajouter-un-gros-fichier.md) | « Éditeur de page » : ajouter un très gros fichier sans figer ni fermer l'application | E4.7e | E4.7e | jouable (non jouée) |
+| [RCT-E4-22](RCT-E4-22-mes-documents-en-registre.md) | « Mes documents » en registre : marge de dates, filtres, vide, panne, mobile et sombre | F3 | F3 | jouable (non jouée) |
 
 ## Écrire une fiche
 

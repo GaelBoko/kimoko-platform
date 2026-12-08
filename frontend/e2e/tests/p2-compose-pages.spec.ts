@@ -23,7 +23,7 @@ const TITLES = ["Le marché", "Les pêcheurs", "La veillée"];
 /** Searches « Mes documents » among everything the person may read. */
 async function searchDocuments(page: Page, title: string) {
   await page.getByRole("link", { name: "Mes documents", exact: true }).click();
-  await page.getByLabel("Afficher").selectOption({ label: "Tous ceux que je peux lire" });
+  await page.getByLabel("Afficher").selectOption({ label: "Tous les lisibles" });
   await page.getByLabel("Chercher dans les titres").fill(title);
   await page.getByRole("button", { name: "Chercher", exact: true }).click();
 }
@@ -81,7 +81,7 @@ test("P2: compose pages, invite a contributor, keep drafts private", async ({ br
 
   const member = await personOf(browser, MEMBER);
   // A document with drafts only does not exist for the others (R1, H-21).
-  const NOTHING = "Aucun document ne correspond à ces filtres. Modifiez la recherche ou l'état.";
+  const NOTHING = "Aucun document ne correspond à ces filtres.";
   const searchAgain = async () => {
     await member.page.goto("/");
     await signIn(member.page, MEMBER);

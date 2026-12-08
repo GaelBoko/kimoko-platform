@@ -114,7 +114,11 @@ describe("screens (F1)", () => {
     const retry = await screen.findByRole("button", { name: "Réessayer" }, { timeout: 4000 });
     down = false;
     fireEvent.click(retry);
-    expect(await screen.findByText("Aucun document à afficher.")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Vous n'avez pas encore de document. Choisissez « Nouveau document ».",
+      ),
+    ).toBeTruthy();
   });
 
   it("reads the list again when it was the refresh that failed", async () => {
@@ -145,7 +149,11 @@ describe("screens (F1)", () => {
   it("tells an empty list apart from filters that match nothing", async () => {
     serve(api());
     open("/documents");
-    expect(await screen.findByText("Aucun document à afficher.")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Vous n'avez pas encore de document. Choisissez « Nouveau document ».",
+      ),
+    ).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "fleuve" } });
     fireEvent.submit(screen.getByRole("search"));
     expect(await screen.findByText(/^Aucun document ne correspond/)).toBeTruthy();

@@ -22,6 +22,7 @@ const PATHS = {
   validated: "m5 12 5 5 9-10",
   contested: "M12 4 21 20H3zM12 10v4M12 17v.500",
   rejected: "M6 6l12 12M18 6 6 18",
+  seal: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3",
 };
 
 function Icon({ name }: { name: keyof typeof PATHS }) {
@@ -74,6 +75,18 @@ export function ContentBadges({
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * The only rendering of the seal. State only: the lists of the API give no date nor fingerprint.
+ */
+export function SealBadge({ lang = defaultLanguage }: { lang?: Language }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Icon name="seal" />
+      {words(lang).sealed}
+    </span>
   );
 }
 

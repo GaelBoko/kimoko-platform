@@ -89,7 +89,7 @@
   "documents": {
     "title": "Mes documents",
     "back": "Retour à mes documents",
-    "empty": "Aucun document à afficher.",
+    "empty": "Aucun document lisible dans cette organisation.",
     "more": "Afficher plus de documents",
     "youAreAuthor": "Vous en êtes l'auteur",
     "institutional": "Fonds institutionnel",
@@ -104,14 +104,14 @@
       "restricted": "Accès restreint"
     },
     "sort": {
-      "updated": "Dernière modification",
-      "created": "Date de création",
-      "title": "Titre"
+      "updated": "Modifiés récemment",
+      "created": "Créés récemment",
+      "title": "Titre (A à Z)"
     },
     "filters": {
       "scope": "Afficher",
-      "mine": "Ceux dont je suis l'auteur",
-      "all": "Tous ceux que je peux lire",
+      "mine": "Mes documents",
+      "all": "Tous les lisibles",
       "state": "État",
       "anyState": "Tous les états",
       "sort": "Trier par",
@@ -120,9 +120,9 @@
     },
     "fields": {
       "title": "Titre",
-      "description": "Description",
-      "category": "Catégorie",
-      "doc_type": "Type de document",
+      "description": "Description (facultative)",
+      "category": "Catégorie (facultative)",
+      "doc_type": "Type de document (facultatif)",
       "language": "Langue (code, par exemple fr ou ln)",
       "internal_visibility": "Visibilité interne",
       "is_institutional": "Fonds institutionnel",
@@ -130,8 +130,10 @@
     },
     "create": {
       "open": "Nouveau document",
-      "title": "Créer un document",
-      "submit": "Créer le document"
+      "title": "Nouveau document",
+      "submit": "Créer le document",
+      "close": "Fermer",
+      "titleNeeded": "Saisissez un titre pour créer le document."
     },
     "edit": {
       "open": "Modifier le document",
@@ -164,7 +166,15 @@
       "TOO_MANY": "Ce bloc a atteint le nombre maximal de sources."
     },
     "fallbackTitle": "Document",
-    "noMatch": "Aucun document ne correspond à ces filtres. Modifiez la recherche ou l'état."
+    "noMatch": "Aucun document ne correspond à ces filtres.",
+    "emptyMine": "Vous n'avez pas encore de document. Choisissez « Nouveau document ».",
+    "clearFilters": "Effacer les filtres",
+    "loading": "Chargement des documents…",
+    "loadFailed": "Les documents n'ont pas pu être chargés. Vérifiez la connexion, puis réessayez.",
+    "moreFailed": "La suite n'a pas pu être chargée.",
+    "moreLoading": "Chargement…",
+    "forbidden": "Vous n'avez pas accès à ces documents. Demandez l'accès à l'administrateur de votre organisation.",
+    "created": "Créé le {{date}}"
   },
   "pages": {
     "workshop": "Atelier : pages en construction",
@@ -290,7 +300,8 @@
     "unsourced": "Non sourcé",
     "cite": "Citer",
     "copied": "Référence copiée.",
-    "copyFailed": "Copie impossible : sélectionnez la référence."
+    "copyFailed": "Copie impossible : sélectionnez la référence.",
+    "sealed": "Scellé"
   },
   "sources": {
     "list": "Sources du bloc {{number}}",

@@ -73,7 +73,7 @@ describe("my documents (E4.7a)", () => {
       ),
     );
     const form = await openEditor();
-    fireEvent.change(within(form).getByRole("textbox", { name: "Description" }), {
+    fireEvent.change(within(form).getByRole("textbox", { name: "Description (facultative)" }), {
       target: { value: "Un fonds" },
     });
     await expectAccessible();
