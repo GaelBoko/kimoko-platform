@@ -336,5 +336,24 @@
       "oral_source": "Source orale",
       "personal_document": "Document personnel"
     }
+  },
+  "guests": {
+    "title": "Contributeurs invités",
+    "intro": "Un invité prépare des pages en construction. Seul l'auteur archive et scelle.",
+    "empty": "Personne n'est invité sur ce document.",
+    "since": "Invité le {{date}}",
+    "remove": "Retirer",
+    "removeOf": "Retirer {{name}}",
+    "confirm": "Retirer l'invitation de {{name}} ? Cette personne ne verra plus les pages en construction de ce document.",
+    "address": "Adresse d'un membre de l'organisation",
+    "addressMissing": "Écrivez une adresse électronique.",
+    "invite": "Inviter",
+    "invited": "Invitation enregistrée.",
+    "sealed": "Document scellé : plus aucune invitation. Un retrait reste possible.",
+    "errors": {
+      "UNKNOWN_MEMBER": "Aucun membre de l'organisation n'a cette adresse. Un administrateur doit d'abord l'inviter dans l'organisation.",
+      "CANNOT_INVITE": "Vous ne pouvez pas vous inviter, ni inviter l'auteur du document.",
+      "ALREADY_INVITED": "Cette personne est déjà invitée."
+    }
   }
 }
