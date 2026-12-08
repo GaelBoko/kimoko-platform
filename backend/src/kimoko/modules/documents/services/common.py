@@ -24,10 +24,17 @@ from kimoko.modules.documents.repositories.pages import PageRecord
 
 
 class UploadedFiles(Protocol):
-    """Port filled by `ingestion` (a higher layer): did this user upload this block file?"""
+    """Port filled by `ingestion` (a higher layer): did this user upload this file for this
+    purpose?"""
 
     async def uploaded_by(
-        self, uow: UnitOfWork, organization_id: UUID, user_id: UUID, file_id: UUID
+        self,
+        uow: UnitOfWork,
+        organization_id: UUID,
+        user_id: UUID,
+        file_id: UUID,
+        *,
+        purpose: str,
     ) -> bool: ...
 
 

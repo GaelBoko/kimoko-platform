@@ -25,6 +25,7 @@ from kimoko.modules.documents.schemas import (
     BlockOrderOut,
     BlockOut,
     BlockPatch,
+    ConsentSummaryOut,
     DocumentDetailOut,
     DocumentIn,
     DocumentOut,
@@ -44,6 +45,7 @@ from kimoko.modules.documents.schemas import (
 )
 from kimoko.modules.documents.services.blocks import BlockService, BlockView, WrittenBlock
 from kimoko.modules.documents.services.common import UploadedFiles
+from kimoko.modules.documents.services.consents import ConsentView
 from kimoko.modules.documents.services.documents import (
     SORTS,
     DocumentDetail,
@@ -51,6 +53,7 @@ from kimoko.modules.documents.services.documents import (
     DocumentView,
 )
 from kimoko.modules.documents.services.pages import PageService, PageView
+from kimoko.modules.documents.sources_router import linked_out
 from kimoko.modules.identity.api import access_policy, database_sessions, idempotency_key
 from kimoko.modules.storage.api import FileDownloads, file_downloads
 
@@ -425,6 +428,15 @@ def _block_out(view: BlockView) -> BlockOut:
         sensitivity=record.sensitivity,
         sacred_archive_requested=record.sacred_archive_requested,
         unsourced=record.unsourced,
+        sources=[linked_out(item) for item in view.sources],
+        consents=[_consent_summary(c) for c in view.consents],
+    )
+
+
+def _consent_summary(view: ConsentView) -> ConsentSummaryOut:
+    record = view.record
+    return ConsentSummaryOut(
+        id=record.id, consent_type=record.consent_type, scope=record.scope, valid=view.valid
     )
 
 
@@ -461,6 +473,7 @@ def _page_detail(view: PageView) -> PageDetailOut:
         **_page_out(view.record).model_dump(),
         can=view.can,
         blocks=[_block_out(b) for b in view.blocks],
+        consents=[_consent_summary(c) for c in view.consents],
     )
 
 

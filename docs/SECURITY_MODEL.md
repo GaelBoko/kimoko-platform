@@ -259,6 +259,7 @@ Notes :
 | `require(perm, resource)` | Avant toute action sur une ressource chargée ; lève `NotFound` si l'utilisateur ne peut pas **lire** la ressource, `ForbiddenAction` s'il peut la lire mais pas agir (API-02) |
 | `filter_query(perm, query)` | Ajoute à une requête SQLAlchemy le prédicat de droits correspondant (jointures `document`, `document_member`, `page.state`, `internal_visibility`) **avant** tout tri, limite ou comptage |
 | `can(perm, resource) -> bool` | Calcul de l'objet `can` des réponses (API-04) ; jamais utilisé pour autoriser |
+| `holds_role(roles) -> bool` | Après `require`, quand des données désignent le rôle requis (`validation_transition_rule`) ; même règle de second facteur |
 
 Règles de décision (E1.3) :
 
@@ -552,7 +553,7 @@ Voir `DOMAIN_MODEL.md` §8.3. Résumé de sécurité :
 | Accès | Export des données du compte ; recherche des mentions dans les fonds par l'organisation responsable |
 | Rectification | Brouillon : modification ; page archivée : **erratum** (R3) ; données de compte : modification |
 | Opposition à la publication | Retrait de la publication (la page archivée reste privée) ; révocation du consentement → retrait automatique |
-| Effacement | Brouillon : suppression ; page archivée : **retrait exceptionnel** (H-02, double validation) avec effacement cryptographique si l'obligation légale l'impose ; compte : désactivation et pseudonymisation du nom affiché dans l'interface (l'identifiant reste dans le journal) 🔷 SEC-15 |
+| Effacement | Brouillon : suppression (avec ses consentements, ADR 0026) ; page archivée : **retrait exceptionnel** (H-02, double validation) avec effacement cryptographique si l'obligation légale l'impose ; compte : désactivation et pseudonymisation du nom affiché dans l'interface (l'identifiant reste dans le journal) 🔷 SEC-15 |
 | Révocation d'un consentement | `ConsentRevoked` → retrait des publications concernées ; la page archivée n'est pas modifiée |
 
 ### 14.4 Conservation

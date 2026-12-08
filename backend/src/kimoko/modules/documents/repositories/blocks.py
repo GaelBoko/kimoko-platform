@@ -1,8 +1,9 @@
 """`app.block` (DATABASE_DESIGN.md §8). The only code that knows the table (with the delete of a
 whole page in `pages.py`).
 
-No rights here: a block is only reached through its page, which the service reads first with the
-rights in the query (INV-4). `position` given out is the rank in the page (a delete leaves a gap).
+A block is only reached through its page, which the service reads first with the rights in the
+query (INV-4); `visible_ids` is that condition for a search across pages. `position` given out is
+the rank in the page (a delete leaves a gap).
 """
 
 from __future__ import annotations
@@ -14,8 +15,12 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Select, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from kimoko.core.security.access import AccessPolicy
+from kimoko.modules.documents.repositories import pages
+from kimoko.modules.documents.repositories.tables import block
 
 __all__ = [
     "BlockRecord",
@@ -25,7 +30,9 @@ __all__ = [
     "positions",
     "read_many",
     "set_positions",
+    "set_trust",
     "update",
+    "visible_ids",
 ]
 
 
@@ -80,6 +87,14 @@ _ASSIGNMENTS = {
     "sensitivity": "sensitivity = CAST(:sensitivity AS app.sensitivity_level)",
     "sacred_archive_requested": "sacred_archive_requested = :sacred_archive_requested",
 }
+
+
+def visible_ids(policy: AccessPolicy, organization_id: UUID) -> Select[Any]:
+    """Ids of the blocks the caller reads, to filter in the same statement (INV-4)."""
+    return select(block.c.id).where(
+        block.c.organization_id == organization_id,
+        block.c.page_id.in_(pages.visible_ids(policy, organization_id)),
+    )
 
 
 async def read_many(
@@ -145,6 +160,27 @@ async def update(
         parameters["text_content"] = json.dumps(changes["text_content"])
     # Fixed fragments of `_ASSIGNMENTS` only: no input enters the statement.
     statement = f"UPDATE app.block SET {assignments} WHERE organization_id = :org AND id = :id"  # noqa: S608
+    await session.execute(text(statement), parameters)
+
+
+_TRUST_ASSIGNMENTS = {
+    "status": "status = CAST(:status AS app.content_status)",
+    "validation_level": "validation_level = CAST(:validation_level AS app.validation_level)",
+    "validated_by": "validated_by = :validated_by",
+    "validated_at": "validated_at = :validated_at",
+}
+
+
+async def set_trust(
+    session: AsyncSession, organization_id: UUID, block_id: UUID, changes: Mapping[str, Any]
+) -> None:
+    """Status and validation only, apart from the content: they evolve after archiving."""
+    if not changes or not set(changes) <= set(_TRUST_ASSIGNMENTS):
+        raise ValueError("invalid trust update")
+    assignments = ", ".join(_TRUST_ASSIGNMENTS[name] for name in changes)
+    # Fixed fragments of `_TRUST_ASSIGNMENTS` only: no input enters the statement.
+    statement = f"UPDATE app.block SET {assignments} WHERE organization_id = :org AND id = :id"  # noqa: S608
+    parameters = dict(changes) | {"org": organization_id, "id": block_id}
     await session.execute(text(statement), parameters)
 
 

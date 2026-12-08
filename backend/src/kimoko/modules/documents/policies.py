@@ -57,6 +57,21 @@ class DraftUploadTarget:
     has_invitation: bool
 
 
+@dataclass(frozen=True, slots=True)
+class SourceTarget:
+    """A source created on its own, tied to no document yet: like `DraftUploadTarget`."""
+
+    organization_id: UUID
+    has_invitation: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ConsentUploadTarget:
+    """A proof of consent, uploaded before the consent that cites it."""
+
+    organization_id: UUID
+
+
 def _active_guest(user: UUID) -> ColumnElement[bool]:
     return (
         exists()
@@ -169,6 +184,116 @@ class PageDraftRule:
         return false()  # drafts are never listed through the write permission
 
 
+class SourceRule:
+    """`source.create`: on a document when the source is cited from one of its blocks, else on
+    the organisation (`SourceTarget`)."""
+
+    @property
+    def read_permission(self) -> Permission | None:
+        return None
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        if (
+            not isinstance(resource, (DocumentTarget, SourceTarget))
+            or context.kind is not ContextKind.ORGANIZATION
+            or resource.organization_id != context.organization_id
+            or context.user_id is None
+        ):
+            return False
+        match grant:
+            case Grant.ALL:
+                return True
+            case Grant.OWN:
+                return isinstance(resource, SourceTarget) or resource.author_id == context.user_id
+            case Grant.INVITED:
+                if isinstance(resource, SourceTarget):
+                    return resource.has_invitation
+                return context.user_id in resource.guest_ids
+            case _:
+                return False
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        return false()  # sources are listed through the blocks that cite them
+
+
+class TrustRule:
+    """`trust.change`: the author on their documents, the archivist on any content they read.
+    Which transition of validation each may take is data (`validation_transition_rule`)."""
+
+    @property
+    def read_permission(self) -> Permission | None:
+        return None
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        if (
+            not isinstance(resource, DocumentTarget)
+            or context.kind is not ContextKind.ORGANIZATION
+            or resource.organization_id != context.organization_id
+            or context.user_id is None
+        ):
+            return False
+        if grant is Grant.OWN:
+            return resource.author_id == context.user_id
+        return grant is Grant.ALL
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        return false()
+
+
+class ConsentRule:
+    """`consent.manage`: the author on their documents, archivists and administrators on any
+    page they read."""
+
+    @property
+    def read_permission(self) -> Permission | None:
+        return None
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        if (
+            not isinstance(resource, (DocumentTarget, ConsentUploadTarget))
+            or context.kind is not ContextKind.ORGANIZATION
+            or resource.organization_id != context.organization_id
+            or context.user_id is None
+        ):
+            return False
+        if grant is Grant.OWN:
+            return (
+                isinstance(resource, ConsentUploadTarget) or resource.author_id == context.user_id
+            )
+        return grant is Grant.ALL
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        return false()
+
+
+class InviteRule:
+    """`document.invite`: the author on their documents, an administrator on any document they
+    read (a document in construction is not one: DOM-12)."""
+
+    @property
+    def read_permission(self) -> Permission | None:
+        return None
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        if (
+            not isinstance(resource, DocumentTarget)
+            or context.kind is not ContextKind.ORGANIZATION
+            or resource.organization_id != context.organization_id
+            or context.user_id is None
+        ):
+            return False
+        if grant is Grant.OWN:
+            return resource.author_id == context.user_id
+        return grant is Grant.ALL
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        return false()
+
+
 def register_policies(registry: PolicyRegistry) -> None:
     registry.register(READ_PERMISSIONS, DocumentRule())
     registry.register((Permission.PAGE_DRAFT_WRITE,), PageDraftRule())
+    registry.register((Permission.SOURCE_CREATE,), SourceRule())
+    registry.register((Permission.TRUST_CHANGE,), TrustRule())
+    registry.register((Permission.CONSENT_MANAGE,), ConsentRule())
+    registry.register((Permission.DOCUMENT_INVITE,), InviteRule())

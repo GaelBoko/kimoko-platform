@@ -564,6 +564,223 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rechercher une source
+         * @description Les sources créées par l'appelant et celles citées par un bloc qu'il lit (H-34, ADR 0024). Les plus récentes d'abord.
+         */
+        get: operations["list_sources_api_v1_sources_get"];
+        put?: never;
+        /**
+         * Créer une source
+         * @description `Idempotency-Key` acceptée. `SOURCE_PAGE_NOT_ARCHIVED` si la page visée n'est pas archivée.
+         */
+        post: operations["create_source_api_v1_sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Une source */
+        get: operations["get_source_api_v1_sources__source_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/{source_id}/confirm-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirmer ou corriger le type d'une source (archiviste) */
+        post: operations["confirm_source_type_api_v1_sources__source_id__confirm_type_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blocks/{block_id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Citer une source dans un bloc d'une page en construction (If-Match de la page)
+         * @description `Idempotency-Key` acceptée. L'`ETag` renvoyé est celui de la page.
+         */
+        post: operations["add_block_source_api_v1_blocks__block_id__sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blocks/{block_id}/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Retirer une source d'un bloc (If-Match de la page) ; la source reste */
+        delete: operations["remove_block_source_api_v1_blocks__block_id__sources__source_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blocks/{block_id}/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Changer le statut ou le niveau de validation d'un bloc, avec une raison
+         * @description Aussi après archivage. `403 VALIDATION_TRANSITION_FORBIDDEN`, `AI_CANNOT_VALIDATE`, `422 DOCUMENTED_FACT_REQUIRES_ARCHIVED_SOURCE`.
+         */
+        post: operations["change_trust_api_v1_blocks__block_id__trust_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blocks/{block_id}/trust-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Historique du statut et de la validation d'un bloc, le plus récent d'abord */
+        get: operations["trust_history_api_v1_blocks__block_id__trust_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consentements d'une page (et de ses blocs) ou d'un bloc, avec les noms
+         * @description `page_id` ou `block_id`. Réservé à `consent.manage`.
+         */
+        get: operations["list_consents_api_v1_consents_get"];
+        put?: never;
+        /**
+         * Enregistrer un consentement sur une page ou un bloc
+         * @description `Idempotency-Key` acceptée. La réponse ne reprend pas le nom de la personne. `422 CONSENT_PROOF_REQUIRED`, `FILE_NOT_CLEAN`.
+         */
+        post: operations["record_consent_api_v1_consents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/consents/{consent_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Révoquer un consentement ; la page n'est pas modifiée
+         * @description `409 CONSENT_ALREADY_REVOKED`.
+         */
+        post: operations["revoke_consent_api_v1_consents__consent_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contributeurs invités d'un document
+         * @description Auteur, ou administrateur d'organisation qui lit le document.
+         */
+        get: operations["list_guests_api_v1_documents__document_id__members_get"];
+        put?: never;
+        /**
+         * Inviter un membre de l'organisation à contribuer (H-08)
+         * @description `Idempotency-Key` acceptée. `422` `UNKNOWN_MEMBER`, `CANNOT_INVITE`, `ALREADY_INVITED` ; `409 DOCUMENT_SEALED`.
+         */
+        post: operations["invite_guest_api_v1_documents__document_id__members_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Retirer un contributeur : il perd l'accès immédiatement */
+        delete: operations["revoke_guest_api_v1_documents__document_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/content/{token}": {
         parameters: {
             query?: never;
@@ -588,6 +805,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ArchivedPageOut */
+        ArchivedPageOut: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Number */
+            number: number;
+        };
         /**
          * AuditVerificationOut
          * @description Report of a journal chain verification (E2.2b): identifiers and counts only.
@@ -756,6 +983,10 @@ export interface components {
              * @description Aucune source : afficher « Non sourcé » (R18).
              */
             unsourced: boolean;
+            /** Sources */
+            sources: components["schemas"]["BlockSourceOut"][];
+            /** Consents */
+            consents: components["schemas"]["ConsentSummaryOut"][];
         };
         /**
          * BlockPatch
@@ -776,6 +1007,236 @@ export interface components {
             sensitivity?: ("none" | "personal_data" | "identifiable_person" | "community_knowledge" | "restricted" | "sacred") | null;
             /** Sacred Archive Requested */
             sacred_archive_requested?: boolean | null;
+        };
+        /**
+         * BlockSourceIn
+         * @description Une source existante (`source_id`) ou nouvelle (`source`), l'une ou l'autre.
+         */
+        BlockSourceIn: {
+            /** Source Id */
+            source_id?: string | null;
+            source?: components["schemas"]["SourceIn"] | null;
+            /** Locator */
+            locator?: string | null;
+        };
+        /** BlockSourceOut */
+        BlockSourceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "peer_reviewed" | "institutional" | "book" | "technical_report" | "testimony" | "oral_source" | "personal_document";
+            /** Type Confirmed */
+            type_confirmed: boolean;
+            /** Reference Text */
+            reference_text: string;
+            /** Url */
+            url: string | null;
+            /** Csl Json */
+            csl_json: {
+                [key: string]: unknown;
+            } | null;
+            archived_page: components["schemas"]["ArchivedPageOut"] | null;
+            /**
+             * Archived Page Hidden
+             * @description Source interne non accessible à l'appelant : ni titre ni numéro (SEC-03).
+             */
+            archived_page_hidden: boolean;
+            /** Author Identified */
+            author_identified: boolean | null;
+            /** Date Known */
+            date_known: boolean | null;
+            /** Locator */
+            locator: string | null;
+        };
+        /**
+         * ConsentIn
+         * @description Sur une page (`page_id`) ou sur un bloc (`block_id`), l'un ou l'autre.
+         */
+        ConsentIn: {
+            /** Page Id */
+            page_id?: string | null;
+            /** Block Id */
+            block_id?: string | null;
+            /**
+             * Subject Kind
+             * @enum {string}
+             */
+            subject_kind: "person" | "community";
+            /**
+             * Subject Label
+             * @description Chiffré en base.
+             */
+            subject_label: string;
+            /**
+             * Consent Type
+             * @enum {string}
+             */
+            consent_type: "image_rights" | "personal_data" | "community_fpic" | "author_rights" | "other";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "archive_only" | "archive_and_publish" | "educational_use";
+            /**
+             * Proof File Id
+             * @description Obligatoire pour `community_fpic` ; téléversé par l'appelant.
+             */
+            proof_file_id?: string | null;
+            /** Given At */
+            given_at?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Local Contexts Label */
+            local_contexts_label?: string | null;
+        };
+        /** ConsentListOut */
+        ConsentListOut: {
+            /** Items */
+            items: components["schemas"]["ConsentWithSubjectOut"][];
+        };
+        /** ConsentOut */
+        ConsentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Consent Type
+             * @enum {string}
+             */
+            consent_type: "image_rights" | "personal_data" | "community_fpic" | "author_rights" | "other";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "archive_only" | "archive_and_publish" | "educational_use";
+            /**
+             * Valid
+             * @description Ni révoqué ni expiré.
+             */
+            valid: boolean;
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Block Id */
+            block_id: string | null;
+            /**
+             * Subject Kind
+             * @enum {string}
+             */
+            subject_kind: "person" | "community";
+            /** Proof File Id */
+            proof_file_id: string | null;
+            /**
+             * Declared By
+             * Format: uuid
+             */
+            declared_by: string;
+            /** Given At */
+            given_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Local Contexts Label */
+            local_contexts_label: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ConsentSummaryOut
+         * @description Sans nom ni preuve : ce que montre une page.
+         */
+        ConsentSummaryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Consent Type
+             * @enum {string}
+             */
+            consent_type: "image_rights" | "personal_data" | "community_fpic" | "author_rights" | "other";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "archive_only" | "archive_and_publish" | "educational_use";
+            /**
+             * Valid
+             * @description Ni révoqué ni expiré.
+             */
+            valid: boolean;
+        };
+        /** ConsentWithSubjectOut */
+        ConsentWithSubjectOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Consent Type
+             * @enum {string}
+             */
+            consent_type: "image_rights" | "personal_data" | "community_fpic" | "author_rights" | "other";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "archive_only" | "archive_and_publish" | "educational_use";
+            /**
+             * Valid
+             * @description Ni révoqué ni expiré.
+             */
+            valid: boolean;
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Block Id */
+            block_id: string | null;
+            /**
+             * Subject Kind
+             * @enum {string}
+             */
+            subject_kind: "person" | "community";
+            /** Proof File Id */
+            proof_file_id: string | null;
+            /**
+             * Declared By
+             * Format: uuid
+             */
+            declared_by: string;
+            /** Given At */
+            given_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Revoked At */
+            revoked_at: string | null;
+            /** Local Contexts Label */
+            local_contexts_label: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Subject Label */
+            subject_label: string;
         };
         /** DocumentDetailOut */
         DocumentDetailOut: {
@@ -982,6 +1443,41 @@ export interface components {
         DraftOrderOut: {
             /** Items */
             items: components["schemas"]["PageOut"][];
+        };
+        /**
+         * GuestIn
+         * @description Un membre actif de l'organisation : `user_id` ou `email`, l'un ou l'autre.
+         */
+        GuestIn: {
+            /** User Id */
+            user_id?: string | null;
+            /** Email */
+            email?: string | null;
+        };
+        /** GuestListOut */
+        GuestListOut: {
+            /** Items */
+            items: components["schemas"]["GuestOut"][];
+        };
+        /** GuestOut */
+        GuestOut: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Invited By
+             * Format: uuid
+             */
+            invited_by: string;
+            /**
+             * Invited At
+             * Format: date-time
+             */
+            invited_at: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1307,6 +1803,11 @@ export interface components {
              * @description Vide pour une page retirée.
              */
             blocks: components["schemas"]["BlockOut"][];
+            /**
+             * Consents
+             * @description Ceux de la page elle-même.
+             */
+            consents: components["schemas"]["ConsentSummaryOut"][];
         };
         /** PageIn */
         PageIn: {
@@ -1436,6 +1937,145 @@ export interface components {
             checks: {
                 [key: string]: "ok" | "unavailable";
             };
+        };
+        /**
+         * SourceIn
+         * @description Type proposé ; l'URL est conservée, jamais récupérée par le serveur (SEC-12).
+         */
+        SourceIn: {
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "peer_reviewed" | "institutional" | "book" | "technical_report" | "testimony" | "oral_source" | "personal_document";
+            /** Reference Text */
+            reference_text: string;
+            /**
+             * Url
+             * @description `http` ou `https`.
+             */
+            url?: string | null;
+            /** Csl Json */
+            csl_json?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Archived Page Id
+             * @description Page archivée de la plateforme, lisible par l'appelant.
+             */
+            archived_page_id?: string | null;
+            /** Author Identified */
+            author_identified?: boolean | null;
+            /** Date Known */
+            date_known?: boolean | null;
+        };
+        /** SourceListOut */
+        SourceListOut: {
+            /** Items */
+            items: components["schemas"]["SourceOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** SourceOut */
+        SourceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "peer_reviewed" | "institutional" | "book" | "technical_report" | "testimony" | "oral_source" | "personal_document";
+            /** Type Confirmed */
+            type_confirmed: boolean;
+            /** Reference Text */
+            reference_text: string;
+            /** Url */
+            url: string | null;
+            /** Csl Json */
+            csl_json: {
+                [key: string]: unknown;
+            } | null;
+            archived_page: components["schemas"]["ArchivedPageOut"] | null;
+            /**
+             * Archived Page Hidden
+             * @description Source interne non accessible à l'appelant : ni titre ni numéro (SEC-03).
+             */
+            archived_page_hidden: boolean;
+            /** Author Identified */
+            author_identified: boolean | null;
+            /** Date Known */
+            date_known: boolean | null;
+        };
+        /** SourceTypeIn */
+        SourceTypeIn: {
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "peer_reviewed" | "institutional" | "book" | "technical_report" | "testimony" | "oral_source" | "personal_document";
+        };
+        /** StatusChangeOut */
+        StatusChangeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "status" | "validation_level" | "origin";
+            /** Old Value */
+            old_value: string | null;
+            /** New Value */
+            new_value: string;
+            /**
+             * Reason
+             * @description Raison écrite, ou `content_changed` : contenu modifié après examen.
+             */
+            reason: string;
+            /**
+             * Changed By
+             * Format: uuid
+             */
+            changed_by: string;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+        };
+        /**
+         * TrustChangeIn
+         * @description Au moins un des deux champs ; l'origine n'est jamais modifiable.
+         */
+        TrustChangeIn: {
+            /** Status */
+            status?: ("documented_fact" | "interpretation" | "hypothesis" | "emerging_idea" | "experimental_result") | null;
+            /** Validation Level */
+            validation_level?: ("proposed" | "under_review" | "validated" | "contested" | "rejected") | null;
+            /** Reason */
+            reason: string;
+        };
+        /** TrustChangeOut */
+        TrustChangeOut: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            trust: components["schemas"]["TrustOut"];
+            /** Status Change Ids */
+            status_change_ids: string[];
+        };
+        /** TrustHistoryOut */
+        TrustHistoryOut: {
+            /** Items */
+            items: components["schemas"]["StatusChangeOut"][];
         };
         /**
          * TrustOut
@@ -2777,6 +3417,506 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DownloadUrlOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sources_api_v1_sources_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                type?: string | null;
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_source_api_v1_sources_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_api_v1_sources__source_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_source_type_api_v1_sources__source_id__confirm_type_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceTypeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_block_source_api_v1_blocks__block_id__sources_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockSourceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockSourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_block_source_api_v1_blocks__block_id__sources__source_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                block_id: string;
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_trust_api_v1_blocks__block_id__trust_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustChangeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trust_history_api_v1_blocks__block_id__trust_history_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_consents_api_v1_consents_get: {
+        parameters: {
+            query?: {
+                page_id?: string | null;
+                block_id?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_consent_api_v1_consents_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_consent_api_v1_consents__consent_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                consent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_guests_api_v1_documents__document_id__members_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_guest_api_v1_documents__document_id__members_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_guest_api_v1_documents__document_id__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                document_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

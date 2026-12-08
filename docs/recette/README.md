@@ -53,6 +53,10 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-01](RCT-E4-01-creer-un-document.md) | Créer et modifier un document, brouillon invisible des autres (P1) | E4.2 | E4.2 | jouable (non jouée) |
 | [RCT-E4-02](RCT-E4-02-ajouter-des-pages.md) | Ajouter, modifier, réordonner et supprimer des pages en construction (P2) | E4.3 | E4.3 | jouable (non jouée) |
 | [RCT-E4-03](RCT-E4-03-composer-une-page-avec-des-blocs.md) | Composer une page avec des blocs de texte et de fichier (P2) | E4.4 | E4.4 | jouable (non jouée) |
+| [RCT-E4-04](RCT-E4-04-citer-des-sources.md) | Citer, réutiliser et retirer une source ; invisible des autres (R18) | E4.5a | E4.5a | jouable (non jouée) |
+| [RCT-E4-05](RCT-E4-05-qualifier-et-valider-un-bloc.md) | Qualifier un bloc, demander un examen, historique (R19) | E4.5b | E4.5b | jouable (non jouée) |
+| [RCT-E4-06](RCT-E4-06-enregistrer-un-consentement.md) | Consentement avec preuve, nom protégé, révocation, suppression du brouillon | E4.5c | E4.5c | jouable (non jouée) |
+| [RCT-E4-07](RCT-E4-07-inviter-un-contributeur.md) | Inviter un membre sur un document, puis le retirer (H-08) | E4.6 | E4.6 | jouable (non jouée) |
 | [RCT-E4-10](RCT-E4-10-mes-documents.md) | « Mes documents » dans l'application : lister, créer, modifier, conflit | E4.7a | E4.7a | jouable (non jouée) |
 | [RCT-E4-11](RCT-E4-11-atelier.md) | « Atelier » : ajouter, déplacer et supprimer des pages en construction | E4.7b | E4.7b | jouable (non jouée) |
 | [RCT-E4-12](RCT-E4-12-editeur-de-page.md) | « Éditeur de page » : titre, date, section, auteur, conflit de version | E4.7c | E4.7c | jouable (non jouée) |

@@ -45,6 +45,11 @@ from kimoko.modules.documents.services.common import (
     read_document,
     read_page,
 )
+from kimoko.modules.documents.services.consents import (
+    ConsentView,
+    delete_with_draft,
+    page_consents,
+)
 
 __all__ = ["PageListing", "PageService", "PageView"]
 
@@ -58,6 +63,7 @@ class PageView:
     etag: str
     can: dict[str, bool]
     blocks: builtins.list[BlockView] = field(default_factory=list)
+    consents: list[ConsentView] = field(default_factory=list)  # of the page itself
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,6 +218,7 @@ class PageService:
         organization_id, _ = member(policy)
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
             record, _document, _target = await draft_for_write(uow, policy, page_id, if_match)
+            await delete_with_draft(uow, policy, page_id)  # ADR 0026
             await pages.delete(uow.session, organization_id, page_id)
             await journal(
                 uow, policy, AuditOperation.PAGE_DELETED_DRAFT, "page", page_id,
@@ -271,13 +278,12 @@ def _columns(changes: dict[str, Any]) -> dict[str, Any]:
 async def _view(
     uow: UnitOfWork, policy: AccessPolicy, record: PageRecord, target: DocumentTarget
 ) -> PageView:
-    organization_id, _ = member(policy)
     can = {"edit": record.state == "draft" and policy.can(Permission.PAGE_DRAFT_WRITE, target)}
     # Blocks of a withdrawn page stay in quarantine until approvers get their own access (H-02).
-    content = (
-        [] if record.state == "withdrawn" else await read_blocks(uow, organization_id, record.id)
-    )
-    return PageView(record, etag_of(record.id, record.updated_at), can, content)
+    content = [] if record.state == "withdrawn" else await read_blocks(uow, policy, record.id)
+    agreed = [] if record.state == "withdrawn" else await page_consents(uow, policy, record.id)
+    own = [c for c in agreed if c.record.block_id is None]
+    return PageView(record, etag_of(record.id, record.updated_at), can, content, own)
 
 
 def _after(position: CursorPosition) -> tuple[int, int]:

@@ -299,3 +299,14 @@ def test_can_ignores_the_missing_second_factor():
     policy = _policy("org_admin", mfa=False)
     assert policy.can(Permission.ORG_MEMBERS_MANAGE)
     assert not policy.can(Permission.DOCUMENT_IMPORT)
+
+
+def test_holds_role_follows_the_second_factor_rule():
+    """Roles named by data (validation transitions) obey SEC-01 like the matrix."""
+    assert _policy("author", mfa=False).holds_role({"author"})
+    assert not _policy("author").holds_role({"archivist"})
+    assert _policy("archivist").holds_role({"archivist"})
+    assert _policy("author", "archivist", mfa=False).holds_role({"author", "archivist"})
+    with pytest.raises(KimokoError) as refused:
+        _policy("author", "archivist", mfa=False).holds_role({"archivist"})
+    assert _code(refused) is ErrorCode.MFA_REQUIRED

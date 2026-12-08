@@ -2,6 +2,8 @@
 
 E4.2: documents in construction (create, list, read, update), their rights rule and the
 `DocumentTarget` the other modules of E4 build their own checks on.
+E4.5c: `ConsentUploadTarget` for the upload of a proof (`ingestion`).
+E4.5a: sources (`SourceService`), stored by `provenance`.
 E4.4: blocks (`BlockService`) and the `UploadedFiles` port that `ingestion` fills.
 E4.3: pages in construction, and `DraftUploadTarget` / `has_invitation` for the upload of a block
 file (`ingestion`).
@@ -10,6 +12,7 @@ file (`ingestion`).
 from __future__ import annotations
 
 from kimoko.modules.documents.policies import (
+    ConsentUploadTarget,
     DocumentTarget,
     DraftUploadTarget,
     register_policies,
@@ -24,10 +27,12 @@ from kimoko.modules.documents.services.documents import (
     DocumentView,
 )
 from kimoko.modules.documents.services.pages import PageListing, PageService, PageView
+from kimoko.modules.documents.services.sources import SourceService, SourceView
 
 __all__ = [
     "BlockService",
     "BlockView",
+    "ConsentUploadTarget",
     "DocumentDetail",
     "DocumentPage",
     "DocumentService",
@@ -37,6 +42,8 @@ __all__ = [
     "PageListing",
     "PageService",
     "PageView",
+    "SourceService",
+    "SourceView",
     "UploadedFiles",
     "has_invitation",
     "register_policies",
