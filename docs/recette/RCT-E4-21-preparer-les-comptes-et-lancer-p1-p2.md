@@ -38,12 +38,21 @@ Accepter le certificat local (« Paramètres avancés » puis « Continuer ») s
 
 Aucun e-mail ne part sur Internet en développement : tout arrive dans https://mail.kimoko.localhost.
 
+## Où l'on en est (08/12/2026)
+
+Reportée : le développement continue d'abord.
+
+- Fait : pile reconstruite et base migrée ; connexion de `admin@dev.local` avec son code.
+- **À faire** : `author@dev.local` n'a que « Visiteur » ; `guest@dev.local` n'est ni invité ni membre ; les parcours n'ont pas été lancés.
+- Une invitation d'essai vers une adresse personnelle est en attente ; elle ne sert pas aux parcours, qui utilisent uniquement les comptes `@dev.local`.
+- Si la branche a avancé depuis, reconstruire les images et migrer la base (`make dev` puis `make migrate`) avant de commencer.
+
 ## Étapes
 
 | N° | Action | Résultat attendu | OK/KO | Observé |
 |---|---|---|---|---|
 | 1 | Se connecter avec `admin@dev.local`, puis « Gérer les membres » | La liste des membres s'affiche. | | |
-| 2 | Sur `author@dev.local`, cocher « Auteur » en gardant « Visiteur », puis « Enregistrer les rôles » | « Rôles enregistrés. » | | |
+| 2 | Dans la liste des membres, **sous le formulaire d'invitation**, sur la ligne `author@dev.local`, cocher « Auteur » en gardant « Visiteur », puis « Enregistrer les rôles » | « Rôles enregistrés. » | | |
 | 3 | « Inviter une personne » : `guest@dev.local`, rôle « Visiteur » seulement, « Envoyer l'invitation » | « Invitation enregistrée pour guest@dev.local… » (si « déjà membre », passer à l'étape 5). | | |
 | 4 | Dans une **fenêtre privée**, se connecter avec `guest@dev.local`, puis « Accepter l'invitation de … » | L'invitation disparaît ; l'organisation est accessible. | | |
 | 5 | PowerShell : `cd frontend` puis `corepack pnpm --filter @kimoko/e2e e2e` | P1 et P2 réussis, en largeur bureau et mobile (4 tests). | | |
@@ -51,6 +60,19 @@ Aucun e-mail ne part sur Internet en développement : tout arrive dans https://m
 Si l'étape 5 signale un navigateur absent : `$env:E2E_CHANNEL = "chrome"`, puis relancer.
 
 L'étape 5 peut être confiée à Claude Code (« comptes prêts »), qui note le résultat dans le [rapport d'E4](../rapports/E4-rapport-fin-epic.md).
+
+## En cas de problème
+
+| Ce que l'on voit | Cause | Que faire |
+|---|---|---|
+| « Se connecter » a un contour gris | Style normal du bouton, il n'est pas désactivé | Cliquer |
+| « Se connecter » reste sans effet | Certificat de `auth.kimoko.localhost` non accepté | Ouvrir l'adresse de connexion des prérequis, accepter, recharger |
+| « Code à usage unique » demandé | Second facteur déjà enregistré pour `admin@dev.local` | Saisir les 6 chiffres de l'entrée « Kimoko » de l'application d'authentification du téléphone |
+| « Le code d'authentification est invalide » | Mauvaise entrée, code expiré, ou second facteur d'un autre téléphone | Essayer le code suivant ; vérifier l'heure automatique ; sinon faire réinitialiser le second facteur (un QR code réapparaît) |
+| Aucun e-mail reçu | En développement, rien ne part sur Internet | Lire https://mail.kimoko.localhost |
+| Invitation ou rôles refusés (`403`) | Session sans le droit requis, probablement sans second facteur | Se déconnecter, se reconnecter avec `admin@dev.local` et son code |
+| Erreur « port 80 » au démarrage | Port réservé par Windows | Définir `KIMOKO_PROXY_HTTP_PORT` à `8880` (prérequis) |
+| Construction de l'image `web` en échec sur « Could not download the pnpm binary » | Réseau | Relancer la construction |
 
 ## Remise en état
 
@@ -61,3 +83,4 @@ Les parcours laissent des documents fictifs. `make reset-dev` (destructif : effa
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
 | 08/12/2026 | f2abd93 | Gael | à reprendre | Connexion de `admin@dev.local` réussie ; étapes 2 à 5 à faire |
+| 08/12/2026 | f2abd93 | Gael | reportée | Rôles et invitation de `guest@dev.local` non enregistrés ; reprise plus tard |
