@@ -9,6 +9,8 @@ Décidée le 07/12/2026. Référence visuelle : `../kimoko-maquettes/v2/editeur.
 
 ## Tokens
 
+Définis dans `frontend/packages/ui/src/theme.css` (`@kimoko/ui/theme.css`), seul endroit des couleurs et des polices : ne jamais écrire une valeur hexadécimale ailleurs.
+
 | Token | Valeur | Usage |
 |---|---|---|
 | `ink` | `#1A1E29` | Texte, bandeau, filet de tête du registre |

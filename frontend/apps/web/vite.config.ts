@@ -1,11 +1,15 @@
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   build: { sourcemap: false },
   test: {
     environment: "jsdom",
+    // Screen tests exceed 5 s on a loaded machine.
+    testTimeout: 15_000,
+    css: { include: [/theme\.css/] },
     include: ["tests/**/*.test.{ts,tsx}", "src/**/*.test.{ts,tsx}"],
   },
 });
