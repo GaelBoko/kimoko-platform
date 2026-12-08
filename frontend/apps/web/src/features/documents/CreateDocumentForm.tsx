@@ -1,7 +1,8 @@
 // Creation of a document in construction (P1). The API derives the slug from the title.
+import { Button } from "@kimoko/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
@@ -24,6 +25,8 @@ export function CreateDocumentForm() {
   const [values, setValues] = useState<DocumentValues>(EMPTY_DOCUMENT);
   const [institutional, setInstitutional] = useState(false);
   const intent = useIdempotencyKey();
+  const hint = useId();
+  const untitled = values.title.trim() === "";
   const roles = (me.data && findMembership(me.data, activeOrganizationId))?.roles ?? [];
   // DOM-04: institutional holdings belong to archivists and administrators; the API checks.
   const mayBeInstitutional = roles.includes("archivist") || roles.includes("org_admin");
@@ -52,15 +55,15 @@ export function CreateDocumentForm() {
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    create.mutate(intent.key);
+    if (!create.isPending) create.mutate(intent.key);
   };
 
   return (
-    <form aria-labelledby="new-document" onSubmit={submit}>
+    <form className="register-create" aria-labelledby="new-document" onSubmit={submit}>
       <h2 id="new-document">{t("documents.create.title")}</h2>
       <DocumentFields values={values} onChange={(next) => edit(() => setValues(next))} />
       {mayBeInstitutional && (
-        <p>
+        <p className="field-wide">
           <label>
             <input
               type="checkbox"
@@ -71,10 +74,29 @@ export function CreateDocumentForm() {
           </label>
         </p>
       )}
-      {message !== null && <p role="alert">{t(message)}</p>}
-      <button type="submit" disabled={values.title.trim() === "" || create.isPending}>
-        {t("documents.create.submit")}
-      </button>
+      {message !== null && (
+        <p className="field-wide" role="alert">
+          {t(message)}
+        </p>
+      )}
+      <p className="field-wide">
+        <Button
+          type="submit"
+          variant="primary"
+          className="disabled:cursor-default disabled:opacity-50"
+          disabled={untitled}
+          // Not `disabled` while sending: the button keeps the keyboard focus.
+          aria-disabled={create.isPending}
+          aria-describedby={untitled ? hint : undefined}
+        >
+          {t("documents.create.submit")}
+        </Button>
+        {untitled && (
+          <span id={hint} className="muted block">
+            {t("documents.create.titleNeeded")}
+          </span>
+        )}
+      </p>
     </form>
   );
 }

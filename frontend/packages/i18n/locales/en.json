@@ -89,7 +89,7 @@
   "documents": {
     "title": "My documents",
     "back": "Back to my documents",
-    "empty": "No document to show.",
+    "empty": "No document you may read in this organisation.",
     "more": "Show more documents",
     "youAreAuthor": "You are the author",
     "institutional": "Institutional holding",
@@ -104,13 +104,13 @@
       "restricted": "Restricted access"
     },
     "sort": {
-      "updated": "Last change",
-      "created": "Creation date",
-      "title": "Title"
+      "updated": "Recently changed",
+      "created": "Recently created",
+      "title": "Title (A to Z)"
     },
     "filters": {
       "scope": "Show",
-      "mine": "Those I authored",
+      "mine": "My documents",
       "all": "All I may read",
       "state": "State",
       "anyState": "All states",
@@ -120,9 +120,9 @@
     },
     "fields": {
       "title": "Title",
-      "description": "Description",
-      "category": "Category",
-      "doc_type": "Document type",
+      "description": "Description (optional)",
+      "category": "Category (optional)",
+      "doc_type": "Document type (optional)",
       "language": "Language (code, for instance fr or ln)",
       "internal_visibility": "Internal visibility",
       "is_institutional": "Institutional holding",
@@ -130,8 +130,10 @@
     },
     "create": {
       "open": "New document",
-      "title": "Create a document",
-      "submit": "Create the document"
+      "title": "New document",
+      "submit": "Create the document",
+      "close": "Close",
+      "titleNeeded": "Type a title to create the document."
     },
     "edit": {
       "open": "Edit the document",
@@ -164,7 +166,15 @@
       "TOO_MANY": "This block has reached the maximum number of sources."
     },
     "fallbackTitle": "Document",
-    "noMatch": "No document matches these filters. Change the search or the state."
+    "noMatch": "No document matches these filters.",
+    "emptyMine": "You have no document yet. Choose “New document”.",
+    "clearFilters": "Clear the filters",
+    "loading": "Loading the documents…",
+    "loadFailed": "The documents could not be loaded. Check the connection, then try again.",
+    "moreFailed": "The rest could not be loaded.",
+    "moreLoading": "Loading…",
+    "forbidden": "You have no access to these documents. Ask your organisation's administrator for access.",
+    "created": "Created on {{date}}"
   },
   "pages": {
     "workshop": "Workshop: pages in construction",
@@ -290,7 +300,8 @@
     "unsourced": "Unsourced",
     "cite": "Cite",
     "copied": "Reference copied.",
-    "copyFailed": "Copy failed: select the reference."
+    "copyFailed": "Copy failed: select the reference.",
+    "sealed": "Sealed"
   },
   "sources": {
     "list": "Sources of block {{number}}",
