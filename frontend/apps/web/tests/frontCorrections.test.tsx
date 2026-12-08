@@ -33,6 +33,23 @@ const me = {
   ],
 };
 
+const summary = {
+  id: "0193a000-0000-7000-8000-0000000000d1",
+  slug: "registre-du-port",
+  title: "Registre du port",
+  description: null,
+  author_id: me.id,
+  is_institutional: false,
+  state: "in_construction",
+  internal_visibility: "org",
+  language: "fr",
+  category: null,
+  doc_type: null,
+  continues_document_id: null,
+  created_at: "2026-12-01T10:00:00Z",
+  updated_at: "2026-12-07T10:00:00Z",
+};
+
 /** The profile and the organization; `documents` answers everything under the documents. */
 function api(
   documents: (url: URL) => Response = () => json({ items: [], next_cursor: null }),
@@ -98,6 +115,31 @@ describe("screens (F1)", () => {
     down = false;
     fireEvent.click(retry);
     expect(await screen.findByText("Aucun document à afficher.")).toBeTruthy();
+  });
+
+  it("reads the list again when it was the refresh that failed", async () => {
+    let down = false;
+    let title = "Registre du port";
+    serve(
+      api(() =>
+        down
+          ? json({ status: 500, code: "INTERNAL" }, 500)
+          : json({ items: [{ ...summary, title }], next_cursor: null }),
+      ),
+    );
+    open("/documents");
+    await screen.findByText("Registre du port");
+    const sort = screen.getByRole("combobox", { name: "Trier par" });
+    fireEvent.change(sort, { target: { value: "title" } });
+    await screen.findByText("Registre du port");
+    // Back to the first sort: the list is still there, only its refresh fails.
+    down = true;
+    fireEvent.change(sort, { target: { value: "updated" } });
+    const retry = await screen.findByRole("button", { name: "Réessayer" }, { timeout: 4000 });
+    down = false;
+    title = "Registre du port, relu";
+    fireEvent.click(retry);
+    expect(await screen.findByText("Registre du port, relu")).toBeTruthy();
   });
 
   it("tells an empty list apart from filters that match nothing", async () => {

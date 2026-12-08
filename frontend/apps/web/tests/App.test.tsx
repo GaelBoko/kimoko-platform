@@ -244,6 +244,34 @@ describe("members (E1.6b)", () => {
     expect(bodies[0]).toEqual({ roles: ["archivist", "author"] });
   });
 
+  it("reads the members again when it was the refresh that failed", async () => {
+    let down = false;
+    let email = "ben@dev.local";
+    serve(
+      adminApi((request, path) => {
+        if (request.method === "PUT") {
+          down = true;
+          return json({ ...members[1], roles: ["archivist", "author"] });
+        }
+        if (!path.endsWith("/members")) return null;
+        return down
+          ? json({ status: 500, code: "INTERNAL" }, 500)
+          : json({ items: [{ ...members[1], email }], next_cursor: null });
+      }),
+    );
+    renderApp(fakeClient(signedIn()));
+    await openMembers();
+    await screen.findByText("ben@dev.local");
+    const list = within(screen.getByRole("list"));
+    fireEvent.click(list.getByRole("checkbox", { name: "Archiviste référent" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer les rôles" }));
+    const retry = await screen.findByRole("button", { name: "Réessayer" }, { timeout: 4000 });
+    down = false;
+    email = "ben.relu@dev.local";
+    fireEvent.click(retry);
+    expect(await screen.findByText("ben.relu@dev.local")).toBeTruthy();
+  });
+
   it("explains why the last administrator cannot go", async () => {
     serve(
       adminApi((request, path) => {
