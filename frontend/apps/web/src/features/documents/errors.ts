@@ -24,3 +24,9 @@ export function documentErrorKey(error: unknown): string | null {
   if (code !== null && KNOWN_ERRORS.includes(code)) return `documents.errors.${code}`;
   return "documents.errors.generic";
 }
+
+/** Same, for a read by identifier: a malformed one (422) is not found, like any other (INV-5). */
+export function readErrorKey(error: unknown): string | null {
+  if (error instanceof ApiError && error.status === 422) return "documents.errors.NOT_FOUND";
+  return documentErrorKey(error);
+}

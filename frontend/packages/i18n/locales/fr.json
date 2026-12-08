@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "Kimoko"
+    "name": "Kimoko",
+    "screenTitle": "{{screen}} · {{name}}"
   },
   "auth": {
     "loading": "Chargement…",
@@ -158,7 +159,9 @@
       "FILE_TOO_LARGE": "Ce fichier est trop volumineux.",
       "UNSUPPORTED_MEDIA_TYPE": "Ce type de fichier n'est pas accepté.",
       "UPLOAD_EXPIRED": "Le délai de reprise est dépassé. Envoyez le fichier à nouveau."
-    }
+    },
+    "fallbackTitle": "Document",
+    "noMatch": "Aucun document ne correspond à ces filtres. Modifiez la recherche ou l'état."
   },
   "pages": {
     "workshop": "Atelier : pages en construction",
@@ -199,7 +202,8 @@
         "year": "Une année sur quatre chiffres.",
         "decade": "La première année de la décennie, par exemple 1950."
       }
-    }
+    },
+    "fallbackTitle": "Page"
   },
   "blocks": {
     "title": "Blocs de la page",
@@ -250,5 +254,10 @@
       "open": "Préparer l'ouverture du fichier {{number}}",
       "link": "Ouvrir le fichier {{number}} (lien valable 60 secondes)"
     }
+  },
+  "notFound": {
+    "title": "Adresse introuvable",
+    "message": "Cette adresse ne correspond à aucun écran.",
+    "home": "Retour à l'accueil"
   }
 }

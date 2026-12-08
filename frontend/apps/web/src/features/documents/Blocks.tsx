@@ -163,7 +163,7 @@ export function Blocks({
 
   return (
     <section aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}>{t("blocks.title")}</h3>
+      <h2 id={`${id}-title`}>{t("blocks.title")}</h2>
       {message !== null && <p role="alert">{t(message)}</p>}
       {stale && (
         <button type="button" onClick={() => void onReload()}>
@@ -176,7 +176,7 @@ export function Blocks({
           const number = index + 1;
           return (
             <li key={block.id}>
-              <h4>{t("blocks.heading", { number, type: t(`blocks.types.${block.type}`) })}</h4>
+              <h3>{t("blocks.heading", { number, type: t(`blocks.types.${block.type}`) })}</h3>
               {block.type === "text" ? (
                 <Content
                   block={block}

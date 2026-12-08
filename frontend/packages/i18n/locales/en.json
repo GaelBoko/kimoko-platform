@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "Kimoko"
+    "name": "Kimoko",
+    "screenTitle": "{{screen}} · {{name}}"
   },
   "auth": {
     "loading": "Loading…",
@@ -158,7 +159,9 @@
       "FILE_TOO_LARGE": "This file is too large.",
       "UNSUPPORTED_MEDIA_TYPE": "This type of file is not accepted.",
       "UPLOAD_EXPIRED": "The time to resume has passed. Send the file again."
-    }
+    },
+    "fallbackTitle": "Document",
+    "noMatch": "No document matches these filters. Change the search or the state."
   },
   "pages": {
     "workshop": "Workshop: pages in construction",
@@ -199,7 +202,8 @@
         "year": "A four-digit year.",
         "decade": "First year of the decade, for instance 1950."
       }
-    }
+    },
+    "fallbackTitle": "Page"
   },
   "blocks": {
     "title": "Blocks of the page",
@@ -250,5 +254,10 @@
       "open": "Get a link to file {{number}}",
       "link": "Open file {{number}} (link valid for 60 seconds)"
     }
+  },
+  "notFound": {
+    "title": "Address not found",
+    "message": "This address does not match any screen.",
+    "home": "Back to home"
   }
 }

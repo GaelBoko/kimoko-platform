@@ -7,9 +7,13 @@ import { DocumentsScreen } from "../features/documents/DocumentsScreen";
 import { PageEditor } from "../features/documents/PageEditor";
 import { HomeScreen } from "../features/session/HomeScreen";
 import { MembersRoute } from "../features/session/MembersRoute";
+import { NotFoundScreen } from "../features/session/NotFoundScreen";
 import { Workspace } from "../features/session/Workspace";
 
-const rootRoute = createRootRoute({ component: Workspace });
+const rootRoute = createRootRoute({
+  component: Workspace,
+  notFoundComponent: NotFoundScreen,
+});
 
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,

@@ -8,9 +8,11 @@ import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
+import { LoadError } from "../session/LoadError";
+import { ScreenTitle } from "../session/ScreenTitle";
 import { useSession } from "../session/SessionProvider";
 import { Blocks } from "./Blocks";
-import { documentErrorKey } from "./errors";
+import { documentErrorKey, readErrorKey } from "./errors";
 import { DateFields } from "./DateFields";
 import { dateValues, pageDate } from "./pageDate";
 import type { Version } from "./version";
@@ -35,12 +37,17 @@ export function PageEditor({ pageId }: { pageId: string }) {
     },
   });
   if (version.data === undefined) {
-    const error = version.isError ? documentErrorKey(version.error) : null;
+    const error = version.isError ? readErrorKey(version.error) : null;
     if (error === null) return <p role="status">{t("auth.loading")}</p>;
     return (
       <>
         <Link to="/documents">{t("documents.back")}</Link>
-        <p role="alert">{t(error)}</p>
+        <ScreenTitle title={t("pages.fallbackTitle")} />
+        <LoadError
+          error={version.error}
+          messageKey={error}
+          onRetry={() => void version.refetch()}
+        />
       </>
     );
   }
@@ -159,7 +166,7 @@ function Form({
 
   return (
     <section aria-labelledby={`${id}-heading`}>
-      <h2 id={`${id}-heading`}>{base.record.title || t("pages.untitled")}</h2>
+      <ScreenTitle id={`${id}-heading`} title={base.record.title || t("pages.untitled")} />
       {!editable && <p>{t("pages.readOnly")}</p>}
       <form aria-labelledby={`${id}-heading`} onSubmit={submit}>
         <fieldset className="stack" disabled={!editable}>

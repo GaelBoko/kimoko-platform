@@ -117,7 +117,7 @@ function Form({ version, onReload }: { version: Version; onReload: () => Promise
 
   return (
     <form aria-labelledby={`${id}-title`} onSubmit={submit}>
-      <h3 id={`${id}-title`}>{t("documents.edit.title")}</h3>
+      <h2 id={`${id}-title`}>{t("documents.edit.title")}</h2>
       {sealed && <p>{t("documents.edit.sealed")}</p>}
       <DocumentFields values={values} onChange={setValues} sealed={sealed} />
       {base.record.state === "in_construction" && (

@@ -60,6 +60,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-14](RCT-E4-14-ajouter-un-fichier.md) | « Éditeur de page » : ajouter une image, un PDF et un son (P2) | E4.7e | E4.7e | jouable (non jouée) |
 | [RCT-E4-15](RCT-E4-15-fichier-refuse-ou-envoi-interrompu.md) | « Éditeur de page » : fichier refusé, envoi interrompu et repris | E4.7e | E4.7e | jouable (non jouée) |
 | [RCT-E4-16](RCT-E4-16-ouvrir-et-legender-un-fichier.md) | « Éditeur de page » : ouvrir un fichier et modifier sa légende | E4.7e | E4.7e | jouable (non jouée) |
+| [RCT-E4-17](RCT-E4-17-confort-de-navigation.md) | Naviguer dans l'application : titres, mobile, erreurs en français, retour après reconnexion | F1 | F1 | jouable (non jouée) |
 
 ## Écrire une fiche
 

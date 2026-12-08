@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
 import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "../../api/idempotency";
+import { LoadError } from "../session/LoadError";
 import { useSession } from "../session/SessionProvider";
 import { documentErrorKey } from "./errors";
 import { formatPageDate } from "./pageDate";
@@ -86,8 +87,9 @@ export function Workshop({ documentId }: { documentId: string }) {
 
   const items = drafts.data ?? [];
   const busy = reorder.isPending || remove.isPending;
-  const failure = drafts.error ?? reorder.error ?? remove.error;
+  const failure = reorder.error ?? remove.error;
   const message = failure === null ? null : documentErrorKey(failure);
+  const loadError = drafts.error === null ? null : documentErrorKey(drafts.error);
   const nameOf = (page: Page) => page.title || t("pages.untitled");
   const detailsOf = (page: Page) =>
     [
@@ -116,8 +118,15 @@ export function Workshop({ documentId }: { documentId: string }) {
 
   return (
     <section aria-labelledby="workshop-title">
-      <h3 id="workshop-title">{t("pages.workshop")}</h3>
+      <h2 id="workshop-title">{t("pages.workshop")}</h2>
       {drafts.isLoading && <p role="status">{t("auth.loading")}</p>}
+      {loadError !== null && (
+        <LoadError
+          error={drafts.error}
+          messageKey={loadError}
+          onRetry={() => void drafts.refetch()}
+        />
+      )}
       {message !== null && <p role="alert">{t(message)}</p>}
       {reorder.isSuccess && (
         <p role="status">
