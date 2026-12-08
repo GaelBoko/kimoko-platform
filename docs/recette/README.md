@@ -66,6 +66,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-16](RCT-E4-16-ouvrir-et-legender-un-fichier.md) | « Éditeur de page » : ouvrir un fichier et modifier sa légende | E4.7e | E4.7e | jouable (non jouée) |
 | [RCT-E4-17](RCT-E4-17-confort-de-navigation.md) | Naviguer dans l'application : titres, mobile, erreurs en français, retour après reconnexion | F1 | F1 | jouable (non jouée) |
 | [RCT-E4-18](RCT-E4-18-apparence-le-registre.md) | Apparence « Le Registre » : couleurs, polices, français et lingala | F2 | F2 | jouable (non jouée) |
+| [RCT-E4-19](RCT-E4-19-citer-des-sources-dans-l-editeur.md) | « Éditeur de page » : statut d'un bloc, citer et retirer une source (R18) | E4.7f | E4.7f | jouable (non jouée) |
 
 ## Écrire une fiche
 

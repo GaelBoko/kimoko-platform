@@ -158,7 +158,10 @@
       "FILE_NOT_CLEAN": "This file did not pass the check: it cannot be added.",
       "FILE_TOO_LARGE": "This file is too large.",
       "UNSUPPORTED_MEDIA_TYPE": "This type of file is not accepted.",
-      "UPLOAD_EXPIRED": "The time to resume has passed. Send the file again."
+      "UPLOAD_EXPIRED": "The time to resume has passed. Send the file again.",
+      "ALREADY_LINKED": "This source is already cited in this block.",
+      "UNKNOWN_SOURCE": "This source is no longer available.",
+      "TOO_MANY": "This block has reached the maximum number of sources."
     },
     "fallbackTitle": "Document",
     "noMatch": "No document matches these filters. Change the search or the state."
@@ -259,5 +262,79 @@
     "title": "Address not found",
     "message": "This address does not match any screen.",
     "home": "Back to home"
+  },
+  "trust": {
+    "label": "Status, origin and validation",
+    "status": "Status",
+    "origin": "Origin",
+    "validation": "Validation",
+    "statuses": {
+      "documented_fact": "Documented fact",
+      "interpretation": "Interpretation",
+      "hypothesis": "Hypothesis",
+      "emerging_idea": "Emerging idea",
+      "experimental_result": "Experimental result"
+    },
+    "origins": {
+      "human": "Human",
+      "ai": "AI",
+      "human_ai": "Human and AI"
+    },
+    "levels": {
+      "proposed": "Proposed",
+      "under_review": "Under review",
+      "validated": "Validated",
+      "contested": "Contested",
+      "rejected": "Rejected"
+    },
+    "unsourced": "Unsourced",
+    "cite": "Cite",
+    "copied": "Reference copied.",
+    "copyFailed": "Copy failed: select the reference."
+  },
+  "sources": {
+    "list": "Sources of block {{number}}",
+    "add": "Add a source",
+    "addTo": "Add a source to block {{number}}",
+    "remove": "Remove",
+    "removeFrom": "Remove source {{index}} from block {{number}}",
+    "unconfirmed": "type to be confirmed by an archivist",
+    "archivedPage": "Page {{number}} of an archived document",
+    "hiddenPage": "Refers to a page you cannot read",
+    "form": "Add a source to block {{number}}",
+    "origin": "Origin of the source",
+    "new": "New source",
+    "existing": "Reuse a source",
+    "type": "Type of source",
+    "choose": "Choose…",
+    "typeMissing": "Choose a type.",
+    "reference": "Reference",
+    "referenceHint": "Who, what, where, when",
+    "referenceMissing": "Write the reference.",
+    "url": "Web address (optional)",
+    "urlInvalid": "The address must start with http:// or https://.",
+    "locator": "Place in the source (optional)",
+    "locatorHint": "page, minute, folio",
+    "authorIdentified": "Author of the source identified",
+    "dateKnown": "Date of the source known",
+    "search": "Search a reference",
+    "searchScope": "Your sources and those of the pages you can read.",
+    "searching": "Searching…",
+    "searchFailed": "The source search failed.",
+    "retry": "Retry",
+    "noResult": "No matching source.",
+    "results": "Sources found",
+    "pickMissing": "Choose a source.",
+    "submit": "Cite this source",
+    "cancel": "Cancel",
+    "types": {
+      "peer_reviewed": "Peer-reviewed article",
+      "institutional": "Institutional document",
+      "book": "Book",
+      "technical_report": "Technical report",
+      "testimony": "Testimony",
+      "oral_source": "Oral source",
+      "personal_document": "Personal document"
+    }
   }
 }

@@ -362,6 +362,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@kimoko/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@radix-ui/react-slot':
         specifier: ^1.5.2
         version: 1.5.2(@types/react-dom@18.3.7(@types/react@18.3.32))(@types/react@18.3.32)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
