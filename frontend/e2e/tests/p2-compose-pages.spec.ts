@@ -110,8 +110,8 @@ test("P2: compose pages, invite a contributor, keep drafts private", async ({ br
   });
 
   await test.step("removed, they do not any more", async () => {
-    page.once("dialog", (dialog) => void dialog.accept());
     await name.click();
+    await page.getByRole("button", { name: "Retirer l'invitation" }).click();
     await expect(page.getByText("Personne n'est invité sur ce document.")).toBeVisible();
     await searchAgain();
     await expect(member.page.getByText(NOTHING)).toBeVisible();
