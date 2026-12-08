@@ -184,7 +184,7 @@ settings:
 overrides:
   postcss: ^8.5.18
 
-packageExtensionsChecksum: sha256-wj0e84qPzyYt/ni4LYqPfs1hj9D0Pmci7xI1zgaMbpA=
+packageExtensionsChecksum: sha256-6/yOlLYengGP0k88kfF7LmoP3c3EUWa6clOXvP5np9M=
 
 importers:
 
@@ -222,7 +222,7 @@ importers:
         version: link:../../packages/i18n
       next:
         specifier: ^15.1.3
-        version: 15.5.29(@babel/core@7.29.16(supports-color@7.2.0))(@types/node@22.20.7)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 15.5.29(@babel/core@7.29.16(supports-color@7.2.0))(@playwright/test@1.65.2)(@types/node@22.20.7)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -241,13 +241,13 @@ importers:
         version: 19.3.0(@types/react@19.3.3)
       eslint:
         specifier: ^9.17.0
-        version: 9.39.5(supports-color@7.2.0)
+        version: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
       vitest:
         specifier: ^5.1.0
-        version: 5.1.2(@types/node@22.20.7)(jsdom@25.0.1(supports-color@7.2.0))(vite@7.3.8(@types/node@22.20.7))
+        version: 5.1.2(@types/node@22.20.7)(jsdom@25.0.1(supports-color@7.2.0))(vite@7.3.8(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0))
 
   apps/web:
     dependencies:
@@ -319,6 +319,21 @@ importers:
         specifier: ^5.1.0
         version: 5.1.2(@types/node@22.20.7)(jsdom@25.0.1(supports-color@7.2.0))(vite@7.3.8(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0))
 
+  e2e:
+    devDependencies:
+      '@playwright/test':
+        specifier: ^1.65.2
+        version: 1.65.2
+      '@types/node':
+        specifier: ^22.10.2
+        version: 22.20.7
+      axe-core:
+        specifier: ^4.14.1
+        version: 4.14.1
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+
   packages/api-private:
     dependencies:
       openapi-fetch:
@@ -333,7 +348,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^5.1.0
-        version: 5.1.2(@types/node@22.20.7)(jsdom@25.0.1(supports-color@7.2.0))(vite@7.3.8(@types/node@22.20.7))
+        version: 5.1.2(@types/node@22.20.7)(jsdom@25.0.1(supports-color@7.2.0))(vite@7.3.8(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0))
 
   packages/api-public:
     dependencies:
@@ -349,7 +364,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^5.1.0
-        version: 5.1.2(@types/node@22.20.7)(jsdom@25.0.1(supports-color@7.2.0))(vite@7.3.8(@types/node@22.20.7))
+        version: 5.1.2(@types/node@22.20.7)(jsdom@25.0.1(supports-color@7.2.0))(vite@7.3.8(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0))
 
   packages/i18n:
     devDependencies:
@@ -358,7 +373,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: ^5.1.0
-        version: 5.1.2(@types/node@22.20.7)(jsdom@25.0.1(supports-color@7.2.0))(vite@7.3.8(@types/node@22.20.7))
+        version: 5.1.2(@types/node@22.20.7)(jsdom@25.0.1(supports-color@7.2.0))(vite@7.3.8(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0))
 
   packages/ui:
     dependencies:
@@ -961,6 +976,11 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@playwright/test@1.65.2':
+    resolution: {integrity: sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   '@radix-ui/react-compose-refs@1.1.6':
     resolution: {integrity: sha512-FtYCMA62EkojLYUyZ8NbSNbnsCrcv5S65KAFSLEcl+5Np+dOgeaDzd3IeYPpl4VOEy88sLLj+uOi6gJnYBsp1Q==}
     peerDependencies:
@@ -1268,6 +1288,7 @@ packages:
     resolution: {integrity: sha512-CkJnK1pIOis7IPka5CL5YwaLTQTf5Tcgw1yJq0xUBNIOrd2zLY9G/SV8X72yQmuT8MzhensCroGPxDyKTjkc8g==}
     engines: {node: '>=20.19'}
     peerDependencies:
+      '@types/react': '*'
       react: '>=18.0.0 || >=19.0.0'
       react-dom: '>=18.0.0 || >=19.0.0'
 
@@ -2415,6 +2436,16 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.65.2:
+    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   pluralize@8.0.0:
     resolution: {integrity: sha512-Nc3IT5yHzflTfbjgqWcCPpo7DaKy4FnpB0l/zCAW0Tc7jxAiuqSxHasntB3D7887LSrA93kDJ9IXovxJYxyLCA==}
     engines: {node: '>=4'}
@@ -3160,11 +3191,6 @@ snapshots:
       eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
       eslint-visitor-keys: 3.4.3
 
-  '@eslint-community/eslint-utils@4.10.1(eslint@9.39.5(supports-color@7.2.0))':
-    dependencies:
-      eslint: 9.39.5(supports-color@7.2.0)
-      eslint-visitor-keys: 3.4.3
-
   '@eslint-community/regexpp@4.12.4': {}
 
   '@eslint/config-array@0.21.2(supports-color@7.2.0)':
@@ -3375,6 +3401,10 @@ snapshots:
 
   '@next/swc-win32-x64-msvc@15.5.29':
     optional: true
+
+  '@playwright/test@1.65.2':
+    dependencies:
+      playwright: 1.65.2
 
   '@radix-ui/react-compose-refs@1.1.6(@types/react@18.3.32)(react@18.3.1)':
     dependencies:
@@ -3591,11 +3621,10 @@ snapshots:
       '@tanstack/history': 1.162.5
       '@tanstack/react-store': 0.11.4(@types/react@18.3.32)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@tanstack/router-core': 1.172.0
+      '@types/react': 18.3.32
       isbot: 5.2.5
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
-    transitivePeerDependencies:
-      - '@types/react'
 
   '@tanstack/react-store@0.11.4(@types/react@18.3.32)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
@@ -3808,15 +3837,6 @@ snapshots:
       magic-string: 1.4.5
     optionalDependencies:
       vite: 7.3.8(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)
-
-  '@vitest/mocker@5.1.2(vite@7.3.8(@types/node@22.20.7))':
-    dependencies:
-      '@jridgewell/trace-mapping': 0.3.31
-      '@vitest/spy': 5.1.2
-      estree-walker: 3.0.3
-      magic-string: 1.4.5
-    optionalDependencies:
-      vite: 7.3.8(@types/node@22.20.7)
 
   '@vitest/spy@5.1.2': {}
 
@@ -4282,45 +4302,6 @@ snapshots:
       optionator: 0.9.4
     optionalDependencies:
       jiti: 2.7.0
-    transitivePeerDependencies:
-      - supports-color
-
-  eslint@9.39.5(supports-color@7.2.0):
-    dependencies:
-      '@eslint-community/eslint-utils': 4.10.1(eslint@9.39.5(supports-color@7.2.0))
-      '@eslint-community/regexpp': 4.12.4
-      '@eslint/config-array': 0.21.2(supports-color@7.2.0)
-      '@eslint/config-helpers': 0.4.2
-      '@eslint/core': 0.17.0
-      '@eslint/eslintrc': 3.3.7(supports-color@7.2.0)
-      '@eslint/js': 9.39.5
-      '@eslint/plugin-kit': 0.4.1
-      '@humanfs/node': 0.16.8
-      '@humanwhocodes/module-importer': 1.0.1
-      '@humanwhocodes/retry': 0.4.3
-      '@types/estree': 1.0.11
-      ajv: 6.15.0
-      chalk: 4.1.2
-      cross-spawn: 7.1.2
-      debug: 4.4.3(supports-color@7.2.0)
-      escape-string-regexp: 4.0.0
-      eslint-scope: 8.4.0
-      eslint-visitor-keys: 4.2.1
-      espree: 10.4.0
-      esquery: 1.7.0
-      esutils: 2.0.3
-      fast-deep-equal: 3.1.3
-      file-entry-cache: 8.0.0
-      find-up: 5.0.0
-      glob-parent: 6.0.2
-      ignore: 5.3.2
-      imurmurhash: 0.1.4
-      is-glob: 4.0.3
-      json-stable-stringify-without-jsonify: 1.0.1
-      lodash.merge: 4.6.2
-      minimatch: 3.1.5
-      natural-compare: 1.4.0
-      optionator: 0.9.4
     transitivePeerDependencies:
       - supports-color
 
@@ -4816,7 +4797,7 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next@15.5.29(@babel/core@7.29.16(supports-color@7.2.0))(@types/node@22.20.7)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@15.5.29(@babel/core@7.29.16(supports-color@7.2.0))(@playwright/test@1.65.2)(@types/node@22.20.7)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 15.5.29
       '@swc/helpers': 0.5.15
@@ -4835,6 +4816,7 @@ snapshots:
       '@next/swc-linux-x64-musl': 15.5.29
       '@next/swc-win32-arm64-msvc': 15.5.29
       '@next/swc-win32-x64-msvc': 15.5.29
+      '@playwright/test': 1.65.2
       sharp: 0.35.6(@types/node@22.20.7)
     transitivePeerDependencies:
       - '@babel/core'
@@ -4939,6 +4921,12 @@ snapshots:
   picocolors@1.1.1: {}
 
   picomatch@4.0.7: {}
+
+  playwright-core@1.65.2: {}
+
+  playwright@1.65.2:
+    dependencies:
+      playwright-core: 1.65.2
 
   pluralize@8.0.0: {}
 
@@ -5350,18 +5338,6 @@ snapshots:
     dependencies:
       react: 18.3.1
 
-  vite@7.3.8(@types/node@22.20.7):
-    dependencies:
-      esbuild: 0.28.2
-      fdir: 6.5.0(picomatch@4.0.7)
-      picomatch: 4.0.7
-      postcss: 8.5.34
-      rollup: 4.69.0
-      tinyglobby: 0.2.17
-    optionalDependencies:
-      '@types/node': 22.20.7
-      fsevents: 2.3.3
-
   vite@7.3.8(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0):
     dependencies:
       esbuild: 0.28.2
@@ -5391,28 +5367,6 @@ snapshots:
       tinyexec: 1.4.0
       tinyglobby: 0.2.17
       vite: 7.3.8(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)
-      why-is-node-running: 3.2.1
-    optionalDependencies:
-      '@types/node': 22.20.7
-      jsdom: 25.0.1(supports-color@7.2.0)
-    transitivePeerDependencies:
-      - msw
-
-  vitest@5.1.2(@types/node@22.20.7)(jsdom@25.0.1(supports-color@7.2.0))(vite@7.3.8(@types/node@22.20.7)):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@7.3.8(@types/node@22.20.7))
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 6.2.5
-      tinyexec: 1.4.0
-      tinyglobby: 0.2.17
-      vite: 7.3.8(@types/node@22.20.7)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 22.20.7

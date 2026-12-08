@@ -1,6 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+  - "e2e"
 
 # Security overrides of transitive dependencies (security.yml, pnpm audit --audit-level high).
 # postcss: next@15 pins 8.4.31 (GHSA-r28c-9q8g-f849 and its predecessor); remove once Next ships
@@ -14,9 +15,12 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 
-# next imports "react" types without declaring them: give it the portal's @types/react (19)
-# rather than whichever version pnpm hoists (the PWA uses React 18).
+# next and the router import "react" types without declaring them: give each the @types/react of
+# the application using it (portal 19, PWA 18) rather than whichever version pnpm hoists.
 packageExtensions:
   next:
+    peerDependencies:
+      "@types/react": "*"
+  "@tanstack/react-router":
     peerDependencies:
       "@types/react": "*"

@@ -42,4 +42,4 @@ Aucune.
 
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
-| 08/12/2026 | `task/E4.7f-trust-sources` | Claude | non jouée | Couvert par `apps/web/tests/sources.test.tsx` (API simulée) |
+| 08/12/2026 | `task/E4.7f-trust-sources` | Claude | non jouée | Couvert par `apps/web/tests/sources.test.tsx` (API simulée) ; étapes 1, 3 et 4 (liste) essayées par un navigateur piloté contre l'API réelle sur une pile jetable (`frontend/e2e`, 375 px et bureau) |

@@ -116,7 +116,7 @@ openapi: ## Regenerate contracts/*.json and the TS clients (packages/api-*)
 	(cd frontend && pnpm --filter "@kimoko/api-*" generate)
 
 e2e: ## Playwright on the full stack
-	if [ -f frontend/e2e/package.json ]; then cd frontend && pnpm --filter @kimoko/e2e test; \
+	if [ -f frontend/e2e/package.json ]; then cd frontend && pnpm --filter @kimoko/e2e e2e; \
 	else echo "Aucun parcours e2e avant E4 (ROADMAP.md) : rien à exécuter."; fi
 
 # --- Build -------------------------------------------------------------------

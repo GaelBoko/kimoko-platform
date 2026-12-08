@@ -184,8 +184,13 @@ export function Blocks({
         { params: { path: { block_id: block.id, source_id: sourceId }, header } },
       );
       if (!response.ok) throw refused(response, error);
+      // The server may also reset the validation of the block (H-35): read it rather than guess.
+      // The ETag stays that of the removal, so that a change made elsewhere still answers 412.
+      const read = await api.GET("/api/v1/pages/{page_id}", {
+        params: { path: { page_id: record.id } },
+      });
       const left = block.sources.filter((source) => source.id !== sourceId);
-      return { etag: etagOf(response), blocks: withSources(block, left) };
+      return { etag: etagOf(response), blocks: read.data?.blocks ?? withSources(block, left) };
     });
 
   const remove = (block: Block, number: number) => {
