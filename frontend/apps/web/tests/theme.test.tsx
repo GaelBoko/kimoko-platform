@@ -35,6 +35,9 @@ const PAIRS: [string, string, number][] = [
   ["on-late", "late", 4.5],
   ["on-late", "late-d", 4.5],
   ["ok", "ok-w", 4.5],
+  ["on-bar", "bar", 4.5],
+  ["bar-muted", "bar", 4.5],
+  ["ink", "hover", 4.5],
   ["field", "paper", 3],
   ["field", "sheet", 3],
 ];

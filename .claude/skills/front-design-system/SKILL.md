@@ -25,7 +25,7 @@ Définis dans `frontend/packages/ui/src/theme.css` (`@kimoko/ui/theme.css`), seu
 | `field` | `#74767F` | Bordure des champs et boutons (3:1 au moins) |
 | `ok` / `ok-w` | `#265C42` / `#E6F0E9` | Enregistré, réussi |
 
-Une couleur ne porte jamais seule un sens : texte ou icône en plus. Mode sombre : valeurs **non décidées** ; ne pas les inventer sans les faire valider.
+Une couleur ne porte jamais seule un sens : texte ou icône en plus. Mode sombre : « Encre de nuit », validé le 08/12/2026, valeurs dans `theme.css`. Bandeau : `bar`, `on-bar`, `bar-muted`, `bar-mark` ; survol : `hover`.
 
 ## Typographie
 

@@ -81,24 +81,34 @@
   --k-field: #74767f;
   --k-ok: #265c42;
   --k-ok-w: #e6f0e9;
+  --k-bar: #1a1e29;
+  --k-on-bar: #f6f5f1;
+  --k-bar-muted: #c3c6d0;
+  --k-bar-mark: #e8905f;
+  --k-hover: #ece9e0;
 }
 
-/* Provisional: the former dark values, until the dark palette of "Le Registre" is validated. */
+/* "Encre de nuit", validated on 08/12/2026. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --k-ink: #efece6;
-    --k-paper: #181715;
-    --k-sheet: #24221f;
-    --k-late: #e0a060;
-    --k-late-d: #ebb37a;
-    --k-late-w: #3a2d18;
-    --k-on-late: #181715;
-    --k-muted: #b3ada2;
-    --k-rule: #3d3a35;
-    --k-margin: #6e5030;
-    --k-field: #7a756c;
-    --k-ok: #8fcfa9;
-    --k-ok-w: #1d3328;
+    --k-ink: #eceae3;
+    --k-paper: #14171f;
+    --k-sheet: #1d212c;
+    --k-late: #e8905f;
+    --k-late-d: #f2a880;
+    --k-late-w: #33221b;
+    --k-on-late: #1c0f08;
+    --k-muted: #aaafbd;
+    --k-rule: #343a4a;
+    --k-margin: #8a5a45;
+    --k-field: #7c8194;
+    --k-ok: #8fcba8;
+    --k-ok-w: #1b3027;
+    --k-bar: #0c0e13;
+    --k-on-bar: #eceae3;
+    --k-bar-muted: #aaafbd;
+    --k-bar-mark: #e8905f;
+    --k-hover: #262b38;
   }
 }
 
@@ -116,6 +126,11 @@
   --color-field: var(--k-field);
   --color-ok: var(--k-ok);
   --color-ok-w: var(--k-ok-w);
+  --color-bar: var(--k-bar);
+  --color-on-bar: var(--k-on-bar);
+  --color-bar-muted: var(--k-bar-muted);
+  --color-bar-mark: var(--k-bar-mark);
+  --color-hover: var(--k-hover);
   --font-sans: "Registre Texte", system-ui, sans-serif;
   --font-serif: "Registre Titre", Georgia, serif;
   --radius-ctl: 3px;

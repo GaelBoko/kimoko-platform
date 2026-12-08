@@ -24,12 +24,11 @@ Compte `author@dev.local`, au moins un document avec une page et un bloc de text
 | 3 | Parcourir l'écran avec Tab | Chaque élément actif a un contour latérite épais et visible. | | |
 | 4 | Outils de développement, onglet réseau, filtre « Font », recharger sans cache | Les polices viennent de l'application elle-même (`/assets/*.woff2`), aucune d'un autre site. | | |
 | 5 | En largeur 375 px, parcourir « Mes documents », un document, une page | Aucun défilement horizontal ; boutons et champs hauts de 44 px au moins. | | |
-| 6 | Passer le système en mode sombre | L'écran passe en sombre et reste lisible (couleurs provisoires). | | |
+| 6 | Passer le système en mode sombre | Fond bleu nuit, texte clair, liens latérite clair ; tout reste lisible. | | |
 
 ## Limites connues
 
 - La marge de registre, le bandeau et la mise en page des maquettes arrivent avec F3 à F5.
-- Les couleurs du mode sombre sont provisoires, en attente de validation.
 
 ## Remise en état
 
