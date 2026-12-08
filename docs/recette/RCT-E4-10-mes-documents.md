@@ -25,6 +25,7 @@ Créer un document depuis l'application, le retrouver dans « Mes documents », 
 | 4 | Ouvrir le document, « Modifier le document », changer la description, « Enregistrer » | « Modifications enregistrées. » ; la description s'affiche. | | |
 | 5 | Ouvrir le même document dans un second onglet, « Modifier le document » dans les deux. Enregistrer un titre dans l'onglet 1, puis un autre dans l'onglet 2 | L'onglet 2 annonce qu'une autre modification a été enregistrée ; sa saisie reste affichée ; « Recharger la version actuelle » montre le titre de l'onglet 1. | | |
 | 6 | Se connecter avec B, « Mes documents », « Tous ceux que je peux lire » | Le document de A (en construction) n'apparaît pas (R1, DOM-12). | | |
+| 7 | La liste affichée, arrêter l'API (`docker compose stop api`), changer « Trier par » puis revenir au tri précédent ; relancer l'API, « Réessayer » | Un message avec « Réessayer » s'affiche au-dessus de la liste conservée ; après « Réessayer », le message disparaît et la liste est relue. | | |
 
 ## Remise en état
 

@@ -73,7 +73,7 @@ export function MembersScreen({
           error={members.error}
           messageKey={error}
           onRetry={() =>
-            void (members.data === undefined ? members.refetch() : members.fetchNextPage())
+            void (members.isFetchNextPageError ? members.fetchNextPage() : members.refetch())
           }
         />
       )}

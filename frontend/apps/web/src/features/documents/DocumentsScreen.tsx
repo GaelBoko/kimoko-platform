@@ -115,8 +115,9 @@ export function DocumentsScreen() {
         <LoadError
           error={documents.error}
           messageKey={error}
+          // Only a failed next page asks for it again; any other failure reads the list again.
           onRetry={() =>
-            void (items === undefined ? documents.refetch() : documents.fetchNextPage())
+            void (documents.isFetchNextPageError ? documents.fetchNextPage() : documents.refetch())
           }
         />
       )}
