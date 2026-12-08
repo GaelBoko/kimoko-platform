@@ -1,6 +1,7 @@
 // Signed-in frame: header (navigation, active organization, account, sign-out), second-factor
 // banner and the screen of the current route.
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../../auth/AuthProvider";
@@ -10,6 +11,7 @@ import { useSession } from "./SessionProvider";
 export function Workspace() {
   const { t } = useTranslation();
   const { me } = useSession();
+  const main = useScreenFocus();
 
   if (me.isPending) return <p role="status">{t("auth.loading")}</p>;
   if (me.isError) {
@@ -25,12 +27,26 @@ export function Workspace() {
   return (
     <>
       <Header me={me.data} />
-      <main>
+      <main ref={main} tabIndex={-1}>
         <SecondFactorBanner />
         <Outlet />
       </main>
     </>
   );
+}
+
+// On a change of screen, the keyboard and screen reader user starts at the new content.
+function useScreenFocus() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const main = useRef<HTMLElement>(null);
+  const previous = useRef(pathname);
+  useEffect(() => {
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    // Arrowing through the organization list changes the screen: the list keeps the focus.
+    if (!(document.activeElement instanceof HTMLSelectElement)) main.current?.focus();
+  }, [pathname]);
+  return main;
 }
 
 function Header({ me }: { me: Me }) {

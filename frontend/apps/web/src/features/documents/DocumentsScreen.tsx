@@ -7,6 +7,8 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
+import { LoadError } from "../session/LoadError";
+import { ScreenTitle } from "../session/ScreenTitle";
 import { useSession } from "../session/SessionProvider";
 import { CreateDocumentForm } from "./CreateDocumentForm";
 import { documentErrorKey } from "./errors";
@@ -54,7 +56,7 @@ export function DocumentsScreen() {
 
   return (
     <section aria-labelledby="documents-title">
-      <h2 id="documents-title">{t("documents.title")}</h2>
+      <ScreenTitle id="documents-title" title={t("documents.title")} />
       <button type="button" aria-expanded={creating} onClick={() => setCreating(!creating)}>
         {t("documents.create.open")}
       </button>
@@ -109,8 +111,20 @@ export function DocumentsScreen() {
         <button type="submit">{t("documents.filters.submit")}</button>
       </form>
       {documents.isLoading && <p role="status">{t("auth.loading")}</p>}
-      {error !== null && <p role="alert">{t(error)}</p>}
-      {items?.length === 0 && <p>{t("documents.empty")}</p>}
+      {error !== null && (
+        <LoadError
+          error={documents.error}
+          messageKey={error}
+          onRetry={() =>
+            void (items === undefined ? documents.refetch() : documents.fetchNextPage())
+          }
+        />
+      )}
+      {items?.length === 0 && (
+        <p>
+          {t(filters.q === "" && filters.state === "" ? "documents.empty" : "documents.noMatch")}
+        </p>
+      )}
       {items !== undefined && items.length > 0 && (
         <ul className="members">
           {items.map((document) => (

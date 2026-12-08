@@ -57,7 +57,7 @@ export function CreateDocumentForm() {
 
   return (
     <form aria-labelledby="new-document" onSubmit={submit}>
-      <h3 id="new-document">{t("documents.create.title")}</h3>
+      <h2 id="new-document">{t("documents.create.title")}</h2>
       <DocumentFields values={values} onChange={(next) => edit(() => setValues(next))} />
       {mayBeInstitutional && (
         <p>

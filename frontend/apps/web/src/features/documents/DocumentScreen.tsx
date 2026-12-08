@@ -5,9 +5,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
+import { LoadError } from "../session/LoadError";
+import { ScreenTitle } from "../session/ScreenTitle";
 import { useSession } from "../session/SessionProvider";
 import { EditDocumentForm } from "./EditDocumentForm";
-import { documentErrorKey } from "./errors";
+import { readErrorKey } from "./errors";
 import { Workshop } from "./Workshop";
 
 export function DocumentScreen({ documentId }: { documentId: string }) {
@@ -25,16 +27,25 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
       return data;
     },
   });
-  const error = document.isError ? documentErrorKey(document.error) : null;
+  const error = document.isError ? readErrorKey(document.error) : null;
 
   return (
     <>
       <Link to="/documents">{t("documents.back")}</Link>
       {document.isPending && <p role="status">{t("auth.loading")}</p>}
-      {error !== null && <p role="alert">{t(error)}</p>}
+      {error !== null && (
+        <>
+          {document.data === undefined && <ScreenTitle title={t("documents.fallbackTitle")} />}
+          <LoadError
+            error={document.error}
+            messageKey={error}
+            onRetry={() => void document.refetch()}
+          />
+        </>
+      )}
       {document.data !== undefined && (
         <section aria-labelledby="document-title">
-          <h2 id="document-title">{document.data.title}</h2>
+          <ScreenTitle id="document-title" title={document.data.title} />
           <p className="muted">
             {t(`documents.state.${document.data.state}`)} ·{" "}
             {t(`documents.visibility.${document.data.internal_visibility}`)}

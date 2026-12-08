@@ -7,6 +7,7 @@
   --background: #f6f4ef;
   --border: #d9d4c8;
   --accent: #8a4b14;
+  --field: #74767f;
   --alert: #fff4e0;
   font-family:
     system-ui,
@@ -26,12 +27,32 @@
     --background: #181715;
     --border: #3d3a35;
     --accent: #e0a060;
+    --field: #7a756c;
     --alert: #3a2d18;
   }
 }
 
 body {
   margin: 0;
+  /* A long title without a space must not widen the screen. */
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  font-size: 1.05rem;
+}
+
+main:focus {
+  outline: none;
 }
 
 header {
@@ -79,7 +100,7 @@ button,
 select {
   font: inherit;
   padding: 0.35rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field);
   border-radius: 0.375rem;
   background: var(--surface);
   color: inherit;
@@ -140,7 +161,7 @@ input,
 textarea {
   font: inherit;
   padding: 0.35rem 0.5rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field);
   border-radius: 0.375rem;
   background: var(--surface);
   color: inherit;
@@ -183,4 +204,37 @@ textarea {
 .block-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Touch targets of 44px at least; control borders at 3:1 at least (--field). */
+button,
+select,
+input:not([type="checkbox"], [type="radio"]) {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+a,
+label:has(> input[type="checkbox"], > input[type="radio"]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0 0.5rem 0 0;
+  flex: none;
+}
+
+/* A fieldset or a flex child otherwise refuses to be narrower than its content. */
+fieldset,
+header > *,
+.filters > * {
+  min-width: 0;
 }

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, ORGANIZATION_HEADER } from "../../api/client";
 import { PendingInvitations } from "../invitations/PendingInvitations";
 import { findMembership } from "./activeOrganization";
+import { ScreenTitle } from "./ScreenTitle";
 import { useSession } from "./SessionProvider";
 
 export function HomeScreen() {
@@ -14,7 +15,7 @@ export function HomeScreen() {
   if (me.data === undefined) return null;
   return (
     <>
-      <h1>{t("session.greeting", { name: me.data.display_name })}</h1>
+      <ScreenTitle title={t("session.greeting", { name: me.data.display_name })} />
       {me.data.memberships.length === 0 && <p>{t("session.noMembership")}</p>}
       <PendingInvitations invitations={me.data.pending_invitations} />
       <OrganizationOverview />

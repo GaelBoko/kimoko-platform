@@ -122,7 +122,7 @@ export function AddFile({
 
   return (
     <form onSubmit={submit} aria-labelledby={`${id}-title`}>
-      <h4 id={`${id}-title`}>{t("blocks.files.add")}</h4>
+      <h3 id={`${id}-title`}>{t("blocks.files.add")}</h3>
       {step === null ? (
         <p className="field">
           <label htmlFor={`${id}-file`}>{t("blocks.files.file")}</label>
