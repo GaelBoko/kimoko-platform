@@ -9,7 +9,7 @@
 
 ## Objectif
 
-Changer le statut d'un bloc avec une raison, demander un examen, vérifier les refus, puis le retour à « proposé » quand le texte change.
+Changer le statut d'un bloc avec une raison, demander un examen, vérifier les refus, puis le retour à « proposé » quand le texte change ou qu'une source est retirée.
 
 ## Prérequis
 
@@ -27,7 +27,9 @@ Changer le statut d'un bloc avec une raison, demander un examen, vérifier les r
 | 6 | `PATCH $API/blocks/$BLOC` avec un autre `text_content` et l'`ETag` de la page | `200` ; `validation_level` revenu à `proposed`. | | |
 | 7 | `GET $API/blocks/$BLOC/trust-history` | Trois entrées, la plus récente avec la raison `content_changed`. | | |
 | 8 | Le même appel avec `TOKEN_B` | `404`. | | |
-| 9 | `kimoko audit verify --org <slug>` | Chaîne valide ; `STATUS_CHANGED` sans aucune raison écrite. | | |
+| 9 | Citer une source sur le bloc (`POST $API/blocks/$BLOC/sources`), puis redemander l'examen comme à l'étape 3 | `201` puis `200` ; « en examen ». | | |
+| 10 | Retirer cette source (`DELETE $API/blocks/$BLOC/sources/{id}` avec l'`ETag` de la page), puis relire l'historique | `204` ; bloc revenu à `proposed`, dernière raison `source_removed`. | | |
+| 11 | `kimoko audit verify --org <slug>` | Chaîne valide ; `STATUS_CHANGED` sans aucune raison écrite. | | |
 
 La validation par l'archiviste se testera sur une page archivée (E5).
 
@@ -40,3 +42,4 @@ La validation par l'archiviste se testera sur une page archivée (E5).
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
 | 07/12/2026 | `task/E4.5b-trust` | Claude | non jouée | Démonstrations en pause ; couvert par `tests/integration/documents/test_trust_api.py` |
+| 08/12/2026 | `task/E4.5d-source-removal` | Claude | non jouée | Étapes 9 et 10 ajoutées (retrait de source) |

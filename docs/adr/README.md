@@ -36,11 +36,11 @@
 | 0020 | Copie des notifications par e-mail, choisie par type et par organisation (H-31) | accepté | E2.6b | [0020-notifications-par-e-mail-par-type.md](0020-notifications-par-e-mail-par-type.md) |
 | 0021 | Clé de données d'organisation et suivi des téléversements (H-32) | accepté | E3.3 | [0021-cle-d-organisation-et-televersement.md](0021-cle-d-organisation-et-televersement.md) |
 | 0022 | Liens de téléchargement signés, déchiffrés par l'API | accepté | E3.5 | [0022-liens-de-telechargement-signes-et-dechiffres.md](0022-liens-de-telechargement-signes-et-dechiffres.md) |
-| 0023 | Brouillons des fonds institutionnels : chacun voit les siens (H-33) | proposé | E4.3 | [0023-brouillons-des-fonds-institutionnels.md](0023-brouillons-des-fonds-institutionnels.md) |
-| 0024 | Visibilité des sources : les siennes et celles d'un bloc lisible (H-34) | proposé | E4.5a | [0024-visibilite-des-sources.md](0024-visibilite-des-sources.md) |
-| 0025 | Contenu modifié : validation remise à « proposé » ; statut d'un contenu examiné réservé à l'archiviste (H-35) | proposé | E4.5b | [0025-examen-et-modification-d-un-contenu.md](0025-examen-et-modification-d-un-contenu.md) |
+| 0023 | Brouillons des fonds institutionnels : chacun voit les siens (H-33) | accepté | E4.3 | [0023-brouillons-des-fonds-institutionnels.md](0023-brouillons-des-fonds-institutionnels.md) |
+| 0024 | Visibilité des sources : les siennes et celles d'un bloc lisible (H-34) | accepté | E4.5a | [0024-visibilite-des-sources.md](0024-visibilite-des-sources.md) |
+| 0025 | Contenu modifié ou source retirée : validation remise à « proposé » ; statut d'un contenu examiné réservé à l'archiviste (H-35) | accepté | E4.5b | [0025-examen-et-modification-d-un-contenu.md](0025-examen-et-modification-d-un-contenu.md) |
 | 0026 | Les consentements d'un brouillon sont supprimés avec lui | accepté | E4.5c | [0026-consentements-d-un-brouillon.md](0026-consentements-d-un-brouillon.md) |
-| 0027 | Un contributeur invité est un membre actif ; personne ne s'invite soi-même (H-36) | proposé | E4.6 | [0027-contributeurs-invites.md](0027-contributeurs-invites.md) |
+| 0027 | Un contributeur invité est un membre actif ; personne ne s'invite soi-même (H-36) | accepté | E4.6 | [0027-contributeurs-invites.md](0027-contributeurs-invites.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

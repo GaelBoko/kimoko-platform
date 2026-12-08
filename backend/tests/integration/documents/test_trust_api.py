@@ -210,3 +210,32 @@ async def test_a_system_actor_never_validates():
             policy, new_id(), status=None, validation_level="validated", reason="auto"
         )
     assert refused.value.code is ErrorCode.AI_CANNOT_VALIDATE
+
+
+async def test_removing_a_source_resets_the_validation_but_adding_one_does_not(
+    client: httpx.AsyncClient, people: dict[str, UUID]
+):
+    """H-35: the examination covered the source that is now gone."""
+    _, page, etag = await _draft(client, _text("Récit"))
+    block_id = page["blocks"][0]["id"]
+    path = f"/blocks/{block_id}/sources"
+    first = {"source": {"source_type": "book", "reference_text": "Registre"}}
+    cited = await _call(client, "POST", path, etag, body=first)
+    assert cited.status_code == 201, cited.text
+    source_id = cited.json()["id"]
+    assert (await _trust(client, block_id, validation_level="under_review")).status_code == 200
+
+    etag = (await _page(client, page["id"])).headers["ETag"]
+    second = {"source": {"source_type": "book", "reference_text": "Lettre"}}
+    added = await _call(client, "POST", path, etag, body=second)
+    assert added.status_code == 201, added.text
+    kept = (await _page(client, page["id"])).json()["blocks"][0]
+    assert kept["trust"]["validation_level"] == "under_review"
+
+    removed = await _call(client, "DELETE", f"{path}/{source_id}", added.headers["ETag"])
+    assert removed.status_code == 204, removed.text
+    reset = await _page(client, page["id"])
+    assert reset.json()["blocks"][0]["trust"]["validation_level"] == "proposed"
+    assert removed.headers["ETag"] == reset.headers["ETag"]
+    history = await _call(client, "GET", f"/blocks/{block_id}/trust-history")
+    assert history.json()["items"][0]["reason"] == "source_removed"

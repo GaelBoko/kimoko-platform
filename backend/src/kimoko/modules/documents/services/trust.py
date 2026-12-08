@@ -12,8 +12,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from kimoko.core import clock, ids
-from kimoko.core.audit import AuditOperation
+from kimoko.core import clock
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError, NotFoundError
 from kimoko.core.idempotency import CommitHook
@@ -23,12 +22,12 @@ from kimoko.core.tenancy import ContextKind
 from kimoko.modules.documents.repositories import blocks
 from kimoko.modules.documents.repositories.blocks import BlockRecord
 from kimoko.modules.documents.services.common import (
-    journal,
     load_target,
     member,
     read_document,
     read_page,
 )
+from kimoko.modules.documents.services.examination import record_change
 from kimoko.modules.documents.services.sources import block_sources
 from kimoko.modules.provenance.api import (
     DECIDED_LEVELS,
@@ -44,65 +43,13 @@ from kimoko.modules.provenance.api import (
     trust,
 )
 
-__all__ = ["TrustChange", "TrustService", "reset_validation"]
-
-# Reason recorded when the content of an examined block changes (H-35): a code, not a text.
-CONTENT_CHANGED = "content_changed"
+__all__ = ["TrustChange", "TrustService"]
 
 
 @dataclass(frozen=True, slots=True)
 class TrustChange:
     block: BlockRecord
     status_change_ids: list[UUID]
-
-
-async def _record(
-    uow: UnitOfWork,
-    policy: AccessPolicy,
-    block_id: UUID,
-    field: str,
-    old: str,
-    new: str,
-    reason: str,
-) -> UUID:
-    """The history entry and the journal, in the transaction of the change (INV-6)."""
-    organization_id, user_id = member(policy)
-    change_id = ids.new_id()
-    await trust.record(
-        uow.session,
-        change_id=change_id,
-        organization_id=organization_id,
-        object_type="block",
-        object_id=block_id,
-        field=field,
-        old_value=old,
-        new_value=new,
-        reason=reason,
-        changed_by=user_id,
-        changed_at=clock.now(),
-    )
-    await journal(
-        uow, policy, AuditOperation.STATUS_CHANGED, "block", block_id,
-        {"field": field, "from": old, "to": new},
-    )  # fmt: skip
-    return change_id
-
-
-async def reset_validation(uow: UnitOfWork, policy: AccessPolicy, block: BlockRecord) -> None:
-    """A content that changes has no longer been examined (H-35)."""
-    if block.validation_level == INITIAL_LEVEL:
-        return
-    organization_id, _ = member(policy)
-    await blocks.set_trust(
-        uow.session,
-        organization_id,
-        block.id,
-        {"validation_level": INITIAL_LEVEL, "validated_by": None, "validated_at": None},
-    )
-    await _record(
-        uow, policy, block.id, "validation_level", block.validation_level, INITIAL_LEVEL,
-        CONTENT_CHANGED,
-    )  # fmt: skip
 
 
 class TrustService:
@@ -175,7 +122,7 @@ class TrustService:
             if not any(link.source.archived_page is not None for link in cited):
                 raise KimokoError(ErrorCode.DOCUMENTED_FACT_REQUIRES_ARCHIVED_SOURCE)  # INV-7
         await blocks.set_trust(uow.session, organization_id, block.id, {"status": status})
-        return await _record(uow, policy, block.id, "status", block.status, status, reason)
+        return await record_change(uow, policy, block.id, "status", block.status, status, reason)
 
     async def _set_level(
         self,
@@ -207,7 +154,7 @@ class TrustService:
                 "validated_at": clock.now() if decided else None,
             },
         )
-        return await _record(uow, policy, block.id, "validation_level", old, level, reason)
+        return await record_change(uow, policy, block.id, "validation_level", old, level, reason)
 
     async def _page_of(self, uow: UnitOfWork, policy: AccessPolicy, block_id: UUID) -> UUID:
         organization_id, _ = member(policy)
