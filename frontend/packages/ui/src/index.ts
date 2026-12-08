@@ -1,4 +1,3 @@
-// Shared display components (shadcn/ui, Radix), including the unique trust components
-// <ContentBadges>, <Unsourced>, <Citation>, <SealBadge> (CLAUDE.md §9.3).
-// Empty until the first screen needs them (E4.7).
-export {};
+// Shared display components. Tokens and fonts: "@kimoko/ui/theme.css".
+// The unique trust components (CLAUDE.md §9.3) join with the end of E4.7.
+export { Button, buttonVariants, type ButtonProps } from "./Button";
