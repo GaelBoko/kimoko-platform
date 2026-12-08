@@ -1,4 +1,5 @@
 // A document: its description and what the caller may do with it (`can`, API-04).
+import { Button, SealBadge } from "@kimoko/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -30,13 +31,21 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
   });
   const error = document.isError ? readErrorKey(document.error) : null;
 
+  const record = document.data;
+  const sealed = record?.state === "sealed";
+
   return (
-    <>
-      <Link to="/documents">{t("documents.back")}</Link>
+    <div className="register-screen">
+      <Link to="/documents">
+        <span aria-hidden="true" className="mr-1">
+          ←
+        </span>
+        {t("documents.back")}
+      </Link>
       {document.isPending && <p role="status">{t("auth.loading")}</p>}
       {error !== null && (
         <>
-          {document.data === undefined && <ScreenTitle title={t("documents.fallbackTitle")} />}
+          {record === undefined && <ScreenTitle title={t("documents.fallbackTitle")} />}
           <LoadError
             error={document.error}
             messageKey={error}
@@ -44,29 +53,48 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
           />
         </>
       )}
-      {document.data !== undefined && (
-        <section aria-labelledby="document-title">
-          <ScreenTitle id="document-title" title={document.data.title} />
-          <p className="muted">
-            {t(`documents.state.${document.data.state}`)} ·{" "}
-            {t(`documents.visibility.${document.data.internal_visibility}`)}
-          </p>
-          {document.data.description !== null && <p>{document.data.description}</p>}
-          {document.data.can.update === true && (
-            <button type="button" aria-expanded={editing} onClick={() => setEditing(!editing)}>
-              {t(editing ? "documents.edit.close" : "documents.edit.open")}
-            </button>
-          )}
+      {record !== undefined && (
+        <>
+          <div className="register-top document-head">
+            <div>
+              <ScreenTitle id="document-title" title={record.title} />
+              <p className="document-meta">
+                <span
+                  className={
+                    record.state === "in_construction"
+                      ? "register-state"
+                      : "register-state register-state-fixed"
+                  }
+                >
+                  {sealed ? <SealBadge /> : t(`documents.state.${record.state}`)}
+                </span>
+                <span>{t(`documents.visibility.${record.internal_visibility}`)}</span>
+                {record.doc_type !== null && <span>{record.doc_type}</span>}
+                {record.is_institutional && <span>{t("documents.institutional")}</span>}
+              </p>
+              {record.description !== null && (
+                <p className="document-description" lang={record.language}>
+                  {record.description}
+                </p>
+              )}
+            </div>
+            {record.can.update === true && (
+              <Button aria-expanded={editing} onClick={() => setEditing(!editing)}>
+                {t(editing ? "documents.edit.close" : "documents.edit.open")}
+              </Button>
+            )}
+          </div>
           {editing && <EditDocumentForm documentId={documentId} />}
-        </section>
+          {/* A sealed document accepts no page any more (INV-10). */}
+          {sealed ? (
+            <p className="register-part">{t("documents.sealedWorkshop")}</p>
+          ) : (
+            // One primary action: the open form takes it from "add the page".
+            <Workshop documentId={documentId} primary={!editing} />
+          )}
+          {record.can.invite === true && <Guests documentId={documentId} sealed={sealed} />}
+        </>
       )}
-      {/* A sealed document accepts no page any more (INV-10). */}
-      {document.data !== undefined && document.data.state !== "sealed" && (
-        <Workshop documentId={documentId} />
-      )}
-      {document.data !== undefined && document.data.can.invite === true && (
-        <Guests documentId={documentId} sealed={document.data.state === "sealed"} />
-      )}
-    </>
+    </div>
   );
 }

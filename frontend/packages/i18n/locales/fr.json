@@ -174,10 +174,11 @@
     "moreFailed": "La suite n'a pas pu être chargée.",
     "moreLoading": "Chargement…",
     "forbidden": "Vous n'avez pas accès à ces documents. Demandez l'accès à l'administrateur de votre organisation.",
-    "created": "Créé le {{date}}"
+    "created": "Créé le {{date}}",
+    "sealedWorkshop": "Document scellé : plus aucune page ne peut y être ajoutée."
   },
   "pages": {
-    "workshop": "Atelier : pages en construction",
+    "workshop": "Atelier",
     "empty": "Aucune page en construction visible.",
     "untitled": "Page sans titre",
     "newTitle": "Titre de la nouvelle page",
@@ -187,7 +188,6 @@
     "moved": "« {{title}} » est maintenant en position {{position}}.",
     "delete": "Supprimer « {{title}} »",
     "deleteShort": "Supprimer",
-    "confirmDelete": "Supprimer définitivement la page en construction « {{title}} » ?",
     "edit": "Modifier « {{title}} »",
     "editShort": "Modifier",
     "back": "Retour à l'atelier",
@@ -216,7 +216,13 @@
         "decade": "La première année de la décennie, par exemple 1950."
       }
     },
-    "fallbackTitle": "Page"
+    "fallbackTitle": "Page",
+    "workshopIntro": "Pages en construction : leur numéro sera attribué à l'archivage.",
+    "loading": "Chargement des pages…",
+    "rank": "Rang",
+    "deleteTitle": "Supprimer « {{title}} » ?",
+    "deleteText": "La page en construction et ses blocs sont supprimés définitivement.",
+    "deleteConfirm": "Supprimer la page"
   },
   "blocks": {
     "title": "Blocs de la page",
@@ -355,7 +361,6 @@
     "since": "Invité le {{date}}",
     "remove": "Retirer",
     "removeOf": "Retirer {{name}}",
-    "confirm": "Retirer l'invitation de {{name}} ? Cette personne ne verra plus les pages en construction de ce document.",
     "address": "Adresse d'un membre de l'organisation",
     "addressMissing": "Écrivez une adresse électronique.",
     "invite": "Inviter",
@@ -365,6 +370,12 @@
       "UNKNOWN_MEMBER": "Aucun membre de l'organisation n'a cette adresse. Un administrateur doit d'abord l'inviter dans l'organisation.",
       "CANNOT_INVITE": "Vous ne pouvez pas vous inviter, ni inviter l'auteur du document.",
       "ALREADY_INVITED": "Cette personne est déjà invitée."
-    }
+    },
+    "removeTitle": "Retirer {{name}} ?",
+    "removeText": "Cette personne ne verra plus les pages en construction de ce document.",
+    "removeConfirm": "Retirer l'invitation"
+  },
+  "dialog": {
+    "cancel": "Annuler"
   }
 }

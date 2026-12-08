@@ -414,6 +414,197 @@
     margin-top: 1.25rem;
   }
 
+  /* A document: its description, then the "Atelier" and the guests, on the same paper. */
+  .document-head {
+    align-items: flex-start;
+    margin: 0.5rem 0 0;
+
+    & > div {
+      min-width: 0;
+    }
+    & > button {
+      flex: none;
+    }
+  }
+  .document-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.875rem;
+    margin: 0.375rem 0 0;
+    font-size: 0.875rem;
+    color: var(--k-muted);
+  }
+  .document-description {
+    max-width: 60ch;
+    margin: 0.75rem 0 0;
+    font-family: var(--font-serif);
+  }
+  .register-screen > .register-create {
+    margin: 1.25rem 0 0;
+  }
+  .register-create .field-wide {
+    grid-column: 1 / -1;
+  }
+  .register-create .field > span {
+    font-size: 0.875rem;
+  }
+  .register-part {
+    margin-top: 2.5rem;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+  .register-part-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.875rem;
+    padding-bottom: 0.625rem;
+    border-bottom: 2px solid var(--k-ink);
+
+    & h2 {
+      margin: 0;
+      font-size: 1.375rem;
+    }
+    & p {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--k-muted);
+    }
+  }
+  .register-ok {
+    padding: 0.5rem 0.875rem;
+    background: var(--k-ok-w);
+    color: var(--k-ok);
+    border-radius: 3px;
+  }
+  .register-rank {
+    display: inline-block !important;
+    min-width: 2.5rem;
+    padding: 0.125rem 0.375rem;
+    border: 1px dashed var(--k-field);
+    border-radius: 3px;
+    font-size: 1.3125rem !important;
+    line-height: 1.4 !important;
+    text-align: center;
+    box-sizing: border-box;
+  }
+  .register-rank-next {
+    border-color: var(--k-rule);
+    color: var(--k-muted) !important;
+  }
+  .workshop-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 0.75rem;
+  }
+  .workshop-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+  .workshop-add {
+    display: grid;
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+    border-bottom: 1px solid var(--k-rule);
+
+    & form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 0 0.5rem;
+      padding: 0.75rem 0 0.875rem 1.125rem;
+    }
+    & .field {
+      margin: 0;
+    }
+    & label {
+      font-size: 0.875rem;
+      color: var(--k-muted);
+    }
+    & [role="alert"] {
+      grid-column: 1 / -1;
+      margin: 0.75rem 0 0;
+    }
+  }
+  .guest-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    & li {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.625rem 0;
+      border-bottom: 1px solid var(--k-rule);
+    }
+    & span {
+      flex: 1;
+      min-width: 0;
+    }
+    & small {
+      display: block;
+      font-size: 0.875rem;
+      color: var(--k-muted);
+    }
+  }
+  .guest-invite {
+    margin-top: 0.875rem;
+
+    & > label {
+      display: block;
+      font-size: 0.875rem;
+      color: var(--k-muted);
+    }
+    & > div {
+      display: flex;
+      gap: 0.5rem;
+    }
+    & input {
+      flex: 0 1 26rem;
+      min-width: 0;
+    }
+    & [role="alert"] {
+      margin: 0.75rem 0 0;
+    }
+  }
+  .confirm-overlay {
+    position: fixed;
+    inset: 0;
+    background: color-mix(in srgb, var(--k-bar) 60%, transparent);
+  }
+  .confirm-dialog {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: min(30rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 1.25rem 1.375rem;
+    background: var(--k-sheet);
+    border: 1px solid var(--k-field);
+    border-top: 4px solid var(--k-late);
+    border-radius: 3px;
+
+    & h2 {
+      margin: 0;
+    }
+    & p {
+      margin: 0.625rem 0 1.125rem;
+    }
+    & > div {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.625rem;
+    }
+  }
+
   @media (max-width: 600px) {
     .app-bar {
       padding: 0.375rem 1rem;
@@ -459,6 +650,35 @@
 
       & a {
         font-size: 1.1875rem;
+      }
+    }
+    .register-rank {
+      min-width: 2.25rem;
+    }
+    .workshop-entry {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .workshop-actions {
+      margin-top: 0.375rem;
+
+      & > :last-child {
+        margin-left: auto;
+      }
+    }
+    .workshop-add {
+      grid-template-columns: 3.5rem minmax(0, 1fr);
+
+      & form {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.5rem 0;
+        padding-left: 0.75rem;
+      }
+    }
+    .guest-invite > div {
+      flex-direction: column;
+
+      & input {
+        flex: none;
       }
     }
   }

@@ -28,14 +28,13 @@ Avant l'étape 5, le second membre ne trouve pas le document (aucune page archiv
 | 5 | Inviter le second membre | Il apparaît avec la date ; « Invitation enregistrée. » | | |
 | 6 | L'inviter de nouveau | « Cette personne est déjà invitée. » | | |
 | 7 | Second membre : « Mes documents », « Tous les lisibles », ouvrir le document | La page en construction est visible ; aucune section « Contributeurs invités ». | | |
-| 8 | Auteur : « Retirer », puis annuler la confirmation | Rien ne change. | | |
-| 9 | Auteur : « Retirer », puis confirmer | La personne disparaît de la liste. | | |
+| 8 | Auteur : « Retirer », puis « Annuler » dans le dialogue | Rien ne change. | | |
+| 9 | Auteur : « Retirer », puis « Retirer l'invitation » | La personne disparaît de la liste. | | |
 | 10 | Second membre : recharger et chercher le document | Il n'apparaît plus : un document sans page archivée n'existe pas pour les autres. | | |
 
 ## Limites connues
 
 - La liste ne montre pas l'adresse des invités : l'API ne la donne pas.
-- La confirmation est celle du navigateur ; le dialogue de la maquette viendra avec l'Atelier (F4).
 
 ## Remise en état
 
