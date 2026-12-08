@@ -149,15 +149,30 @@ describe("trust and sources of a block (E4.7f)", () => {
     expect(await writes(fetch)[0]?.json()).toEqual({ source_id: SOURCE.id, locator: null });
   });
 
-  it("removes a source with the ETag of the page, and the block is « Non sourcé » again", async () => {
-    const fetch = await openEditor([CITED], (request) =>
-      request.method === "DELETE"
-        ? new Response(null, { status: 204, headers: { ETag: '"v2"' } })
-        : null,
-    );
+  it("removes a source, then shows the block as the server now has it", async () => {
+    let removed = false;
+    const examined = block([CITED]);
+    examined.trust.validation_level = "under_review";
+    const fetch = await openEditor([CITED], (request) => {
+      if (request.method === "DELETE") {
+        removed = true;
+        return new Response(null, { status: 204, headers: { ETag: '"v2"' } });
+      }
+      if (new URL(request.url).pathname !== `/api/v1/pages/${A.id}`) return null;
+      const blocks = [removed ? block() : examined];
+      return json({ ...A, can: { edit: true }, blocks }, 200, { ETag: removed ? '"v9"' : '"v1"' });
+    });
+    expect(screen.getByText("En examen")).toBeTruthy();
     press("Retirer la source 1 du bloc 1");
     await waitFor(() => expect(screen.getByText("Non sourcé")).toBeTruthy());
+    expect(screen.getByText("Proposé")).toBeTruthy();
     expect(writes(fetch)[0]?.headers.get("If-Match")).toBe('"v1"');
+
+    // The next write presents the ETag of the removal, not the one of the read.
+    type("Titre", "Neuf");
+    press("Enregistrer");
+    await waitFor(() => expect(writes(fetch)).toHaveLength(2));
+    expect(writes(fetch)[1]?.headers.get("If-Match")).toBe('"v2"');
   });
 
   it("offers to reload on a 412", async () => {
