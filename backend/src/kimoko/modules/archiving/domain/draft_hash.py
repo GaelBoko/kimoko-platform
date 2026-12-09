@@ -1,24 +1,26 @@
 """Fingerprint of a draft as the preview shows it (R5, E5.3; pure).
 
-`draft_hash` ties the confirmation of an archiving to what the person previewed: the token carries
-it, and a draft whose hash changed since is `ARCHIVE_TOKEN_STALE`. It covers everything that can
-change the sealed content: page metadata, blocks in order (text, file digest, caption, language,
-sensitivity, sources) and the consents that apply, with whether each is valid today. It leaves out
-modification times, the scan state (the checks replay it at archiving) and display names. The JSON
-is canonical (sorted keys, no spaces, UTF-8), the SHA-256 is over those bytes.
+`draft_hash` (`services/fingerprints.py`) ties the confirmation of an archiving to what the
+person previewed: the token carries it, and a draft whose hash changed since is
+`ARCHIVE_TOKEN_STALE`. It covers everything that can change the sealed content: page metadata,
+blocks in order (text, file digest, caption, language, sensitivity, sources) and the consents that
+apply, with whether each is valid today. It leaves out modification times, the scan state (the
+checks replay it at archiving) and display names. The JSON
+is canonical, RFC 8785 (`core.hashing`, like the manifest it prepares), the SHA-256 is over those
+bytes.
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
-from typing import Final
+from typing import Final, cast
 from uuid import UUID
 
-__all__ = ["DraftBlock", "DraftConsent", "DraftContent", "draft_hash"]
+from kimoko.modules.archiving.domain.canonical import JsonValue
+
+__all__ = ["DraftBlock", "DraftConsent", "DraftContent", "draft_document"]
 
 VERSION: Final = 1
 
@@ -64,18 +66,18 @@ class DraftContent:
     consents: tuple[DraftConsent, ...]
 
 
-def _canonical(content: DraftContent) -> bytes:
+def draft_document(content: DraftContent) -> dict[str, JsonValue]:
     def day(value: date | None) -> str | None:
         return None if value is None else value.isoformat()
 
-    blocks: Sequence[object] = [
+    blocks: list[JsonValue] = [
         {
             "id": str(b.id),
             "position": b.position,
             "type": b.type,
             "language": b.language,
             "caption": b.caption,
-            "text": b.text_content,
+            "text": cast("JsonValue", b.text_content),
             "file": b.file_sha256,
             "sensitivity": b.sensitivity,
             "sacred": b.sacred_archive_requested,
@@ -83,22 +85,19 @@ def _canonical(content: DraftContent) -> bytes:
         }
         for b in sorted(content.blocks, key=lambda b: b.position)
     ]
-    consents = sorted(
-        (
-            {
-                "id": str(c.id),
-                "block": None if c.block_id is None else str(c.block_id),
-                "subject": c.subject_kind,
-                "type": c.consent_type,
-                "scope": c.scope,
-                "proof": None if c.proof_file_id is None else str(c.proof_file_id),
-                "valid": c.valid,
-            }
-            for c in content.consents
-        ),
-        key=lambda c: str(c["id"]),
-    )
-    document = {
+    consents: list[JsonValue] = [
+        {
+            "id": str(c.id),
+            "block": None if c.block_id is None else str(c.block_id),
+            "subject": c.subject_kind,
+            "type": c.consent_type,
+            "scope": c.scope,
+            "proof": None if c.proof_file_id is None else str(c.proof_file_id),
+            "valid": c.valid,
+        }
+        for c in sorted(content.consents, key=lambda c: str(c.id))
+    ]
+    document: dict[str, JsonValue] = {
         "v": VERSION,
         "page": str(content.page_id),
         "document": str(content.document_id),
@@ -111,10 +110,4 @@ def _canonical(content: DraftContent) -> bytes:
         "blocks": blocks,
         "consents": consents,
     }
-    return json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
-        "utf-8"
-    )
-
-
-def draft_hash(content: DraftContent) -> str:
-    return hashlib.sha256(_canonical(content)).hexdigest()
+    return document

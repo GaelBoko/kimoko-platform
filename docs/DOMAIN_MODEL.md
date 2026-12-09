@@ -399,7 +399,7 @@ Invariants :
 
 ### 5.6 Sceau et manifeste
 
-Le **manifeste** est un document canonique (JSON RFC 8785) qui décrit la page scellée : organisation, document, métadonnées de page (numéro, titre, date, auteur, section, page corrigée, acceptation de « Non sourcé »), pour chaque bloc son type, sa langue, sa sensibilité, l'empreinte de son contenu ou de son fichier et ses sources, l'empreinte de la représentation archivable, l'original importé éventuel, les consentements, la date et l'auteur du scellement, les versions logicielles.
+Le **manifeste** est un document canonique (JSON RFC 8785) qui décrit la page scellée : organisation, document, métadonnées de page (numéro, titre, date, auteur, section, page corrigée, acceptation de « Non sourcé »), pour chaque bloc son type, sa langue, sa sensibilité, l'empreinte de son contenu ou de son fichier et ses sources, l'empreinte de la représentation archivable, l'original importé éventuel, les consentements (avec l'empreinte de leur preuve), la date et l'auteur du scellement, les versions logicielles (ADR 0035).
 
 Ce qui est **dans** le manifeste ne peut plus changer. Ce qui en est **exclu** par conception : le statut et le niveau de validation des blocs, le texte reconnu (dérivé, H-20), les publications.
 

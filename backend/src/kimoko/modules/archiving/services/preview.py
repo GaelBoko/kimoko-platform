@@ -34,7 +34,6 @@ from kimoko.modules.archiving.domain.draft_hash import (
     DraftBlock,
     DraftConsent,
     DraftContent,
-    draft_hash,
 )
 from kimoko.modules.archiving.domain.prechecks import (
     CheckOutcome,
@@ -54,6 +53,7 @@ from kimoko.modules.archiving.domain.rendition import (
     RenditionFile,
     RenditionPage,
 )
+from kimoko.modules.archiving.services.fingerprints import draft_hash
 from kimoko.modules.archiving.services.labels import page_labels
 from kimoko.modules.documents.api import DraftSnapshot, read_draft_snapshot
 from kimoko.modules.provenance.api import ConsentRecord
