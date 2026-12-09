@@ -442,7 +442,7 @@ Au plus 1 000 entrées, 2 Gio décompressés, taux de compression ≤ 100, aucun
 
 ### 12.4 Isolement des traitements
 
-Les conversions (LibreOffice, OCRmyPDF/Ghostscript, Tesseract, ffmpeg, faster-whisper, WeasyPrint hors aperçu, veraPDF) s'exécutent dans `worker-ingest` :
+Les conversions (LibreOffice, OCRmyPDF/Ghostscript, Tesseract, ffmpeg, faster-whisper, WeasyPrint hors aperçu) s'exécutent dans `worker-ingest` :
 
 - **aucun réseau sortant** (réseau Docker interne sans passerelle) ;
 - utilisateur non root, système de fichiers en lecture seule hors répertoire de travail temporaire ;
@@ -451,7 +451,7 @@ Les conversions (LibreOffice, OCRmyPDF/Ghostscript, Tesseract, ffmpeg, faster-wh
 - profil LibreOffice sans macros (exécution des macros désactivée) ; WeasyPrint sans accès réseau (résolveur d'URL qui refuse tout schéma autre que les ressources locales du gabarit) ;
 - versions exactes des outils enregistrées (`conversion_engine`, `engine_version`).
 
-L'aperçu WeasyPrint de l'API (pool de processus) n'accède qu'aux fichiers déjà `clean` de la page et au gabarit embarqué, sans réseau.
+L'aperçu WeasyPrint de l'API (pool de processus) n'accède qu'aux fichiers déjà `clean` de la page et au gabarit embarqué, sans réseau. veraPDF valide dans l'API le seul PDF ainsi produit (ADR 0029).
 
 ### 12.5 Distribution des fichiers privés
 
