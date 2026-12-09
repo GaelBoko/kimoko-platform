@@ -206,3 +206,39 @@ describe("file upload", () => {
     expect(new Set(server.calls)).toEqual(new Set(["GET /upload-1"]));
   });
 });
+
+describe("purpose of a file", () => {
+  const announced = async (purpose?: "consent_proof") => {
+    let body: { purpose?: string } = {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: Request) => {
+        body = (await input.clone().json()) as { purpose?: string };
+        return json({}, 500);
+      }),
+    );
+    const api = createApiClient(
+      {
+        accessToken: () => "token",
+        organizationId: () => "org",
+        onUnauthenticated: () => undefined,
+        onSecondFactorRequired: () => undefined,
+      },
+      "https://app.test",
+    );
+    const task = fileUpload({
+      api,
+      file: new File(["abc"], "preuve.pdf"),
+      mediaType: "application/pdf",
+      hash: () => Promise.resolve("a".repeat(64)),
+      ...(purpose === undefined ? {} : { purpose }),
+    });
+    await task.run(() => undefined, new AbortController().signal).catch(() => undefined);
+    return body.purpose;
+  };
+
+  it("is the file of a block unless told otherwise (F7)", async () => {
+    expect(await announced()).toBe("block_file");
+    expect(await announced("consent_proof")).toBe("consent_proof");
+  });
+});

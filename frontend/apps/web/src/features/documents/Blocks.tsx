@@ -173,18 +173,30 @@ export function Blocks({
       { onSuccess: done },
     );
 
-  const save = (block: Block, body: components["schemas"]["BlockPatch"]) =>
-    write.mutate(async () => {
-      const { data, error, response } = await api.PATCH("/api/v1/blocks/{block_id}", {
-        params: { path: { block_id: block.id }, header },
-        body,
-      });
-      if (data === undefined) throw refused(response, error);
-      return {
-        etag: etagOf(response),
-        blocks: blocks.map((item) => (item.id === data.id ? data : item)),
-      };
+  const save = (block: Block, body: components["schemas"]["BlockPatch"], done?: () => void) =>
+    write.mutate(
+      async () => {
+        const { data, error, response } = await api.PATCH("/api/v1/blocks/{block_id}", {
+          params: { path: { block_id: block.id }, header },
+          body,
+        });
+        if (data === undefined) throw refused(response, error);
+        return {
+          etag: etagOf(response),
+          blocks: blocks.map((item) => (item.id === data.id ? data : item)),
+        };
+      },
+      done === undefined ? undefined : { onSuccess: done },
+    );
+
+  // Consents have their own endpoints: the page is read again for what it says of them.
+  const reread = async () => {
+    const read = await api.GET("/api/v1/pages/{page_id}", {
+      params: { path: { page_id: record.id } },
     });
+    if (read.data !== undefined)
+      onWritten({ etag: etagOf(read.response), blocks: read.data.blocks });
+  };
 
   const move = (index: number, offset: -1 | 1) => {
     const target = index + offset;
@@ -352,6 +364,8 @@ export function Blocks({
                     onRemove={(sourceId) => uncite(block, sourceId)}
                     confirm={setConfirmation}
                     onQualify={qualify(block)}
+                    onSensitivity={(change, done) => save(block, change, done)}
+                    onChanged={reread}
                   />
                 </div>
               </li>

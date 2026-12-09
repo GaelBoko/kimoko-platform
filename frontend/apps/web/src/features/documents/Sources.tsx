@@ -12,6 +12,7 @@ import { useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
 import type { Confirmation } from "./ConfirmDialog";
 import { Qualify, type TrustChange } from "./Qualify";
+import { Rights, type SensitivityChange } from "./Rights";
 
 type Block = components["schemas"]["BlockOut"];
 type Cited = components["schemas"]["BlockSourceOut"];
@@ -37,6 +38,8 @@ export function Sources({
   onCite,
   onRemove,
   onQualify,
+  onSensitivity,
+  onChanged,
 }: {
   block: Block;
   number: number;
@@ -46,6 +49,8 @@ export function Sources({
   onRemove: (sourceId: string) => void;
   confirm: (request: Confirmation) => void;
   onQualify: (body: TrustChange, key: string) => Promise<void>;
+  onSensitivity: (change: SensitivityChange, done: () => void) => void;
+  onChanged: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -104,6 +109,15 @@ export function Sources({
         )}
       </p>
       {editable && open && <CiteForm number={number} busy={busy} onCite={onCite} onClose={close} />}
+      <Rights
+        block={block}
+        number={number}
+        editable={editable}
+        busy={busy}
+        confirm={confirm}
+        onSensitivity={onSensitivity}
+        onChanged={onChanged}
+      />
     </div>
   );
 }

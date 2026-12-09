@@ -36,6 +36,8 @@ export interface UploadOptions {
   mediaType: string;
   /** SHA-256 of the whole file, lowercase hexadecimal. */
   hash: (file: File, onRead: (bytes: number) => void, signal: AbortSignal) => Promise<string>;
+  /** What the file is for; the server checks its type against it. Default: the file of a block. */
+  purpose?: "block_file" | "consent_proof";
   /** Pause between two questions on the verification. */
   wait?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
 }
@@ -60,6 +62,9 @@ const EXTENSIONS: Record<string, string> = {
 export const ACCEPTED_FILES = Object.keys(EXTENSIONS)
   .map((extension) => `.${extension}`)
   .join(",");
+
+// Proof of a consent (ingestion `UploadPurpose.CONSENT_PROOF`).
+export const PROOF_FILES = ".pdf,.jpg,.jpeg,.png";
 
 /**
  * Type to announce. The extension comes first because browsers name audio types differently
@@ -126,7 +131,14 @@ const pause = (milliseconds: number, signal: AbortSignal) =>
  * One file to upload. The returned `run` remembers how far it went: calling it again after a
  * failure resumes instead of starting over (H-24), under the same `Idempotency-Key`.
  */
-export function fileUpload({ api, file, mediaType, hash, wait = pause }: UploadOptions) {
+export function fileUpload({
+  api,
+  file,
+  mediaType,
+  hash,
+  purpose = "block_file",
+  wait = pause,
+}: UploadOptions) {
   const key = newIdempotencyKey();
   let digest: string | null = null;
   let plan: Plan | null = null;
@@ -145,7 +157,7 @@ export function fileUpload({ api, file, mediaType, hash, wait = pause }: UploadO
         media_type: mediaType,
         size_bytes: file.size,
         sha256: digest ?? "",
-        purpose: "block_file",
+        purpose,
       },
       signal,
     });
