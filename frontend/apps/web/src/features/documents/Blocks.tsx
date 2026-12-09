@@ -14,6 +14,7 @@ import { type Confirmation, ConfirmDialog } from "./ConfirmDialog";
 import { documentErrorKey } from "./errors";
 import { AddFile, FileContent, type Attachment } from "./FileBlock";
 import { editableText, textToDoc } from "./richText";
+import type { TrustChange } from "./Qualify";
 import { type Citing, Sources } from "./Sources";
 import type { Version } from "./version";
 
@@ -25,7 +26,7 @@ interface Written {
 }
 
 const etagOf = (response: Response) => response.headers.get("ETag") ?? "";
-const LINK_CODES = ["ALREADY_LINKED", "TOO_MANY", "UNKNOWN_SOURCE"];
+const LINK_CODES = ["ALREADY_LINKED", "TOO_MANY", "UNKNOWN_SOURCE", "UNCHANGED"];
 const refused = (response: Response, error: unknown) => {
   const fields = (error as { errors?: { code: string }[] } | undefined)?.errors ?? [];
   const field = fields.find(({ code }) => LINK_CODES.includes(code));
@@ -74,6 +75,44 @@ export function Blocks({
       });
     },
   });
+  // Status and validation (R19, H-35): not an `If-Match` write, but it changes what the page says.
+  // The page is read again, never guessed: its blocks and its `ETag` are those of the server.
+  const trust = useMutation({
+    mutationKey,
+    retry: false,
+    mutationFn: async ({ block, body, key }: { block: Block; body: TrustChange; key: string }) => {
+      const sent = await api.POST("/api/v1/blocks/{block_id}/trust", {
+        params: { path: { block_id: block.id }, header: { [IDEMPOTENCY_HEADER]: key } },
+        body,
+      });
+      const read = await api.GET("/api/v1/pages/{page_id}", {
+        params: { path: { page_id: record.id } },
+      });
+      const fresh =
+        read.data === undefined ? null : { etag: etagOf(read.response), blocks: read.data.blocks };
+      if (sent.data === undefined) {
+        // A refusal often means the block changed since the page was read (H-35).
+        if (fresh !== null) onWritten(fresh);
+        throw refused(sent.response, sent.error);
+      }
+      const { trust: now } = sent.data;
+      return (
+        fresh ?? {
+          etag: base.etag,
+          blocks: blocks.map((item) => (item.id === block.id ? { ...item, trust: now } : item)),
+        }
+      );
+    },
+    onSuccess: async (written, { block }) => {
+      onWritten(written);
+      await queryClient.invalidateQueries({
+        queryKey: ["trust-history", activeOrganizationId, block.id],
+      });
+    },
+  });
+  const qualify = (block: Block) => (body: TrustChange, key: string) =>
+    trust.mutateAsync({ block, body, key }).then(() => undefined);
+
   const code = write.error instanceof ApiError ? write.error.code : null;
   const stale = code === "VERSION_CONFLICT" || code === "REORDER_SET_MISMATCH";
   const message =
@@ -311,6 +350,8 @@ export function Blocks({
                     busy={busy}
                     onCite={(body, key, done) => cite(block, body, key, done)}
                     onRemove={(sourceId) => uncite(block, sourceId)}
+                    confirm={setConfirmation}
+                    onQualify={qualify(block)}
                   />
                 </div>
               </li>
