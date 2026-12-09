@@ -46,3 +46,4 @@ La page en construction se lit comme un registre : fiche repliée, blocs numéro
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
 | 09/12/2026 | `task/front-F5-editor` | Claude | non jouée | Écran capturé et mesuré sur une pile jetable ; couvert par `apps/web/tests/pageEditor.test.tsx`, `pageBlocks.test.tsx`, `sources.test.tsx` ; P1 et P2 (sans l'étape image) passent contre l'API réelle |
+| 09/12/2026 | `epic/E4-front` (16a0d25) | Claude | non jouée | Étape image de P2 faite par script sur une pile d'audit avec stockage : PNG envoyé, vérifié (antivirus), bloc image ajouté avec empreinte et type ; faux PNG refusé (« n'a pas été conservé ») |
