@@ -73,6 +73,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-23](RCT-E4-23-atelier-en-registre.md) | « Atelier » en registre : rangs, une action principale, dialogues de retrait, mobile et sombre | F4 | F4 | jouable (non jouée) |
 | [RCT-E4-24](RCT-E4-24-editeur-en-registre.md) | « Éditeur de page » en registre : fiche repliée, blocs, dialogue de suppression, fichiers, mobile et sombre | F5 | F5 | jouable (non jouée) |
 | [RCT-E4-25](RCT-E4-25-qualifier-un-bloc-dans-l-editeur.md) | « Qualifier un bloc » : statut avec raison, demande d'examen, historique, verrou H-35, mobile et sombre | F6 | F6 | jouable (non jouée) |
+| [RCT-E4-26](RCT-E4-26-sensibilite-et-consentements-dans-l-editeur.md) | « Sensibilité et consentements » d'un bloc : sensibilité, consentement avec pièce, révocation, mobile et sombre | F7 | F7 | jouable (non jouée) |
 
 ## Écrire une fiche
 
