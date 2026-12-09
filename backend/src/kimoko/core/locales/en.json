@@ -1,5 +1,11 @@
 {
   "app.name": "Kimoko",
+  "archiving.rendition.audio_file": "Audio file (kept unchanged in the archive)",
+  "archiving.rendition.media_type": "File type",
+  "archiving.rendition.pdf_attached": "PDF file attached to this page",
+  "archiving.rendition.sha256": "SHA-256 fingerprint",
+  "archiving.rendition.size": "Size in bytes",
+  "archiving.rendition.undated": "Undated",
   "errors.AI_CANNOT_VALIDATE.title": "AI cannot validate content",
   "errors.ARCHIVE_CONFIRMATION_REQUIRED.title": "Archiving must be confirmed",
   "errors.ARCHIVE_PRECHECK_FAILED.title": "The pre-archiving checks are not satisfied",
