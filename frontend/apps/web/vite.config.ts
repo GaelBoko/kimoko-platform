@@ -2,8 +2,10 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+import { preloadFonts } from "./preloadFonts";
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), preloadFonts(/assets\/texte-600-latin-.*\.woff2$/)],
   build: { sourcemap: false },
   test: {
     environment: "jsdom",
