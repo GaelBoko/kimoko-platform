@@ -1,5 +1,11 @@
 {
   "app.name": "Kimoko",
+  "archiving.rendition.audio_file": "Fichier audio (conservé tel quel dans l'archive)",
+  "archiving.rendition.media_type": "Type de fichier",
+  "archiving.rendition.pdf_attached": "Fichier PDF joint à cette page",
+  "archiving.rendition.sha256": "Empreinte SHA-256",
+  "archiving.rendition.size": "Taille en octets",
+  "archiving.rendition.undated": "Non datée",
   "errors.AI_CANNOT_VALIDATE.title": "L'IA ne peut pas valider un contenu",
   "errors.ARCHIVE_CONFIRMATION_REQUIRED.title": "La confirmation de l'archivage est requise",
   "errors.ARCHIVE_PRECHECK_FAILED.title": "Les contrôles préalables à l'archivage ne sont pas satisfaits",

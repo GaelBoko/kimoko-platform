@@ -1,56 +1,22 @@
 """PDF/A toolchain of the `kimoko-backend` image: WeasyPrint, fonts, veraPDF (E5.2a, ADR 0029).
 
-These tools are not installable on a developer's Windows host, so the test builds the image and
-runs `pdfa_probe.py` inside it, isolated as the API is: no network, read-only root, no capability.
-It is never skipped: without Docker it fails.
+These tools are not installable on a developer's Windows host, so the test runs `pdfa_probe.py`
+inside the image (see `conftest.py`). It is never skipped: without Docker it fails.
 """
 
 from __future__ import annotations
 
-import json
-import shutil
-import subprocess
-from pathlib import Path
+from collections.abc import Callable
 from typing import Any
 
 import pytest
 
 pytestmark = pytest.mark.docker
 
-BACKEND = Path(__file__).resolve().parents[3]
-PROBE = Path(__file__).with_name("pdfa_probe.py")
-IMAGE = "kimoko-backend:pdfa-test"
-
-
-def docker(*arguments: str, timeout: int) -> str:
-    executable = shutil.which("docker")
-    assert executable is not None, "Docker is required by this test"
-    done = subprocess.run(
-        [executable, *arguments],
-        capture_output=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-        check=False,
-    )
-    assert done.returncode == 0, done.stderr[-4000:]
-    return done.stdout
-
 
 @pytest.fixture(scope="module")
-def observations() -> dict[str, Any]:
-    docker("build", "-q", "-f", str(BACKEND / "Dockerfile"), "-t", IMAGE, str(BACKEND),
-           timeout=900)  # fmt: skip
-    output = docker(
-        "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp",
-        "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-        "--cpus", "2", "--memory", "1g",
-        "--volume", f"{PROBE.as_posix()}:/probe/pdfa_probe.py:ro",
-        "--entrypoint", "python", IMAGE, "/probe/pdfa_probe.py",
-        timeout=300,
-    )  # fmt: skip
-    result: dict[str, Any] = json.loads(output.strip().splitlines()[-1])
-    return result
+def observations(probe: Callable[[str], dict[str, Any]]) -> dict[str, Any]:
+    return probe("pdfa_probe.py")
 
 
 def test_the_rendered_page_passes_verapdf_as_pdfa_3b(observations: dict[str, Any]) -> None:

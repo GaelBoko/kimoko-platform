@@ -104,7 +104,7 @@ plugins = ["pydantic.mypy"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["procrastinate.*", "testcontainers.*", "weasyprint", "weasyprint.*"]
+module = ["procrastinate.*", "testcontainers.*", "weasyprint", "weasyprint.*", "PIL", "PIL.*"]
 ignore_missing_imports = true
 
 # --- pytest ----------------------------------------------------------------
