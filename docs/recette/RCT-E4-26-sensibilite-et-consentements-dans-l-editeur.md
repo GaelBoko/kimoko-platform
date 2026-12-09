@@ -38,7 +38,7 @@ Régler la sensibilité d'un bloc, enregistrer et révoquer des consentements (a
 - L'API n'expose aucun droit « gérer les consentements » : l'action est visible dès que la page est modifiable, l'API répond 403 si besoin.
 - La pièce justificative ne peut pas être relue (lecture prévue en E10) ; l'écran n'indique que « Pièce jointe ».
 - Un consentement révoqué n'a pas de bouton pour être rétabli : il faut en enregistrer un nouveau.
-- Étapes 8 : non jouables sans stockage objet ; couvertes par `upload.test.ts` (paramètre `purpose`) et `rights.test.tsx`.
+- L'étape 8 exige un stockage objet, ClamAV et les workers `default` et `ingest` (sans le worker `default`, la vérification reste « en cours » : l'événement n'est jamais dispatché).
 
 ## Remise en état
 
@@ -49,3 +49,4 @@ Régler la sensibilité d'un bloc, enregistrer et révoquer des consentements (a
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
 | 09/12/2026 | `task/front-F7-consents` | Claude | non jouée | Étapes 1 à 7, 9, 11 et 12 faites par script sur une pile jetable (API réelle), sans l'envoi de pièce ; couvert par `apps/web/tests/rights.test.tsx` |
+| 09/12/2026 | `epic/E4-front` (16a0d25) | Claude | non jouée | Étape 8 faite par script sur une pile d'audit avec MinIO, ClamAV et workers : consentement communautaire enregistré avec sa pièce PDF (`consent_proof` vérifiée `clean`, « Pièce jointe » affichée) ; faux PNG refusé, rien conservé |
