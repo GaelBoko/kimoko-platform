@@ -21,6 +21,7 @@ import {
   StillChecking,
   type UploadStep,
 } from "./upload";
+import { dateFormat } from "../../dateFormat";
 
 type Block = components["schemas"]["BlockOut"];
 type Sensitivity = Block["sensitivity"];
@@ -373,7 +374,7 @@ function ConsentList({
 }) {
   const { t, i18n } = useTranslation();
   if (items.length === 0) return <p className="muted">{t("rights.none")}</p>;
-  const day = new Intl.DateTimeFormat(i18n.language, { dateStyle: "long" });
+  const day = dateFormat(i18n.language, { dateStyle: "long" });
   return (
     <ul aria-label={t("rights.list", { number })} className="m-0 list-none p-0">
       {items.map((consent) => {
