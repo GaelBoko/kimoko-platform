@@ -122,6 +122,13 @@ async def _mark_archived(pg: KimokoPostgres, document_id: str, page_id: str, use
         ORG_B,
         f"{ORG_B}/{file_id}",
     )
+    # DB-22: the counter goes first, the page takes the number it just left behind.
+    await _owner_sql(
+        pg,
+        ORG_B,
+        "UPDATE app.document SET next_page_number = next_page_number + 1 WHERE id = $1",
+        UUID(document_id),
+    )
     await _owner_sql(
         pg,
         ORG_B,
@@ -401,17 +408,18 @@ async def test_an_archivist_writes_on_an_institutional_holding_without_seeing_ot
     document_id = await _document(client, "sub-dan+mfa", is_institutional=True)
     dans = (await _add(client, document_id, "sub-dan+mfa", title=CANARY)).json()["id"]
     assert (await _add(client, document_id, "sub-cleo+mfa")).status_code == 404  # no page archived
-    await _owner_sql(
-        kimoko_postgres_at_head,
-        ORG_B,
-        "UPDATE app.document SET state = 'archived' WHERE id = $1",
-        UUID(document_id),
-    )
+    # `trg_document_state` derives the state from the pages: really archive one (E5.5).
+    archived = (await _add(client, document_id, "sub-dan+mfa", title="Archivée")).json()["id"]
+    await _mark_archived(kimoko_postgres_at_head, document_id, archived, people["sub-dan"])
     cleos = await _add(client, document_id, "sub-cleo+mfa", title="Cleo 1")
     assert cleos.status_code == 201, cleos.text
     assert cleos.json()["draft_position"] == 1  # a rank: Dan's draft is not even counted
     other = await _add(client, document_id, "sub-cleo+mfa", title="Cleo 2")
-    assert await _titles(client, document_id, "sub-cleo+mfa") == [("Cleo 1", 1), ("Cleo 2", 2)]
+    assert await _titles(client, document_id, "sub-cleo+mfa") == [
+        ("Archivée", None),
+        ("Cleo 1", 1),
+        ("Cleo 2", 2),
+    ]
     assert (await _page(client, dans, "sub-cleo+mfa")).status_code == 404
     detail = await _get(client, document_id, "sub-cleo+mfa")
     assert detail.json()["pages"]["drafts"] == 2
@@ -423,6 +431,7 @@ async def test_an_archivist_writes_on_an_institutional_holding_without_seeing_ot
     assert CANARY not in done.text
     # The author sees all the drafts; Dan's one kept its place.
     assert await _titles(client, document_id, "sub-dan+mfa") == [
+        ("Archivée", None),
         (CANARY, 1),
         ("Cleo 2", 2),
         ("Cleo 1", 3),
