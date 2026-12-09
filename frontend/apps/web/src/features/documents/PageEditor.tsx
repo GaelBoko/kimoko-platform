@@ -173,6 +173,8 @@ function Form({
   const message = save.error === null ? null : documentErrorKey(save.error);
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    // aria-disabled, not disabled: the focus stays on the button while sending.
+    if (!changed || date === null || busy) return;
     save.mutate();
   };
   const text = (name: "title" | "section_label" | "author_label") => (
@@ -244,11 +246,13 @@ function Form({
               {t(message)}
             </p>
           )}
-          {save.isSuccess && !changed && (
-            <p className="field-wide register-ok" role="status">
-              {t("documents.edit.saved")}
-            </p>
-          )}
+          <p className="field-wide register-ok empty:hidden" role="status">
+            {save.isPending
+              ? t("app.working")
+              : save.isSuccess && !changed
+                ? t("documents.edit.saved")
+                : ""}
+          </p>
           <p className="field-wide">
             {conflict ? (
               <Button onClick={() => void onReload()}>{t("documents.edit.reload")}</Button>
@@ -258,7 +262,7 @@ function Form({
                   type="submit"
                   variant="primary"
                   className="disabled:cursor-default disabled:opacity-50"
-                  disabled={!changed || date === null || busy}
+                  aria-disabled={!changed || date === null || busy}
                 >
                   {t("documents.edit.save")}
                 </Button>

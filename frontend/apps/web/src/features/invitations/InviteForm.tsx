@@ -62,6 +62,8 @@ export function InviteForm({ organizationId, roles }: { organizationId: string; 
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    // aria-disabled, not disabled: the focus stays on the button while sending.
+    if (invite.isPending || email.trim() === "") return;
     invite.mutate({ email, roles: [...selected].sort(), key: intent.key });
   };
   const message = invite.isError ? inviteErrorKey(invite.error) : null;
@@ -92,6 +94,7 @@ export function InviteForm({ organizationId, roles }: { organizationId: string; 
           </label>
         ))}
       </fieldset>
+      {invite.isPending && <p role="status">{t("app.working")}</p>}
       {message !== null && <p role="alert">{t(message)}</p>}
       {invite.isSuccess && sent !== undefined && (
         <p role="status">
@@ -103,7 +106,7 @@ export function InviteForm({ organizationId, roles }: { organizationId: string; 
           })}
         </p>
       )}
-      <button type="submit" disabled={invite.isPending || email.trim() === ""}>
+      <button type="submit" aria-disabled={invite.isPending || email.trim() === ""}>
         {t("invitations.invite.submit")}
       </button>
     </form>

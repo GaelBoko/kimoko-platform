@@ -108,7 +108,8 @@ export function AddFile({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (step === null) void start();
+    // aria-disabled, not disabled: a keyboard user keeps the focus.
+    if (step === null && file !== null) void start();
   };
 
   const refused = failure instanceof FileRefused;
@@ -176,7 +177,7 @@ export function AddFile({
           <Button
             type="submit"
             className="disabled:cursor-default disabled:opacity-50"
-            disabled={file === null}
+            aria-disabled={file === null}
           >
             {t("blocks.files.submit")}
           </Button>
@@ -302,6 +303,7 @@ export function FileContent({
           className="file-caption"
           onSubmit={(event) => {
             event.preventDefault();
+            if (busy || caption.trim() === (block.caption ?? "")) return;
             onCaption(caption.trim() || null);
           }}
         >
@@ -317,7 +319,7 @@ export function FileContent({
           <Button
             type="submit"
             className="disabled:cursor-default disabled:opacity-50"
-            disabled={busy || caption.trim() === (block.caption ?? "")}
+            aria-disabled={busy || caption.trim() === (block.caption ?? "")}
           >
             {t("blocks.files.saveCaption", { number })}
           </Button>

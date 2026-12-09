@@ -76,6 +76,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-26](RCT-E4-26-sensibilite-et-consentements-dans-l-editeur.md) | « Sensibilité et consentements » d'un bloc : sensibilité, consentement avec pièce, révocation, mobile et sombre | F7 | F7 | jouable (non jouée) |
 | [RCT-E4-27](RCT-E4-27-parcours-clavier-de-l-editeur.md) | Éditeur de page au clavier et au lecteur d'écran : qualifier, consentements, sources, blocs, focus et annonces | F9 | F9 | jouable (non jouée) |
 | [RCT-E4-28](RCT-E4-28-consentements-d-une-page-entiere.md) | Consentements d'une page entière : enregistrer, lister, révoquer, ETag relu | F11 | F11 | jouable (non jouée) |
+| [RCT-E4-29](RCT-E4-29-boutons-aria-disabled-et-focus.md) | Boutons occupés ou inactifs : focus conservé au clavier, annonce « Envoi en cours… » | F13 | F13 | jouable (non jouée) |
 
 ## Écrire une fiche
 

@@ -95,8 +95,8 @@ export function MembersScreen({
       {members.hasNextPage && (
         <button
           type="button"
-          disabled={members.isFetchingNextPage}
-          onClick={() => void members.fetchNextPage()}
+          aria-disabled={members.isFetchingNextPage}
+          onClick={() => !members.isFetchingNextPage && void members.fetchNextPage()}
         >
           {t("members.more")}
         </button>
@@ -159,6 +159,7 @@ function MemberItem({
       return next;
     });
   const confirmRemove = () => {
+    if (remove.isPending) return;
     if (window.confirm(t("members.confirmRemove", { name: member.display_name }))) {
       remove.mutate();
     }
@@ -187,15 +188,21 @@ function MemberItem({
         ))}
       </fieldset>
       {message !== null && <p role="alert">{t(message)}</p>}
-      {save.isSuccess && !changed && <p role="status">{t("members.saved")}</p>}
+      <p role="status" className="empty:hidden">
+        {save.isPending || remove.isPending
+          ? t("app.working")
+          : save.isSuccess && !changed
+            ? t("members.saved")
+            : ""}
+      </p>
       <button
         type="button"
-        disabled={!changed || save.isPending}
-        onClick={() => save.mutate([...selected].sort())}
+        aria-disabled={!changed || save.isPending}
+        onClick={() => changed && !save.isPending && save.mutate([...selected].sort())}
       >
         {t("members.save")}
       </button>{" "}
-      <button type="button" disabled={remove.isPending} onClick={confirmRemove}>
+      <button type="button" aria-disabled={remove.isPending} onClick={confirmRemove}>
         {t("members.remove")}
       </button>
     </li>

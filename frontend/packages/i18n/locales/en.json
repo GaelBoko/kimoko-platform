@@ -1,7 +1,8 @@
 {
   "app": {
     "name": "Kimoko",
-    "screenTitle": "{{screen}} · {{name}}"
+    "screenTitle": "{{screen}} · {{name}}",
+    "working": "Sending…"
   },
   "auth": {
     "loading": "Loading…",

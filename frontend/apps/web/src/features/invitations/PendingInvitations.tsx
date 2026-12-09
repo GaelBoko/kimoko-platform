@@ -81,8 +81,13 @@ function InvitationItem({ invitation }: { invitation: PendingInvitation }) {
           ),
         })}
       </p>
+      {accept.isPending && <p role="status">{t("app.working")}</p>}
       {accept.isError && <p role="alert">{t(acceptErrorKey(accept.error))}</p>}
-      <button type="button" disabled={accept.isPending} onClick={() => accept.mutate()}>
+      <button
+        type="button"
+        aria-disabled={accept.isPending}
+        onClick={() => !accept.isPending && accept.mutate()}
+      >
         {t("invitations.pending.accept", { organization })}
       </button>
     </li>
