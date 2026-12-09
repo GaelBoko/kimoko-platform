@@ -138,6 +138,41 @@ describe("blocks of a page (E4.7d)", () => {
     expect(writes(fetch).map((r) => r.headers.get("If-Match"))).toEqual(['"v1"', '"v2"', '"v3"']);
   });
 
+  it("keeps the focus and says what happened after an add, a move and a save (F9)", async () => {
+    const fetch = await openEditor([ONE], (request) => {
+      if (request.method === "POST" && request.url.endsWith(":reorder")) {
+        return json({ items: [ONE] }, 200, { ETag: '"v3"' });
+      }
+      if (request.method === "POST") return json(TWO, 201, { ETag: '"v2"' });
+      if (request.method === "PATCH") return json(block("b1", "Le port"), 200, { ETag: '"v4"' });
+      return null;
+    });
+    const status = () => screen.getAllByRole("status").map((node) => node.textContent);
+    // A: the add button turns off with the empty field; the focus goes back to the field.
+    type("Nouveau bloc de texte", "Les pirogues");
+    screen.getByRole("button", { name: "Ajouter le bloc" }).focus();
+    press("Ajouter le bloc");
+    await waitFor(() => expect(status()).toContain("Bloc 2 ajouté."));
+    expect(document.activeElement).toBe(screen.getByLabelText("Nouveau bloc de texte"));
+    // The button is not natively disabled while it is off: a keyboard user keeps the focus.
+    expect(screen.getByRole("button", { name: "Ajouter le bloc" }).hasAttribute("disabled")).toBe(
+      false,
+    );
+    // B: a move says where the block is now.
+    press("Descendre le bloc 1");
+    await waitFor(() => expect(status()).toContain("Le bloc est maintenant en position 2."));
+    // C: the save button keeps the focus while it turns off.
+    type("Texte du bloc 1", "Le port");
+    const save = screen.getByRole("button", { name: "Enregistrer le bloc 1" });
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(status()).toContain("Bloc 1 enregistré."));
+    expect(document.activeElement).toBe(save);
+    expect(save.hasAttribute("disabled")).toBe(false);
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(writes(fetch)).toHaveLength(3);
+  });
+
   it("deletes nothing when the dialog is cancelled", async () => {
     const fetch = await openEditor([ONE, TWO]);
     press("Supprimer le bloc 1");

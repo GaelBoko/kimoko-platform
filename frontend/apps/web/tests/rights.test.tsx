@@ -181,6 +181,15 @@ describe("sensitivity and consents of a block (F7, H-11, INV-12)", () => {
     expect(
       screen.queryByRole("form", { name: "Enregistrer un consentement sur le bloc 1" }),
     ).toBeNull();
+    // F9: the form is gone; the focus is back on its opener and the save is announced.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Enregistrer un consentement" }),
+      ),
+    );
+    expect(screen.getAllByRole("status").map((n) => n.textContent)).toContain(
+      "Consentement enregistré.",
+    );
     const [sent] = writes(fetch);
     expect(sent?.headers.get("Idempotency-Key")).toBeTruthy();
     expect(await sent?.json()).toEqual({
@@ -245,6 +254,15 @@ describe("sensitivity and consents of a block (F7, H-11, INV-12)", () => {
       `/api/v1/consents/${CONSENT_ID}/revoke`,
     );
     expect(screen.queryByRole("button", { name: /^Révoquer le consentement de/ })).toBeNull();
+    // F9: the button that opened the dialog is gone; the focus goes to the add button.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Enregistrer un consentement" }),
+      ),
+    );
+    expect(screen.getAllByRole("status").map((n) => n.textContent)).toContain(
+      "Consentement révoqué.",
+    );
   });
 
   it("shows the consents without names when the names are not for me (403)", async () => {

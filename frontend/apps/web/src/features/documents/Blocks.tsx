@@ -33,8 +33,6 @@ const refused = (response: Response, error: unknown) => {
   return new ApiError(response.status, field?.code ?? codeOf(error));
 };
 
-const DISABLED = "disabled:cursor-default disabled:opacity-50";
-
 export function Blocks({
   base,
   primary,
@@ -55,6 +53,9 @@ export function Blocks({
   const [added, setAdded] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const newText = useRef<HTMLTextAreaElement>(null);
+  // A live region that stays in the page: what it says is read when its text changes.
+  const [notice, setNotice] = useState("");
   const { record } = base;
   const { blocks } = record;
   const editable = record.can.edit === true;
@@ -146,6 +147,9 @@ export function Blocks({
         onSuccess: () => {
           setAdded("");
           intent.renew();
+          setNotice(t("blocks.added", { number: blocks.length + 1 }));
+          // The button turns off with the empty field: the focus goes back to the field.
+          newText.current?.focus();
         },
       },
     );
@@ -205,14 +209,18 @@ export function Blocks({
     const order = blocks.map((item) => item.id);
     order.splice(index, 1);
     order.splice(target, 0, block.id);
-    write.mutate(async () => {
-      const { data, error, response } = await api.POST("/api/v1/pages/{page_id}/blocks:reorder", {
-        params: { path: { page_id: record.id }, header },
-        body: { block_ids: order },
-      });
-      if (data === undefined) throw refused(response, error);
-      return { etag: etagOf(response), blocks: data.items };
-    });
+    write.mutate(
+      async () => {
+        const { data, error, response } = await api.POST("/api/v1/pages/{page_id}/blocks:reorder", {
+          params: { path: { page_id: record.id }, header },
+          body: { block_ids: order },
+        });
+        if (data === undefined) throw refused(response, error);
+        return { etag: etagOf(response), blocks: data.items };
+      },
+      // The block keeps the focus but changes number: say where it is now.
+      { onSuccess: () => setNotice(t("blocks.moved", { number: target + 1 })) },
+    );
   };
 
   // The cited source changes the block: its list and whether it is "Non sourcé" (R18).
@@ -237,21 +245,24 @@ export function Blocks({
       { onSuccess: done },
     );
 
-  const uncite = (block: Block, sourceId: string) =>
-    write.mutate(async () => {
-      const { error, response } = await api.DELETE(
-        "/api/v1/blocks/{block_id}/sources/{source_id}",
-        { params: { path: { block_id: block.id, source_id: sourceId }, header } },
-      );
-      if (!response.ok) throw refused(response, error);
-      // The server may also reset the validation of the block (H-35): read it rather than guess.
-      // The ETag stays that of the removal, so that a change made elsewhere still answers 412.
-      const read = await api.GET("/api/v1/pages/{page_id}", {
-        params: { path: { page_id: record.id } },
-      });
-      const left = block.sources.filter((source) => source.id !== sourceId);
-      return { etag: etagOf(response), blocks: read.data?.blocks ?? withSources(block, left) };
-    });
+  const uncite = (block: Block, sourceId: string, done: () => void) =>
+    write.mutate(
+      async () => {
+        const { error, response } = await api.DELETE(
+          "/api/v1/blocks/{block_id}/sources/{source_id}",
+          { params: { path: { block_id: block.id, source_id: sourceId }, header } },
+        );
+        if (!response.ok) throw refused(response, error);
+        // The server may also reset the validation of the block (H-35): read it rather than guess.
+        // The ETag stays that of the removal, so that a change made elsewhere still answers 412.
+        const read = await api.GET("/api/v1/pages/{page_id}", {
+          params: { path: { page_id: record.id } },
+        });
+        const left = block.sources.filter((source) => source.id !== sourceId);
+        return { etag: etagOf(response), blocks: read.data?.blocks ?? withSources(block, left) };
+      },
+      { onSuccess: done },
+    );
 
   const remove = (block: Block, number: number) => {
     if (busy) return;
@@ -286,6 +297,9 @@ export function Blocks({
         <p>{t("blocks.intro")}</p>
       </div>
       {message !== null && <p role="alert">{t(message)}</p>}
+      <p role="status" className="register-ok m-0 empty:hidden">
+        {notice}
+      </p>
       {stale && (
         <p>
           <Button onClick={() => void onReload()}>{t("documents.edit.reload")}</Button>
@@ -343,7 +357,11 @@ export function Blocks({
                       number={number}
                       editable={editable}
                       busy={busy}
-                      onSave={(text) => save(block, { text_content: textToDoc(text) })}
+                      onSave={(text) =>
+                        save(block, { text_content: textToDoc(text) }, () =>
+                          setNotice(t("blocks.saved", { number: index + 1 })),
+                        )
+                      }
                     />
                   ) : (
                     <FileContent
@@ -361,7 +379,7 @@ export function Blocks({
                     editable={editable}
                     busy={busy}
                     onCite={(body, key, done) => cite(block, body, key, done)}
-                    onRemove={(sourceId) => uncite(block, sourceId)}
+                    onRemove={(sourceId, done) => uncite(block, sourceId, done)}
                     confirm={setConfirmation}
                     onQualify={qualify(block)}
                     onSensitivity={(change, done) => save(block, change, done)}
@@ -383,6 +401,7 @@ export function Blocks({
               <p className="field">
                 <label htmlFor={`${id}-new`}>{t("blocks.newText")}</label>
                 <textarea
+                  ref={newText}
                   id={`${id}-new`}
                   className="block-prose"
                   rows={3}
@@ -400,8 +419,7 @@ export function Blocks({
               <Button
                 type="submit"
                 variant={primary ? "primary" : "outline"}
-                className={DISABLED}
-                disabled={busy || added.trim() === ""}
+                aria-disabled={busy || added.trim() === ""}
               >
                 {t("blocks.add")}
               </Button>
@@ -451,6 +469,8 @@ function Content({
     <form
       onSubmit={(event) => {
         event.preventDefault();
+        // aria-disabled, not disabled: a keyboard user keeps the focus (and the key press is ignored).
+        if (busy || text === initial || text.trim() === "") return;
         onSave(text);
       }}
     >
@@ -466,11 +486,7 @@ function Content({
           onChange={(event) => setText(event.target.value)}
         />
       </p>
-      <Button
-        type="submit"
-        className={DISABLED}
-        disabled={busy || text === initial || text.trim() === ""}
-      >
+      <Button type="submit" aria-disabled={busy || text === initial || text.trim() === ""}>
         {t("blocks.save", { number })}
       </Button>
     </form>

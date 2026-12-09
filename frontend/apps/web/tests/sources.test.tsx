@@ -114,6 +114,7 @@ describe("trust and sources of a block (E4.7f)", () => {
     expect(list.textContent).toContain("type à confirmer par un archiviste · à 12 min");
     expect(screen.queryByText("Non sourcé")).toBeNull();
     expect(screen.queryByRole("form", { name: "Ajouter une source au bloc 1" })).toBeNull();
+    expect(screen.getAllByRole("status").map((n) => n.textContent)).toContain("Source ajoutée.");
 
     const sent = writes(fetch)[0];
     expect(new URL(sent?.url ?? "").pathname).toBe(`/api/v1/blocks/${BLOCK_ID}/sources`);
@@ -165,6 +166,11 @@ describe("trust and sources of a block (E4.7f)", () => {
     expect(screen.getByText("En examen")).toBeTruthy();
     press("Retirer la source 1 du bloc 1");
     await waitFor(() => expect(screen.getByText("Non sourcé")).toBeTruthy());
+    // F9: the button of the removed source is gone; the focus and a status take over.
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Ajouter une source au bloc 1" }),
+    );
+    expect(screen.getAllByRole("status").map((n) => n.textContent)).toContain("Source retirée.");
     expect(screen.getByText("Proposé")).toBeTruthy();
     expect(writes(fetch)[0]?.headers.get("If-Match")).toBe('"v1"');
 
