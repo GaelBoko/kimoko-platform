@@ -135,6 +135,8 @@ function Panel({
   const { api, activeOrganizationId } = useSession();
   const [adding, setAdding] = useState(false);
   const [revokeError, setRevokeError] = useState<string | null>(null);
+  // A live region that stays in the page: what it says is read when its text changes.
+  const [notice, setNotice] = useState<string | null>(null);
   const adder = useRef<HTMLButtonElement>(null);
   const found = useQuery({
     queryKey: ["consents", activeOrganizationId, block.id],
@@ -160,14 +162,21 @@ function Panel({
       action: t("rights.revokeConfirm"),
       onConfirm: () => {
         setRevokeError(null);
+        setNotice(null);
         void (async () => {
           const { error, response } = await api.POST("/api/v1/consents/{consent_id}/revoke", {
             params: { path: { consent_id: consent.id } },
           });
-          if (!response.ok) {
+          const failed = !response.ok;
+          if (failed) {
             setRevokeError(errorKey(new ApiError(response.status, codeOf(error))));
+          } else {
+            setNotice("rights.consentRevoked");
           }
           await refresh();
+          // The button that opened the dialog is gone with the consent that was valid.
+          // After the dialog took its own focus back (it does so in a timeout of its own).
+          if (!failed) setTimeout(() => adder.current?.focus(), 0);
         })();
       },
     });
@@ -205,9 +214,19 @@ function Panel({
         />
       )}
       {revokeError !== null && <p role="alert">{t(revokeError)}</p>}
+      <p role="status" className="register-ok m-0 empty:hidden">
+        {notice === null ? null : t(notice)}
+      </p>
       {editable && !adding && (
         <p className="m-0">
-          <Button ref={adder} aria-expanded={false} onClick={() => setAdding(true)}>
+          <Button
+            ref={adder}
+            aria-expanded={false}
+            onClick={() => {
+              setNotice(null);
+              setAdding(true);
+            }}
+          >
             {t("rights.add")}
           </Button>
         </p>
@@ -217,9 +236,11 @@ function Panel({
           block={block}
           number={number}
           onDone={async () => {
+            // The focus goes back at once: the list is read again behind it.
             setAdding(false);
+            setNotice("rights.consentSaved");
+            requestAnimationFrame(() => adder.current?.focus());
             await refresh();
-            adder.current?.focus();
           }}
           onCancel={() => {
             setAdding(false);

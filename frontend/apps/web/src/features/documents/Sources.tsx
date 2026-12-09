@@ -46,7 +46,7 @@ export function Sources({
   editable: boolean;
   busy: boolean;
   onCite: (body: Citing, key: string, done: () => void) => void;
-  onRemove: (sourceId: string) => void;
+  onRemove: (sourceId: string, done: () => void) => void;
   confirm: (request: Confirmation) => void;
   onQualify: (body: TrustChange, key: string) => Promise<void>;
   onSensitivity: (change: SensitivityChange, done: () => void) => void;
@@ -54,6 +54,8 @@ export function Sources({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  // A live region that stays in the page: what it says is read when its text changes.
+  const [notice, setNotice] = useState<string | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const close = () => {
     setOpen(false);
@@ -85,7 +87,13 @@ export function Sources({
                   aria-disabled={busy}
                   aria-label={t("sources.removeFrom", { index: index + 1, number })}
                   onClick={() => {
-                    if (!busy) onRemove(source.id);
+                    if (busy) return;
+                    setNotice(null);
+                    // The button of the removed source is gone: the focus goes to the opener.
+                    onRemove(source.id, () => {
+                      setNotice("sources.removed");
+                      opener.current?.focus();
+                    });
                   }}
                 >
                   {t("sources.remove")}
@@ -102,13 +110,31 @@ export function Sources({
             ref={opener}
             aria-expanded={open}
             aria-label={t("sources.addTo", { number })}
-            onClick={() => setOpen(!open)}
+            onClick={() => {
+              setNotice(null);
+              setOpen(!open);
+            }}
           >
             {t("sources.add")}
           </Button>
         )}
       </p>
-      {editable && open && <CiteForm number={number} busy={busy} onCite={onCite} onClose={close} />}
+      <p role="status" className="register-ok m-0 empty:hidden">
+        {notice === null ? null : t(notice)}
+      </p>
+      {editable && open && (
+        <CiteForm
+          number={number}
+          busy={busy}
+          onCite={(body, key, done) =>
+            onCite(body, key, () => {
+              setNotice("sources.cited");
+              done();
+            })
+          }
+          onClose={close}
+        />
+      )}
       <Rights
         block={block}
         number={number}
