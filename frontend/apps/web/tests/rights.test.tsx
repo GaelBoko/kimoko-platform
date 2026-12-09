@@ -29,7 +29,7 @@ const listed = (valid = true) => ({
   ...summary,
   valid,
   page_id: A.id,
-  block_id: BLOCK_ID,
+  block_id: BLOCK_ID as string | null,
   subject_kind: "person",
   proof_file_id: null,
   declared_by: "0193a000-0000-7000-8000-0000000a1b2c",
@@ -290,5 +290,102 @@ describe("sensitivity and consents of a block (F7, H-11, INV-12)", () => {
     expect(screen.queryByRole("button", { name: /^Révoquer/ })).toBeNull();
     expect(screen.queryByRole("form", { name: "Sensibilité du bloc 1" })).toBeNull();
     expect(screen.getByText("Personne identifiable", { selector: "b" })).toBeTruthy();
+  });
+
+  describe("consents of the whole page (F11)", () => {
+    const onPage = (valid = true) => ({
+      ...listed(valid),
+      id: "0193a000-0000-7000-8000-0000000000c2",
+      block_id: null,
+      subject_label: "Témoin de la page",
+    });
+    const openPage = () =>
+      fireEvent.click(screen.getByRole("button", { name: /^Consentements de la page/ }));
+
+    it("lists only the consents given for the page, not those of the blocks", async () => {
+      await openEditor({
+        sensitivity: "none",
+        consents: [listed(), onPage()],
+        names: true,
+      });
+      openPage();
+      const list = await screen.findByRole("list", { name: "Consentements de la page" });
+      expect(list.textContent).toContain("Témoin de la page");
+      expect(list.textContent).not.toContain("Personne Fictive");
+      expect(
+        screen
+          .getByRole("button", { name: /^Consentements de la page/ })
+          .getAttribute("aria-expanded"),
+      ).toBe("true");
+      await expectAccessible();
+    });
+
+    it("records a consent on the page (page_id, not block_id) and says so", async () => {
+      const state: State = { sensitivity: "none", consents: [], names: true };
+      const fetch = await openEditor(state, (request) => {
+        if (request.method !== "POST") return null;
+        state.consents = [onPage()];
+        return json(summary, 201);
+      });
+      openPage();
+      await screen.findByText("Aucun consentement enregistré pour la page entière.");
+      const [add] = screen.getAllByRole("button", { name: "Enregistrer un consentement" });
+      fireEvent.click(add as HTMLElement);
+      const form = screen.getByRole("form", { name: "Enregistrer un consentement sur la page" });
+      fireEvent.change(within(form).getByLabelText(/^Nom/), {
+        target: { value: "Témoin de la page" },
+      });
+      fireEvent.click(within(form).getByRole("button", { name: "Enregistrer le consentement" }));
+      const list = await screen.findByRole("list", { name: "Consentements de la page" });
+      expect(list.textContent).toContain("Témoin de la page");
+      // The page is read again: a consent changes its ETag (a block write would answer 412).
+      const reads = fetch.mock.calls.filter(
+        ([r]) => r.method === "GET" && new URL(r.url).pathname === `/api/v1/pages/${A.id}`,
+      );
+      expect(reads.length).toBeGreaterThanOrEqual(2);
+      const sent = await writes(fetch)[0]?.json();
+      expect(sent).toMatchObject({ page_id: A.id, subject_label: "Témoin de la page" });
+      expect(sent).not.toHaveProperty("block_id");
+      expect(screen.getAllByRole("status").map((n) => n.textContent)).toContain(
+        "Consentement enregistré.",
+      );
+    });
+
+    it("revokes after a confirmation, then gives the focus back to the add button", async () => {
+      const state: State = { sensitivity: "none", consents: [onPage()], names: true };
+      const fetch = await openEditor(state, (request) => {
+        if (!request.url.endsWith("/revoke")) return null;
+        state.consents = [onPage(false)];
+        return json({ ...summary, valid: false });
+      });
+      openPage();
+      await screen.findByRole("list", { name: "Consentements de la page" });
+      press("Révoquer le consentement de Témoin de la page");
+      const dialog = await screen.findByRole("alertdialog");
+      expect(writes(fetch)).toHaveLength(0);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Révoquer le consentement" }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole("list", { name: "Consentements de la page" }).textContent,
+        ).toContain("Non valide"),
+      );
+      await waitFor(() =>
+        expect(document.activeElement?.textContent).toBe("Enregistrer un consentement"),
+      );
+      expect(screen.getAllByRole("status").map((n) => n.textContent)).toContain(
+        "Consentement révoqué.",
+      );
+    });
+
+    it("hides names and offers no write when I may not manage consents or edit", async () => {
+      await openEditor({ sensitivity: "none", consents: [onPage()], names: false }, () => null, {
+        edit: false,
+      });
+      openPage();
+      expect(
+        await screen.findByText("Vous ne pouvez pas lire les noms des personnes concernées."),
+      ).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Enregistrer un consentement" })).toBeNull();
+    });
   });
 });

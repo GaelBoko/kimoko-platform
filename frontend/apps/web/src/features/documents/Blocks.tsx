@@ -11,6 +11,7 @@ import { ApiError, codeOf } from "../../api/client";
 import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
 import { type Confirmation, ConfirmDialog } from "./ConfirmDialog";
+import { PageConsents } from "./Rights";
 import { documentErrorKey } from "./errors";
 import { AddFile, FileContent, type Attachment } from "./FileBlock";
 import { editableText, textToDoc } from "./richText";
@@ -305,6 +306,12 @@ export function Blocks({
           <Button onClick={() => void onReload()}>{t("documents.edit.reload")}</Button>
         </p>
       )}
+      <PageConsents
+        pageId={record.id}
+        editable={editable}
+        confirm={setConfirmation}
+        onChanged={reread}
+      />
       {blocks.length === 0 && <p className="register-empty">{t("blocks.empty")}</p>}
       {blocks.length > 0 && (
         <ol className="register">
