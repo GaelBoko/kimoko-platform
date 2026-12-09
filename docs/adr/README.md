@@ -48,6 +48,7 @@
 | 0032 | Contrôles avant archivage : consentements, fichiers, contenu (H-37) | proposé | E5.1 | [0032-controles-avant-archivage-droits-et-fichiers.md](0032-controles-avant-archivage-droits-et-fichiers.md) |
 | 0033 | Aperçu d'archivage : jeton, lien, plafond de taille, orphelins | proposé | E5.3 | [0033-apercu-d-archivage-jeton-lien-et-plafond.md](0033-apercu-d-archivage-jeton-lien-et-plafond.md) |
 | 0034 | Plafond de taille d'une page à archiver : 50 Mio (mesuré) | proposé | E5.3 | [0034-plafond-de-taille-d-une-page.md](0034-plafond-de-taille-d-une-page.md) |
+| 0035 | Noyau du scellement : manifeste complété, clé de page, copies d'archive | proposé | E5.4b | [0035-noyau-du-scellement-manifeste-et-cle-de-page.md](0035-noyau-du-scellement-manifeste-et-cle-de-page.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
