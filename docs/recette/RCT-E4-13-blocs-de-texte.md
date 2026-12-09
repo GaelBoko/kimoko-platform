@@ -19,7 +19,7 @@
 
 | N° | Action | Résultat attendu | OK/KO | Observé |
 |---|---|---|---|---|
-| 1 | Dans l'atelier, « Modifier » une page | Sous la description de la page : « Blocs de la page », « Aucun bloc sur cette page. », « Nouveau bloc de texte ». | | |
+| 1 | Dans l'atelier, cliquer le titre d'une page | Sous la description de la page : « Blocs de la page », « Aucun bloc sur cette page. », « Nouveau bloc de texte ». | | |
 | 2 | Saisir `Le marché ouvre le samedi.`, Entrée, `Les pirogues arrivent.`, une ligne vide, `Mɔsaka, bankɔ́kɔ.`, puis « Ajouter le bloc » | « Bloc 1 · Texte » avec le texte et ses sauts de ligne ; le champ de saisie se vide. | | |
 | 3 | Ajouter un second bloc `Second bloc.` | « Bloc 2 · Texte » à la suite. | | |
 | 4 | Renseigner « Section » dans le haut de la page, « Enregistrer » | « Modifications enregistrées. », **sans** message de conflit. | | |

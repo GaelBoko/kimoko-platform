@@ -9,6 +9,7 @@ import { ApiError, codeOf } from "../../api/client";
 import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "../../api/idempotency";
 import { LoadError } from "../session/LoadError";
 import { useSession } from "../session/SessionProvider";
+import { type Confirmation, ConfirmDialog } from "./ConfirmDialog";
 import { documentErrorKey } from "./errors";
 
 const FIELD_CODES = ["ALREADY_INVITED", "CANNOT_INVITE", "UNKNOWN_MEMBER"];
@@ -22,6 +23,8 @@ export function Guests({ documentId, sealed }: { documentId: string; sealed: boo
   const input = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState("");
   const [incomplete, setIncomplete] = useState(false);
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const queryKey = ["guests", activeOrganizationId, documentId];
   const guests = useQuery({
     queryKey,
@@ -65,6 +68,8 @@ export function Guests({ documentId, sealed }: { documentId: string; sealed: boo
       );
       if (!response.ok) throw new ApiError(response.status, codeOf(error));
     },
+    // The button of the removed guest is gone: the focus goes to the title of the list.
+    onSuccess: () => heading.current?.focus(),
     onSettled: refresh,
   });
 
@@ -91,10 +96,27 @@ export function Guests({ documentId, sealed }: { documentId: string; sealed: boo
     invite.mutate();
   };
 
+  const confirmRemoval = (userId: string, name: string) => {
+    if (revoke.isPending) return;
+    setConfirmation({
+      title: t("guests.removeTitle", { name }),
+      text: t("guests.removeText"),
+      action: t("guests.removeConfirm"),
+      onConfirm: () => {
+        invite.reset();
+        revoke.mutate(userId);
+      },
+    });
+  };
+
   return (
-    <section aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>{t("guests.title")}</h2>
-      <p className="muted">{t("guests.intro")}</p>
+    <section className="register-part" aria-labelledby={`${id}-title`}>
+      <div className="register-part-head">
+        <h2 id={`${id}-title`} ref={heading} tabIndex={-1}>
+          {t("guests.title")}
+        </h2>
+        <p>{t("guests.intro")}</p>
+      </div>
       {guests.isPending && <p role="status">{t("auth.loading")}</p>}
       {guests.isError && (
         <LoadError
@@ -104,31 +126,22 @@ export function Guests({ documentId, sealed }: { documentId: string; sealed: boo
         />
       )}
       {message !== null && <p role="alert">{t(message)}</p>}
-      {guests.data?.length === 0 && <p>{t("guests.empty")}</p>}
+      {guests.data?.length === 0 && <p className="register-empty">{t("guests.empty")}</p>}
       {guests.data !== undefined && guests.data.length > 0 && (
-        <ul aria-label={t("guests.title")} className="list-none p-0">
+        <ul aria-label={t("guests.title")} className="guest-list">
           {guests.data.map((guest) => (
-            <li
-              key={guest.user_id}
-              className="flex items-center gap-3 border-0 border-t border-dotted border-rule py-2"
-            >
-              <span className="min-w-0 flex-1">
+            <li key={guest.user_id}>
+              <span>
                 {guest.display_name}
-                <br />
-                <span className="text-sm text-muted">
+                <small>
                   {t("guests.since", { date: date.format(new Date(guest.invited_at)) })}
-                </span>
+                </small>
               </span>
               <Button
-                variant="quiet"
+                variant="link"
                 aria-disabled={revoke.isPending}
                 aria-label={t("guests.removeOf", { name: guest.display_name })}
-                onClick={() => {
-                  const name = guest.display_name;
-                  if (revoke.isPending || !window.confirm(t("guests.confirm", { name }))) return;
-                  invite.reset();
-                  revoke.mutate(guest.user_id);
-                }}
+                onClick={() => confirmRemoval(guest.user_id, guest.display_name)}
               >
                 {t("guests.remove")}
               </Button>
@@ -139,9 +152,9 @@ export function Guests({ documentId, sealed }: { documentId: string; sealed: boo
       {/* A sealed document accepts no invitation; removing an access stays possible. */}
       {sealed && <p>{t("guests.sealed")}</p>}
       {!sealed && guests.data !== undefined && (
-        <form noValidate aria-labelledby={`${id}-title`} onSubmit={submit}>
-          <p className="field">
-            <label htmlFor={`${id}-email`}>{t("guests.address")}</label>
+        <form noValidate className="guest-invite" aria-labelledby={`${id}-title`} onSubmit={submit}>
+          <label htmlFor={`${id}-email`}>{t("guests.address")}</label>
+          <div>
             <input
               ref={input}
               id={`${id}-email`}
@@ -161,18 +174,23 @@ export function Guests({ documentId, sealed }: { documentId: string; sealed: boo
                 intent.renew();
               }}
             />
-            {fieldMessage !== null && (
-              <span id={`${id}-why`} role="alert">
-                {t(fieldMessage)}
-              </span>
-            )}
-          </p>
-          <Button type="submit" variant="primary" aria-disabled={invite.isPending}>
-            {t("guests.invite")}
-          </Button>
-          {invite.isSuccess && <p role="status">{t("guests.invited")}</p>}
+            <Button type="submit" aria-disabled={invite.isPending}>
+              {t("guests.invite")}
+            </Button>
+          </div>
+          {fieldMessage !== null && (
+            <p id={`${id}-why`} role="alert">
+              {t(fieldMessage)}
+            </p>
+          )}
+          {invite.isSuccess && (
+            <p className="register-ok" role="status">
+              {t("guests.invited")}
+            </p>
+          )}
         </form>
       )}
+      <ConfirmDialog request={confirmation} onClose={() => setConfirmation(null)} />
     </section>
   );
 }

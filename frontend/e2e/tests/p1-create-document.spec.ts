@@ -14,8 +14,10 @@ test("P1: a new document appears in construction in « Mes documents »", async 
 
   const entry = page.getByRole("listitem").filter({ hasText: title });
   await expect(entry).toContainText("En construction");
-  await expect(entry).toContainText("Vous en êtes l'auteur");
   await expectSound(page);
+  // "My documents" does not repeat who the author is (F3): the list of all readable ones does.
+  await page.getByLabel("Afficher").selectOption({ label: "Tous les lisibles" });
+  await expect(entry).toContainText("Vous en êtes l'auteur");
   expect(author.errors).toEqual([]);
   await author.context.close();
 });

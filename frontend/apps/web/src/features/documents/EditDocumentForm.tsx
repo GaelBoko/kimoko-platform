@@ -2,6 +2,7 @@
 // on: if someone else saved meanwhile, the API answers 412 and the typed values stay on screen
 // until the user chooses to reload.
 import type { components } from "@kimoko/api-private";
+import { Button } from "@kimoko/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -116,12 +117,12 @@ function Form({ version, onReload }: { version: Version; onReload: () => Promise
   };
 
   return (
-    <form aria-labelledby={`${id}-title`} onSubmit={submit}>
+    <form className="register-create" aria-labelledby={`${id}-title`} onSubmit={submit}>
       <h2 id={`${id}-title`}>{t("documents.edit.title")}</h2>
-      {sealed && <p>{t("documents.edit.sealed")}</p>}
+      {sealed && <p className="field-wide">{t("documents.edit.sealed")}</p>}
       <DocumentFields values={values} onChange={setValues} sealed={sealed} />
       {base.record.state === "in_construction" && (
-        <p className="field">
+        <p className="field field-wide">
           <label htmlFor={`${id}-slug`}>{t("documents.fields.slug")}</label>
           <input
             id={`${id}-slug`}
@@ -137,17 +138,30 @@ function Form({ version, onReload }: { version: Version; onReload: () => Promise
           </span>
         </p>
       )}
-      {message !== null && <p role="alert">{t(message)}</p>}
-      {save.isSuccess && !changed && <p role="status">{t("documents.edit.saved")}</p>}
-      {conflict ? (
-        <button type="button" onClick={() => void onReload()}>
-          {t("documents.edit.reload")}
-        </button>
-      ) : (
-        <button type="submit" disabled={!changed || values.title.trim() === "" || save.isPending}>
-          {t("documents.edit.save")}
-        </button>
+      {message !== null && (
+        <p className="field-wide" role="alert">
+          {t(message)}
+        </p>
       )}
+      {save.isSuccess && !changed && (
+        <p className="field-wide register-ok" role="status">
+          {t("documents.edit.saved")}
+        </p>
+      )}
+      <p className="field-wide">
+        {conflict ? (
+          <Button onClick={() => void onReload()}>{t("documents.edit.reload")}</Button>
+        ) : (
+          <Button
+            type="submit"
+            variant="primary"
+            className="disabled:cursor-default disabled:opacity-50"
+            disabled={!changed || values.title.trim() === "" || save.isPending}
+          >
+            {t("documents.edit.save")}
+          </Button>
+        )}
+      </p>
     </form>
   );
 }

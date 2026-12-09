@@ -174,10 +174,11 @@
     "moreFailed": "The rest could not be loaded.",
     "moreLoading": "Loading…",
     "forbidden": "You have no access to these documents. Ask your organisation's administrator for access.",
-    "created": "Created on {{date}}"
+    "created": "Created on {{date}}",
+    "sealedWorkshop": "Sealed document: no page can be added any more."
   },
   "pages": {
-    "workshop": "Workshop: pages in construction",
+    "workshop": "Workshop",
     "empty": "No visible page in construction.",
     "untitled": "Untitled page",
     "newTitle": "Title of the new page",
@@ -187,7 +188,6 @@
     "moved": "“{{title}}” is now at position {{position}}.",
     "delete": "Delete “{{title}}”",
     "deleteShort": "Delete",
-    "confirmDelete": "Permanently delete the page in construction “{{title}}”?",
     "edit": "Edit “{{title}}”",
     "editShort": "Edit",
     "back": "Back to the workshop",
@@ -216,7 +216,13 @@
         "decade": "First year of the decade, for instance 1950."
       }
     },
-    "fallbackTitle": "Page"
+    "fallbackTitle": "Page",
+    "workshopIntro": "Pages in construction: their number is given when they are archived.",
+    "loading": "Loading pages…",
+    "rank": "Rank",
+    "deleteTitle": "Delete “{{title}}”?",
+    "deleteText": "The page in construction and its blocks are deleted for good.",
+    "deleteConfirm": "Delete the page"
   },
   "blocks": {
     "title": "Blocks of the page",
@@ -355,7 +361,6 @@
     "since": "Invited on {{date}}",
     "remove": "Remove",
     "removeOf": "Remove {{name}}",
-    "confirm": "Remove the invitation of {{name}}? This person will no longer see the pages in construction of this document.",
     "address": "Address of a member of the organization",
     "addressMissing": "Write an e-mail address.",
     "invite": "Invite",
@@ -365,6 +370,12 @@
       "UNKNOWN_MEMBER": "No member of the organization has this address. An administrator must first invite them into the organization.",
       "CANNOT_INVITE": "You cannot invite yourself, nor the author of the document.",
       "ALREADY_INVITED": "This person is already invited."
-    }
+    },
+    "removeTitle": "Remove {{name}}?",
+    "removeText": "This person will no longer see the pages in construction of this document.",
+    "removeConfirm": "Remove the invitation"
+  },
+  "dialog": {
+    "cancel": "Cancel"
   }
 }
