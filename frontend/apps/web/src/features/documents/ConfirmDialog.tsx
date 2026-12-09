@@ -2,7 +2,7 @@
 // trigger, so the focus is given back to it here.
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { Button } from "@kimoko/ui";
-import { useRef } from "react";
+import { type RefObject, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 export interface Confirmation {
@@ -15,9 +15,12 @@ export interface Confirmation {
 export function ConfirmDialog({
   request,
   onClose,
+  returnFocus,
 }: {
   request: Confirmation | null;
   onClose: () => void;
+  /** Where the focus goes when the opener is gone, because what it removed answered first. */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const { t } = useTranslation();
   const opener = useRef<HTMLElement | null>(null);
@@ -39,7 +42,7 @@ export function ConfirmDialog({
             }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              opener.current?.focus();
+              (opener.current?.isConnected ? opener.current : returnFocus?.current)?.focus();
             }}
           >
             <AlertDialog.Title asChild>

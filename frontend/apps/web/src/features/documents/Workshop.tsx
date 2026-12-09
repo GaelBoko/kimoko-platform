@@ -215,7 +215,11 @@ export function Workshop({ documentId, primary }: { documentId: string; primary:
           onAdded={refresh}
         />
       )}
-      <ConfirmDialog request={confirmation} onClose={() => setConfirmation(null)} />
+      <ConfirmDialog
+        request={confirmation}
+        onClose={() => setConfirmation(null)}
+        returnFocus={heading}
+      />
     </section>
   );
 }

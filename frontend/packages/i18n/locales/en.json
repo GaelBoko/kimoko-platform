@@ -222,7 +222,9 @@
     "rank": "Rank",
     "deleteTitle": "Delete “{{title}}”?",
     "deleteText": "The page in construction and its blocks are deleted for good.",
-    "deleteConfirm": "Delete the page"
+    "deleteConfirm": "Delete the page",
+    "sheet": "Page sheet",
+    "sheetClose": "Close"
   },
   "blocks": {
     "title": "Blocks of the page",
@@ -243,7 +245,6 @@
     "moveUp": "Move block {{number}} up",
     "moveDown": "Move block {{number}} down",
     "delete": "Delete block {{number}}",
-    "confirmDelete": "Permanently delete block {{number}} of this page in construction?",
     "reorderMismatch": "The blocks changed meanwhile. Reload the current version, then move again.",
     "files": {
       "add": "Add a file",
@@ -272,7 +273,12 @@
       "fingerprint": "Fingerprint {{value}}",
       "open": "Get a link to file {{number}}",
       "link": "Open file {{number}} (link valid for 60 seconds)"
-    }
+    },
+    "intro": "Their number is their place on the page.",
+    "rank": "Rank",
+    "deleteTitle": "Delete block {{number}}?",
+    "deleteText": "The block and its sources are deleted for good from this page in construction.",
+    "deleteConfirm": "Delete the block"
   },
   "notFound": {
     "title": "Address not found",

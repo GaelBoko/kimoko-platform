@@ -22,9 +22,9 @@
 | 1 | Dans l'atelier, cliquer le titre d'une page | Sous la description de la page : « Blocs de la page », « Aucun bloc sur cette page. », « Nouveau bloc de texte ». | | |
 | 2 | Saisir `Le marché ouvre le samedi.`, Entrée, `Les pirogues arrivent.`, une ligne vide, `Mɔsaka, bankɔ́kɔ.`, puis « Ajouter le bloc » | « Bloc 1 · Texte » avec le texte et ses sauts de ligne ; le champ de saisie se vide. | | |
 | 3 | Ajouter un second bloc `Second bloc.` | « Bloc 2 · Texte » à la suite. | | |
-| 4 | Renseigner « Section » dans le haut de la page, « Enregistrer » | « Modifications enregistrées. », **sans** message de conflit. | | |
+| 4 | Ouvrir « Fiche de la page », renseigner « Section », « Enregistrer » | « Modifications enregistrées. », **sans** message de conflit. | | |
 | 5 | Modifier le texte du bloc 2, « Enregistrer le bloc 2 », puis `↑` sur le bloc 2 | Le texte est enregistré, puis le bloc passe en première position, sans conflit. | | |
-| 6 | « Supprimer » le bloc 1, confirmer | Il reste un bloc, numéroté 1. | | |
+| 6 | « Supprimer » le bloc 1, puis « Supprimer le bloc » dans le dialogue | Il reste un bloc, numéroté 1. | | |
 | 7 | « Retour à l'atelier », rouvrir la page | Le bloc et son texte sont identiques, y compris les sauts de ligne et les caractères ɔ. | | |
 | 8 | Ouvrir la page dans deux onglets ; ajouter un bloc dans le premier, puis modifier et enregistrer le bloc 1 dans le second | Le second annonce qu'une autre modification a été enregistrée, **garde la saisie** et propose de recharger. | | |
 | 9 | « Recharger la version actuelle (remplace ma saisie) » | Les deux blocs du serveur s'affichent. | | |

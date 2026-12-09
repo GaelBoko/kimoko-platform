@@ -169,6 +169,7 @@ describe("trust and sources of a block (E4.7f)", () => {
     expect(writes(fetch)[0]?.headers.get("If-Match")).toBe('"v1"');
 
     // The next write presents the ETag of the removal, not the one of the read.
+    fireEvent.click(screen.getByRole("button", { name: /^Fiche de la page/ }));
     type("Titre", "Neuf");
     press("Enregistrer");
     await waitFor(() => expect(writes(fetch)).toHaveLength(2));

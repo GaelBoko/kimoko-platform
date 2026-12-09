@@ -19,7 +19,7 @@ Décrire une page en construction, et voir qu'une modification concurrente n'est
 
 | N° | Action | Résultat attendu | OK/KO | Observé |
 |---|---|---|---|---|
-| 1 | Dans l'atelier, cliquer le titre d'une page | L'éditeur s'ouvre : titre, précision de la date (« Non datée »), section, auteur. | | |
+| 1 | Dans l'atelier, cliquer le titre d'une page | L'éditeur s'ouvre : titre et « En construction » ; « Fiche de la page » est repliée et résume la date (« Non datée »), la section et l'auteur. Ouvrir la fiche : titre, précision de la date, section, auteur. | | |
 | 2 | Précision « Année », début `1958`, section `Chapitre 1`, auteur `Collecte`, « Enregistrer » | « Modifications enregistrées. » ; l'atelier affiche la section et `1958`. | | |
 | 3 | Précision « Décennie », début `1955`, « Enregistrer » | L'atelier affiche « années 1950 ». | | |
 | 4 | Précision « Mois », début `1958-03`, fin `1958-01` | « Enregistrer » reste désactivé. | | |
