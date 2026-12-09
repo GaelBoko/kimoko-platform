@@ -100,3 +100,13 @@ export async function expectAccessible() {
   });
   expect(violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
 }
+
+/** The requests of `method` sent from now on never get an answer: the button stays busy. */
+export function hold(fetch: ReturnType<typeof serve>, method: string) {
+  const answer = fetch.getMockImplementation();
+  fetch.mockImplementation((request: Request) =>
+    request.method === method
+      ? new Promise<Response>(() => undefined)
+      : (answer?.(request) as Promise<Response>),
+  );
+}

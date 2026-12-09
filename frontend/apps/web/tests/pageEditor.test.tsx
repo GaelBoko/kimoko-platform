@@ -9,6 +9,7 @@ import {
   json,
   renderApp,
   resetBetweenTests,
+  hold,
   serve,
   signedIn,
 } from "./support";
@@ -54,7 +55,7 @@ describe("page editor (E4.7c)", () => {
       request.method === "PATCH" ? json(saved, 200, { ETag: '"a2"' }) : null,
     );
     type("Précision de la date", "year");
-    expect(saveButton()).toHaveProperty("disabled", true);
+    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
     type("Début", "1958");
     type("Section", " Chapitre 1 ");
     await expectAccessible();
@@ -84,6 +85,25 @@ describe("page editor (E4.7c)", () => {
     await waitFor(() =>
       expect(screen.getByLabelText<HTMLInputElement>("Titre").value).toBe("Titre d'un autre"),
     );
+  });
+
+  it("keeps the focus on « Enregistrer » while saving (F13)", async () => {
+    const fetch = await openEditor(() => null);
+    hold(fetch, "PATCH");
+    const save = saveButton();
+    save.focus();
+    fireEvent.click(save);
+    expect(patches(fetch)).toHaveLength(0);
+    type("Section", "Chapitre 1");
+    // The sheet moves the focus to its first field when it opens: take it back.
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(save.getAttribute("aria-disabled")).toBe("true"));
+    fireEvent.click(save);
+    expect(patches(fetch)).toHaveLength(1);
+    expect(save.hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(save);
+    expect(screen.getByText("Envoi en cours…").getAttribute("role")).toBe("status");
   });
 
   it("is read-only when the API says I may not edit", async () => {

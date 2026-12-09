@@ -282,7 +282,8 @@ function AddPageForm({
   const message = add.error === null ? null : documentErrorKey(add.error);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    add.mutate(intent.key);
+    // aria-disabled, not disabled: the focus stays on the button while sending.
+    if (!add.isPending) add.mutate(intent.key);
   };
   return (
     <div className="workshop-add">
@@ -306,10 +307,13 @@ function AddPageForm({
           type="submit"
           variant={primary ? "primary" : "outline"}
           className="disabled:cursor-default disabled:opacity-50"
-          disabled={add.isPending}
+          aria-disabled={add.isPending}
         >
           {t("pages.add")}
         </Button>
+        <p role="status" className="sr-only">
+          {add.isPending ? t("app.working") : ""}
+        </p>
         {message !== null && <p role="alert">{t(message)}</p>}
       </form>
     </div>

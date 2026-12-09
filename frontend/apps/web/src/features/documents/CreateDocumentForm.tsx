@@ -55,7 +55,9 @@ export function CreateDocumentForm() {
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!create.isPending) create.mutate(intent.key);
+    // aria-disabled keeps the focus: the guard replaces the native `disabled`.
+    if (untitled || create.isPending) return;
+    create.mutate(intent.key);
   };
 
   return (
@@ -74,6 +76,9 @@ export function CreateDocumentForm() {
           </label>
         </p>
       )}
+      <p role="status" className="sr-only">
+        {create.isPending ? t("app.working") : ""}
+      </p>
       {message !== null && (
         <p className="field-wide" role="alert">
           {t(message)}
@@ -84,9 +89,7 @@ export function CreateDocumentForm() {
           type="submit"
           variant="primary"
           className="disabled:cursor-default disabled:opacity-50"
-          disabled={untitled}
-          // Not `disabled` while sending: the button keeps the keyboard focus.
-          aria-disabled={create.isPending}
+          aria-disabled={untitled || create.isPending}
           aria-describedby={untitled ? hint : undefined}
         >
           {t("documents.create.submit")}

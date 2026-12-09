@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   type Api,
   fakeClient,
+  hold,
   json,
   renderApp,
   resetBetweenTests,
@@ -217,6 +218,34 @@ describe("members (E1.6b)", () => {
     expect(screen.queryByRole("checkbox", { name: "Visiteur" })).toBeNull();
   });
 
+  it("keeps the focus on the member buttons while they work (F13)", async () => {
+    const fetch = serve(
+      adminApi((request, path) =>
+        path.endsWith("/members")
+          ? json({ items: [members[1]], next_cursor: null })
+          : request.method === "DELETE" || request.method === "PUT"
+            ? json({ ...members[1] })
+            : null,
+      ),
+    );
+    renderApp(fakeClient(signedIn()));
+    await openMembers();
+    await screen.findByText("ben@dev.local");
+    hold(fetch, "PUT");
+    const list = within(screen.getByRole("list"));
+    const save = screen.getByRole("button", { name: "Enregistrer les rôles" });
+    save.focus();
+    fireEvent.click(save);
+    expect(fetch.mock.calls.some(([r]) => r.method === "PUT")).toBe(false);
+    fireEvent.click(list.getByRole("checkbox", { name: "Archiviste référent" }));
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.getByText("Envoi en cours…")).toBeTruthy());
+    fireEvent.click(save);
+    expect(fetch.mock.calls.filter(([r]) => r.method === "PUT")).toHaveLength(1);
+    expect(save.hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(save);
+  });
+
   it("saves the roles of a member", async () => {
     const bodies: unknown[] = [];
     const fetch = serve(
@@ -234,7 +263,7 @@ describe("members (E1.6b)", () => {
     const list = within(screen.getByRole("list"));
     const archivist = list.getByRole("checkbox", { name: "Archiviste référent" });
     const save = screen.getByRole("button", { name: "Enregistrer les rôles" });
-    expect(save).toHaveProperty("disabled", true);
+    expect(save.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(archivist);
     fireEvent.click(save);
     await waitFor(() => expect(fetch.mock.calls.some(([r]) => r.method === "PUT")).toBe(true));
@@ -384,6 +413,50 @@ describe("invitations (E1.5e)", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Cette personne est déjà membre de l'organisation : modifiez ses rôles dans la liste.",
     );
+  });
+
+  it("keeps the focus on the invite and accept buttons while sending (F13)", async () => {
+    const fetch = serve(inviteApi(() => json({}, 201)));
+    renderApp(fakeClient(signedIn()));
+    fireEvent.click(await screen.findByRole("link", { name: "Gérer les membres" }));
+    const send = await screen.findByRole("button", { name: "Envoyer l'invitation" });
+    send.focus();
+    // No address yet: aria-disabled, and the form sends nothing.
+    fireEvent.click(send);
+    expect(send.getAttribute("aria-disabled")).toBe("true");
+    expect(fetch.mock.calls.some(([r]) => r.method === "POST")).toBe(false);
+    fireEvent.change(screen.getByLabelText("Adresse e-mail"), {
+      target: { value: "zoe@example.org" },
+    });
+    hold(fetch, "POST");
+    fireEvent.click(send);
+    await waitFor(() => expect(screen.getByText("Envoi en cours…")).toBeTruthy());
+    fireEvent.click(send);
+    expect(fetch.mock.calls.filter(([r]) => r.method === "POST")).toHaveLength(1);
+    expect(send.hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(send);
+  });
+
+  it("keeps the focus on « Accepter » while it works (F13)", async () => {
+    const fetch = serve((request) => {
+      const path = new URL(request.url).pathname;
+      return path === "/api/v1/me"
+        ? json({ ...me, pending_invitations: [pending] })
+        : defaultApi(request);
+    });
+    renderApp(fakeClient(signedIn()));
+    const accept = await screen.findByRole("button", {
+      name: "Accepter l'invitation de Archives du Kouilou",
+    });
+    hold(fetch, "POST");
+    accept.focus();
+    fireEvent.click(accept);
+    await waitFor(() => expect(accept.getAttribute("aria-disabled")).toBe("true"));
+    fireEvent.click(accept);
+    expect(fetch.mock.calls.filter(([r]) => r.method === "POST")).toHaveLength(1);
+    expect(accept.hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(accept);
+    expect(screen.getByText("Envoi en cours…").getAttribute("role")).toBe("status");
   });
 
   it("shows my pending invitations and accepts one", async () => {

@@ -144,10 +144,9 @@ describe("file blocks of a page (E4.7e)", () => {
       caption: "Le débarcadère",
     });
     // The form is ready for the next file.
-    expect(screen.getByRole("button", { name: "Ajouter à la page" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    expect(
+      screen.getByRole("button", { name: "Ajouter à la page" }).getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 
   it("says why a file is refused and adds nothing", async () => {
@@ -201,6 +200,26 @@ describe("file blocks of a page (E4.7e)", () => {
     await expectAccessible();
   });
 
+  it("keeps the focus on the file and caption buttons (F13)", async () => {
+    const { api } = await openEditor({ blocks: [IMAGE] });
+    // No file chosen yet: the button is aria-disabled and sends nothing.
+    const submit = screen.getByRole("button", { name: "Ajouter à la page" });
+    submit.focus();
+    fireEvent.click(submit);
+    expect(submit.getAttribute("aria-disabled")).toBe("true");
+    expect(submit.hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(submit);
+    expect(requests(api, "/uploads")).toEqual([]);
+
+    // Unchanged caption: nothing is sent either.
+    const save = screen.getByRole("button", { name: "Enregistrer la légende du bloc 1" });
+    save.focus();
+    fireEvent.click(save);
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(save);
+    expect(api.mock.calls.filter(([r]) => r.method === "PATCH")).toHaveLength(0);
+  });
+
   it("saves the caption with the ETag of the page", async () => {
     const { api } = await openEditor({ blocks: [IMAGE] });
 
@@ -210,7 +229,7 @@ describe("file blocks of a page (E4.7e)", () => {
     const save = screen.getByRole("button", { name: "Enregistrer la légende du bloc 1" });
     fireEvent.click(save);
 
-    await waitFor(() => expect(save).toHaveProperty("disabled", true));
+    await waitFor(() => expect(save.getAttribute("aria-disabled")).toBe("true"));
     const patch = api.mock.calls.map(([r]) => r).find((r) => r.method === "PATCH");
     expect(patch?.headers.get("If-Match")).toBe('"v1"');
   });
