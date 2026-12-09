@@ -12,11 +12,13 @@ from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.security.access import AccessPolicy
 from kimoko.core.security.permissions import Permission
+from kimoko.modules.documents.repositories import pages
 from kimoko.modules.documents.repositories.documents import DocumentRecord
 from kimoko.modules.documents.repositories.pages import PageRecord
 from kimoko.modules.documents.services.blocks import BlockView, read_blocks
 from kimoko.modules.documents.services.common import load_target, read_document, read_page
 from kimoko.modules.documents.services.consents import ConsentView, page_consents
+from kimoko.modules.storage.api import FileRecord, file_records
 
 __all__ = ["DraftSnapshot", "read_draft_snapshot"]
 
@@ -27,6 +29,8 @@ class DraftSnapshot:
     document: DocumentRecord
     blocks: list[BlockView]
     page_consents: list[ConsentView]  # consents of the page itself, not of a block
+    files: dict[UUID, FileRecord]  # records of the block files, by id
+    next_number: int
 
 
 async def read_draft_snapshot(
@@ -41,4 +45,12 @@ async def read_draft_snapshot(
         raise KimokoError(ErrorCode.PAGE_SEALED)
     blocks = await read_blocks(uow, policy, page_id)
     agreed = await page_consents(uow, policy, page_id)
-    return DraftSnapshot(page, document, blocks, [c for c in agreed if c.record.block_id is None])
+    wanted = [b.record.file_id for b in blocks if b.record.file_id is not None]
+    return DraftSnapshot(
+        page,
+        document,
+        blocks,
+        [c for c in agreed if c.record.block_id is None],
+        await file_records(uow, document.organization_id, wanted),
+        await pages.next_number(uow.session, document.organization_id, document.id),
+    )

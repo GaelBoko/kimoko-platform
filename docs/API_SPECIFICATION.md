@@ -543,6 +543,14 @@ Aucune écriture métier. Réponse `200` même si des contrôles échouent (le r
 - L'aperçu est **exactement** la représentation archivable qui sera scellée (R5).
 - Le rendu est synchrone (< 2 s visé) ; au-delà de 10 s → `503 PREVIEW_TIMEOUT` avec `Retry-After`.
 
+Précisions de la réalisation (E5.3) :
+
+- `checks` compte huit contrôles : les sept de `prechecks` puis `pdfa_valid`. La représentation n'est produite que si `files_clean` et `at_least_one_block` sont `passed` ; sinon `pdfa_valid` vaut `skipped` (jamais un succès, INV-11), `preview` est `null`. Un rendu refusé par PDF/A donne `failed`, un outil en panne `error`.
+- `preview.pdf_url` est un lien relatif de **10 minutes** (`/api/v1/files/content/{token}`) ; le fichier est chiffré dans `working` (rôle `archival_rendition`) et sa lecture est journalisée (`FILE_ACCESSED`). `page_count` est compté par le moteur de rendu.
+- Jeton : HS256 (`ACTION_TOKEN_HMAC_KEY_FILE`, rotatif), `purpose=archive`, `org`, `uid`, `page_id`, `draft_hash`, `preview_sha256`, `preview_file_id`, `iat`, `exp`. `draft_hash` couvre les métadonnées, les blocs (texte, empreinte de fichier, légende, langue, sensibilité, sources) et les consentements applicables avec leur validité du jour ; il n'est pas écrit dans `page.draft_hash` avant l'archivage.
+- Droits : `404` si le brouillon n'est pas visible, `403` sans `page.archive`, `409 PAGE_SEALED` / `DOCUMENT_SEALED`, `413 PAGE_TOO_LARGE` au-delà de `ARCHIVE_MAX_PAGE_BYTES`. Pas de `Idempotency-Key` (aucune écriture métier) ; l'aperçu n'est pas journalisé ; limiteur de 30 / minute à venir.
+- Un aperçu jamais confirmé laisse un fichier orphelin dans `working`, balayé en E5.7.
+
 ### 9.2 `POST /api/v1/pages/{id}/archive`
 
 ```json
@@ -1025,6 +1033,7 @@ Constantes dans `backend/src/kimoko/core/errors.py` ; libellés dans les catalog
 | `PRECONDITION_REQUIRED` | 428 | `If-Match` absent |
 | `VERSION_CONFLICT` | 412 | Version obsolète (`server_version`) |
 | `PAYLOAD_TOO_LARGE` | 413 | Corps trop gros |
+| `PAGE_TOO_LARGE` | 413 | Fichiers de la page trop volumineux pour l'archivage (`ARCHIVE_MAX_PAGE_BYTES`, ADR 0031) |
 | `RATE_LIMITED` | 429 | Débit dépassé |
 | `QUOTA_EXCEEDED` | 429 | Quota IA (phase 2) |
 | `PREVIEW_TIMEOUT` | 503 | Aperçu trop long |

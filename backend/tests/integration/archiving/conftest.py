@@ -51,3 +51,6 @@ def probe() -> Callable[[str], dict[str, Any]]:
         return result
 
     return run
+
+
+from tests.integration.documents.conftest import people  # noqa: E402, F401 - fixture

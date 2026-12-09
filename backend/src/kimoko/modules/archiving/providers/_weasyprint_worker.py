@@ -52,8 +52,10 @@ def render(
     html: str,
     images: Mapping[str, tuple[bytes, str]],
     attachments: Sequence[tuple[str, str, bytes]],
-) -> bytes:
-    """PDF/A-3b of `html`. `images` maps `kimoko-block:<n>` to (content, declared type);
+) -> tuple[bytes, int]:
+    """PDF/A-3b of `html` and its number of pages.
+
+    `images` maps `kimoko-block:<n>` to (content, declared type);
     `attachments` are (name, description, content) of the PDF blocks."""
     from weasyprint import HTML, Attachment
     from weasyprint.urls import URLFetcher, URLFetcherResponse
@@ -84,13 +86,13 @@ def render(
             )
             for name, description, content in attachments
         ]
-        pdf = HTML(string=html, url_fetcher=fetcher).write_pdf(
-            pdf_variant="pdf/a-3b", attachments=files
-        )
+        document = HTML(string=html, url_fetcher=fetcher).render()
+        page_count = len(document.pages)
+        pdf = document.write_pdf(pdf_variant="pdf/a-3b", attachments=files)
     except RenditionError:
         raise
     except Exception:  # the render process boundary: nothing but a stable code leaves it
         raise RenditionError("render_failed") from None
     if pdf is None:  # pragma: no cover - write_pdf returns bytes without a target
         raise RenditionError("render_failed")
-    return bytes(pdf)
+    return bytes(pdf), page_count

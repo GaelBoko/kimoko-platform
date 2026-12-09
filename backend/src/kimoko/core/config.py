@@ -202,6 +202,8 @@ class ApiSettings(
     rate_limits: RateLimits
     preview_pool_size: PositiveInt = 2
     preview_timeout_seconds: PositiveInt = 10
+    # ADR 0031: total clear size of the files of one page; `PAGE_TOO_LARGE` beyond (to be measured).
+    archive_max_page_bytes: PositiveInt = 200 * 1024 * 1024
 
 
 class WorkerSettings(_PrivateDatabase, _ObjectStorage, _Presign, _PrivateBuckets, _KeyProvider):

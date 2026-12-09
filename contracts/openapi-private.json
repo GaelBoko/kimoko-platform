@@ -2557,6 +2557,67 @@
         }
       }
     },
+    "/api/v1/pages/{page_id}/archive:preview": {
+      "post": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "Contrôles, aperçu et jeton d'archivage d'une page (P3)",
+        "description": "Aucune écriture métier. `200` même si des contrôles échouent. `archive_token` seulement si tous les contrôles sont `passed` (INV-11) ; l'aperçu est la représentation qui sera scellée (R5). `503 PREVIEW_TIMEOUT` au-delà de 10 s.",
+        "operationId": "preview_archive_api_v1_pages__page_id__archive_preview_post",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchivePreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sources": {
       "get": {
         "tags": [
@@ -3722,6 +3783,79 @@
   },
   "components": {
     "schemas": {
+      "ArchivePreviewOut": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "next_number": {
+            "type": "integer",
+            "title": "Next Number"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckOut"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "can_archive": {
+            "type": "boolean",
+            "title": "Can Archive"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewFileOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "archive_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive Token"
+          },
+          "token_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Expires At"
+          },
+          "warning_text": {
+            "type": "string",
+            "title": "Warning Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "next_number",
+          "checks",
+          "can_archive",
+          "preview",
+          "archive_token",
+          "token_expires_at",
+          "warning_text"
+        ],
+        "title": "ArchivePreviewOut"
+      },
       "ArchivedPageOut": {
         "properties": {
           "document_id": {
@@ -4414,6 +4548,57 @@
           "locator"
         ],
         "title": "BlockSourceOut"
+      },
+      "CheckOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "uncertain",
+              "error",
+              "skipped"
+            ],
+            "title": "Outcome"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "block_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "outcome"
+        ],
+        "title": "CheckOut"
       },
       "ConsentIn": {
         "properties": {
@@ -6583,6 +6768,35 @@
           "expires_at"
         ],
         "title": "PendingInvitationOut"
+      },
+      "PreviewFileOut": {
+        "properties": {
+          "pdf_url": {
+            "type": "string",
+            "title": "Pdf Url"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pdf_url",
+          "expires_at",
+          "sha256",
+          "page_count"
+        ],
+        "title": "PreviewFileOut"
       },
       "ReadinessStatus": {
         "properties": {

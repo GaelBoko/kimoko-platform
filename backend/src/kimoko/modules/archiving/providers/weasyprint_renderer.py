@@ -15,6 +15,7 @@ from typing import Final
 from kimoko.modules.archiving.domain.page_html import build_html, resource_url
 from kimoko.modules.archiving.domain.rendition import (
     PageLabels,
+    Rendition,
     RenditionError,
     RenditionPage,
 )
@@ -56,6 +57,9 @@ class WeasyPrintRenderer:
         pool.shutdown(wait=False, cancel_futures=True)
 
     async def render(self, page: RenditionPage, labels: PageLabels) -> bytes:
+        return (await self.render_counted(page, labels)).pdf
+
+    async def render_counted(self, page: RenditionPage, labels: PageLabels) -> Rendition:
         html = build_html(page, labels)
         images = {
             resource_url(block.position): (block.file.content, block.file.media_type)
@@ -72,7 +76,8 @@ class WeasyPrintRenderer:
             self._executor(), _weasyprint_worker.render, html, images, attachments
         )
         try:
-            return await asyncio.wait_for(future, self._timeout)
+            pdf, page_count = await asyncio.wait_for(future, self._timeout)
+            return Rendition(pdf, page_count)
         except TimeoutError:
             self._discard_pool()
             raise RenditionError("timeout") from None
