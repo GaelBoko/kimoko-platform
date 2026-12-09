@@ -2,6 +2,7 @@
 
 E4.2: documents in construction (create, list, read, update), their rights rule and the
 `DocumentTarget` the other modules of E4 build their own checks on.
+E5.3: `read_draft_snapshot`, the draft read for the archiving preview.
 E4.5c: `ConsentUploadTarget` for the upload of a proof (`ingestion`).
 E4.5a: sources (`SourceService`), stored by `provenance`.
 E4.4: blocks (`BlockService`) and the `UploadedFiles` port that `ingestion` fills.
@@ -27,6 +28,7 @@ from kimoko.modules.documents.services.documents import (
     DocumentView,
 )
 from kimoko.modules.documents.services.pages import PageListing, PageService, PageView
+from kimoko.modules.documents.services.snapshot import DraftSnapshot, read_draft_snapshot
 from kimoko.modules.documents.services.sources import SourceService, SourceView
 
 __all__ = [
@@ -38,6 +40,7 @@ __all__ = [
     "DocumentService",
     "DocumentTarget",
     "DocumentView",
+    "DraftSnapshot",
     "DraftUploadTarget",
     "PageListing",
     "PageService",
@@ -46,5 +49,6 @@ __all__ = [
     "SourceView",
     "UploadedFiles",
     "has_invitation",
+    "read_draft_snapshot",
     "register_policies",
 ]
