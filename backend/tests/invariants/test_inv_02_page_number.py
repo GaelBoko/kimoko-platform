@@ -1,16 +1,19 @@
 """INV-2 — the number of an archived page never changes and is never reused (CLAUDE.md §3).
 
 Direct SQL (E5.5, DB-22): the number is the one the document's counter just left behind, unique
-per document; a withdrawn page keeps its number. Twin tests through the API: E5.4c.
+per document; a withdrawn page keeps its number. Twin through the API (E5.4c): end of the file.
 """
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
+from uuid import UUID
 
 import asyncpg
 import pytest
 
+from tests.fixtures.archive_api import ArchiveEnv
 from tests.fixtures.postgres import KimokoPostgres
 from tests.invariants._archived import (
     ARCHIVE_A,
@@ -62,3 +65,28 @@ async def test_the_counter_only_grows_by_one(conn: asyncpg.Connection):
         "UPDATE app.document SET next_page_number = next_page_number - 1",
     ):
         await fails(conn, "page_number_invalid", sql)
+
+
+async def test_through_the_api_numbers_follow_the_order_of_archiving_and_never_repeat(
+    archive_env: ArchiveEnv, people: dict[str, UUID]
+):
+    env = archive_env
+    document, first = await env.complete_page()
+    _, second = await env.complete_page(document)
+    _, third = await env.complete_page(document)
+    tokens = {p: (await env.preview(p))["archive_token"] for p in (first, second, third)}
+    # Two archivings at once: the lock of the document serialises them (INV-2).
+    together = await asyncio.gather(
+        env.archive(first, tokens[first]), env.archive(second, tokens[second])
+    )
+    assert [r.status_code for r in together] == [200, 200]
+    assert sorted(r.json()["number"] for r in together) == [1, 2]
+    last = await env.archive(third, tokens[third])
+    assert last.json()["number"] == 3
+    rows = await env.rows(
+        "SELECT number FROM app.page WHERE document_id = $1 ORDER BY number", UUID(document)
+    )
+    assert [r["number"] for r in rows] == [1, 2, 3]
+    # A draft added later takes no number until it is archived: the next one is 4.
+    _, later = await env.complete_page(document)
+    assert (await env.preview(later))["next_number"] == 4

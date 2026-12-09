@@ -580,6 +580,15 @@ Précisions de la réalisation (E5.3) :
 
 Les traitements consécutifs (texte reconnu, dérivés, indexation, pages futures) sont asynchrones ; l'état du texte reconnu apparaît dans `GET /pages/{id}` (`recognized_text.status`).
 
+Précisions de la réalisation (E5.4c) :
+
+- Une seule transaction : le document puis la page sont verrouillés (même ordre que les modifications, E4.3), le brouillon est relu, le jeton vérifié, les contrôles rejoués, la page scellée (`PageSealer`), `PAGE_ARCHIVED` journalisé (`PAGE_ERRATUM_ADDED` en plus pour un erratum) et l'événement `PageArchived` (identifiants seulement : `page_id`, `document_id`, `number`, `sealed_hash`) écrit dans l'outbox. La réponse idempotente est enregistrée dans la même transaction.
+- Ordre des refus : `confirm` absent ou faux → `422 ARCHIVE_CONFIRMATION_REQUIRED` ; brouillon non visible → `404` ; sans `page.archive` → `403` ; `DOCUMENT_SEALED` / `PAGE_SEALED` ; puis le jeton.
+- `ARCHIVE_TOKEN_INVALID` couvre aussi un `preview_file_id` qui n'est pas la représentation `archival_rendition`, saine, de cette page dans `working`, ou dont l'empreinte n'est pas `preview_sha256` : ce qui est scellé est exactement l'aperçu montré (R5).
+- `ARCHIVE_TOKEN_STALE` : le `draft_hash` recalculé sous verrou diffère de celui du jeton.
+- `422 ARCHIVE_PRECHECK_FAILED` (extension `checks` : codes des contrôles non `passed`) si un des sept contrôles échoue au rejeu (par exemple consentement révoqué depuis l'aperçu) : seul `passed` est un succès (INV-11). Le contrôle PDF/A est établi par le jeton.
+- `citation.text` est traduit (`archiving.citation`) ; `public_identifier` reste `null` tant que la page n'est pas publiée (H-18). `document_state` est l'état du document après la page (R8). Les copies de `working` restent jusqu'à E5.7.
+
 ### 9.3 `POST /api/v1/documents/{id}/pages:archive` (archivage groupé, H-07)
 
 ```json

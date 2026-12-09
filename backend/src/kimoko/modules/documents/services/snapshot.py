@@ -35,10 +35,14 @@ class DraftSnapshot:
 
 
 async def read_draft_snapshot(
-    uow: UnitOfWork, policy: AccessPolicy, page_id: UUID
+    uow: UnitOfWork, policy: AccessPolicy, page_id: UUID, *, lock: bool = False
 ) -> DraftSnapshot:
+    """`lock`: the document then the page are locked, in the order of the edits (E4.3), so that
+    no edit slips in between this read and the commit of the archiving (E5.4c)."""
     page = await read_page(uow, policy, page_id)
-    document = await read_document(uow, policy, page.document_id)
+    document = await read_document(uow, policy, page.document_id, lock=lock)
+    if lock:
+        page = await read_page(uow, policy, page_id, lock=True)
     policy.require(Permission.PAGE_ARCHIVE, await load_target(uow, document))
     if document.state == "sealed":
         raise KimokoError(ErrorCode.DOCUMENT_SEALED)

@@ -28,8 +28,15 @@ from kimoko.core import i18n
 from kimoko.core.audit import AuditActor
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
+from kimoko.core.events import Outbox
+from kimoko.core.idempotency import CommitHook
 from kimoko.core.security.access import AccessPolicy
-from kimoko.core.security.action_tokens import ActionPurpose, ActionTokens
+from kimoko.core.security.action_tokens import (
+    ActionClaims,
+    ActionPurpose,
+    ActionTokens,
+    InvalidActionTokenError,
+)
 from kimoko.modules.archiving.domain.draft_hash import (
     DraftBlock,
     DraftConsent,
@@ -53,13 +60,17 @@ from kimoko.modules.archiving.domain.rendition import (
     RenditionFile,
     RenditionPage,
 )
+from kimoko.modules.archiving.events import PageArchived
 from kimoko.modules.archiving.services.fingerprints import draft_hash
 from kimoko.modules.archiving.services.labels import page_labels
+from kimoko.modules.archiving.services.sealing import PageSealer, SealedPage
 from kimoko.modules.documents.api import DraftSnapshot, read_draft_snapshot
+from kimoko.modules.identity.api import signatory
 from kimoko.modules.provenance.api import ConsentRecord
 from kimoko.modules.storage.api import (
     Bucket,
     FileDownloads,
+    FileRecord,
     FileRole,
     FileService,
     ObjectExistsError,
@@ -73,7 +84,7 @@ from kimoko.modules.storage.api import (
     object_context,
 )
 
-__all__ = ["ArchivePreview", "PageArchiveService", "PreviewFile", "PreviewResult"]
+__all__ = ["ArchivePreview", "ArchivedPage", "PageArchiveService", "PreviewFile", "PreviewResult"]
 
 TOKEN_TTL: Final = timedelta(minutes=15)
 LINK_TTL: Final = timedelta(minutes=10)  # API_SPECIFICATION §9.1 (ADR 0033)
@@ -108,6 +119,22 @@ class PreviewResult:
 
 
 @dataclass(frozen=True, slots=True)
+class ArchivedPage:
+    sealed: SealedPage
+    document_title: str
+    signatory_id: UUID
+    signatory_name: str
+    signatory_orcid: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class _Read:
+    snapshot: DraftSnapshot
+    prechecks: tuple[PrecheckResult, ...]
+    draft_hash: str
+
+
+@dataclass(frozen=True, slots=True)
 class _Loaded:
     snapshot: DraftSnapshot
     prechecks: tuple[PrecheckResult, ...]
@@ -130,8 +157,10 @@ class PageArchiveService:
         renderer: PdfaRenderer,
         validator: PdfaValidator,
         tokens: ActionTokens,
+        sealer: PageSealer,
         max_page_bytes: int,
         timeout_seconds: float,
+        outbox: Outbox | None = None,
     ) -> None:
         self._sessions = sessions
         self._store = store
@@ -141,6 +170,8 @@ class PageArchiveService:
         self._renderer = renderer
         self._validator = validator
         self._tokens = tokens
+        self._sealer = sealer
+        self._outbox = outbox or Outbox()
         self._max_bytes = max_page_bytes
         self._timeout = timeout_seconds
 
@@ -210,23 +241,116 @@ class PageArchiveService:
             locale,
         )
 
+    async def archive(
+        self,
+        policy: AccessPolicy,
+        page_id: UUID,
+        *,
+        archive_token: str,
+        confirm: bool,
+        on_commit: CommitHook[ArchivedPage] | None = None,
+    ) -> ArchivedPage:
+        """Seal the page the token was issued for (API_SPECIFICATION.md §9.2; dossier §6.6).
+
+        One transaction: the document and the page are locked (INV-2), the draft is read again
+        and must be the one the person previewed (`draft_hash`), the checks are run again
+        (INV-11), the page is sealed and `PageArchived` is written (INV-1, INV-6)."""
+        if not confirm:
+            raise KimokoError(ErrorCode.ARCHIVE_CONFIRMATION_REQUIRED)
+        organization_id, user_id = _member(policy)
+        actor = AuditActor.of(policy.context)
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            read = await self._read(uow, policy, page_id, lock=True)  # 404, 403, *_SEALED
+            snapshot = read.snapshot
+            claims = self._verify(archive_token, page_id, organization_id, user_id)
+            if claims.data.get("draft_hash") != read.draft_hash:
+                raise KimokoError(ErrorCode.ARCHIVE_TOKEN_STALE)
+            preview = await self._preview_file(uow, snapshot, claims)
+            # The token proves the PDF/A was produced and validated for this very draft.
+            settled = (*read.prechecks, PrecheckResult(PDFA_CHECK, CheckOutcome.PASSED))
+            if not can_archive(settled):
+                refused = [r.code for r in settled if r.outcome is not CheckOutcome.PASSED]
+                raise KimokoError(ErrorCode.ARCHIVE_PRECHECK_FAILED, extensions={"checks": refused})
+            sealed = await self._sealer.seal(uow, actor, snapshot, preview, sealed_by=user_id)
+            await self._outbox.add(
+                uow,
+                actor,
+                PageArchived(
+                    page_id=page_id,
+                    document_id=snapshot.document.id,
+                    number=sealed.number,
+                    sealed_hash=sealed.sealed_hash,
+                ),
+            )
+            who = await signatory(uow, organization_id, user_id)
+            done = ArchivedPage(
+                sealed, snapshot.document.title, user_id, who.display_name, who.orcid
+            )
+            if on_commit is not None:  # the replayable response commits with the seal
+                await on_commit(uow, done)
+        return done
+
+    def _verify(
+        self, token: str, page_id: UUID, organization_id: UUID, user_id: UUID
+    ) -> ActionClaims:
+        try:
+            claims = self._tokens.verify(
+                token, ActionPurpose.ARCHIVE, organization_id=organization_id, user_id=user_id
+            )
+        except InvalidActionTokenError:
+            raise KimokoError(ErrorCode.ARCHIVE_TOKEN_INVALID) from None
+        if claims.data.get("page_id") != str(page_id):
+            raise KimokoError(ErrorCode.ARCHIVE_TOKEN_INVALID)
+        return claims
+
+    async def _preview_file(
+        self, uow: UnitOfWork, snapshot: DraftSnapshot, claims: ActionClaims
+    ) -> FileRecord:
+        """The file the token names, which is exactly what will be sealed (R5): the rendition the
+        preview wrote for this page, clean, whose digest is the one the person was shown."""
+        organization_id = snapshot.document.organization_id
+        invalid = KimokoError(ErrorCode.ARCHIVE_TOKEN_INVALID)
+        try:
+            record = await self._files.get(
+                uow, organization_id, UUID(claims.data.get("preview_file_id", ""))
+            )
+        except (KimokoError, ValueError):
+            raise invalid from None
+        scope = f"{organization_id}/{snapshot.document.id}/{snapshot.page.id}/"
+        if (
+            record.bucket is not Bucket.WORKING
+            or record.role is not FileRole.ARCHIVAL_RENDITION
+            or record.scan_state is not ScanState.CLEAN
+            or not record.object_key.startswith(scope)
+            or record.sha256 != claims.data.get("preview_sha256")
+        ):
+            raise invalid
+        return record
+
     # --- Steps -----------------------------------------------------------------------------
 
-    async def _load(self, uow: UnitOfWork, policy: AccessPolicy, page_id: UUID) -> _Loaded:
-        snapshot = await read_draft_snapshot(uow, policy, page_id)
+    async def _read(
+        self, uow: UnitOfWork, policy: AccessPolicy, page_id: UUID, *, lock: bool = False
+    ) -> _Read:
+        snapshot = await read_draft_snapshot(uow, policy, page_id, lock=lock)
         total = sum(
             b.file.size_bytes for b in snapshot.blocks if b.file is not None
         )  # clear sizes, before anything is decrypted
         if total > self._max_bytes:
             raise KimokoError(ErrorCode.PAGE_TOO_LARGE)
         prechecks = run_prechecks(*_precheck_inputs(snapshot))
+        return _Read(snapshot, prechecks, draft_hash(_content(snapshot)))
+
+    async def _load(self, uow: UnitOfWork, policy: AccessPolicy, page_id: UUID) -> _Loaded:
+        read = await self._read(uow, policy, page_id)
+        snapshot, prechecks = read.snapshot, read.prechecks
         settled = {r.code: r.outcome for r in prechecks}
         renderable = (
             settled["files_clean"] is CheckOutcome.PASSED
             and settled["at_least_one_block"] is CheckOutcome.PASSED
         )
         rendition = await self._rendition(uow, snapshot) if renderable else None
-        return _Loaded(snapshot, prechecks, draft_hash(_content(snapshot)), rendition)
+        return _Loaded(snapshot, prechecks, read.draft_hash, rendition)
 
     async def _rendition(self, uow: UnitOfWork, snapshot: DraftSnapshot) -> RenditionPage:
         organization_id = snapshot.document.organization_id

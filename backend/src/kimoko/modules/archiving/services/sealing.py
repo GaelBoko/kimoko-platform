@@ -80,6 +80,7 @@ class SealedPage:
     manifest_file_id: UUID
     archival_file_id: UUID
     audit_entry_id: UUID
+    document_state: str  # of the document, after the page (R8)
 
 
 class _Counter:
@@ -194,9 +195,10 @@ class PageSealer:
             created_by=sealed_by,
         )
 
-        await mark_page_archived(
+        document_state = await mark_page_archived(
             uow,
             organization_id,
+            document.id,
             page.id,
             number=number,
             archived_by=sealed_by,
@@ -253,6 +255,7 @@ class PageSealer:
             manifest_file.record.id,
             rendition.record.id,
             entry.id,
+            document_state,
         )
 
     # --- Copies ----------------------------------------------------------------------------

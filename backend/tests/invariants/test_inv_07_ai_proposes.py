@@ -2,19 +2,27 @@
 archived page (CLAUDE.md §3; ADR 0030).
 
 Direct SQL (E5.5): constraints and deferred triggers hold for `app_rw` and the owner alike. The
-twin tests through the API (`/blocks/{id}/trust`, citations) are in `tests/integration/documents`.
+twin tests through the API (`/blocks/{id}/trust`, citations) are in `tests/integration/documents`;
+the one on a page archived by the real endpoint ends this file (E5.4c).
 No AI writes before phase 2.
 """
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from uuid import UUID
 
 import asyncpg
 import pytest
 
 from kimoko.core.ids import new_id
+from tests.fixtures.archive_api import ArchiveEnv
 from tests.fixtures.postgres import KimokoPostgres
+from tests.integration.documents.test_blocks_api import _call
+from tests.integration.documents.test_documents_api import _owner_sql
+from tests.integration.documents.test_pages_api import _page
+from tests.integration.documents.test_trust_api import _trust
+from tests.integration.identity.test_me_api import ORG_B
 from tests.invariants._archived import ORG_A, SEALED_A, USER_A, connection, draft_page, fails
 
 pytestmark = pytest.mark.docker
@@ -74,3 +82,34 @@ async def test_an_ai_block_is_never_validated_without_a_person(conn: asyncpg.Con
         "UPDATE app.block SET validation_level = 'validated', validated_by = NULL WHERE id = $1",
         block,
     )  # fmt: skip
+
+
+async def test_through_the_api_an_ai_fact_stands_on_a_page_archived_by_the_endpoint(
+    archive_env: ArchiveEnv, people: dict[str, UUID]
+):
+    env = archive_env
+    _, archived = await env.seal_one()
+    _, draft = await env.complete_page()
+    block = (await _page(env.client, draft)).json()["blocks"][0]["id"]
+    await _owner_sql(
+        env.pg, ORG_B,
+        "UPDATE app.block SET origin = 'ai', status = 'hypothesis' WHERE id = $1", UUID(block),
+    )  # fmt: skip
+    refused = await _trust(env.client, block, status="documented_fact")
+    assert refused.json()["code"] == "DOCUMENTED_FACT_REQUIRES_ARCHIVED_SOURCE"
+    etag = (await _page(env.client, draft)).headers["ETag"]
+    source = {"source_type": "book", "reference_text": "R", "archived_page_id": archived}
+    cited = await _call(
+        env.client, "POST", f"/blocks/{block}/sources", etag, body={"source": source}
+    )
+    assert cited.status_code == 201, cited.text
+    assert (await _trust(env.client, block, status="documented_fact")).status_code == 200
+    # ADR 0030: the last archived source of the fact cannot be removed.
+    etag = (await _page(env.client, draft)).headers["ETag"]
+    removal = await _call(
+        env.client, "DELETE", f"/blocks/{block}/sources/{cited.json()['id']}", etag
+    )
+    assert (removal.status_code, removal.json()["code"]) == (
+        422,
+        "DOCUMENTED_FACT_REQUIRES_ARCHIVED_SOURCE",
+    )

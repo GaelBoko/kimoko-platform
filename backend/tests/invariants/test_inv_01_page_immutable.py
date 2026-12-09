@@ -2,17 +2,21 @@
 
 Structural guarantee by direct SQL (E5.5): triggers refuse the change to `app_rw` and to the table
 owner alike. The only way out of `archived` is `withdrawn` (H-02). The twin tests through the API
-come with the archiving endpoint (E5.4c).
+are at the end of this file: a page archived through the real endpoint (E5.4c).
 """
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from uuid import UUID
 
 import asyncpg
 import pytest
 
+from tests.fixtures.archive_api import ArchiveEnv
 from tests.fixtures.postgres import KimokoPostgres
+from tests.integration.documents.test_blocks_api import _call, _text
+from tests.integration.documents.test_pages_api import _delete, _page, _patch
 from tests.invariants._archived import SEALED_A, connection, fails
 
 pytestmark = pytest.mark.docker
@@ -43,3 +47,28 @@ async def test_the_only_way_out_of_archived_is_withdrawn_and_it_is_final(conn: a
         conn, "page_sealed", "UPDATE app.page SET state = 'archived' WHERE id = $1", SEALED_A
     )
     await fails(conn, "page_sealed", "DELETE FROM app.page WHERE id = $1", SEALED_A)
+
+
+async def test_through_the_api_an_archived_page_and_its_blocks_no_longer_change(
+    archive_env: ArchiveEnv, people: dict[str, UUID]
+):
+    env = archive_env
+    _, page = await env.seal_one()
+    read = await _page(env.client, page)
+    etag, block = read.headers["ETag"], read.json()["blocks"][0]["id"]
+    refused = [
+        await _patch(env.client, page, etag, title="autre"),
+        await _delete(env.client, page, etag),
+        await _call(env.client, "POST", f"/pages/{page}/blocks", etag, body=_text("après")),
+        await _call(env.client, "PATCH", f"/blocks/{block}", etag, body={"caption": "après"}),
+        await _call(env.client, "DELETE", f"/blocks/{block}", etag),
+    ]
+    assert [(r.status_code, r.json()["code"]) for r in refused] == [(409, "PAGE_SEALED")] * 5
+    # Archiving it again is refused as well, and nothing moved.
+    again = await env.archive(page, "x")
+    assert (again.status_code, again.json()["code"]) == (409, "PAGE_SEALED")
+    (row,) = await env.rows(
+        "SELECT title, number, state::text FROM app.page WHERE id = $1", UUID(page)
+    )
+    assert (row["number"], row["state"]) == (1, "archived")
+    assert row["title"] != "autre"
