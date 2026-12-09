@@ -6,6 +6,8 @@ Module routers are mounted here as their epics arrive.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Final
@@ -15,6 +17,7 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from kimoko.core import db
+from kimoko.core.body_limit import BodyLimitMiddleware
 from kimoko.core.config import ApiSettings, secret_lines
 from kimoko.core.health import ReadinessProbe, database_probe, health_router
 from kimoko.core.idempotency import install_idempotency
@@ -22,15 +25,24 @@ from kimoko.core.observability import CorrelationMiddleware
 from kimoko.core.pagination import CursorCodec
 from kimoko.core.problem_handlers import install_problem_handlers
 from kimoko.core.security.access import PolicyRegistry
+from kimoko.core.security.action_tokens import ActionTokens
 from kimoko.core.security.tokens import TokenSettings, TokenVerifier
 from kimoko.modules.admin.api import register_policies as register_admin_policies
 from kimoko.modules.admin.router import router as admin_router
+from kimoko.modules.archiving.api import PageArchiveService, VeraPdfValidator, WeasyPrintRenderer
+from kimoko.modules.archiving.router import router as archiving_router
+from kimoko.modules.documents.api import register_policies as register_documents_policies
+from kimoko.modules.documents.consents_router import router as consents_router
+from kimoko.modules.documents.guests_router import router as guests_router
+from kimoko.modules.documents.router import router as documents_router
+from kimoko.modules.documents.sources_router import router as sources_router
 from kimoko.modules.identity.api import (
     IdentityProvider,
     KeycloakAdminClient,
     KeycloakAdminSettings,
 )
 from kimoko.modules.identity.router import router as identity_router
+from kimoko.modules.ingestion.api import OwnUploads
 from kimoko.modules.ingestion.api import register_policies as register_ingestion_policies
 from kimoko.modules.ingestion.router import router as ingestion_router
 from kimoko.modules.storage import api as storage
@@ -50,6 +62,8 @@ def build_app(
     cursors: CursorCodec | None = None,
     object_store: ObjectStore | None = None,
     key_provider: KeyProvider | None = None,
+    page_archive: PageArchiveService | None = None,
+    renderer: WeasyPrintRenderer | None = None,
 ) -> FastAPI:
     """Application around an existing engine and, once wired, the token verifier.
 
@@ -58,9 +72,16 @@ def build_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        warm_up: asyncio.Task[None] | None = None
+        if renderer is not None:  # a cold render takes 4 to 8 s of the 10 s allowed (E5.2b)
+            warm_up = asyncio.create_task(_warm_up(renderer))
         try:
             yield
         finally:
+            if warm_up is not None:
+                warm_up.cancel()
+            if renderer is not None:
+                renderer.close()
             await engine.dispose()
             if http is not None:
                 await http.aclose()
@@ -77,16 +98,21 @@ def build_app(
     )
     install_problem_handlers(app)
     install_idempotency(app)  # replays of `Idempotency-Key` (E2.5)
+    app.add_middleware(BodyLimitMiddleware)  # 1 MiB (SEC-11); inside the correlation
     app.add_middleware(CorrelationMiddleware)
     app.state.sessions = db.session_factory(engine)  # authenticated_user (identity, E1.2c)
     # Rules of the modules (`policies.py`), registered as their epics arrive (E1.3).
     app.state.policies = PolicyRegistry()
     register_admin_policies(app.state.policies)  # audit.verify (E2.2b)
     register_ingestion_policies(app.state.policies)  # uploads (E3.3b)
+    register_documents_policies(app.state.policies)  # document.read/update (E4.2)
+    app.state.uploaded_files = OwnUploads()  # own files (documents, E4.4)
     if object_store is not None:  # uploads (storage, E3.3b)
         app.state.object_store = object_store
     if key_provider is not None:  # file downloads (storage, E3.5)
         app.state.key_provider = key_provider
+    if page_archive is not None:  # archiving preview (archiving, E5.3)
+        app.state.page_archive = page_archive
     if cursors is not None:  # signed pagination cursors (API_SPECIFICATION.md §6)
         app.state.cursors = cursors
     if identity_provider is not None:  # accounts and mfa-required group (identity, E1.5c)
@@ -99,6 +125,11 @@ def build_app(
     app.include_router(identity_router, prefix=PREFIX)  # /me, /organizations (E1.5)
     app.include_router(admin_router, prefix=PREFIX)  # /audit:verify, /platform/audit (E2.2b)
     app.include_router(ingestion_router, prefix=PREFIX)  # /uploads (E3.3b)
+    app.include_router(documents_router, prefix=PREFIX)  # /documents (E4.2)
+    app.include_router(archiving_router, prefix=PREFIX)  # /pages/{id}/archive:preview (E5.3)
+    app.include_router(sources_router, prefix=PREFIX)  # /sources (E4.5)
+    app.include_router(consents_router, prefix=PREFIX)  # /consents (E4.5)
+    app.include_router(guests_router, prefix=PREFIX)  # /documents/{id}/members (E4.6)
     app.include_router(storage_router, prefix=PREFIX)  # /files/content/{token} (E3.5)
     return app
 
@@ -120,14 +151,32 @@ def create_app(settings: ApiSettings) -> FastAPI:
         ),
         http,
     )
+    store = storage.object_store(settings)
+    provider = storage.key_provider(settings)
+    renderer = WeasyPrintRenderer(
+        workers=settings.preview_pool_size, timeout_seconds=settings.preview_timeout_seconds
+    )
+    page_archive = PageArchiveService(
+        db.session_factory(engine),
+        store=store,
+        keys=storage.OrganizationKeys(provider),
+        downloads=storage.FileDownloads(store, storage.OrganizationKeys(provider)),
+        renderer=renderer,
+        validator=VeraPdfValidator(concurrency=settings.preview_pool_size),
+        tokens=ActionTokens(secret_lines(settings.action_token_hmac_key_file)),
+        max_page_bytes=settings.archive_max_page_bytes,
+        timeout_seconds=settings.preview_timeout_seconds,
+    )
     return build_app(
         engine,
         verifier=verifier,
         http=http,
         identity_provider=keycloak_admin(settings, http),
         cursors=CursorCodec(secret_lines(settings.cursor_hmac_key_file)),
-        object_store=storage.object_store(settings),
-        key_provider=storage.key_provider(settings),
+        object_store=store,
+        key_provider=provider,
+        page_archive=page_archive,
+        renderer=renderer,
     )
 
 
@@ -142,3 +191,9 @@ def keycloak_admin(settings: ApiSettings, http: httpx.AsyncClient) -> KeycloakAd
         ),
         http,
     )
+
+
+async def _warm_up(renderer: WeasyPrintRenderer) -> None:
+    """Best effort: a failure only means the first preview is slower."""
+    with contextlib.suppress(Exception):
+        await renderer.warm_up()

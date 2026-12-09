@@ -1,6 +1,60 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
-Empty until the epic that implements the module.
+E4.2: documents in construction (create, list, read, update), their rights rule and the
+`DocumentTarget` the other modules of E4 build their own checks on.
+E5.4b: `reserve_page_number` and `mark_page_archived`, the documents side of archiving.
+E5.3: `read_draft_snapshot`, the draft read for the archiving preview.
+E4.5c: `ConsentUploadTarget` for the upload of a proof (`ingestion`).
+E4.5a: sources (`SourceService`), stored by `provenance`.
+E4.4: blocks (`BlockService`) and the `UploadedFiles` port that `ingestion` fills.
+E4.3: pages in construction, and `DraftUploadTarget` / `has_invitation` for the upload of a block
+file (`ingestion`).
 """
 
 from __future__ import annotations
+
+from kimoko.modules.documents.policies import (
+    ConsentUploadTarget,
+    DocumentTarget,
+    DraftUploadTarget,
+    register_policies,
+)
+from kimoko.modules.documents.repositories.documents import has_invitation
+from kimoko.modules.documents.services.archived import mark_page_archived, reserve_page_number
+from kimoko.modules.documents.services.blocks import BlockService, BlockView
+from kimoko.modules.documents.services.common import UploadedFiles
+from kimoko.modules.documents.services.consents import ConsentView
+from kimoko.modules.documents.services.documents import (
+    DocumentDetail,
+    DocumentPage,
+    DocumentService,
+    DocumentView,
+)
+from kimoko.modules.documents.services.pages import PageListing, PageService, PageView
+from kimoko.modules.documents.services.snapshot import DraftSnapshot, read_draft_snapshot
+from kimoko.modules.documents.services.sources import SourceService, SourceView
+
+__all__ = [
+    "BlockService",
+    "BlockView",
+    "ConsentUploadTarget",
+    "ConsentView",
+    "DocumentDetail",
+    "DocumentPage",
+    "DocumentService",
+    "DocumentTarget",
+    "DocumentView",
+    "DraftSnapshot",
+    "DraftUploadTarget",
+    "PageListing",
+    "PageService",
+    "PageView",
+    "SourceService",
+    "SourceView",
+    "UploadedFiles",
+    "has_invitation",
+    "mark_page_archived",
+    "read_draft_snapshot",
+    "register_policies",
+    "reserve_page_number",
+]

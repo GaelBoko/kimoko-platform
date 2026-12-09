@@ -34,6 +34,8 @@ GLOBAL_TABLES: Final = frozenset(
         "outbox_event",
         "processed_event",
         "idempotency_key",
+        "source_type",
+        "validation_transition_rule",
     }
 )
 # Global tables that still carry `organization_id`, without RLS by decision: the dispatcher
@@ -200,6 +202,145 @@ async def _fixity_check(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _document(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.document (id, organization_id, slug, title, author_id, origin,"
+        " created_by) VALUES ($1, $2, 'rls-check', 'RLS', $3, 'direct', $3)",
+        row_id("document", org),
+        org,
+        USERS[org],
+    )
+
+
+async def _document_member(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.document_member (document_id, organization_id, user_id, role_code,"
+        " invited_by) VALUES ($1, $2, $3, 'guest_contributor', $3)",
+        row_id("document", org),
+        org,
+        USERS[org],
+    )
+
+
+async def _page(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.page (id, organization_id, document_id, draft_position, created_by)"
+        " VALUES ($1, $2, $3, 1, $4)",
+        row_id("page", org),
+        org,
+        row_id("document", org),
+        USERS[org],
+    )
+
+
+async def _block(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.block (id, organization_id, page_id, position, type, text_content)"
+        " VALUES ($1, $2, $3, 1, 'text', '{}'::jsonb)",
+        row_id("block", org),
+        org,
+        row_id("page", org),
+    )
+
+
+async def _source(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.source (id, organization_id, source_type_code, reference_text,"
+        " created_by) VALUES ($1, $2, 'testimony', 'Témoignage fictif', $3)",
+        row_id("source", org),
+        org,
+        USERS[org],
+    )
+
+
+async def _block_source(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.block_source (block_id, source_id, organization_id) VALUES ($1, $2, $3)",
+        row_id("block", org),
+        row_id("source", org),
+        org,
+    )
+
+
+async def _status_change(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.status_change (id, organization_id, object_type, object_id, field,"
+        " new_value, reason, changed_by) VALUES ($1, $2, 'block', $3, 'status',"
+        " 'interpretation', 'RLS check', $4)",
+        row_id("status_change", org),
+        org,
+        row_id("block", org),
+        USERS[org],
+    )
+
+
+async def _consent(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.consent (id, organization_id, page_id, subject_kind, subject_label_enc,"
+        " consent_type, scope, declared_by) VALUES ($1, $2, $3, 'person', '\\x01',"
+        " 'image_rights', 'archive_only', $4)",
+        row_id("consent", org),
+        org,
+        row_id("page", org),
+        USERS[org],
+    )
+
+
+async def _page_seal(conn: asyncpg.Connection, org: UUID) -> None:
+    # A sealed page of its own: archived the way the service will (counter first, then the page,
+    # then the seal), which stays valid once the immutability triggers of E5.5 exist.
+    page, archive, manifest = (row_id(n, org) for n in ("sealed_page", "archive_file", "manifest"))
+    for file_id, role, name in ((archive, "archival_rendition", "a"), (manifest, "manifest", "m")):
+        await conn.execute(
+            "INSERT INTO app.file_object (id, organization_id, bucket, object_key, role,"
+            " media_type, size_bytes, sha256, encryption) VALUES ($1, $2, 'archive', $3, $4,"
+            " 'application/pdf', 3, repeat('d', 64), 'page_dek')",
+            file_id,
+            org,
+            f"{org}/rls-{name}",
+            role,
+        )
+    await conn.execute(
+        "INSERT INTO app.page (id, organization_id, document_id, draft_position, created_by)"
+        " VALUES ($1, $2, $3, 2, $4)",
+        page,
+        org,
+        row_id("document", org),
+        USERS[org],
+    )
+    await conn.execute(
+        "UPDATE app.document SET next_page_number = next_page_number + 1 WHERE id = $1",
+        row_id("document", org),
+    )
+    await conn.execute(
+        "UPDATE app.page SET state = 'archived', number = 1, draft_position = NULL,"
+        " sealed_hash = repeat('e', 64), archived_at = now(), archived_by = $2,"
+        " archival_file_id = $3 WHERE id = $1",
+        page,
+        USERS[org],
+        archive,
+    )
+    await conn.execute(
+        "INSERT INTO app.page_seal (page_id, organization_id, manifest_file_id, manifest_sha256,"
+        " sealed_at, sealed_by, audit_entry_id)"
+        " VALUES ($1, $2, $3, repeat('e', 64), now(), $4, $5)",
+        page,
+        org,
+        manifest,
+        USERS[org],
+        row_id("seal_audit", org),
+    )
+
+
+async def _page_key(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.page_key (page_id, organization_id, kek_ref, wrapped_dek)"
+        " VALUES ($1, $2, 'local/keys/rls-check:v1', '\\x01')",
+        row_id("page", org),
+        org,
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
@@ -212,6 +353,16 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "fixity_check": _fixity_check,
     "organization_key": _organization_key,
     "upload": _upload,
+    "document": _document,
+    "document_member": _document_member,
+    "page": _page,
+    "block": _block,
+    "source": _source,
+    "block_source": _block_source,
+    "status_change": _status_change,
+    "consent": _consent,
+    "page_seal": _page_seal,
+    "page_key": _page_key,
 }
 
 

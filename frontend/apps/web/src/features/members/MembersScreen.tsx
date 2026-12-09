@@ -9,6 +9,8 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
 import { InviteForm } from "../invitations/InviteForm";
+import { LoadError } from "../session/LoadError";
+import { ScreenTitle } from "../session/ScreenTitle";
 import { useSession } from "../session/SessionProvider";
 
 type Member = components["schemas"]["MemberOut"];
@@ -60,10 +62,21 @@ export function MembersScreen({
       <button type="button" onClick={onBack}>
         {t("members.back")}
       </button>
-      <h2 id="members-title">{t("members.title", { organization: organization.name })}</h2>
+      <ScreenTitle
+        id="members-title"
+        title={t("members.title", { organization: organization.name })}
+      />
       <InviteForm organizationId={organization.id} roles={roles} />
       {members.isPending && <p role="status">{t("auth.loading")}</p>}
-      {error !== null && <p role="alert">{t(error)}</p>}
+      {error !== null && (
+        <LoadError
+          error={members.error}
+          messageKey={error}
+          onRetry={() =>
+            void (members.data === undefined ? members.refetch() : members.fetchNextPage())
+          }
+        />
+      )}
       {members.data !== undefined && (
         <ul className="members">
           {members.data.pages

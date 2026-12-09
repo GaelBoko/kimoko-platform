@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from kimoko.core import clock
@@ -74,12 +74,13 @@ class FileDownloads:
         file_id: UUID,
         *,
         filename: str,
+        ttl: timedelta = DOWNLOAD_TTL,
     ) -> DownloadLink:
         file = await self._files.get(uow, organization_id, file_id)
         if file.scan_state is not ScanState.CLEAN:
             raise NotFoundError()  # not readable before the antivirus says so (INV-11)
         dek = await self._keys.dek(uow, organization_id)
-        expires_at = clock.now() + DOWNLOAD_TTL
+        expires_at = clock.now() + ttl
         claims = DownloadClaims(
             organization_id, file.id, expires_at, inline_allowed(file.media_type), filename[:255]
         )

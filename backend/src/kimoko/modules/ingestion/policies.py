@@ -1,15 +1,14 @@
-"""Authorisation rule of module `storage`, registered with `AccessPolicy` (SECURITY_MODEL.md §6).
+"""Rights of an upload, checked with `AccessPolicy` (SECURITY_MODEL.md §6).
 
 An upload is announced before any document is chosen, so it is checked at the level of the
 organisation: whoever holds the permission of the purpose (`page.draft.write` for a block file,
-`document.import`, `consent.manage`) may upload to their active organisation, whatever the grant
-except `invited`: every member holds the guest role, which proves nothing before a document is
-chosen, so a guest uploads once `documents` (E4) can check an actual invitation. The
-document-level check happens when the file is attached to a block, import or consent (E4, E8):
-a file nobody references is inert.
+`document.import`, `consent.manage`) may upload to their active organisation. The document-level
+check happens when the file is attached to a block, import or consent (E4, E8): a file nobody
+references is inert.
 
-Module `documents` (E4) extends this rule for `page.draft.write` instead of registering another
-one (a permission has one rule).
+A permission has one rule: `page.draft.write` and `consent.manage` belong to `documents` (its
+`DraftUploadTarget`, a guest needing an actual invitation, and `ConsentUploadTarget`); this module
+registers `document.import` and refuses `invited`.
 """
 
 from __future__ import annotations
@@ -44,9 +43,7 @@ class UploadRule:
         return None
 
     def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
-        # `invited` (guest contributor) is held by every member as a document role: it proves
-        # nothing before a document is chosen. A guest uploads once `documents` (E4) can check
-        # an actual invitation; until then the grant is refused, never assumed.
+        # `invited` is held by every member as a document role: it proves nothing here.
         return (
             grant is not Grant.INVITED
             and isinstance(resource, UploadTarget)
@@ -59,4 +56,4 @@ class UploadRule:
 
 
 def register_policies(registry: PolicyRegistry) -> None:
-    registry.register(UPLOAD_PERMISSIONS.values(), UploadRule())
+    registry.register((Permission.DOCUMENT_IMPORT,), UploadRule())

@@ -13,12 +13,14 @@
 from __future__ import annotations
 
 from kimoko.core.config import ApiSettings, WorkerSettings
+from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.modules.storage.domain.envelope import (
     DEK_BYTES,
     EnvelopeError,
     decrypt_stream,
     encrypt_stream,
     encrypted_size,
+    plaintext_size,
 )
 from kimoko.modules.storage.domain.keys import (
     Bucket,
@@ -42,7 +44,7 @@ from kimoko.modules.storage.providers.openbao_keys import OpenBaoKeyProvider
 from kimoko.modules.storage.providers.s3 import S3ObjectStore
 from kimoko.modules.storage.repositories.files import FileRecord
 from kimoko.modules.storage.services.downloads import DownloadLink, FileDownloads, OpenedFile
-from kimoko.modules.storage.services.files import FileService
+from kimoko.modules.storage.services.files import FileService, file_records
 from kimoko.modules.storage.services.fixity import (
     FixityOutcome,
     FixityService,
@@ -80,11 +82,15 @@ __all__ = [
     "decrypt_stream",
     "encrypt_stream",
     "encrypted_size",
+    "file_downloads",
+    "file_records",
     "is_sha256",
     "is_valid_key",
     "key_provider",
     "object_context",
     "object_store",
+    "organization_keys",
+    "plaintext_size",
 ]
 
 
@@ -101,6 +107,23 @@ def object_store(settings: ApiSettings | WorkerSettings) -> S3ObjectStore:
         access_key=settings.s3_private_access_key_file.get_secret_value().strip(),
         secret_key=settings.s3_private_secret_key_file.get_secret_value().strip(),
     )
+
+
+def file_downloads(state: object) -> FileDownloads:
+    """The download service from the state of an application (`build_app`); `503` if unwired."""
+    store: ObjectStore | None = getattr(state, "object_store", None)
+    provider: KeyProvider | None = getattr(state, "key_provider", None)
+    if store is None or provider is None:
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    return FileDownloads(store, OrganizationKeys(provider))
+
+
+def organization_keys(state: object) -> OrganizationKeys:
+    """The organisation keys from the state of an application; `503` if unwired."""
+    provider: KeyProvider | None = getattr(state, "key_provider", None)
+    if provider is None:
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    return OrganizationKeys(provider)
 
 
 def key_provider(settings: ApiSettings | WorkerSettings) -> KeyProvider:

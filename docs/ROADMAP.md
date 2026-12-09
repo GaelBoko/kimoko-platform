@@ -279,7 +279,7 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 | Tâche | Contenu | Références |
 |---|---|---|
 | E5.1 | Contrôles R5 (`prechecks.py`) | `DOMAIN_MODEL.md` (R5, archiver une page) |
-| E5.2 | Rendu PDF/A (WeasyPrint, gabarit, polices libres embarquées) + validation veraPDF (image `worker-ingest`) | `ARCHITECTURE.md` (`PdfaRenderer`, `PdfaValidator`) ; `DEPLOYMENT.md` (images) |
+| E5.2 | Rendu PDF/A (WeasyPrint, gabarit, polices libres embarquées) + validation veraPDF (image `kimoko-backend`, ADR 0029) | `ARCHITECTURE.md` (`PdfaRenderer`, `PdfaValidator`) ; `DEPLOYMENT.md` (images) |
 | E5.3 | `archive:preview` + `archive_token` | `API_SPECIFICATION.md` (contrat détaillé) |
 | E5.4 | `archive` transactionnel : DEK de page, copie vers `archive` + Object Lock (GOVERNANCE, 100 ans), manifeste, numéro (vérifié contre le compteur), `page_seal`, `page_key`, transition via `documents.mark_page_archived`, journal, outbox | ARCH-01 ; DB-22 ; DEP-11 ; `SECURITY_MODEL.md` (intégrité) |
 | E5.5 | Triggers d'immutabilité (`trg_page_immutable`, `trg_block_immutable`, `trg_block_source_immutable`, `trg_document_state`, `trg_documented_fact_requires_source`) | `DATABASE_DESIGN.md` §23 (E5) |

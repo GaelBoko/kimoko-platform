@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "Kimoko"
+    "name": "Kimoko",
+    "screenTitle": "{{screen}} · {{name}}"
   },
   "auth": {
     "loading": "Chargement…",
@@ -78,6 +79,281 @@
         "NOT_FOUND": "Cette invitation n'est plus valable : demandez-en une nouvelle.",
         "generic": "L'acceptation n'a pas abouti. Réessayez dans un instant."
       }
+    }
+  },
+  "navigation": {
+    "label": "Navigation principale",
+    "home": "Accueil",
+    "documents": "Mes documents"
+  },
+  "documents": {
+    "title": "Mes documents",
+    "back": "Retour à mes documents",
+    "empty": "Aucun document à afficher.",
+    "more": "Afficher plus de documents",
+    "youAreAuthor": "Vous en êtes l'auteur",
+    "institutional": "Fonds institutionnel",
+    "updated": "Modifié le {{date}}",
+    "state": {
+      "in_construction": "En construction",
+      "archived": "Archive vivante",
+      "sealed": "Scellé"
+    },
+    "visibility": {
+      "org": "Visible dans l'organisation",
+      "restricted": "Accès restreint"
+    },
+    "sort": {
+      "updated": "Dernière modification",
+      "created": "Date de création",
+      "title": "Titre"
+    },
+    "filters": {
+      "scope": "Afficher",
+      "mine": "Ceux dont je suis l'auteur",
+      "all": "Tous ceux que je peux lire",
+      "state": "État",
+      "anyState": "Tous les états",
+      "sort": "Trier par",
+      "search": "Chercher dans les titres",
+      "submit": "Chercher"
+    },
+    "fields": {
+      "title": "Titre",
+      "description": "Description",
+      "category": "Catégorie",
+      "doc_type": "Type de document",
+      "language": "Langue (code, par exemple fr ou ln)",
+      "internal_visibility": "Visibilité interne",
+      "is_institutional": "Fonds institutionnel",
+      "slug": "Identifiant lisible"
+    },
+    "create": {
+      "open": "Nouveau document",
+      "title": "Créer un document",
+      "submit": "Créer le document"
+    },
+    "edit": {
+      "open": "Modifier le document",
+      "close": "Fermer la modification",
+      "title": "Modifier le document",
+      "save": "Enregistrer",
+      "saved": "Modifications enregistrées.",
+      "reload": "Recharger la version actuelle (remplace ma saisie)",
+      "sealed": "Le document est scellé : seule la visibilité interne peut encore changer.",
+      "slugHint": "Minuscules, chiffres et tirets. Figé après la première page archivée."
+    },
+    "errors": {
+      "DOCUMENT_SEALED": "Le document est scellé : cette action n'est plus possible.",
+      "FORBIDDEN_ACTION": "Vous n'avez pas le droit de faire cette action.",
+      "NOT_FOUND": "Introuvable, ou vous n'y avez pas accès.",
+      "SLUG_FROZEN": "L'identifiant lisible est figé depuis la première page archivée.",
+      "SLUG_TAKEN": "Cet identifiant lisible est déjà utilisé dans l'organisation.",
+      "VALIDATION_ERROR": "Vérifiez les champs saisis.",
+      "VERSION_CONFLICT": "Une autre modification a été enregistrée entre-temps. La vôtre n'a pas été appliquée.",
+      "generic": "L'opération n'a pas abouti. Réessayez dans un instant.",
+      "PAGE_SEALED": "Cette page n'est plus en construction : elle ne peut plus être modifiée.",
+      "REORDER_SET_MISMATCH": "Les pages ont changé entre-temps. La liste est actualisée : refaites le déplacement.",
+      "PAYLOAD_TOO_LARGE": "Ce contenu est trop volumineux. Répartissez-le en plusieurs blocs.",
+      "FILE_NOT_CLEAN": "Ce fichier n'a pas passé la vérification : il ne peut pas être ajouté.",
+      "FILE_TOO_LARGE": "Ce fichier est trop volumineux.",
+      "UNSUPPORTED_MEDIA_TYPE": "Ce type de fichier n'est pas accepté.",
+      "UPLOAD_EXPIRED": "Le délai de reprise est dépassé. Envoyez le fichier à nouveau.",
+      "ALREADY_LINKED": "Cette source est déjà citée dans ce bloc.",
+      "UNKNOWN_SOURCE": "Cette source n'est plus disponible.",
+      "TOO_MANY": "Ce bloc a atteint le nombre maximal de sources."
+    },
+    "fallbackTitle": "Document",
+    "noMatch": "Aucun document ne correspond à ces filtres. Modifiez la recherche ou l'état."
+  },
+  "pages": {
+    "workshop": "Atelier : pages en construction",
+    "empty": "Aucune page en construction visible.",
+    "untitled": "Page sans titre",
+    "newTitle": "Titre de la nouvelle page",
+    "add": "Ajouter la page",
+    "moveUp": "Monter « {{title}} »",
+    "moveDown": "Descendre « {{title}} »",
+    "moved": "« {{title}} » est maintenant en position {{position}}.",
+    "delete": "Supprimer « {{title}} »",
+    "deleteShort": "Supprimer",
+    "confirmDelete": "Supprimer définitivement la page en construction « {{title}} » ?",
+    "edit": "Modifier « {{title}} »",
+    "editShort": "Modifier",
+    "back": "Retour à l'atelier",
+    "readOnly": "Vous pouvez lire cette page, pas la modifier.",
+    "fields": {
+      "title": "Titre",
+      "section_label": "Section",
+      "author_label": "Auteur"
+    },
+    "date": {
+      "precision": "Précision de la date",
+      "start": "Début",
+      "end": "Fin (facultative)",
+      "decadeValue": "années {{year}}",
+      "precisions": {
+        "undated": "Non datée",
+        "day": "Jour",
+        "month": "Mois",
+        "year": "Année",
+        "decade": "Décennie"
+      },
+      "hints": {
+        "day": "Une date complète.",
+        "month": "Au format AAAA-MM.",
+        "year": "Une année sur quatre chiffres.",
+        "decade": "La première année de la décennie, par exemple 1950."
+      }
+    },
+    "fallbackTitle": "Page"
+  },
+  "blocks": {
+    "title": "Blocs de la page",
+    "empty": "Aucun bloc sur cette page.",
+    "heading": "Bloc {{number}} · {{type}}",
+    "types": {
+      "text": "Texte",
+      "image": "Image",
+      "pdf": "PDF",
+      "audio": "Audio"
+    },
+    "newText": "Nouveau bloc de texte",
+    "hint": "Une ligne vide sépare deux paragraphes.",
+    "add": "Ajouter le bloc",
+    "text": "Texte du bloc {{number}}",
+    "save": "Enregistrer le bloc {{number}}",
+    "formatted": "Ce texte a une mise en forme que l'éditeur ne sait pas encore modifier. Vous pouvez le déplacer ou le supprimer.",
+    "moveUp": "Monter le bloc {{number}}",
+    "moveDown": "Descendre le bloc {{number}}",
+    "delete": "Supprimer le bloc {{number}}",
+    "confirmDelete": "Supprimer définitivement le bloc {{number}} de cette page en construction ?",
+    "reorderMismatch": "Les blocs ont changé entre-temps. Rechargez la version actuelle, puis refaites le déplacement.",
+    "files": {
+      "add": "Ajouter un fichier",
+      "accepted": "Image (JPEG, PNG, TIFF, WebP), PDF ou son (WAV, FLAC, MP3, OGG, WebM, M4A).",
+      "file": "Fichier",
+      "caption": "Légende (facultative)",
+      "submit": "Ajouter à la page",
+      "reading": "1 sur 3 : calcul de l'empreinte sur votre appareil…",
+      "sending": "2 sur 3 : envoi, {{done}} sur {{total}}",
+      "checking": "3 sur 3 : vérification du type, de l'empreinte et antivirus…",
+      "progress": "Progression de l'envoi",
+      "cancel": "Annuler l'envoi",
+      "resume": "Reprendre l'envoi",
+      "checkAgain": "Vérifier à nouveau",
+      "abandon": "Abandonner",
+      "other": "Choisir un autre fichier",
+      "interrupted": "L'envoi s'est interrompu. Ce qui est déjà envoyé est conservé pendant 24 heures : gardez cette page ouverte.",
+      "slow": "La vérification prend plus de temps que prévu. Le fichier est bien arrivé.",
+      "refused": {
+        "infected": "Fichier refusé : l'antivirus a détecté une menace. Il n'a pas été conservé.",
+        "hash_mismatch": "Fichier refusé : il est arrivé différent de l'original. Envoyez-le à nouveau.",
+        "rejected_type": "Fichier refusé : son contenu ne correspond pas à un type autorisé. Il n'a pas été conservé."
+      },
+      "blockCaption": "Légende du bloc {{number}}",
+      "saveCaption": "Enregistrer la légende du bloc {{number}}",
+      "fingerprint": "Empreinte {{value}}",
+      "open": "Préparer l'ouverture du fichier {{number}}",
+      "link": "Ouvrir le fichier {{number}} (lien valable 60 secondes)"
+    }
+  },
+  "notFound": {
+    "title": "Adresse introuvable",
+    "message": "Cette adresse ne correspond à aucun écran.",
+    "home": "Retour à l'accueil"
+  },
+  "trust": {
+    "label": "Statut, origine et validation",
+    "status": "Statut",
+    "origin": "Origine",
+    "validation": "Validation",
+    "statuses": {
+      "documented_fact": "Fait documenté",
+      "interpretation": "Interprétation",
+      "hypothesis": "Hypothèse",
+      "emerging_idea": "Idée émergente",
+      "experimental_result": "Résultat expérimental"
+    },
+    "origins": {
+      "human": "Humaine",
+      "ai": "IA",
+      "human_ai": "Humaine et IA"
+    },
+    "levels": {
+      "proposed": "Proposé",
+      "under_review": "En examen",
+      "validated": "Validé",
+      "contested": "Contesté",
+      "rejected": "Rejeté"
+    },
+    "unsourced": "Non sourcé",
+    "cite": "Citer",
+    "copied": "Référence copiée.",
+    "copyFailed": "Copie impossible : sélectionnez la référence."
+  },
+  "sources": {
+    "list": "Sources du bloc {{number}}",
+    "add": "Ajouter une source",
+    "addTo": "Ajouter une source au bloc {{number}}",
+    "remove": "Retirer",
+    "removeFrom": "Retirer la source {{index}} du bloc {{number}}",
+    "unconfirmed": "type à confirmer par un archiviste",
+    "archivedPage": "Page {{number}} d'un document archivé",
+    "hiddenPage": "Renvoie à une page que vous ne pouvez pas lire",
+    "form": "Ajouter une source au bloc {{number}}",
+    "origin": "Origine de la source",
+    "new": "Nouvelle source",
+    "existing": "Reprendre une source",
+    "type": "Type de source",
+    "choose": "Choisir…",
+    "typeMissing": "Choisissez un type.",
+    "reference": "Référence",
+    "referenceHint": "Qui, quoi, où, quand",
+    "referenceMissing": "Écrivez la référence.",
+    "url": "Adresse web (facultative)",
+    "urlInvalid": "L'adresse doit commencer par http:// ou https://.",
+    "locator": "Emplacement dans la source (facultatif)",
+    "locatorHint": "page, minute, folio",
+    "authorIdentified": "Auteur de la source identifié",
+    "dateKnown": "Date de la source connue",
+    "search": "Chercher une référence",
+    "searchScope": "Vos sources et celles des pages que vous pouvez lire.",
+    "searching": "Recherche…",
+    "searchFailed": "La recherche de sources a échoué.",
+    "retry": "Réessayer",
+    "noResult": "Aucune source ne correspond.",
+    "results": "Sources trouvées",
+    "pickMissing": "Choisissez une source.",
+    "submit": "Citer cette source",
+    "cancel": "Annuler",
+    "types": {
+      "peer_reviewed": "Article évalué par les pairs",
+      "institutional": "Document institutionnel",
+      "book": "Livre",
+      "technical_report": "Rapport technique",
+      "testimony": "Témoignage",
+      "oral_source": "Source orale",
+      "personal_document": "Document personnel"
+    }
+  },
+  "guests": {
+    "title": "Contributeurs invités",
+    "intro": "Un invité prépare des pages en construction. Seul l'auteur archive et scelle.",
+    "empty": "Personne n'est invité sur ce document.",
+    "since": "Invité le {{date}}",
+    "remove": "Retirer",
+    "removeOf": "Retirer {{name}}",
+    "confirm": "Retirer l'invitation de {{name}} ? Cette personne ne verra plus les pages en construction de ce document.",
+    "address": "Adresse d'un membre de l'organisation",
+    "addressMissing": "Écrivez une adresse électronique.",
+    "invite": "Inviter",
+    "invited": "Invitation enregistrée.",
+    "sealed": "Document scellé : plus aucune invitation. Un retrait reste possible.",
+    "errors": {
+      "UNKNOWN_MEMBER": "Aucun membre de l'organisation n'a cette adresse. Un administrateur doit d'abord l'inviter dans l'organisation.",
+      "CANNOT_INVITE": "Vous ne pouvez pas vous inviter, ni inviter l'auteur du document.",
+      "ALREADY_INVITED": "Cette personne est déjà invitée."
     }
   }
 }

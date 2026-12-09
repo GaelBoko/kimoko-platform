@@ -22,6 +22,7 @@ from kimoko.core.ids import new_id
 from kimoko.core.pagination import CursorCodec
 from kimoko.main_api import PREFIX, build_app
 from kimoko.modules.storage.api import Bucket, S3ObjectStore
+from tests.fixtures.identity import owner_connection
 from tests.fixtures.keycloak import InMemoryIdentityProvider
 from tests.fixtures.minio import KimokoMinio
 from tests.fixtures.postgres import KimokoPostgres
@@ -242,3 +243,36 @@ async def test_an_upload_is_invisible_to_everyone_but_its_creator(
             assert CANARY not in response.text
     owner = await client.get(url, headers=_headers("sub-ben", ORG_B))
     assert owner.status_code == 200
+
+
+async def test_a_guest_uploads_a_block_file_only_with_an_actual_invitation(
+    client: httpx.AsyncClient,
+    people: dict[str, UUID],
+    sessions: async_sessionmaker[AsyncSession],
+    kimoko_postgres_at_head: KimokoPostgres,
+):
+    guest = await _user_id(sessions, "sub-gil")
+    await _grant(kimoko_postgres_at_head, ORG_B, guest, "visitor")
+    assert (await _announce(client, "sub-gil")).status_code == 403
+
+    created = await client.post(
+        f"{PREFIX}/documents", json={"title": "Fonds"}, headers=_headers("sub-ben", ORG_B)
+    )
+    conn = await owner_connection(kimoko_postgres_at_head)
+    try:
+        async with conn.transaction():
+            await conn.execute("SELECT set_config('app.current_org_id', $1, true)", str(ORG_B))
+            await conn.execute(
+                "INSERT INTO app.document_member (document_id, organization_id, user_id,"
+                " role_code, invited_by) VALUES ($1, $2, $3, 'guest_contributor', $4)",
+                UUID(created.json()["id"]),
+                ORG_B,
+                guest,
+                people["sub-ben"],
+            )
+    finally:
+        await conn.close()
+    assert (await _announce(client, "sub-gil")).status_code == 201
+    # The invitation opens block files only, not imports.
+    imported = await _announce(client, "sub-gil", purpose="import", media_type="application/pdf")
+    assert imported.status_code == 403

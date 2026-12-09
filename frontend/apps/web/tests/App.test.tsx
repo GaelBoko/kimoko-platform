@@ -1,13 +1,17 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { User } from "oidc-client-ts";
-import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
-import { shouldRetry } from "../src/api/client";
-import { App } from "../src/App";
-import { type AuthClient, AuthProvider } from "../src/auth/AuthProvider";
-import "../src/i18n";
+import {
+  type Api,
+  fakeClient,
+  json,
+  renderApp,
+  resetBetweenTests,
+  serve,
+  signedIn,
+} from "./support";
+
+resetBetweenTests();
 
 const MAIN = "0193a000-0000-7000-8000-00000000000a";
 const OTHER = "0193a000-0000-7000-8000-00000000000b";
@@ -38,43 +42,6 @@ function organization(id: string) {
   return { ...summary, hosting_country: "CG", public_profile: {}, settings: null, can: {} };
 }
 
-function json(body: unknown, status = 200): Response {
-  const type = status < 400 ? "application/json" : "application/problem+json";
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": type } });
-}
-
-function signedIn(): User {
-  return new User({
-    access_token: "access-token",
-    token_type: "Bearer",
-    profile: { sub: "sub", iss: "https://auth.test", aud: "kimoko-web", exp: 0, iat: 0 },
-    expires_at: Math.floor(Date.now() / 1000) + 300,
-  });
-}
-
-function fakeClient(user: User | null): AuthClient & { signinRedirect: ReturnType<typeof vi.fn> } {
-  return {
-    getUser: vi.fn().mockResolvedValue(user),
-    signinRedirect: vi.fn().mockResolvedValue(undefined),
-    signinRedirectCallback: vi.fn().mockResolvedValue(signedIn()),
-    signoutRedirect: vi.fn().mockResolvedValue(undefined),
-    removeUser: vi.fn().mockResolvedValue(undefined),
-    events: {
-      addUserLoaded: () => () => undefined,
-      addUserUnloaded: () => () => undefined,
-      addSilentRenewError: () => () => undefined,
-    },
-  };
-}
-
-type Api = (request: Request) => Response;
-
-function serve(api: Api) {
-  const fetch = vi.fn((request: Request) => Promise.resolve(api(request)));
-  vi.stubGlobal("fetch", fetch);
-  return fetch;
-}
-
 /** Default API: the profile above and each organization of its memberships. */
 const defaultApi: Api = (request) => {
   const path = new URL(request.url).pathname;
@@ -83,30 +50,9 @@ const defaultApi: Api = (request) => {
   return json(organization(id));
 };
 
-function renderApp(client: AuthClient, path = "/", replaceUrl = vi.fn()) {
-  const queries = new QueryClient({ defaultOptions: { queries: { retry: shouldRetry } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <AuthProvider
-      client={client}
-      location={{ pathname: path, href: `https://app.test${path}` }}
-      replaceUrl={replaceUrl}
-    >
-      <QueryClientProvider client={queries}>{children}</QueryClientProvider>
-    </AuthProvider>
-  );
-  return render(<App />, { wrapper });
-}
-
 function activeOrganization(): HTMLSelectElement {
   return screen.getByRole<HTMLSelectElement>("combobox", { name: "Organisation active" });
 }
-
-beforeEach(() => window.localStorage.clear());
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 describe("sign-in", () => {
   it("offers to sign in when no session is open", async () => {
@@ -248,7 +194,7 @@ describe("members (E1.6b)", () => {
   }
 
   async function openMembers() {
-    fireEvent.click(await screen.findByRole("button", { name: "Gérer les membres" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Gérer les membres" }));
   }
 
   it("lists the members with their roles, page by page", async () => {
@@ -372,7 +318,7 @@ describe("invitations (E1.5e)", () => {
   }
 
   async function invite(email: string, role: string) {
-    fireEvent.click(await screen.findByRole("button", { name: "Gérer les membres" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Gérer les membres" }));
     fireEvent.change(await screen.findByLabelText("Adresse e-mail"), {
       target: { value: email },
     });

@@ -8,6 +8,7 @@ the scan decides (E3.4).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from kimoko.core.db import UnitOfWork
@@ -24,7 +25,7 @@ from kimoko.modules.storage.domain.object_store import ObjectStore
 from kimoko.modules.storage.repositories import files
 from kimoko.modules.storage.repositories.files import FileRecord
 
-__all__ = ["FileService"]
+__all__ = ["FileService", "file_records"]
 
 _ENCRYPTIONS = frozenset({"org_dek", "page_dek", "none"})
 
@@ -80,8 +81,24 @@ class FileService:
             raise KimokoError(ErrorCode.NOT_FOUND)
         return record
 
+    async def find(
+        self, uow: UnitOfWork, organization_id: UUID, bucket: Bucket, key: str
+    ) -> FileRecord | None:
+        """The record of the object stored under `key`, if one references it."""
+        return await files.by_key(uow.session, organization_id, bucket, key)
+
     async def set_scan_state(
         self, uow: UnitOfWork, organization_id: UUID, file_id: UUID, state: ScanState
     ) -> None:
         """The scan's verdict (E3.4); the database refuses to leave a final state."""
         await files.set_scan_state(uow.session, organization_id, file_id, state)
+
+
+async def file_records(
+    uow: UnitOfWork, organization_id: UUID, file_ids: Sequence[UUID]
+) -> dict[UUID, FileRecord]:
+    """The records of the organisation among `file_ids`, by id. The caller checked the rights."""
+    if not file_ids:
+        return {}
+    found = await files.by_ids(uow.session, organization_id, file_ids)
+    return {record.id: record for record in found}

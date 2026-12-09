@@ -17,6 +17,7 @@ from kimoko.modules.storage.domain.envelope import (
     decrypt_stream,
     encrypt_stream,
     encrypted_size,
+    plaintext_size,
 )
 
 DEK = bytes(range(32))
@@ -123,3 +124,8 @@ async def test_round_trip_property(data: bytes, step: int, segment: int):
     )
     assert len(blob) == encrypted_size(len(data), segment)
     assert await open_(blob, step=step) == data
+
+
+@pytest.mark.parametrize("size", [0, 1, 65_535, 65_536, 65_537, 3 * 65_536])
+def test_the_clear_size_is_recovered_from_the_container_size(size: int) -> None:
+    assert plaintext_size(encrypted_size(size)) == size

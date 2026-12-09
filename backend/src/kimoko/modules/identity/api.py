@@ -21,13 +21,14 @@ None of them checks a permission (CLAUDE.md §10.1): services call `AccessPolicy
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Annotated, Final
 from uuid import UUID
 
 from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.idempotency import IDEMPOTENCY_HEADER, IdempotencyStore, IdempotentRequest
 from kimoko.core.security.access import AccessPolicy, PolicyRegistry, SecondFactorPolicy
@@ -39,6 +40,7 @@ from kimoko.modules.identity.domain.second_factor import (
     requires_second_factor,
 )
 from kimoko.modules.identity.providers.keycloak import KeycloakAdminClient, KeycloakAdminSettings
+from kimoko.modules.identity.repositories import memberships
 from kimoko.modules.identity.repositories.organizations import OrganizationRecord
 from kimoko.modules.identity.services.authentication import (
     AuthenticatedUser,
@@ -52,6 +54,7 @@ from kimoko.modules.identity.services.bootstrap import (
 )
 from kimoko.modules.identity.services.directory import OrganizationDirectory
 from kimoko.modules.identity.services.identity_provider import IdentityAccount, IdentityProvider
+from kimoko.modules.identity.services.signatory import Signatory, signatory
 from kimoko.modules.identity.services.tenancy import TenancyService
 
 ORGANIZATION_HEADER: Final = "X-Organization-Id"
@@ -178,6 +181,22 @@ async def required_idempotency_key(
     return pending
 
 
+async def find_active_member(
+    uow: UnitOfWork, organization_id: UUID, *, user_id: UUID | None = None, email: str | None = None
+) -> UUID | None:
+    """The active member of the organisation of the transaction with this id or address."""
+    return await memberships.find_active_member(
+        uow.session, organization_id, user_id=user_id, email=email
+    )
+
+
+async def display_names(
+    uow: UnitOfWork, organization_id: UUID, user_ids: Sequence[UUID]
+) -> dict[UUID, str]:
+    """Names of members (past or present) of the organisation of the transaction."""
+    return await memberships.display_names(uow.session, organization_id, user_ids)
+
+
 def identity_provider(request: Request) -> IdentityProvider:
     provider = getattr(request.app.state, "identity_provider", None)
     if provider is None:
@@ -201,14 +220,18 @@ __all__ = (
     "MainOrganizationConflictError",
     "OrganizationDirectory",
     "OrganizationRecord",
+    "Signatory",
     "TenancyService",
     "access_policy",
     "authenticated_user",
     "database_sessions",
+    "display_names",
+    "find_active_member",
     "identity_provider",
     "organization_context",
     "platform_access_policy",
     "platform_context",
     "require_second_factor",
     "requires_second_factor",
+    "signatory",
 )
