@@ -12,6 +12,7 @@ import { useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
 import type { Confirmation } from "./ConfirmDialog";
 import { documentErrorKey } from "./errors";
+import { dateFormat } from "../../dateFormat";
 
 type Block = components["schemas"]["BlockOut"];
 export type TrustChange = components["schemas"]["TrustChangeIn"];
@@ -298,7 +299,7 @@ function History({ block, number }: { block: Block; number: number }) {
   };
   const fieldName = (field: string) =>
     t(`trust.${field === "validation_level" ? "validation" : field}`);
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
+  const date = dateFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   return (
     <div className="mt-2 border-0 border-t border-dotted border-rule">
       <button

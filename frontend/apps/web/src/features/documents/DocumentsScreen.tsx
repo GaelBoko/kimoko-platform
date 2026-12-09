@@ -13,6 +13,7 @@ import { ScreenTitle } from "../session/ScreenTitle";
 import { useSession } from "../session/SessionProvider";
 import { CreateDocumentForm } from "./CreateDocumentForm";
 import { documentErrorKey } from "./errors";
+import { dateFormat } from "../../dateFormat";
 
 type Document = components["schemas"]["DocumentOut"];
 
@@ -271,14 +272,14 @@ function DocumentItem({
   // The date in the margin is the one the list is sorted by, otherwise the order looks wrong.
   const iso = byCreation ? document.created_at : document.updated_at;
   const date = new Date(iso);
-  const parts = new Intl.DateTimeFormat(i18n.language, {
+  const parts = dateFormat(i18n.language, {
     day: "2-digit",
     month: "short",
     year: "numeric",
   }).formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((candidate) => candidate.type === type)?.value;
-  const spoken = new Intl.DateTimeFormat(i18n.language, { dateStyle: "long" }).format(date);
+  const spoken = dateFormat(i18n.language, { dateStyle: "long" }).format(date);
   const sealed = document.state === "sealed";
   return (
     <li>

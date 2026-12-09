@@ -11,6 +11,7 @@ import { LoadError } from "../session/LoadError";
 import { useSession } from "../session/SessionProvider";
 import { type Confirmation, ConfirmDialog } from "./ConfirmDialog";
 import { documentErrorKey } from "./errors";
+import { dateFormat } from "../../dateFormat";
 
 const FIELD_CODES = ["ALREADY_INVITED", "CANNOT_INVITE", "UNKNOWN_MEMBER"];
 
@@ -82,7 +83,7 @@ export function Guests({ documentId, sealed }: { documentId: string; sealed: boo
       : null;
   const otherError = revoke.error ?? (refused ? null : invite.error);
   const message = otherError === null ? null : documentErrorKey(otherError);
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
+  const date = dateFormat(i18n.language, { dateStyle: "medium" });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
