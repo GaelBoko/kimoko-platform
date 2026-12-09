@@ -189,7 +189,6 @@
     "delete": "Supprimer « {{title}} »",
     "deleteShort": "Supprimer",
     "edit": "Modifier « {{title}} »",
-    "editShort": "Modifier",
     "back": "Retour à l'atelier",
     "readOnly": "Vous pouvez lire cette page, pas la modifier.",
     "fields": {

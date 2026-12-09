@@ -189,7 +189,6 @@
     "delete": "Delete “{{title}}”",
     "deleteShort": "Delete",
     "edit": "Edit “{{title}}”",
-    "editShort": "Edit",
     "back": "Back to the workshop",
     "readOnly": "You can read this page, not change it.",
     "fields": {

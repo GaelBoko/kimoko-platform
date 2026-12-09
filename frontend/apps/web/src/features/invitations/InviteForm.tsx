@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, codeOf } from "../../api/client";
 import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
+import { dateFormat } from "../../dateFormat";
 
 const KNOWN_ERRORS = ["MEMBER_ALREADY_EXISTS", "VALIDATION_ERROR", "FORBIDDEN_ACTION"];
 
@@ -96,7 +97,7 @@ export function InviteForm({ organizationId, roles }: { organizationId: string; 
         <p role="status">
           {t("invitations.invite.sent", {
             email: sent.email,
-            date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
+            date: dateFormat(i18n.language, { dateStyle: "medium" }).format(
               new Date(sent.expires_at),
             ),
           })}
