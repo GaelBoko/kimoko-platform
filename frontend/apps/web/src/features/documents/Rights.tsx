@@ -201,7 +201,8 @@ function Panel({
             {t("rights.namesHidden")}
           </p>
           <ConsentList
-            number={number}
+            label={t("rights.list", { number })}
+            empty={t("rights.none")}
             items={block.consents.map((consent) => ({ ...consent, detail: null }))}
             onRevoke={null}
           />
@@ -209,7 +210,8 @@ function Panel({
       )}
       {items !== undefined && (
         <ConsentList
-          number={number}
+          label={t("rights.list", { number })}
+          empty={t("rights.none")}
           items={items.map((consent) => ({ ...consent, detail: consent }))}
           onRevoke={editable ? revoke : null}
         />
@@ -234,8 +236,8 @@ function Panel({
       )}
       {editable && adding && (
         <ConsentForm
-          block={block}
-          number={number}
+          target={{ block_id: block.id }}
+          label={t("rights.form", { number })}
           onDone={async () => {
             // The focus goes back at once: the list is read again behind it.
             setAdding(false);
@@ -364,19 +366,22 @@ interface Row {
 }
 
 function ConsentList({
-  number,
+  label,
+  empty,
   items,
   onRevoke,
 }: {
-  number: number;
+  /** Accessible name of the list, and what it says when empty (a block, or the page). */
+  label: string;
+  empty: string;
   items: Row[];
   onRevoke: ((consent: Listed) => void) | null;
 }) {
   const { t, i18n } = useTranslation();
-  if (items.length === 0) return <p className="muted">{t("rights.none")}</p>;
+  if (items.length === 0) return <p className="muted">{empty}</p>;
   const day = dateFormat(i18n.language, { dateStyle: "long" });
   return (
-    <ul aria-label={t("rights.list", { number })} className="m-0 list-none p-0">
+    <ul aria-label={label} className="m-0 list-none p-0">
       {items.map((consent) => {
         const { detail } = consent;
         const when = detail?.revoked_at
@@ -421,13 +426,14 @@ function ConsentList({
 }
 
 function ConsentForm({
-  block,
-  number,
+  target,
+  label: formLabel,
   onDone,
   onCancel,
 }: {
-  block: Block;
-  number: number;
+  /** A consent is on one block, or on the page itself. */
+  target: { block_id: string } | { page_id: string };
+  label: string;
   onDone: () => Promise<void>;
   onCancel: () => void;
 }) {
@@ -499,7 +505,7 @@ function ConsentForm({
       const { error, response } = await api.POST("/api/v1/consents", {
         params: { header: { [IDEMPOTENCY_HEADER]: intent.key } },
         body: {
-          block_id: block.id,
+          ...target,
           subject_kind: kind,
           subject_label: name.trim(),
           consent_type: type,
@@ -546,7 +552,7 @@ function ConsentForm({
   return (
     <form
       noValidate
-      aria-label={t("rights.form", { number })}
+      aria-label={formLabel}
       onSubmit={(event) => void submit(event)}
       className="mt-2 border border-t-3 border-solid border-rule border-t-late bg-sheet px-4 pb-4"
     >
@@ -695,5 +701,146 @@ function ConsentForm({
         <Button onClick={onCancel}>{t("rights.cancel")}</Button>
       </p>
     </form>
+  );
+}
+
+/**
+ * Consents of the page itself (not of one of its blocks): the same list, form and revocation
+ * as a block, on `page_id`. Only those given for the page are listed here; the blocks keep theirs.
+ */
+export function PageConsents({
+  pageId,
+  editable,
+  confirm,
+  onChanged,
+}: {
+  pageId: string;
+  editable: boolean;
+  confirm: (request: Confirmation) => void;
+  /** A consent changes the `ETag` of the page: it is read again, or the next write answers 412. */
+  onChanged: () => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const { api, activeOrganizationId } = useSession();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
+  const adder = useRef<HTMLButtonElement>(null);
+  const found = useQuery({
+    queryKey: ["consents", activeOrganizationId, "page", pageId],
+    enabled: open,
+    // A 403 or a 404 is an answer: the names are for the managers.
+    retry: false,
+    queryFn: async () => {
+      const { data, error, response } = await api.GET("/api/v1/consents", {
+        params: { query: { page_id: pageId } },
+      });
+      if (data === undefined) throw new ApiError(response.status, codeOf(error));
+      return data.items.filter((consent) => consent.block_id === null);
+    },
+  });
+  const revoke = (consent: Listed) =>
+    confirm({
+      title: t("rights.revokeTitle", { who: consent.subject_label }),
+      text: t("rights.revokeText"),
+      action: t("rights.revokeConfirm"),
+      onConfirm: () => {
+        setRevokeError(null);
+        setNotice(null);
+        void (async () => {
+          const { error, response } = await api.POST("/api/v1/consents/{consent_id}/revoke", {
+            params: { path: { consent_id: consent.id } },
+          });
+          const failed = !response.ok;
+          if (failed) setRevokeError(errorKey(new ApiError(response.status, codeOf(error))));
+          else setNotice("rights.consentRevoked");
+          await found.refetch();
+          await onChanged();
+          // The button that opened the dialog is gone with the consent that was valid.
+          if (!failed) setTimeout(() => adder.current?.focus(), 0);
+        })();
+      },
+    });
+  const items = found.data;
+  const valid = items?.filter((consent) => consent.valid).length;
+  return (
+    <div className="register-part-rights">
+      <button
+        type="button"
+        className="flex min-h-11 w-full items-center justify-between gap-3 border-0 bg-transparent px-0 text-left font-semibold"
+        aria-expanded={open}
+        aria-controls={`${id}-panel`}
+        onClick={() => setOpen(!open)}
+      >
+        <span>{t("rights.pageTitle")}</span>
+        <span className="text-sm font-normal text-muted">
+          {open
+            ? t("rights.close")
+            : valid === undefined
+              ? ""
+              : valid === 0
+                ? t("rights.noConsent")
+                : t("rights.valid", { count: valid })}
+        </span>
+      </button>
+      <div id={`${id}-panel`} hidden={!open}>
+        {open && (
+          <div className="grid gap-2 border border-t-3 border-solid border-rule border-t-late bg-sheet px-4 pb-4">
+            <p className="muted mb-0 mt-3">{t("rights.pageIntro")}</p>
+            {found.isPending && <p role="status">{t("rights.loading")}</p>}
+            {found.isError && (
+              <p className="muted" role="note">
+                {t("rights.namesHidden")}
+              </p>
+            )}
+            {items !== undefined && (
+              <ConsentList
+                label={t("rights.pageList")}
+                empty={t("rights.pageNone")}
+                items={items.map((consent) => ({ ...consent, detail: consent }))}
+                onRevoke={editable ? revoke : null}
+              />
+            )}
+            {revokeError !== null && <p role="alert">{t(revokeError)}</p>}
+            <p role="status" className="register-ok m-0 empty:hidden">
+              {notice === null ? null : t(notice)}
+            </p>
+            {editable && !adding && (
+              <p className="m-0">
+                <Button
+                  ref={adder}
+                  aria-expanded={false}
+                  onClick={() => {
+                    setNotice(null);
+                    setAdding(true);
+                  }}
+                >
+                  {t("rights.add")}
+                </Button>
+              </p>
+            )}
+            {editable && adding && (
+              <ConsentForm
+                target={{ page_id: pageId }}
+                label={t("rights.pageForm")}
+                onDone={async () => {
+                  setAdding(false);
+                  setNotice("rights.consentSaved");
+                  requestAnimationFrame(() => adder.current?.focus());
+                  await found.refetch();
+                  await onChanged();
+                }}
+                onCancel={() => {
+                  setAdding(false);
+                  requestAnimationFrame(() => adder.current?.focus());
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
