@@ -1,7 +1,7 @@
 # Rapport de fin d'epic E4 — Documents, pages et blocs en construction
 
-- Date : 08/12/2026 ; mise à jour du front le 09/12/2026 (F3 à F14)
-- Branche : `epic/E4-documents` (front `epic/E4-front` fusionné jusqu'à 11534eb à la date du 08/12), **pas encore fusionnée dans `main`**. Depuis, le front a continué sur `epic/E4-front` (1121363, 09/12) : voir « Mise à jour du front » ; ces tâches **ne sont pas** dans `epic/E4-documents`.
+- Date : 08/12/2026 ; mise à jour du front le 09/12/2026 (F3 à F16)
+- Branche : `epic/E4-documents` (front `epic/E4-front` fusionné jusqu'à 11534eb à la date du 08/12), **pas encore fusionnée dans `main`**. Depuis, le front a continué sur `epic/E4-front` (3a4503e, 09/12) : voir « Mise à jour du front » ; ces tâches **ne sont pas** dans `epic/E4-documents`.
 - Rédigé par : Claude Code, pour Gael
 
 **État : toutes les tâches sont fusionnées, mais l'epic n'est pas close.** Le critère bloquant « P1 et P2 passent en test e2e » n'est pas vérifié : les parcours sont écrits, ils n'ont pas été exécutés en entier sur le code fusionné.
@@ -20,7 +20,7 @@ Vérifications du 08/12/2026 sur 11534eb (le front a été revérifié le 09/12,
 | E4.6 | Contributeurs invités, visibilité `org` / `restricted` |
 | E4.7a–h | PWA : « Mes documents », « Atelier », « Éditeur de page », envoi de fichiers avec reprise, badges de confiance, sources, invités, parcours Playwright P1 et P2 |
 | F0–F2b | Consignes et rôles du front, corrections d'audit, socle visuel « Le Registre » avec palette sombre |
-| F3–F14 | Voir « Mise à jour du front (09/12/2026) » |
+| F3–F16 | Voir « Mise à jour du front (09/12/2026) » |
 
 Fiches [RCT-E4-01](../recette/RCT-E4-01-creer-un-document.md) à 07 (API) et 10 à 20 (écrans), toutes **non jouées** (démonstrations en pause) ; certaines étapes des fiches 19 et 20 ont été essayées par un navigateur piloté sur une pile jetable.
 
@@ -49,7 +49,7 @@ ADR [0023](../adr/0023-brouillons-des-fonds-institutionnels.md) à [0027](../adr
 
 ## Mise à jour du front (09/12/2026)
 
-Branche `epic/E4-front`, 1121363, poussée. Une tâche = une branche fusionnée `--no-ff`.
+Branche `epic/E4-front`, 3a4503e, poussée. Une tâche = une branche fusionnée `--no-ff`.
 
 | Tâche | Contenu | Fiche |
 |---|---|---|
@@ -63,13 +63,24 @@ Branche `epic/E4-front`, 1121363, poussée. Une tâche = une branche fusionnée 
 | F12 | Revue de cohérence : formats de date partagés, clé i18n inutilisée retirée | — |
 | F13 | `aria-disabled` et garde dans le gestionnaire au lieu de `disabled` natif sur les boutons d'envoi | RCT-E4-29 |
 | F14 | Métadonnées OIDC statiques : plus d'aller-retour `.well-known` à la connexion | — |
+| F15 | Mise à jour de ce rapport (jusqu'à F14) | — |
+| F16 | Préchargement de la police `texte-600` : balise `<link rel="preload">` ajoutée à `index.html` par un plugin Vite qui lit le nom haché dans le bundle | — |
 | (hors tâche F) | Empreinte des gros fichiers par tranches ; « Réessayer » relit la liste après un rafraîchissement échoué | RCT-E4-21 |
 
-Vérifications du 09/12/2026 sur 1121363 : PWA 167 tests, portail 6 tests, ESLint, TypeScript, Prettier, `check_forbidden_names` et build sans erreur. Contrôles en navigateur réel sur une pile jetable (375, 768 et 1440 px) : axe sans violation, aucune erreur console sur les écrans contrôlés ; Membres et invitations non vérifiés à F13 (administrateur avec second facteur absent de la pile), couverts par tests unitaires seulement.
+Vérifications du 09/12/2026 sur 3a4503e : PWA 169 tests, portail 6 tests, ESLint, TypeScript, Prettier, `check_forbidden_names` et build sans erreur. Contrôles en navigateur réel sur une pile jetable (375, 768 et 1440 px) : axe sans violation, aucune erreur console sur les écrans contrôlés ; Membres et invitations non vérifiés à F13 (administrateur avec second facteur absent de la pile), couverts par tests unitaires seulement.
 
 Fiches RCT-E4-21 à 29 : **non jouées**. Les fiches RCT-E4-08 et 09 n'existent pas (numéros sautés entre 07 et 10) ; à décider s'il faut les écrire ou les laisser vides.
 
-**Performance (LCP de « Mes documents »)** : mesuré à froid, CPU ×4, 1,6 Mbps, 150 ms : médiane **3 892 ms** avant F14, **3 792 ms** après. La cible de 2,5 s n'est **pas atteinte**. Pistes non faites : lancer la lecture des documents en parallèle de `me` (revue de sécurité INV-5 nécessaire), police `texte-600` (34 Ko, impact sur le LCP non démontré), calcul JS entre `token` et `me` (à profiler).
+**Performance (LCP de « Mes documents »)** : mesuré à froid sur une pile jetable, CPU ×4, 1,6 Mbps, 150 ms (scripts hors dépôt). La cible de 2,5 s n'est **pas atteinte** ; la piste est close côté front, sauf décision d'architecture.
+
+| Étape | LCP médian | Remarque |
+|---|---|---|
+| Avant F14 | 3 892 ms | `.well-known` dans la chaîne de connexion |
+| F14 (métadonnées OIDC statiques) | 3 792 ms | ≈ 215 ms de moins sur le chemin, dans le bruit des mesures |
+| F16 (police préchargée) | 3 684 ms | police demandée dès ≈ 500 ms ; gain d'environ 100 ms, dans le bruit (un essai simulé avait laissé croire à 300 ms) |
+
+- **Profil JS** (3 passes, profileur du navigateur) : aucun point chaud. Temps propre de la meilleure fonction de l'application : 37 à 69 ms ; travail natif du navigateur (`program`) 780 à 1 200 ms ; attente réseau ≈ 2 000 ms. L'écart d'environ 500 ms entre `token` et `me` n'est pas du JS identifiable. Le profileur modifie les temps : ces passes ont donné un LCP de 2 752 à 3 420 ms (médiane 2 860 ms), écart non expliqué, non retenu comme gain.
+- **Ce qui reste** : la chaîne `token` → `me` → `documents` est séquentielle (départs à ≈ 950, 1 670 et 2 335 ms, 150 ms d'aller-retour à chaque marche). Lancer `documents` en parallèle de `me` gagnerait environ 200 ms mais exige une revue de sécurité INV-5 : **non fait, à décider**. Au-delà, il faudrait changer l'API ou le parcours de connexion.
 
 **Rappel** : `e2e.yml` est toujours absent de `.github/workflows` ; P1 et P2 ne sont toujours pas exécutés en entier (critère bloquant inchangé).
 
