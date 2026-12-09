@@ -747,6 +747,8 @@ CREATE UNIQUE INDEX uq_page_withdrawal_open ON app.page_withdrawal (page_id)
 
 RLS : toutes les tables de cette section.
 
+Implémentation (E5.4a, migration `e5_4a_private_page_seal_key`) : `page_seal` et `page_key` seulement (`page_text`, `page_withdrawal`… arrivent avec leurs epics). Clés étrangères composites `fk_page_seal_page` et `fk_page_key_page` `(page_id, organization_id)` vers `page` ; `ck_page_seal_sha256`, `ck_page_seal_version`, `ck_page_seal_algorithm`, `ck_page_key_kek_ref`, `ck_page_key_shred`, `ck_page_key_shred_by` ; `audit_entry_id` sans clé étrangère (le journal est chaîné par organisation). Droits d'`app_rw` : `page_seal` SELECT et INSERT ; `page_key` SELECT, INSERT et UPDATE **par colonne** (`wrapped_dek`, `shredded_at`, `shredded_by`). Triggers : `trg_page_seal_consistency` (BEFORE INSERT : page `archived`, `manifest_sha256 = page.sealed_hash`, fichier manifeste de la même organisation, sinon `seal_mismatch`) ; `trg_a_append_only` et `trg_a_append_only_truncate` sur `page_seal` ; `trg_page_key_shred_once` (seule transition `wrapped_dek` non NULL → NULL, `kek_ref`, `page_id` et `organization_id` immuables, sinon `page_key_immutable`) ; **ajout au pack** `trg_a_page_key_no_delete` et `trg_a_page_key_no_delete_truncate` : une clé n'est jamais supprimée, propriétaire compris (un `DELETE` serait un effacement sans trace). Ordre dans la transaction d'archivage : la page est mise à jour (`state`, `sealed_hash`) **avant** l'insertion du sceau ; la ligne `page_key` existe dès le brouillon (l'objet d'archive est écrit avec cette clé). Les triggers d'immutabilité de `page`, `block` et `block_source` sont livrés en E5.5.
+
 ---
 
 ## 11. Base privée — import
@@ -1499,7 +1501,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | E2 | `audit_log`, `outbox_event`, `processed_event`, objets du schéma `procrastinate`, `idempotency_key`, `notification`, triggers d'ajout seul et de notification |
 | E3 | Types fichiers, `file_object`, `upload`, `fixity_check` |
 | E4 | `document`, `document_member`, `page`, `block`, `source_type` (+ données), `source`, `block_source`, `status_change`, `validation_transition_rule` (+ données), `consent`, triggers de documents et de brouillons |
-| E5 | `page_seal`, `page_key`, triggers d'immutabilité complets, `trg_documented_fact_requires_source` |
+| E5 | `page_seal`, `page_key` (E5.4a, faite) ; triggers d'immutabilité complets, `trg_documented_fact_requires_source` |
 | E6 | `page_text`, index FTS privés |
 | E7 | `imported_file`, `import_page_preview` |
 | E8 | Triggers de scellement du document, `v_page_errata` |

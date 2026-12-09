@@ -315,6 +315,7 @@ async def test_updated_at_is_touched_by_a_trigger(conn: asyncpg.Connection):
 
 
 async def test_rows_follow_the_organisation_scope(conn: asyncpg.Connection):
-    assert await conn.fetchval("SELECT count(*) FROM app.page") == 1
+    # The draft and the sealed page of the shared seeders (E5.4a), none of organisation B.
+    assert await conn.fetchval("SELECT count(*) FROM app.page") == 2
     await set_scope(conn, org=ORG_B, user=USERS[ORG_B])
     assert await conn.fetchval("SELECT count(*) FROM app.page WHERE id = $1", PAGE_A) == 0
