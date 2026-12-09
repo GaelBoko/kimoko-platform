@@ -18,6 +18,7 @@ __all__ = [
     "PageLabels",
     "PdfaRenderer",
     "PdfaValidator",
+    "Rendition",
     "RenditionBlock",
     "RenditionError",
     "RenditionFile",
@@ -84,6 +85,12 @@ class PageLabels:
 
 
 @dataclass(frozen=True, slots=True)
+class Rendition:
+    pdf: bytes = field(repr=False)
+    page_count: int  # pages of the PDF, counted by the renderer
+
+
+@dataclass(frozen=True, slots=True)
 class ValidationReport:
     """`passed` is the only success (INV-11): a validator that could not decide is `error`."""
 
@@ -99,6 +106,10 @@ class ValidationReport:
 class PdfaRenderer(Protocol):
     async def render(self, page: RenditionPage, labels: PageLabels) -> bytes:
         """The PDF/A-3b of the page. Raises `RenditionError`."""
+        ...
+
+    async def render_counted(self, page: RenditionPage, labels: PageLabels) -> Rendition:
+        """The same, with the number of pages the renderer laid out."""
         ...
 
 

@@ -34,6 +34,7 @@ __all__ = [
     "delete",
     "draft_positions",
     "insert",
+    "next_number",
     "numbers_of",
     "read",
     "read_many",
@@ -271,6 +272,19 @@ async def delete(session: AsyncSession, organization_id: UUID, page_id: UUID) ->
         "DELETE FROM app.page WHERE organization_id = :org AND id = :page AND state = 'draft'",
     ):
         await session.execute(text(statement), parameters)
+
+
+async def next_number(session: AsyncSession, organization_id: UUID, document_id: UUID) -> int:
+    """The number the next archived page would take (a withdrawn page keeps its number, H-02).
+    Informative for a preview: archiving numbers under the lock of the document (INV-2)."""
+    row = await session.execute(
+        text(
+            "SELECT coalesce(max(number), 0) + 1 FROM app.page"
+            " WHERE organization_id = :org AND document_id = :document"
+        ),
+        {"org": organization_id, "document": document_id},
+    )
+    return int(row.scalar_one())
 
 
 async def set_positions(

@@ -564,6 +564,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pages/{page_id}/archive:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Contrôles, aperçu et jeton d'archivage d'une page (P3)
+         * @description Aucune écriture métier. `200` même si des contrôles échouent. `archive_token` seulement si tous les contrôles sont `passed` (INV-11) ; l'aperçu est la représentation qui sera scellée (R5). `503 PREVIEW_TIMEOUT` au-delà de 10 s.
+         */
+        post: operations["preview_archive_api_v1_pages__page_id__archive_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources": {
         parameters: {
             query?: never;
@@ -805,6 +825,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ArchivePreviewOut */
+        ArchivePreviewOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Next Number */
+            next_number: number;
+            /** Checks */
+            checks: components["schemas"]["CheckOut"][];
+            /** Can Archive */
+            can_archive: boolean;
+            preview: components["schemas"]["PreviewFileOut"] | null;
+            /** Archive Token */
+            archive_token: string | null;
+            /** Token Expires At */
+            token_expires_at: string | null;
+            /** Warning Text */
+            warning_text: string;
+        };
         /** ArchivedPageOut */
         ArchivedPageOut: {
             /**
@@ -1053,6 +1094,20 @@ export interface components {
             date_known: boolean | null;
             /** Locator */
             locator: string | null;
+        };
+        /** CheckOut */
+        CheckOut: {
+            /** Code */
+            code: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "passed" | "failed" | "uncertain" | "error" | "skipped";
+            /** Message */
+            message?: string | null;
+            /** Block Ids */
+            block_ids?: string[] | null;
         };
         /**
          * ConsentIn
@@ -1925,6 +1980,20 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+        };
+        /** PreviewFileOut */
+        PreviewFileOut: {
+            /** Pdf Url */
+            pdf_url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Sha256 */
+            sha256: string;
+            /** Page Count */
+            page_count: number;
         };
         /** ReadinessStatus */
         ReadinessStatus: {
@@ -3416,6 +3485,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadUrlOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_archive_api_v1_pages__page_id__archive_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivePreviewOut"];
                 };
             };
             /** @description Validation Error */

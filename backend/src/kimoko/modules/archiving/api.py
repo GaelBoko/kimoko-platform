@@ -1,6 +1,12 @@
 """Facade of module `archiving`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
-Empty until the epic that implements the module.
+E5.3: `PageArchiveService` (archiving preview and token), the renderer and validator it runs.
 """
 
 from __future__ import annotations
+
+from kimoko.modules.archiving.providers.verapdf_validator import VeraPdfValidator
+from kimoko.modules.archiving.providers.weasyprint_renderer import WeasyPrintRenderer
+from kimoko.modules.archiving.services.preview import PageArchiveService
+
+__all__ = ["PageArchiveService", "VeraPdfValidator", "WeasyPrintRenderer"]
