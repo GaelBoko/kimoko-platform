@@ -2,9 +2,10 @@
 // saved with `If-Match` (API-03). Archiving comes with E5. On a 412 the typed values stay on
 // screen until the user chooses to reload.
 import type { components } from "@kimoko/api-private";
+import { Button } from "@kimoko/ui";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
@@ -14,7 +15,7 @@ import { useSession } from "../session/SessionProvider";
 import { Blocks } from "./Blocks";
 import { documentErrorKey, readErrorKey } from "./errors";
 import { DateFields } from "./DateFields";
-import { dateValues, pageDate } from "./pageDate";
+import { dateValues, formatPageDate, pageDate } from "./pageDate";
 import type { Version } from "./version";
 
 type Page = components["schemas"]["PageDetailOut"];
@@ -40,21 +41,29 @@ export function PageEditor({ pageId }: { pageId: string }) {
     const error = version.isError ? readErrorKey(version.error) : null;
     if (error === null) return <p role="status">{t("auth.loading")}</p>;
     return (
-      <>
-        <Link to="/documents">{t("documents.back")}</Link>
+      <div className="register-screen">
+        <Link to="/documents">
+          <span aria-hidden="true" className="mr-1">
+            ←
+          </span>
+          {t("documents.back")}
+        </Link>
         <ScreenTitle title={t("pages.fallbackTitle")} />
         <LoadError
           error={version.error}
           messageKey={error}
           onRetry={() => void version.refetch()}
         />
-      </>
+      </div>
     );
   }
   const { record } = version.data;
   return (
-    <>
+    <div className="register-screen">
       <Link to="/documents/$documentId" params={{ documentId: record.document_id }}>
+        <span aria-hidden="true" className="mr-1">
+          ←
+        </span>
         {t("pages.back")}
       </Link>
       <Editor
@@ -65,7 +74,7 @@ export function PageEditor({ pageId }: { pageId: string }) {
           setRevision((current) => current + 1);
         }}
       />
-    </>
+    </div>
   );
 }
 
@@ -73,11 +82,20 @@ export function PageEditor({ pageId }: { pageId: string }) {
 // does not leave the other with an outdated `ETag`.
 function Editor({ version, onReload }: { version: Version; onReload: () => Promise<void> }) {
   const [base, setBase] = useState(version);
+  // One primary action: the open sheet takes it from "add the block".
+  const [sheetOpen, setSheetOpen] = useState(false);
   return (
     <>
-      <Form base={base} onSaved={setBase} onReload={onReload} />
+      <Form
+        base={base}
+        open={sheetOpen}
+        onToggle={() => setSheetOpen(!sheetOpen)}
+        onSaved={setBase}
+        onReload={onReload}
+      />
       <Blocks
         base={base}
+        primary={!sheetOpen}
         onWritten={({ etag, blocks }) =>
           setBase((current) => ({ etag, record: { ...current.record, blocks } }))
         }
@@ -98,14 +116,18 @@ function valuesOf(record: Page) {
 
 function Form({
   base,
+  open,
+  onToggle,
   onSaved,
   onReload,
 }: {
   base: Version;
+  open: boolean;
+  onToggle: () => void;
   onSaved: (saved: Version) => void;
   onReload: () => Promise<void>;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { api, activeOrganizationId } = useSession();
   const queryClient = useQueryClient();
   const id = useId();
@@ -113,6 +135,7 @@ function Form({
   const mutationKey = ["page-write", base.record.id];
   const busy = useIsMutating({ mutationKey }) > 0;
   const editable = base.record.can.edit === true;
+  const firstField = useRef<HTMLInputElement>(null);
 
   // Only what the user changed is sent. An untouched date is never rewritten.
   const initial = valuesOf(base.record);
@@ -153,9 +176,10 @@ function Form({
     save.mutate();
   };
   const text = (name: "title" | "section_label" | "author_label") => (
-    <p className="field">
+    <p className={name === "title" ? "field field-wide" : "field"}>
       <label htmlFor={`${id}-${name}`}>{t(`pages.fields.${name}`)}</label>
       <input
+        ref={name === "title" ? firstField : undefined}
         id={`${id}-${name}`}
         value={values[name]}
         maxLength={500}
@@ -163,35 +187,86 @@ function Form({
       />
     </p>
   );
+  // What the saved page says, so that a closed sheet still tells the date, section and author.
+  const summary = [
+    formatPageDate(base.record.date, i18n.language, (year) =>
+      t("pages.date.decadeValue", { year }),
+    ) ?? t("pages.date.precisions.undated"),
+    base.record.section_label,
+    base.record.author_label,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <section aria-labelledby={`${id}-heading`}>
-      <ScreenTitle id={`${id}-heading`} title={base.record.title || t("pages.untitled")} />
-      {!editable && <p>{t("pages.readOnly")}</p>}
-      <form aria-labelledby={`${id}-heading`} onSubmit={submit}>
-        <fieldset className="stack" disabled={!editable}>
-          {text("title")}
-          <DateFields
-            values={values.date}
-            onChange={(next) => setValues({ ...values, date: next })}
-          />
-          {text("section_label")}
-          {text("author_label")}
-        </fieldset>
-        {message !== null && <p role="alert">{t(message)}</p>}
-        {save.isSuccess && !changed && <p role="status">{t("documents.edit.saved")}</p>}
-        {conflict ? (
-          <button type="button" onClick={() => void onReload()}>
-            {t("documents.edit.reload")}
-          </button>
-        ) : (
-          editable && (
-            <button type="submit" disabled={!changed || date === null || busy}>
-              {t("documents.edit.save")}
-            </button>
-          )
-        )}
-      </form>
-    </section>
+    <>
+      <div className="register-top document-head">
+        <div>
+          <ScreenTitle id={`${id}-heading`} title={base.record.title || t("pages.untitled")} />
+          <p className="document-meta">
+            <span className="register-state">{t("documents.state.in_construction")}</span>
+          </p>
+        </div>
+      </div>
+      {!editable && <p className="register-note">{t("pages.readOnly")}</p>}
+      <section className="sheet">
+        <button
+          type="button"
+          className="sheet-sum"
+          aria-expanded={open}
+          aria-controls={`${id}-sheet`}
+          onClick={() => {
+            onToggle();
+            if (!open) requestAnimationFrame(() => firstField.current?.focus());
+          }}
+        >
+          <span>{t("pages.sheet")}</span>
+          <span className="sheet-what">{open ? t("pages.sheetClose") : summary}</span>
+        </button>
+        <form
+          id={`${id}-sheet`}
+          className="sheet-form"
+          aria-labelledby={`${id}-heading`}
+          hidden={!open}
+          onSubmit={submit}
+        >
+          <fieldset className="stack" disabled={!editable}>
+            {text("title")}
+            <DateFields
+              values={values.date}
+              onChange={(next) => setValues({ ...values, date: next })}
+            />
+            {text("section_label")}
+            {text("author_label")}
+          </fieldset>
+          {message !== null && (
+            <p className="field-wide" role="alert">
+              {t(message)}
+            </p>
+          )}
+          {save.isSuccess && !changed && (
+            <p className="field-wide register-ok" role="status">
+              {t("documents.edit.saved")}
+            </p>
+          )}
+          <p className="field-wide">
+            {conflict ? (
+              <Button onClick={() => void onReload()}>{t("documents.edit.reload")}</Button>
+            ) : (
+              editable && (
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="disabled:cursor-default disabled:opacity-50"
+                  disabled={!changed || date === null || busy}
+                >
+                  {t("documents.edit.save")}
+                </Button>
+              )
+            )}
+          </p>
+        </form>
+      </section>
+    </>
   );
 }

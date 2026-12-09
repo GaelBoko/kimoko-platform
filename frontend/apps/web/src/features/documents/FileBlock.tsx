@@ -1,5 +1,6 @@
 // File blocks of a page (P2, E4.7e): upload, verification, attachment, caption and opening.
 import type { components } from "@kimoko/api-private";
+import { Button } from "@kimoko/ui";
 import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -121,7 +122,11 @@ export function AddFile({
       : (apiError ?? "blocks.files.interrupted");
 
   return (
-    <form onSubmit={submit} aria-labelledby={`${id}-title`}>
+    <form
+      className={step === null ? undefined : "upload-panel"}
+      onSubmit={submit}
+      aria-labelledby={`${id}-title`}
+    >
       <h3 id={`${id}-title`}>{t("blocks.files.add")}</h3>
       {step === null ? (
         <p className="field">
@@ -140,7 +145,7 @@ export function AddFile({
         </p>
       ) : (
         <p>
-          {file?.name} · {size(file?.size ?? 0)}
+          <strong>{file?.name}</strong> · {size(file?.size ?? 0)}
         </p>
       )}
       <p className="field">
@@ -166,36 +171,53 @@ export function AddFile({
         </>
       )}
       {failure !== null && <p role="alert">{t(message)}</p>}
-      {step === null && (
-        <button type="submit" disabled={file === null}>
-          {t("blocks.files.submit")}
-        </button>
-      )}
-      {failure !== null && !final && (
-        <button type="button" onClick={() => void start()}>
-          {t(failure instanceof StillChecking ? "blocks.files.checkAgain" : "blocks.files.resume")}
-        </button>
-      )}
-      {/* The file is verified but the page refused the block: offer to add it again. */}
-      {uploaded !== null && !busy && (
-        <button type="button" onClick={() => attach(uploaded)}>
-          {t("blocks.files.submit")}
-        </button>
-      )}{" "}
-      {step !== null && (
-        <button type="button" onClick={reset}>
-          {t(
-            final
-              ? "blocks.files.other"
-              : failure !== null || uploaded !== null
-                ? "blocks.files.abandon"
-                : "blocks.files.cancel",
-          )}
-        </button>
-      )}
+      <p className="block-actions">
+        {step === null && (
+          <Button
+            type="submit"
+            className="disabled:cursor-default disabled:opacity-50"
+            disabled={file === null}
+          >
+            {t("blocks.files.submit")}
+          </Button>
+        )}
+        {failure !== null && !final && (
+          <Button variant="primary" onClick={() => void start()}>
+            {t(
+              failure instanceof StillChecking ? "blocks.files.checkAgain" : "blocks.files.resume",
+            )}
+          </Button>
+        )}
+        {/* The file is verified but the page refused the block: offer to add it again. */}
+        {uploaded !== null && !busy && (
+          <Button onClick={() => attach(uploaded)}>{t("blocks.files.submit")}</Button>
+        )}
+        {step !== null && (
+          <Button onClick={reset}>
+            {t(
+              final
+                ? "blocks.files.other"
+                : failure !== null || uploaded !== null
+                  ? "blocks.files.abandon"
+                  : "blocks.files.cancel",
+            )}
+          </Button>
+        )}
+      </p>
     </form>
   );
 }
+
+const ICONS = {
+  image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.500h.01",
+  audio: "M5 10v4M9 7v10M13 4v16M17 8v8M21 11v2",
+  pdf: "M6 3h9l4 4v14H6zM15 3v4h4M9 14h6M9 17h6",
+} as const;
+const EXTENSIONS: Record<string, string> = { "audio/mpeg": "MP3", "application/pdf": "PDF" };
+
+/** Short tag shown on the plate: the format, not a file name (the API gives none). */
+const extensionOf = (mediaType: string) =>
+  EXTENSIONS[mediaType] ?? (mediaType.split("/")[1] ?? "").replace(/^x-/, "").toUpperCase();
 
 export function FileContent({
   pageId,
@@ -241,28 +263,43 @@ export function FileContent({
   }, [url, reset]);
   const linkError = link.error === null ? null : documentErrorKey(link.error);
 
+  const kind = block.type === "text" ? "pdf" : block.type;
   return (
     <>
-      {block.file !== null && (
-        <p className="muted">
-          {block.file.media_type} · {size(block.file.size_bytes)} ·{" "}
-          {t("blocks.files.fingerprint", { value: block.file.sha256.slice(0, 16) })}
-        </p>
-      )}
-      <p>
-        {url === undefined ? (
-          <button type="button" disabled={link.isPending} onClick={() => link.mutate()}>
-            {t("blocks.files.open", { number })}
-          </button>
-        ) : (
-          <a href={url} target="_blank" rel="noreferrer" ref={focusLink}>
-            {t("blocks.files.link", { number })}
-          </a>
-        )}
-      </p>
-      {linkError !== null && <p role="alert">{t(linkError)}</p>}
+      <div className="file-spec">
+        <div className="file-plate" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false">
+            <path d={ICONS[kind]} />
+          </svg>
+          {block.file !== null && <b>{extensionOf(block.file.media_type)}</b>}
+        </div>
+        <div className="file-facts">
+          {block.file !== null && (
+            <p className="file-print">
+              {block.file.media_type} · {size(block.file.size_bytes)} ·{" "}
+              {t("blocks.files.fingerprint", { value: block.file.sha256.slice(0, 16) })}
+            </p>
+          )}
+          <p>
+            {url === undefined ? (
+              <Button
+                aria-disabled={link.isPending}
+                onClick={() => !link.isPending && link.mutate()}
+              >
+                {t("blocks.files.open", { number })}
+              </Button>
+            ) : (
+              <a href={url} target="_blank" rel="noreferrer" ref={focusLink}>
+                {t("blocks.files.link", { number })}
+              </a>
+            )}
+          </p>
+          {linkError !== null && <p role="alert">{t(linkError)}</p>}
+        </div>
+      </div>
       {editable ? (
         <form
+          className="file-caption"
           onSubmit={(event) => {
             event.preventDefault();
             onCaption(caption.trim() || null);
@@ -277,12 +314,16 @@ export function FileContent({
               onChange={(event) => setCaption(event.target.value)}
             />
           </p>
-          <button type="submit" disabled={busy || caption.trim() === (block.caption ?? "")}>
+          <Button
+            type="submit"
+            className="disabled:cursor-default disabled:opacity-50"
+            disabled={busy || caption.trim() === (block.caption ?? "")}
+          >
             {t("blocks.files.saveCaption", { number })}
-          </button>
+          </Button>
         </form>
       ) : (
-        block.caption !== null && <p>{block.caption}</p>
+        block.caption !== null && <p className="file-caption-read">{block.caption}</p>
       )}
     </>
   );

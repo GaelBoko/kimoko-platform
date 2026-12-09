@@ -190,7 +190,11 @@ export function Guests({ documentId, sealed }: { documentId: string; sealed: boo
           )}
         </form>
       )}
-      <ConfirmDialog request={confirmation} onClose={() => setConfirmation(null)} />
+      <ConfirmDialog
+        request={confirmation}
+        onClose={() => setConfirmation(null)}
+        returnFocus={heading}
+      />
     </section>
   );
 }

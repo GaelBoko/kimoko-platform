@@ -34,10 +34,13 @@ async function openEditor(answer: (request: Request) => Response | null) {
   await openDocuments();
   fireEvent.click(await screen.findByRole("link", { name: "Mouyondzi" }));
   fireEvent.click(await screen.findByRole("link", { name: "Modifier « Page A »" }));
+  await screen.findByRole("heading", { name: "Page A" });
+  openSheet();
   await screen.findByRole("form", { name: "Page A" });
   return fetch;
 }
 
+const openSheet = () => fireEvent.click(screen.getByRole("button", { name: /^Fiche de la page/ }));
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const saveButton = () => screen.getByRole("button", { name: "Enregistrer" });
@@ -87,6 +90,38 @@ describe("page editor (E4.7c)", () => {
     await openEditor(() => json({ ...detail, can: { edit: false } }));
     expect(screen.getByText("Vous pouvez lire cette page, pas la modifier.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Enregistrer" })).toBeNull();
+  });
+});
+
+describe("page sheet (F5)", () => {
+  it("is folded, tells the page, and gives the primary action to « Enregistrer » when open", async () => {
+    const dated = { ...detail, section_label: "Premier carnet", author_label: "Témoin fictif" };
+    serve(
+      documentsApi((request) => {
+        const path = new URL(request.url).pathname;
+        if (path === `/api/v1/documents/${DOC}/pages`) {
+          return json({ items: [A], next_cursor: null });
+        }
+        return path === `/api/v1/pages/${A.id}` ? json(dated, 200, { ETag: '"a1"' }) : null;
+      }),
+    );
+    renderApp(fakeClient(signedIn()));
+    await openDocuments();
+    fireEvent.click(await screen.findByRole("link", { name: "Mouyondzi" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Modifier « Page A »" }));
+    const toggle = await screen.findByRole("button", { name: /^Fiche de la page/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.textContent).toContain("Non datée · Premier carnet · Témoin fictif");
+    expect(screen.queryByRole("form", { name: "Page A" })).toBeNull();
+    const add = screen.getByRole("button", { name: "Ajouter le bloc" });
+    expect(add.className).toContain("bg-late");
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("form", { name: "Page A" })).toBeTruthy();
+    expect(add.className).not.toContain("bg-late");
+    expect(saveButton().className).toContain("bg-late");
+    await expectAccessible();
   });
 });
 

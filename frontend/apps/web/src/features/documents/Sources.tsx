@@ -49,7 +49,7 @@ export function Sources({
     opener.current?.focus();
   };
   return (
-    <div className="border-0 border-t border-solid border-rule pt-2">
+    <div className="mt-3 border-0 border-t border-solid border-rule pt-2">
       <ContentBadges
         status={block.trust.status}
         origin={block.trust.origin}
@@ -67,7 +67,7 @@ export function Sources({
               </div>
               {editable && (
                 <Button
-                  variant="quiet"
+                  variant="link"
                   aria-disabled={busy}
                   aria-label={t("sources.removeFrom", { index: index + 1, number })}
                   onClick={() => {

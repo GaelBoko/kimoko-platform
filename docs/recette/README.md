@@ -71,6 +71,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-21](RCT-E4-21-ajouter-un-gros-fichier.md) | « Éditeur de page » : ajouter un très gros fichier sans figer ni fermer l'application | E4.7e | E4.7e | jouable (non jouée) |
 | [RCT-E4-22](RCT-E4-22-mes-documents-en-registre.md) | « Mes documents » en registre : marge de dates, filtres, vide, panne, mobile et sombre | F3 | F3 | jouable (non jouée) |
 | [RCT-E4-23](RCT-E4-23-atelier-en-registre.md) | « Atelier » en registre : rangs, une action principale, dialogues de retrait, mobile et sombre | F4 | F4 | jouable (non jouée) |
+| [RCT-E4-24](RCT-E4-24-editeur-en-registre.md) | « Éditeur de page » en registre : fiche repliée, blocs, dialogue de suppression, fichiers, mobile et sombre | F5 | F5 | jouable (non jouée) |
 
 ## Écrire une fiche
 
