@@ -1,6 +1,6 @@
 # 0031 — Archivage synchrone : taille limitée, reprise après échec, précisions
 
-- Statut : accepté (08/12/2026)
+- Statut : accepté (08/12/2026) ; point 1 (500 Mio) remplacé par 0034
 - Date : 08/12/2026
 - Tâche : E5.1, E5.4
 - Règles concernées : INV-1, INV-2, R5, R7
