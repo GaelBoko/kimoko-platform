@@ -76,7 +76,10 @@ async def _fails(conn: asyncpg.Connection, message: str, sql: str, *args: object
 
 
 async def _archived_page(conn: asyncpg.Connection, number: int, sealed_hash: str) -> UUID:
-    """An archived page without seal, archived the way the service will (counter, then page)."""
+    """An archived page without seal, archived the way the service will (counter, then page).
+
+    `number` only varies the draft position; the number is the one the counter just left (DB-22).
+    """
     page = new_id()
     document = row_id("document", ORG_A)
     await conn.execute(
@@ -84,14 +87,16 @@ async def _archived_page(conn: asyncpg.Connection, number: int, sealed_hash: str
         " VALUES ($1, $2, $3, $4, $5)",
         page, ORG_A, document, number + 10, USER_A,
     )  # fmt: skip
-    await conn.execute(
-        "UPDATE app.document SET next_page_number = next_page_number + 1 WHERE id = $1", document
+    taken = await conn.fetchval(
+        "UPDATE app.document SET next_page_number = next_page_number + 1 WHERE id = $1"
+        " RETURNING next_page_number - 1",
+        document,
     )
     await conn.execute(
         "UPDATE app.page SET state = 'archived', number = $2, draft_position = NULL,"
         " sealed_hash = $3, archived_at = now(), archived_by = $4, archival_file_id = $5"
         " WHERE id = $1",
-        page, number, sealed_hash, USER_A, ARCHIVE_A,
+        page, taken, sealed_hash, USER_A, ARCHIVE_A,
     )  # fmt: skip
     return page
 
