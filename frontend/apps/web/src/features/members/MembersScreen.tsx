@@ -12,6 +12,7 @@ import { InviteForm } from "../invitations/InviteForm";
 import { LoadError } from "../session/LoadError";
 import { ScreenTitle } from "../session/ScreenTitle";
 import { useSession } from "../session/SessionProvider";
+import { dateFormat } from "../../dateFormat";
 
 type Member = components["schemas"]["MemberOut"];
 type OrganizationSummary = components["schemas"]["OrganizationSummary"];
@@ -171,7 +172,7 @@ function MemberItem({
       </p>
       <p className="muted">
         {t("members.joined", {
-          date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
+          date: dateFormat(i18n.language, { dateStyle: "medium" }).format(
             new Date(member.joined_at),
           ),
         })}

@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, codeOf } from "../../api/client";
 import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
+import { dateFormat } from "../../dateFormat";
 
 type PendingInvitation = components["schemas"]["PendingInvitationOut"];
 
@@ -75,7 +76,7 @@ function InvitationItem({ invitation }: { invitation: PendingInvitation }) {
       </p>
       <p className="muted">
         {t("invitations.pending.expires", {
-          date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
+          date: dateFormat(i18n.language, { dateStyle: "medium" }).format(
             new Date(invitation.expires_at),
           ),
         })}
