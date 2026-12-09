@@ -1,0 +1,431 @@
+"""Archiving preview (API_SPECIFICATION.md §9.1; R5, INV-11, ADR 0029, 0031).
+
+Writes nothing of the business state and journals nothing of its own: the preview changes no
+state of the page (the only record is the encrypted PDF in `working` and its `file_object`, an
+orphan until E5.7 if the person never confirms). The transaction that reads the draft is closed
+before the render, which takes seconds; the draft is read once and the token binds its hash
+(`draft_hash`), so archiving refuses a draft that changed since (`ARCHIVE_TOKEN_STALE`).
+
+The PDF is produced only when the files are clean and the page has content: otherwise
+`pdfa_valid` is `skipped`, which is never a success (INV-11). `archive_token` exists only when all
+eight checks are `passed`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import hashlib
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Final
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from kimoko.core import i18n
+from kimoko.core.audit import AuditActor
+from kimoko.core.db import UnitOfWork
+from kimoko.core.errors import ErrorCode, KimokoError
+from kimoko.core.security.access import AccessPolicy
+from kimoko.core.security.action_tokens import ActionPurpose, ActionTokens
+from kimoko.modules.archiving.domain.draft_hash import (
+    DraftBlock,
+    DraftConsent,
+    DraftContent,
+    draft_hash,
+)
+from kimoko.modules.archiving.domain.prechecks import (
+    CheckOutcome,
+    PrecheckBlock,
+    PrecheckConsent,
+    PrecheckFile,
+    PrecheckPage,
+    PrecheckResult,
+    can_archive,
+    run_prechecks,
+)
+from kimoko.modules.archiving.domain.rendition import (
+    PdfaRenderer,
+    PdfaValidator,
+    RenditionBlock,
+    RenditionError,
+    RenditionFile,
+    RenditionPage,
+)
+from kimoko.modules.archiving.services.labels import page_labels
+from kimoko.modules.documents.api import DraftSnapshot, read_draft_snapshot
+from kimoko.modules.provenance.api import ConsentRecord
+from kimoko.modules.storage.api import (
+    Bucket,
+    FileDownloads,
+    FileRole,
+    FileService,
+    ObjectExistsError,
+    ObjectStore,
+    OrganizationKeys,
+    ScanState,
+    content_key,
+    decrypt_stream,
+    encrypt_stream,
+    encrypted_size,
+    object_context,
+)
+
+__all__ = ["ArchivePreview", "PageArchiveService", "PreviewFile", "PreviewResult"]
+
+TOKEN_TTL: Final = timedelta(minutes=15)
+LINK_TTL: Final = timedelta(minutes=10)  # API_SPECIFICATION §9.1 (ADR 0033)
+PDFA_CHECK: Final = "pdfa_valid"
+_RETRY_AFTER_SECONDS: Final = 5
+_USER_FAULTS: Final = frozenset({"image_too_large", "image_unreadable"})
+
+
+@dataclass(frozen=True, slots=True)
+class PreviewFile:
+    download_token: str
+    expires_at: datetime
+    sha256: str
+    page_count: int
+
+
+@dataclass(frozen=True, slots=True)
+class ArchivePreview:
+    page_id: UUID
+    next_number: int
+    checks: tuple[PrecheckResult, ...]
+    can_archive: bool
+    preview: PreviewFile | None
+    archive_token: str | None
+    token_expires_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class PreviewResult:
+    preview: ArchivePreview
+    locale: str  # of the messages
+
+
+@dataclass(frozen=True, slots=True)
+class _Loaded:
+    snapshot: DraftSnapshot
+    prechecks: tuple[PrecheckResult, ...]
+    draft_hash: str
+    rendition: RenditionPage | None  # None: not rendered (checks not settled, ADR 0032)
+
+
+def _skipped() -> PrecheckResult:
+    return PrecheckResult(PDFA_CHECK, CheckOutcome.SKIPPED, "archiving.preview.pdfa_valid.skipped")
+
+
+class PageArchiveService:
+    def __init__(
+        self,
+        sessions: async_sessionmaker[AsyncSession],
+        *,
+        store: ObjectStore,
+        keys: OrganizationKeys,
+        downloads: FileDownloads,
+        renderer: PdfaRenderer,
+        validator: PdfaValidator,
+        tokens: ActionTokens,
+        max_page_bytes: int,
+        timeout_seconds: float,
+    ) -> None:
+        self._sessions = sessions
+        self._store = store
+        self._keys = keys
+        self._downloads = downloads
+        self._files = FileService(store)
+        self._renderer = renderer
+        self._validator = validator
+        self._tokens = tokens
+        self._max_bytes = max_page_bytes
+        self._timeout = timeout_seconds
+
+    async def preview(self, policy: AccessPolicy, page_id: UUID, *, locale: str) -> PreviewResult:
+        organization_id, user_id = _member(policy)
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            loaded = await self._load(uow, policy, page_id)
+        snapshot = loaded.snapshot
+        checks = list(loaded.prechecks)
+        pdf: bytes | None = None
+        page_count = 0
+        if loaded.rendition is None:
+            checks.append(_skipped())
+        else:
+            try:
+                async with asyncio.timeout(self._timeout):
+                    rendered = await self._renderer.render_counted(
+                        loaded.rendition, page_labels(locale)
+                    )
+                    report = await self._validator.validate(rendered.pdf)
+            except (TimeoutError, RenditionError) as exc:
+                if isinstance(exc, TimeoutError) or exc.code == "timeout":
+                    raise KimokoError(
+                        ErrorCode.PREVIEW_TIMEOUT, extensions={"retry_after": _RETRY_AFTER_SECONDS}
+                    ) from None
+                outcome = CheckOutcome.FAILED if exc.code in _USER_FAULTS else CheckOutcome.ERROR
+                checks.append(_pdfa(outcome))
+            else:
+                if report.is_valid:
+                    checks.append(PrecheckResult(PDFA_CHECK, CheckOutcome.PASSED))
+                    pdf, page_count = rendered.pdf, rendered.page_count
+                else:
+                    checks.append(
+                        _pdfa(
+                            CheckOutcome.FAILED
+                            if report.outcome == "failed"
+                            else CheckOutcome.ERROR
+                        )
+                    )
+        results = tuple(checks)
+        ready = can_archive(results)
+        shown: PreviewFile | None = None
+        token: str | None = None
+        expires: datetime | None = None
+        if pdf is not None:
+            sha256 = hashlib.sha256(pdf).hexdigest()
+            async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+                file_id, link = await self._store_preview(
+                    uow, policy, snapshot, pdf, sha256, user_id
+                )
+            shown = PreviewFile(link[0], link[1], sha256, page_count)
+            if ready:
+                token, expires = self._tokens.issue(
+                    ActionPurpose.ARCHIVE,
+                    organization_id=organization_id,
+                    user_id=user_id,
+                    data={
+                        "page_id": str(page_id),
+                        "draft_hash": loaded.draft_hash,
+                        "preview_sha256": sha256,
+                        "preview_file_id": str(file_id),
+                    },
+                    ttl=TOKEN_TTL,
+                )
+        return PreviewResult(
+            ArchivePreview(page_id, snapshot.next_number, results, ready, shown, token, expires),
+            locale,
+        )
+
+    # --- Steps -----------------------------------------------------------------------------
+
+    async def _load(self, uow: UnitOfWork, policy: AccessPolicy, page_id: UUID) -> _Loaded:
+        snapshot = await read_draft_snapshot(uow, policy, page_id)
+        total = sum(
+            b.file.size_bytes for b in snapshot.blocks if b.file is not None
+        )  # clear sizes, before anything is decrypted
+        if total > self._max_bytes:
+            raise KimokoError(ErrorCode.PAGE_TOO_LARGE)
+        prechecks = run_prechecks(*_precheck_inputs(snapshot))
+        settled = {r.code: r.outcome for r in prechecks}
+        renderable = (
+            settled["files_clean"] is CheckOutcome.PASSED
+            and settled["at_least_one_block"] is CheckOutcome.PASSED
+        )
+        rendition = await self._rendition(uow, snapshot) if renderable else None
+        return _Loaded(snapshot, prechecks, draft_hash(_content(snapshot)), rendition)
+
+    async def _rendition(self, uow: UnitOfWork, snapshot: DraftSnapshot) -> RenditionPage:
+        organization_id = snapshot.document.organization_id
+        dek = await self._keys.dek(uow, organization_id)
+        blocks: list[RenditionBlock] = []
+        for view in snapshot.blocks:
+            record = view.record
+            file: RenditionFile | None = None
+            if record.file_id is not None:
+                stored = snapshot.files[record.file_id]
+                content = b"".join(
+                    [
+                        chunk
+                        async for chunk in decrypt_stream(
+                            dek,
+                            self._store.get_stream(stored.bucket, stored.object_key),
+                            context=object_context(stored.bucket, stored.object_key),
+                        )
+                    ]
+                )
+                if hashlib.sha256(content).hexdigest() != stored.sha256:
+                    raise KimokoError(ErrorCode.INTERNAL_ERROR)  # the store is inconsistent
+                file = RenditionFile(stored.media_type, stored.sha256, len(content), content)
+            blocks.append(
+                RenditionBlock(
+                    position=record.position,
+                    type=record.type,
+                    language=record.language,
+                    caption=record.caption,
+                    text_content=record.text_content,
+                    file=file,
+                )
+            )
+        page = snapshot.page
+        return RenditionPage(
+            title=page.title,
+            language=snapshot.document.language,
+            date_start=page.page_date_start,
+            date_end=page.page_date_end,
+            date_precision=page.date_precision,
+            author_label=page.author_label,
+            section_label=page.section_label,
+            blocks=tuple(blocks),
+        )
+
+    async def _store_preview(
+        self,
+        uow: UnitOfWork,
+        policy: AccessPolicy,
+        snapshot: DraftSnapshot,
+        pdf: bytes,
+        sha256: str,
+        user_id: UUID,
+    ) -> tuple[UUID, tuple[str, datetime]]:
+        """Encrypt the PDF under its content-addressed key in `working`, record it, link it."""
+        organization_id = snapshot.document.organization_id
+        key = content_key(
+            organization_id,
+            snapshot.document.id,
+            snapshot.page.id,
+            role=FileRole.ARCHIVAL_RENDITION,
+            sha256=sha256,
+            extension="pdf",
+        )
+        dek = await self._keys.dek(uow, organization_id)
+        with contextlib.suppress(ObjectExistsError):  # same content, same object
+            await self._store.put_stream(
+                Bucket.WORKING,
+                key,
+                encrypt_stream(dek, _one(pdf), context=object_context(Bucket.WORKING, key)),
+                content_type="application/pdf",
+            )
+        record = await self._files.record(
+            uow,
+            organization_id,
+            bucket=Bucket.WORKING,
+            key=key,
+            role=FileRole.ARCHIVAL_RENDITION,
+            media_type="application/pdf",
+            size_bytes=encrypted_size(len(pdf)),
+            sha256=sha256,
+            encryption="org_dek",
+            created_by=user_id,
+        )
+        # Produced and validated by Kimoko itself: no antivirus pass needed (ADR 0029).
+        if record.scan_state is not ScanState.CLEAN:
+            await self._files.set_scan_state(uow, organization_id, record.id, ScanState.CLEAN)
+        link = await self._downloads.issue(
+            uow,
+            AuditActor.of(policy.context),
+            organization_id,
+            record.id,
+            filename="apercu-page.pdf",
+            ttl=LINK_TTL,
+        )
+        return record.id, (link.token, link.expires_at)
+
+
+def _pdfa(outcome: CheckOutcome) -> PrecheckResult:
+    key = "failed" if outcome is CheckOutcome.FAILED else "error"
+    return PrecheckResult(PDFA_CHECK, outcome, f"archiving.preview.pdfa_valid.{key}")
+
+
+def message_of(result: PrecheckResult, locale: str) -> str | None:
+    if result.message_key is None:
+        return None
+    return i18n.translate(result.message_key, locale, **result.params)
+
+
+async def _one(value: bytes) -> AsyncIterator[bytes]:
+    yield value
+
+
+def _member(policy: AccessPolicy) -> tuple[UUID, UUID]:
+    context = policy.context
+    if context.organization_id is None or context.user_id is None:
+        raise KimokoError(ErrorCode.ORGANIZATION_REQUIRED)
+    return context.organization_id, context.user_id
+
+
+def _precheck_inputs(
+    snapshot: DraftSnapshot,
+) -> tuple[PrecheckPage, list[PrecheckBlock], list[PrecheckConsent]]:
+    page = snapshot.page
+    blocks: list[PrecheckBlock] = []
+    consents = [_consent(c.record, c.valid) for c in snapshot.page_consents]
+    for view in snapshot.blocks:
+        record = view.record
+        stored = None if record.file_id is None else snapshot.files.get(record.file_id)
+        blocks.append(
+            PrecheckBlock(
+                id=record.id,
+                type=record.type,
+                sensitivity=record.sensitivity,
+                sacred_archive_requested=record.sacred_archive_requested,
+                text_plain=record.text_plain,
+                has_source=bool(view.sources),
+                file=None
+                if stored is None
+                else PrecheckFile(stored.media_type, stored.scan_state.value),
+            )
+        )
+        consents.extend(_consent(c.record, c.valid) for c in view.consents)
+    return (
+        PrecheckPage(
+            page.title, page.date_precision, page.page_date_start, page.author_label,
+            page.unsourced_accepted,
+        ),
+        blocks,
+        consents,
+    )  # fmt: skip
+
+
+def _consent(record: ConsentRecord, valid: bool) -> PrecheckConsent:
+    return PrecheckConsent(
+        block_id=record.block_id,
+        subject_kind=record.subject_kind,
+        consent_type=record.consent_type,
+        scope=record.scope,
+        has_proof=record.proof_file_id is not None,
+        valid=valid,
+    )
+
+
+def _content(snapshot: DraftSnapshot) -> DraftContent:
+    page = snapshot.page
+    blocks = tuple(
+        DraftBlock(
+            id=v.record.id,
+            position=v.record.position,
+            type=v.record.type,
+            language=v.record.language,
+            caption=v.record.caption,
+            text_content=v.record.text_content,
+            file_sha256=None if v.file is None else v.file.sha256,
+            sensitivity=v.record.sensitivity,
+            sacred_archive_requested=v.record.sacred_archive_requested,
+            source_ids=tuple((s.source.record.id, s.locator) for s in v.sources),
+        )
+        for v in snapshot.blocks
+    )
+    every = [*snapshot.page_consents, *(c for v in snapshot.blocks for c in v.consents)]
+    return DraftContent(
+        page_id=page.id,
+        document_id=page.document_id,
+        title=page.title,
+        section_label=page.section_label,
+        date_start=page.page_date_start,
+        date_end=page.page_date_end,
+        date_precision=page.date_precision,
+        author_label=page.author_label,
+        unsourced_accepted=page.unsourced_accepted,
+        corrects_page_id=page.corrects_page_id,
+        blocks=blocks,
+        consents=tuple(
+            DraftConsent(
+                c.record.id, c.record.block_id, c.record.subject_kind, c.record.consent_type,
+                c.record.scope, c.record.proof_file_id, c.valid,
+            )
+            for c in every
+        ),
+    )  # fmt: skip

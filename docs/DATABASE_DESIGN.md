@@ -115,7 +115,7 @@ Par défaut **aucun** droit ; chaque migration qui crée une table accorde expli
 | `block`, `block_source` | ✔ | ✔ | ✔ | ✔ | Idem |
 | `source` | ✔ | ✔ | ✔ | — | |
 | `status_change` | ✔ | ✔ | — | — | Ajout seul |
-| `consent` | ✔ | ✔ | colonne `revoked_at` | — | |
+| `consent` | ✔ | ✔ | colonne `revoked_at` | brouillons (trigger) | ADR 0026 |
 | `page_seal` | ✔ | ✔ | — | — | Ajout seul |
 | `page_key` | ✔ | ✔ | colonnes `wrapped_dek`, `shredded_at`, `shredded_by` | — | Effacement cryptographique |
 | `page_text` | ✔ | ✔ | colonne `is_current` | — | |
@@ -561,6 +561,10 @@ CREATE INDEX ix_block_text_trgm ON app.block USING gin (text_plain gin_trgm_ops)
 
 RLS : `document`, `document_member`, `page`, `block`.
 
+Implémentation (E4.1a, migration `e4_1a_private_documents`) : clés composites `uq_document_id_org`, `uq_page_id_org`, `uq_block_id_org` et clés étrangères composites `(…_id, organization_id)` (`fk_document_continues`, `fk_document_member_document`, `fk_page_document`, `fk_page_corrects`, `fk_block_page`) : une ligne ne peut jamais viser une ligne d'une autre organisation (les contrôles de clé étrangère contournent la RLS). Contraintes nommées `ck_document_*`, `ck_page_*`, `ck_block_*` ; index des clés étrangères ajoutés. Triggers livrés : `trg_a_page_insert_position` (brouillon sans numéro, document non scellé ; l'organisation du document relève de la clé étrangère composite, pour que la RLS refuse avant ce trigger), `trg_page_erratum_target`, `trg_document_next_number`, `trg_document_slug_stable`, `trg_document_continuation_org`, `trg_block_file_clean`, `trg_z_touch_updated_at`. Les triggers d'immutabilité (`trg_a_page_immutable`, `trg_block_immutable`, `trg_block_source_immutable`), `trg_document_state` et `trg_documented_fact_requires_source` arrivent en E5, `trg_document_sealed` en E8 (ROADMAP). `app_rw` : `SELECT, INSERT, UPDATE` sur `document` et `document_member`, plus `DELETE` sur `page` et `block` (§3.2). Tant que E5 n'est pas livré, aucun service ne sort une page de l'état `draft`.
+
+Implémentation (E4.3, migration `e4_3_private_page_touch`) : `trg_block_touch_page` (§14). Réordonnancement des brouillons (DB-10) : les pages déplacées prennent l'opposé de leur position puis la nouvelle, dans la même transaction, sous le verrou du document.
+
 ---
 
 ## 9. Base privée — provenance : sources, statuts, consentements
@@ -655,6 +659,12 @@ CREATE INDEX ix_consent_org_block ON app.consent (organization_id, block_id) WHE
 
 RLS : `source`, `block_source`, `status_change`, `consent`. Un consentement peut être **ajouté** après l'archivage (pour permettre une publication) ; il n'est jamais modifié, seulement révoqué.
 
+Implémentation (E4.1b, migration `e4_1b_private_provenance`) : types `consent_type` et `consent_scope` ; `source_type` (7 lignes) et `validation_transition_rule` (8 lignes DOM-08) en lecture seule pour `app_rw` ; clés étrangères composites `fk_source_archived_page`, `fk_block_source_block`, `fk_block_source_source`, `fk_consent_page`, `fk_consent_block` ; `ck_source_url` (`http(s)://` seulement, l'URL n'est jamais récupérée par le serveur, SEC-03), `ck_source_reference` (1 à 4 000 caractères), `ck_status_change_field`, `ck_status_change_reason`, `ck_consent_subject_kind`. Triggers : `trg_source_archived_page`, `trg_a_consent_immutable` (UPDATE limité à `revoked_at`/`revoked_by`, une seule fois, DELETE interdit), `trg_a_append_only` + `trg_a_append_only_truncate` sur `status_change`. Droits : `source` SELECT/INSERT/UPDATE ; `block_source` + DELETE ; `status_change` et `consent` SELECT/INSERT (+ UPDATE de `revoked_at`, `revoked_by` pour `consent`). `trg_block_source_immutable` et `trg_documented_fact_requires_source` arrivent en E5.
+
+E4.5a (`e4_5a_private_source_touch`) : `trg_block_source_touch_page` touche la page quand une citation change (API-03) ; `app.touch_block_page` ne touche plus que les brouillons.
+
+E4.5c (`e4_5c_private_draft_consents`) : suppression des consentements d'un brouillon (ADR 0026), `trg_consent_same_page` (un consentement de bloc porte la page du bloc, `consent_page_mismatch`), `trg_consent_touch_page` (API-03) ; `app_rw` reçoit `DELETE` sur `consent`.
+
 ---
 
 ## 10. Base privée — scellement, clés, texte reconnu, retrait
@@ -736,6 +746,8 @@ CREATE UNIQUE INDEX uq_page_withdrawal_open ON app.page_withdrawal (page_id)
 « Approbateurs différents du demandeur si possible » (DOMAIN_MODEL §5.10) reste une règle **applicative** (l'impossibilité dépend de l'effectif de l'organisation).
 
 RLS : toutes les tables de cette section.
+
+Implémentation (E5.4a, migration `e5_4a_private_page_seal_key`) : `page_seal` et `page_key` seulement (`page_text`, `page_withdrawal`… arrivent avec leurs epics). Clés étrangères composites `fk_page_seal_page` et `fk_page_key_page` `(page_id, organization_id)` vers `page` ; `ck_page_seal_sha256`, `ck_page_seal_version`, `ck_page_seal_algorithm`, `ck_page_key_kek_ref`, `ck_page_key_shred`, `ck_page_key_shred_by` ; `audit_entry_id` sans clé étrangère (le journal est chaîné par organisation). Droits d'`app_rw` : `page_seal` SELECT et INSERT ; `page_key` SELECT, INSERT et UPDATE **par colonne** (`wrapped_dek`, `shredded_at`, `shredded_by`). Triggers : `trg_page_seal_consistency` (BEFORE INSERT : page `archived`, `manifest_sha256 = page.sealed_hash`, fichier manifeste de la même organisation, sinon `seal_mismatch`) ; `trg_a_append_only` et `trg_a_append_only_truncate` sur `page_seal` ; `trg_page_key_shred_once` (seule transition `wrapped_dek` non NULL → NULL, `kek_ref`, `page_id` et `organization_id` immuables, sinon `page_key_immutable`) ; **ajout au pack** `trg_a_page_key_no_delete` et `trg_a_page_key_no_delete_truncate` : une clé n'est jamais supprimée, propriétaire compris (un `DELETE` serait un effacement sans trace). Ordre dans la transaction d'archivage : la page est mise à jour (`state`, `sealed_hash`) **avant** l'insertion du sceau ; la ligne `page_key` existe dès le brouillon (l'objet d'archive est écrit avec cette clé). Les triggers d'immutabilité de `page`, `block` et `block_source` sont livrés en E5.5.
 
 ---
 
@@ -1073,7 +1085,7 @@ CREATE TABLE app.idempotency_key (
   request_hash       char(64) NOT NULL,
   response_status    integer NOT NULL,
   response_body      jsonb NOT NULL,
-  response_headers   jsonb NOT NULL DEFAULT '{}'::jsonb,   -- E2.5 : en-têtes rejoués (`Location` seul)
+  response_headers   jsonb NOT NULL DEFAULT '{}'::jsonb,   -- E2.5 : en-têtes rejoués (`Location`, `ETag` depuis E4.2)
   created_at         timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, key)
 );
@@ -1165,10 +1177,11 @@ RLS : `audit_log` (§4.4), `fixity_check`, `notification`, `upload`.
 | `trg_document_continuation_org` | `document` BEFORE INSERT, UPDATE OF `continues_document_id` | Document cible de la même organisation. | `continuation_invalid` | DOM-02 |
 | `trg_block_immutable` | `block` BEFORE INSERT, UPDATE, DELETE | Interdit si la page n'est pas `draft`, **sauf** `UPDATE` limité à `status`, `validation_level`, `validated_by`, `validated_at`, `updated_at`. | `page_sealed` | INV-1 |
 | `trg_block_file_clean` | `block` BEFORE INSERT, UPDATE OF `file_id` | Le fichier est `clean`, de la même organisation. | `file_not_clean` | — |
+| `trg_block_touch_page` | `block` AFTER INSERT, UPDATE, DELETE | Touche `page.updated_at` : l'`ETag` d'une page inclut ses blocs. | — | API-03 |
 | `trg_block_source_immutable` | `block_source` BEFORE INSERT, UPDATE, DELETE | Interdit si la page du bloc n'est pas `draft` (H-22). | `page_sealed` | INV-1 |
 | `trg_documented_fact_requires_source` | `block` contrainte différée (`CONSTRAINT TRIGGER ... DEFERRABLE INITIALLY DEFERRED`) AFTER INSERT, UPDATE | Si `origin IN ('ai','human_ai')` et `status = 'documented_fact'` : au moins une `block_source` dont `source.archived_page_id` pointe vers une page `archived`. | `documented_fact_requires_archived_source` | INV-7 |
 | `trg_source_archived_page` | `source` BEFORE INSERT, UPDATE OF `archived_page_id` | La page référencée est `archived` (même organisation, par RLS). | `source_page_not_archived` | INV-7 |
-| `trg_consent_immutable` | `consent` BEFORE UPDATE, DELETE | `DELETE` interdit ; `UPDATE` limité à `revoked_at`, `revoked_by` (une seule fois). | `consent_immutable` | — |
+| `trg_consent_immutable` | `consent` BEFORE UPDATE, DELETE | `DELETE` seulement si les pages concernées sont `draft` (ADR 0026) ; `UPDATE` limité à `revoked_at`, `revoked_by` (une seule fois). | `consent_immutable` | — |
 | `trg_page_seal_consistency` | `page_seal` BEFORE INSERT | `manifest_sha256 = page.sealed_hash` ; page `archived`. | `seal_mismatch` | INV-1 |
 | `trg_a_append_only` (+ `trg_a_append_only_truncate`) | `audit_log`, `page_seal`, `status_change`, `publication_history`, `fixity_check` BEFORE UPDATE, DELETE (et BEFORE TRUNCATE) | Exception par la fonction partagée `app.refuse_append_only()`, propriétaire compris (double garantie avec `REVOKE`). | `append_only` | INV-6 |
 | `trg_page_key_shred_once` | `page_key` BEFORE UPDATE | Seule transition : `wrapped_dek` non NULL → NULL ; jamais l'inverse ; `kek_ref` immuable. | `page_key_immutable` | H-02 |
@@ -1176,6 +1189,8 @@ RLS : `audit_log` (§4.4), `fixity_check`, `notification`, `upload`.
 | `trg_publication_page_number` | `publication_page` BEFORE INSERT | `public_number = page.number` de la page source ; page source `archived`. | `public_number_mismatch` | R6 |
 | `trg_check_result_immutable` | `publication_check_result` BEFORE UPDATE | Seules les colonnes de décision humaine peuvent être renseignées, une fois, sur un `uncertain`. | `check_result_immutable` | INV-11 |
 | `trg_status_change_logged` | — | (pas de trigger : l'insertion dans `status_change` est faite par le service, testée) | — | R19 |
+
+Implémentation (E5.5, migration `e5_5_private_immutability`) : `trg_a_page_immutable`, `trg_a_block_immutable` et `trg_a_block_source_immutable` portent le préfixe `trg_a_` de E4 (ils s'exécutent avant `trg_z_touch_updated_at`) ; `trg_document_state` est livré tel quel. Précisions : `trg_a_page_immutable` accepte `draft → archived` (numéro = `next_page_number - 1`, sinon `page_number_invalid` ; `id`, `organization_id`, `document_id`, `created_*` inchangés) et `archived → withdrawn` (seuls `state` et `updated_at` changent) ; `withdrawn` est terminal. `trg_a_block_immutable` compare `to_jsonb(NEW)` et `to_jsonb(OLD)` privés des colonnes `status`, `validation_level`, `validated_by`, `validated_at`, `updated_at` ; un bloc ne peut ni quitter une page archivée ni y entrer. INV-7 (ADR 0030) : `trg_documented_fact_requires_source` sur `block`, `trg_block_source_documented_fact` sur `block_source` et `trg_source_documented_fact` sur `source` (`UPDATE OF archived_page_id`) sont des contraintes différées qui partagent `app.check_documented_fact_source()` ; seule une page `archived` compte comme source. **Non couvert (E12)** : le retrait H-02 d'une page qui est la seule source d'un fait documenté d'origine IA. Les triggers de E4 ne changent pas (`touch_*` ne touchent déjà que les brouillons).
 | `trg_outbox_notify` | `outbox_event` AFTER INSERT FOR EACH STATEMENT | `pg_notify('outbox', '')`. | — | — |
 | `trg_touch_updated_at` | tables avec `updated_at` BEFORE UPDATE | `updated_at = now()` (sauf si la ligne est bloquée par un trigger d'immutabilité, qui s'exécute avant). | — | — |
 
@@ -1488,7 +1503,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | E2 | `audit_log`, `outbox_event`, `processed_event`, objets du schéma `procrastinate`, `idempotency_key`, `notification`, triggers d'ajout seul et de notification |
 | E3 | Types fichiers, `file_object`, `upload`, `fixity_check` |
 | E4 | `document`, `document_member`, `page`, `block`, `source_type` (+ données), `source`, `block_source`, `status_change`, `validation_transition_rule` (+ données), `consent`, triggers de documents et de brouillons |
-| E5 | `page_seal`, `page_key`, triggers d'immutabilité complets, `trg_documented_fact_requires_source` |
+| E5 | `page_seal`, `page_key` (E5.4a, faite) ; triggers d'immutabilité complets, `trg_document_state`, `trg_documented_fact_requires_source` (E5.5, faite) |
 | E6 | `page_text`, index FTS privés |
 | E7 | `imported_file`, `import_page_preview` |
 | E8 | Triggers de scellement du document, `v_page_errata` |

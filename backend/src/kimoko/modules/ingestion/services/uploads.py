@@ -24,6 +24,11 @@ from kimoko.core.errors import ErrorCode, KimokoError, NotFoundError
 from kimoko.core.events import Outbox
 from kimoko.core.idempotency import CommitHook
 from kimoko.core.security.access import AccessPolicy
+from kimoko.modules.documents.api import (
+    ConsentUploadTarget,
+    DraftUploadTarget,
+    has_invitation,
+)
 from kimoko.modules.ingestion.domain.uploads import (
     UploadPurpose,
     part_size_for,
@@ -78,7 +83,7 @@ class UploadService:
     ) -> UploadPlan:
         context = policy.context
         organization_id, user_id = _member(policy)
-        policy.require(UPLOAD_PERMISSIONS[purpose], UploadTarget(organization_id))
+        await self._require_upload(policy, purpose, organization_id, user_id)
         validate_announcement(purpose, media_type, size_bytes)
         if not is_sha256(sha256) or not filename.strip():
             raise KimokoError(ErrorCode.VALIDATION_ERROR)
@@ -113,6 +118,18 @@ class UploadService:
             await self._store.abort_multipart(Bucket.WORKING, key, s3_upload_id)
             raise
         return plan
+
+    async def _require_upload(
+        self, policy: AccessPolicy, purpose: UploadPurpose, organization_id: UUID, user_id: UUID
+    ) -> None:
+        target: object = UploadTarget(organization_id)
+        if purpose is UploadPurpose.BLOCK_FILE:
+            async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+                invited = await has_invitation(uow.session, organization_id, user_id)
+            target = DraftUploadTarget(organization_id, invited)
+        elif purpose is UploadPurpose.CONSENT_PROOF:
+            target = ConsentUploadTarget(organization_id)
+        policy.require(UPLOAD_PERMISSIONS[purpose], target)
 
     async def refresh(self, policy: AccessPolicy, upload_id: UUID) -> UploadPlan:
         organization_id, user_id = _member(policy)

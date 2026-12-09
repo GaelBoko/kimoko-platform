@@ -36,6 +36,16 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute(
                 "ALTER TABLE app.fixity_check DISABLE TRIGGER trg_a_append_only_truncate"
             )
+            await conn.execute(
+                "ALTER TABLE app.status_change DISABLE TRIGGER trg_a_append_only_truncate"
+            )
+            # Seals are append-only and keys are never deleted (E5.4a): same teardown exception.
+            await conn.execute(
+                "ALTER TABLE app.page_seal DISABLE TRIGGER trg_a_append_only_truncate"
+            )
+            await conn.execute(
+                "ALTER TABLE app.page_key DISABLE TRIGGER trg_a_page_key_no_delete_truncate"
+            )
             # Same for the invitations still valid or accepted (E2.4b): the purge keeps them.
             await conn.execute(
                 "ALTER TABLE app.invitation DISABLE TRIGGER trg_invitation_purge_only"
@@ -56,7 +66,10 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("TRUNCATE app.notification")
             # No DELETE on a file record (E3.1).
             await conn.execute(
-                "TRUNCATE app.fixity_check, app.upload, app.organization_key, app.file_object"
+                "TRUNCATE app.page_seal, app.page_key, app.consent, app.status_change,"
+                " app.block_source, app.source,"
+                " app.block, app.page, app.document_member, app.document,"
+                " app.fixity_check, app.upload, app.organization_key, app.file_object"
             )
             await conn.execute("SELECT set_config('app.platform_scope', 'on', true)")
             await conn.execute("DELETE FROM app.audit_log")  # the `platform` chain
@@ -76,6 +89,15 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("DELETE FROM app.organization")
             await conn.execute(
                 "ALTER TABLE app.fixity_check ENABLE TRIGGER trg_a_append_only_truncate"
+            )
+            await conn.execute(
+                "ALTER TABLE app.status_change ENABLE TRIGGER trg_a_append_only_truncate"
+            )
+            await conn.execute(
+                "ALTER TABLE app.page_seal ENABLE TRIGGER trg_a_append_only_truncate"
+            )
+            await conn.execute(
+                "ALTER TABLE app.page_key ENABLE TRIGGER trg_a_page_key_no_delete_truncate"
             )
             await conn.execute("ALTER TABLE app.audit_log ENABLE TRIGGER trg_a_append_only")
             await conn.execute(

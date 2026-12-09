@@ -1,0 +1,153 @@
+// Modification of a document with `If-Match` (API-03). The form keeps the version it was opened
+// on: if someone else saved meanwhile, the API answers 412 and the typed values stay on screen
+// until the user chooses to reload.
+import type { components } from "@kimoko/api-private";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { ApiError, codeOf } from "../../api/client";
+import { useSession } from "../session/SessionProvider";
+import { documentBody, DocumentFields, type DocumentValues } from "./DocumentFields";
+import { documentErrorKey } from "./errors";
+
+type Detail = components["schemas"]["DocumentDetailOut"];
+
+interface Version {
+  record: Detail;
+  etag: string;
+}
+
+export function EditDocumentForm({ documentId }: { documentId: string }) {
+  const { t } = useTranslation();
+  const { api, activeOrganizationId } = useSession();
+  const [revision, setRevision] = useState(0);
+  // Its own cache entry, dropped on close: the form always starts from a fresh version.
+  const version = useQuery({
+    queryKey: ["document", activeOrganizationId, documentId, "edit"],
+    enabled: activeOrganizationId !== null,
+    gcTime: 0,
+    staleTime: Infinity,
+    queryFn: async (): Promise<Version> => {
+      const { data, error, response } = await api.GET("/api/v1/documents/{document_id}", {
+        params: { path: { document_id: documentId } },
+      });
+      if (data === undefined) throw new ApiError(response.status, codeOf(error));
+      return { record: data, etag: response.headers.get("ETag") ?? "" };
+    },
+  });
+  if (version.data === undefined) {
+    const error = version.isError ? documentErrorKey(version.error) : null;
+    return error === null ? (
+      <p role="status">{t("auth.loading")}</p>
+    ) : (
+      <p role="alert">{t(error)}</p>
+    );
+  }
+  return (
+    <Form
+      key={revision}
+      version={version.data}
+      onReload={async () => {
+        await version.refetch();
+        setRevision((current) => current + 1);
+      }}
+    />
+  );
+}
+
+function valuesOf(record: Detail): DocumentValues {
+  return {
+    title: record.title,
+    description: record.description ?? "",
+    category: record.category ?? "",
+    doc_type: record.doc_type ?? "",
+    language: record.language,
+    internal_visibility: record.internal_visibility,
+  };
+}
+
+function Form({ version, onReload }: { version: Version; onReload: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const { api, activeOrganizationId } = useSession();
+  const queryClient = useQueryClient();
+  const id = useId();
+  const [base, setBase] = useState(version);
+  const [values, setValues] = useState(() => valuesOf(version.record));
+  const [slug, setSlug] = useState(version.record.slug);
+  const sealed = base.record.state === "sealed";
+
+  // Only the fields the user changed are sent: an absent field is not modified.
+  const initial = documentBody(valuesOf(base.record));
+  const changes: components["schemas"]["DocumentPatch"] = Object.fromEntries(
+    Object.entries(documentBody(values)).filter(
+      ([name, value]) => initial[name as keyof typeof initial] !== value,
+    ),
+  );
+  if (slug !== base.record.slug) changes.slug = slug;
+  const changed = Object.keys(changes).length > 0;
+
+  const save = useMutation({
+    // No automatic retry: replaying after a lost answer would report a false conflict.
+    retry: false,
+    mutationFn: async () => {
+      const { data, error, response } = await api.PATCH("/api/v1/documents/{document_id}", {
+        params: { path: { document_id: base.record.id }, header: { "If-Match": base.etag } },
+        body: changes,
+      });
+      if (data === undefined) throw new ApiError(response.status, codeOf(error));
+      return { record: data, etag: response.headers.get("ETag") ?? "" };
+    },
+    onSuccess: async (saved) => {
+      setBase(saved);
+      setValues(valuesOf(saved.record));
+      setSlug(saved.record.slug);
+      await queryClient.invalidateQueries({ queryKey: ["documents"] });
+      await queryClient.invalidateQueries({
+        queryKey: ["document", activeOrganizationId, saved.record.id],
+      });
+    },
+  });
+  const conflict = save.error instanceof ApiError && save.error.code === "VERSION_CONFLICT";
+  const message = save.error === null ? null : documentErrorKey(save.error);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    save.mutate();
+  };
+
+  return (
+    <form aria-labelledby={`${id}-title`} onSubmit={submit}>
+      <h2 id={`${id}-title`}>{t("documents.edit.title")}</h2>
+      {sealed && <p>{t("documents.edit.sealed")}</p>}
+      <DocumentFields values={values} onChange={setValues} sealed={sealed} />
+      {base.record.state === "in_construction" && (
+        <p className="field">
+          <label htmlFor={`${id}-slug`}>{t("documents.fields.slug")}</label>
+          <input
+            id={`${id}-slug`}
+            value={slug}
+            required
+            pattern="[a-z0-9\-]{2,96}"
+            maxLength={96}
+            aria-describedby={`${id}-slug-hint`}
+            onChange={(event) => setSlug(event.target.value)}
+          />
+          <span id={`${id}-slug-hint`} className="muted">
+            {t("documents.edit.slugHint")}
+          </span>
+        </p>
+      )}
+      {message !== null && <p role="alert">{t(message)}</p>}
+      {save.isSuccess && !changed && <p role="status">{t("documents.edit.saved")}</p>}
+      {conflict ? (
+        <button type="button" onClick={() => void onReload()}>
+          {t("documents.edit.reload")}
+        </button>
+      ) : (
+        <button type="submit" disabled={!changed || values.title.trim() === "" || save.isPending}>
+          {t("documents.edit.save")}
+        </button>
+      )}
+    </form>
+  );
+}

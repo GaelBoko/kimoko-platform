@@ -342,6 +342,11 @@ Précisions (E2.6a, DB-20) :
 | GET | `/exports/{id}` | demandeur | | | 200 | | État et URL de téléchargement présignée quand prêt 🔷 API-06 |
 | GET | `/documents/{id}/audit?operation=&from=&to=` | `audit.read` | | | 200 | | Journal du document (sans contenu) |
 
+Précisions de la réalisation (E4.2) : `GET /documents` filtre par droits **dans la requête** (INV-4) ; un document sans page archivée (`in_construction`) n'est listé et lisible que par son auteur et ses invités actifs, jamais par un autre auteur, un archiviste ou un administrateur (R1, DOM-12) ; un document archivé ou scellé est lisible par les auteurs de l'organisation s'il est `org`, par ses invités, archivistes et administrateurs dans tous les cas (H-21, SEC-02). Tri `sort` ∈ `updated` (défaut), `created`, `title` ; `q` cherche dans le titre ; `mine=true` limite aux documents dont l'appelant est l'auteur ; le curseur est lié à la requête (`INVALID_CURSOR` sinon). `POST /documents` accepte `Idempotency-Key` (la réponse rejouée garde l'`ETag`) ; le `slug` est déduit du titre (`-2`, `-3`… en cas de collision) ou fourni (`SLUG_TAKEN` s'il existe) ; `is_institutional` exige le rôle `archivist` ou `org_admin` (DOM-04) ; `continues_document_id` doit viser un document lisible de l'appelant (sinon `422`). `GET` et `PATCH` renvoient un `ETag` ; `PATCH` exige `If-Match` (`428`, `412 VERSION_CONFLICT` + `server_version`), n'accepte que les champs envoyés, refuse tout sauf `internal_visibility` sur un document scellé (`DOCUMENT_SEALED`) et le changement de `slug` après la première page archivée (`SLUG_FROZEN`). Le détail porte `pages` (archivées, brouillons visibles de l'appelant) et `can.update`. Un archiviste n'a pas `document.update` (matrice §5.3) : seul l'auteur (rôle `author`) et l'administrateur d'un fonds institutionnel modifient. Journal : `DOCUMENT_CREATED`, `DOCUMENT_UPDATED` (noms des champs, jamais leur contenu).
+
+Précisions de la réalisation (E4.6, contributeurs) : `GET`, `POST` et `DELETE …/members` exigent `document.invite` sur un document lisible (`404` sinon : un document en construction reste hors de portée de l'administrateur, DOM-12). On n'invite qu'un membre actif, jamais soi-même ni l'auteur (H-36, ADR 0027) : `422` `UNKNOWN_MEMBER`, `CANNOT_INVITE`, `ALREADY_INVITED`. `GET` renvoie `{ "items": [{ user_id, display_name, invited_by, invited_at }] }`, sans adresse. Le détail d'un document porte `can.invite`. Journal : `GUEST_INVITED`, `GUEST_REVOKED`.
+
+
 ### 8.3 Pages et blocs
 
 | Méthode | Chemin | Permission | Idem. | If-Match | Succès | Erreurs | Description |
@@ -368,6 +373,10 @@ Précisions (E2.6a, DB-20) :
 | GET | `/pages/{id}/seal` | `document.read` | | | 200 | | Manifeste (JSON), empreinte, dernier résultat d'intégrité |
 | POST | `/pages/{id}/seal:verify` | `document.read` | A | | 202 | | Vérification d'intégrité à la demande (recalcul des empreintes) 🔷 API-08 |
 | GET | `/pages/{id}/text` | `document.read` | | | 200 | | Texte reconnu courant par bloc + positions (URL présignée), moteur, qualité |
+
+Précisions de la réalisation (E4.3, pages) : la liste est paginée par curseur et ne montre un brouillon qu'à l'auteur et aux invités actifs, plus, sur un fonds institutionnel, à l'archiviste ou à l'administrateur qui l'a créé (H-33, ADR 0023) ; `draft_position` est le **rang parmi les brouillons visibles** ; `date` vaut `{ start, end, precision }` (`undated` sans dates, sinon `start` obligatoire) ; `pages:reorder` permute les places des brouillons visibles et ne change l'`ETag` que des pages déplacées (aucun `ETag` exigé). Ordre des refus : `404` (invisible), `403`, `428`/`412`, puis `PAGE_SEALED`. Journal : `PAGE_CREATED`, `PAGE_DRAFT_UPDATED` (noms des champs), `PAGE_DELETED_DRAFT`, `PAGE_REORDERED`.
+
+Précisions de la réalisation (E4.4, blocs) : `POST /documents/{id}/pages` accepte `blocks` (200 par page au plus), ajoutés dans la même transaction ; `GET /pages/{id}` renvoie `blocks` (vide pour une page retirée), `sources` et `consents` arrivent en E4.5, `thumbnail_url` et `light_url` avec les copies de présentation. `text_content` est un document ProseMirror au schéma fermé (`SECURITY_MODEL.md` §13.1) ; `text_plain` est calculé par le serveur et refusé en entrée. Toute écriture d'un bloc exige l'`If-Match` **de la page** et renvoie son nouvel `ETag` (`POST` 201, `PATCH` 200 et `reorder` 200 en en-tête, `DELETE` 204 aussi) ; le type d'un bloc ne change pas. Un fichier est attaché seulement s'il a été **téléversé par l'appelant** comme fichier de bloc (sinon `422`, `errors[].code` = `UNKNOWN_FILE`), s'il est sain (`FILE_NOT_CLEAN`) et du type du bloc (`MEDIA_TYPE_MISMATCH`). Statut et validation ne se changent que par `/blocks/{id}/trust` (E4.5). Corps de requête de 1 Mio au plus (`413 PAYLOAD_TOO_LARGE`). Le lien `download-url` est relatif (`/api/v1/files/content/{token}`). Journal : `PAGE_DRAFT_UPDATED` avec `change` (`block_added`, `block_updated`, `block_removed`, `blocks_reordered`).
 
 ### 8.4 Retrait exceptionnel de page (H-02)
 
@@ -414,6 +423,12 @@ Précisions (E2.6a, DB-20) :
 | POST | `/consents` | `consent.manage` | A | 201 | `CONSENT_PROOF_REQUIRED`, `FILE_NOT_CLEAN` | `{ "page_id" \| "block_id", "subject_kind", "subject_label", "consent_type", "scope", "proof_file_id", "given_at", "expires_at", "local_contexts_label" }` |
 | GET | `/consents?page_id=&block_id=` | `consent.manage` | | 200 | | Consentements (nom de la personne déchiffré pour ce rôle seulement) |
 | POST | `/consents/{id}/revoke` | `consent.manage` | A | 200 | `CONSENT_ALREADY_REVOKED` | Révoque → retrait automatique des publications concernées |
+
+Précisions de la réalisation (E4.5a, sources) : une source n'est vue que de son créateur et de qui lit un bloc la citant (H-34, ADR 0024) ; `POST /sources` exige `source.create` (matrice), et non `page.draft.write`. `SourceRef` porte `archived_page` `{ document_id, number }`, ou `archived_page_hidden: true` sans rien d'autre quand la cible n'est pas lisible (SEC-03) ; la citation et le passage localisé arrivent avec l'archivage. `POST /blocks/{id}/sources` : `source_id` **ou** `source`, 50 sources par bloc ; refus `422` `UNKNOWN_SOURCE`, `ALREADY_LINKED`, `TOO_MANY`, `UNKNOWN_PAGE`. `url` : `http(s)` seulement, jamais récupérée (SEC-12). Les exports bibliographiques (`/sources/{id}/export`) ne sont pas encore livrés. Journal : `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `PAGE_DRAFT_UPDATED` (`source_linked`, `source_unlinked`).
+
+Précisions de la réalisation (E4.5b, confiance) : `trust.change` (auteur sur ses documents, archiviste), puis la transition doit exister pour un rôle exercé (`validation_transition_rule`, second facteur compris). `validated_by` n'est renseigné que pour `validated` et `rejected`. Un statut inchangé sans niveau est refusé (`422 UNCHANGED`) ; H-35 (ADR 0025) : le statut d'un bloc qui n'est plus `proposed` est réservé à l'archiviste, et modifier son contenu (raison `content_changed`) ou lui retirer une source (raison `source_removed`) le ramène à `proposed`. `trust-history` renvoie `{ "items": [...] }`, les 200 plus récents. Un bloc de page retirée répond `404`.
+
+Précisions de la réalisation (E4.5c, consentements) : `POST /consents` prend `page_id` **ou** `block_id` et répond **sans** `subject_label` (la réponse est conservée pour les rejeux) ; le nom n'est rendu que par `GET /consents` (`page_id` : la page et ses blocs ; ou `block_id`), réponse `{ "items": [...] }`. La preuve est un fichier « preuve de consentement » téléversé par l'appelant (`422 UNKNOWN_FILE` sinon). `GET /pages/{id}` renvoie les consentements sans nom ni preuve, par bloc et pour la page (`consents`). Un consentement peut être ajouté ou révoqué après l'archivage ; ceux d'un brouillon supprimé disparaissent avec lui (ADR 0026). La lecture du fichier de preuve par l'API arrive avec les contrôles de publication (E10).
 
 ### 8.8 Recherche privée (P10)
 
@@ -527,6 +542,14 @@ Aucune écriture métier. Réponse `200` même si des contrôles échouent (le r
 - `archive_token` n'est émis que si `can_archive = true` : jeton signé (HMAC, `core.security`) contenant `page_id`, `user_id`, `draft_hash`, `preview_sha256`, `exp` (15 minutes).
 - L'aperçu est **exactement** la représentation archivable qui sera scellée (R5).
 - Le rendu est synchrone (< 2 s visé) ; au-delà de 10 s → `503 PREVIEW_TIMEOUT` avec `Retry-After`.
+
+Précisions de la réalisation (E5.3) :
+
+- `checks` compte huit contrôles : les sept de `prechecks` puis `pdfa_valid`. La représentation n'est produite que si `files_clean` et `at_least_one_block` sont `passed` ; sinon `pdfa_valid` vaut `skipped` (jamais un succès, INV-11), `preview` est `null`. Un rendu refusé par PDF/A donne `failed`, un outil en panne `error`.
+- `preview.pdf_url` est un lien relatif de **10 minutes** (`/api/v1/files/content/{token}`) ; le fichier est chiffré dans `working` (rôle `archival_rendition`) et sa lecture est journalisée (`FILE_ACCESSED`). `page_count` est compté par le moteur de rendu.
+- Jeton : HS256 (`ACTION_TOKEN_HMAC_KEY_FILE`, rotatif), `purpose=archive`, `org`, `uid`, `page_id`, `draft_hash`, `preview_sha256`, `preview_file_id`, `iat`, `exp`. `draft_hash` couvre les métadonnées, les blocs (texte, empreinte de fichier, légende, langue, sensibilité, sources) et les consentements applicables avec leur validité du jour ; il n'est pas écrit dans `page.draft_hash` avant l'archivage.
+- Droits : `404` si le brouillon n'est pas visible, `403` sans `page.archive`, `409 PAGE_SEALED` / `DOCUMENT_SEALED`, `413 PAGE_TOO_LARGE` au-delà de `ARCHIVE_MAX_PAGE_BYTES`. Pas de `Idempotency-Key` (aucune écriture métier) ; l'aperçu n'est pas journalisé ; limiteur de 30 / minute à venir.
+- Un aperçu jamais confirmé laisse un fichier orphelin dans `working`, balayé en E5.7.
 
 ### 9.2 `POST /api/v1/pages/{id}/archive`
 
@@ -1010,6 +1033,7 @@ Constantes dans `backend/src/kimoko/core/errors.py` ; libellés dans les catalog
 | `PRECONDITION_REQUIRED` | 428 | `If-Match` absent |
 | `VERSION_CONFLICT` | 412 | Version obsolète (`server_version`) |
 | `PAYLOAD_TOO_LARGE` | 413 | Corps trop gros |
+| `PAGE_TOO_LARGE` | 413 | Fichiers de la page trop volumineux pour l'archivage (`ARCHIVE_MAX_PAGE_BYTES`, ADR 0031) |
 | `RATE_LIMITED` | 429 | Débit dépassé |
 | `QUOTA_EXCEEDED` | 429 | Quota IA (phase 2) |
 | `PREVIEW_TIMEOUT` | 503 | Aperçu trop long |

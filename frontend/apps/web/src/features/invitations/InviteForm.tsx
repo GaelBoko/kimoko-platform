@@ -68,7 +68,7 @@ export function InviteForm({ organizationId, roles }: { organizationId: string; 
 
   return (
     <form onSubmit={submit} aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}>{t("invitations.invite.title")}</h3>
+      <h2 id={`${id}-title`}>{t("invitations.invite.title")}</h2>
       <label>
         {t("invitations.invite.email")}{" "}
         <input

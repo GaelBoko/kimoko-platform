@@ -3,6 +3,7 @@ organisation they belong to."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -293,3 +294,37 @@ _MEMBER = text(
     " WHERE m.organization_id = :org AND m.user_id = :user AND m.revoked_at IS NULL"
     " GROUP BY m.user_id, u.display_name, u.email, m.created_at"
 )
+
+
+# Guests of a document (E4.6): who is an active member, and the names of those already invited.
+_ACTIVE_MEMBER = text(
+    "SELECT m.user_id FROM app.membership m JOIN app.app_user u ON u.id = m.user_id"
+    " WHERE m.organization_id = :org AND m.revoked_at IS NULL"
+    " AND (m.user_id = CAST(:user AS uuid) OR lower(u.email) = CAST(:email AS text))"
+    " ORDER BY m.created_at, m.user_id LIMIT 1"
+)
+_NAMES = text(
+    "SELECT m.user_id, u.display_name FROM app.membership m"
+    " JOIN app.app_user u ON u.id = m.user_id"
+    " WHERE m.organization_id = :org AND m.user_id = ANY(:users)"
+)
+
+
+async def find_active_member(
+    session: AsyncSession, organization_id: UUID, *, user_id: UUID | None, email: str | None
+) -> UUID | None:
+    params = {
+        "org": organization_id,
+        "user": user_id,
+        "email": None if email is None else email.strip().lower(),
+    }
+    found: UUID | None = (await session.execute(_ACTIVE_MEMBER, params)).scalar_one_or_none()
+    return found
+
+
+async def display_names(
+    session: AsyncSession, organization_id: UUID, user_ids: Sequence[UUID]
+) -> dict[UUID, str]:
+    params = {"org": organization_id, "users": list(user_ids)}
+    rows = await session.execute(_NAMES, params)
+    return {row[0]: row[1] for row in rows.all()}

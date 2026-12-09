@@ -23,6 +23,22 @@ description: Ajouter un écran ou une fonctionnalité front Kimoko (PWA privée 
 - Hors connexion : aucune action irréversible (archiver, sceller, publier, retirer) possible sans réseau (`CLAUDE.md` §10.1, `SECURITY_MODEL.md` §16) ; connexion faible selon H-24.
 - Accessibilité : composants Radix, labels explicites, navigation clavier, axe-core sans violation sur les écrans touchés.
 
+## États obligatoires
+
+Chaque écran qui lit ou écrit des données prévoit, avec un test Vitest pour chacun :
+
+| État | Attendu |
+|---|---|
+| Chargement | Annoncé (`role="status"`), sans saut de mise en page |
+| Vide | Message distinct avec et sans filtre, avec l'action suivante |
+| Erreur (réseau, serveur) | Message en français et bouton « Réessayer » |
+| 403 | Dit que le droit manque, sans proposer de réessayer |
+| 404 | « Introuvable », aussi pour un identifiant mal formé (ne rien révéler) |
+| 412 | Conflit expliqué, saisie conservée, rechargement proposé ; mutation `If-Match` avec `retry: false` |
+| Succès | Confirmation visible et annoncée |
+
+Aucun texte brut du serveur n'est affiché. Style : skills `front-design-system` et `front-motion` ; vérification : `front-quality-gate`.
+
 ## Tests
 
 - Vitest pour la logique et les composants.

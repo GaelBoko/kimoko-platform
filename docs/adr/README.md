@@ -19,7 +19,7 @@
 | 0003 | Séparation physique des zones privée et publique, publisher seule passerelle | accepté | E0.5 | [0003-separation-privee-publique.md](0003-separation-privee-publique.md) |
 | 0004 | Monolithe modulaire, façades `api.py`, contrats d'import | accepté | E0 | [0004-monolithe-modulaire.md](0004-monolithe-modulaire.md) |
 | 0005 | Outbox transactionnelle + Procrastinate, handlers idempotents | accepté | E2.8 | [0005-outbox-et-procrastinate.md](0005-outbox-et-procrastinate.md) |
-| 0006 | Adressage par contenu, enveloppe par page, effacement cryptographique, orphelins | accepté | E3.7 | [0006-adressage-par-contenu-enveloppe-par-page-orphelins.md](0006-adressage-par-contenu-enveloppe-par-page-orphelins.md) |
+| 0006 | Adressage par contenu, enveloppe par page, effacement cryptographique, orphelins | accepté (point 4 remplacé par 0028) | E3.7 | [0006-adressage-par-contenu-enveloppe-par-page-orphelins.md](0006-adressage-par-contenu-enveloppe-par-page-orphelins.md) |
 | 0007 | Signalements publics en ajout seul | à rédiger | E12.2 | — |
 | 0008 | Observabilité et filtrage des journaux | accepté | E0.3 | [0008-observabilite-et-filtrage-des-journaux.md](0008-observabilite-et-filtrage-des-journaux.md) |
 | 0009 | Nom du produit : Kimoko | accepté | E0.5 | [0009-nom-du-produit-kimoko.md](0009-nom-du-produit-kimoko.md) |
@@ -36,6 +36,18 @@
 | 0020 | Copie des notifications par e-mail, choisie par type et par organisation (H-31) | accepté | E2.6b | [0020-notifications-par-e-mail-par-type.md](0020-notifications-par-e-mail-par-type.md) |
 | 0021 | Clé de données d'organisation et suivi des téléversements (H-32) | accepté | E3.3 | [0021-cle-d-organisation-et-televersement.md](0021-cle-d-organisation-et-televersement.md) |
 | 0022 | Liens de téléchargement signés, déchiffrés par l'API | accepté | E3.5 | [0022-liens-de-telechargement-signes-et-dechiffres.md](0022-liens-de-telechargement-signes-et-dechiffres.md) |
+| 0023 | Brouillons des fonds institutionnels : chacun voit les siens (H-33) | accepté | E4.3 | [0023-brouillons-des-fonds-institutionnels.md](0023-brouillons-des-fonds-institutionnels.md) |
+| 0024 | Visibilité des sources : les siennes et celles d'un bloc lisible (H-34) | accepté | E4.5a | [0024-visibilite-des-sources.md](0024-visibilite-des-sources.md) |
+| 0025 | Contenu modifié ou source retirée : validation remise à « proposé » ; statut d'un contenu examiné réservé à l'archiviste (H-35) | accepté | E4.5b | [0025-examen-et-modification-d-un-contenu.md](0025-examen-et-modification-d-un-contenu.md) |
+| 0026 | Les consentements d'un brouillon sont supprimés avec lui | accepté | E4.5c | [0026-consentements-d-un-brouillon.md](0026-consentements-d-un-brouillon.md) |
+| 0027 | Un contributeur invité est un membre actif ; personne ne s'invite soi-même (H-36) | accepté | E4.6 | [0027-contributeurs-invites.md](0027-contributeurs-invites.md) |
+| 0028 | Verrou par défaut de l'archive et purge des orphelins (remplace le point 4 de 0006) | accepté | E5 | [0028-verrou-par-defaut-de-l-archive-et-purge-des-orphelins.md](0028-verrou-par-defaut-de-l-archive-et-purge-des-orphelins.md) |
+| 0029 | Représentation archivable PDF/A-3b, WeasyPrint et veraPDF dans l'image principale | accepté | E5.2 | [0029-representation-archivable-pdfa-et-outils.md](0029-representation-archivable-pdfa-et-outils.md) |
+| 0030 | Un « fait documenté » d'origine IA ne perd jamais sa dernière page archivée | accepté | E5.5 | [0030-retrait-d-une-source-d-un-fait-documente.md](0030-retrait-d-une-source-d-un-fait-documente.md) |
+| 0031 | Archivage synchrone : taille limitée, reprise après échec, précisions | accepté | E5.4 | [0031-archivage-synchrone-limites-et-reprise.md](0031-archivage-synchrone-limites-et-reprise.md) |
+| 0032 | Contrôles avant archivage : consentements, fichiers, contenu (H-37) | proposé | E5.1 | [0032-controles-avant-archivage-droits-et-fichiers.md](0032-controles-avant-archivage-droits-et-fichiers.md) |
+| 0033 | Aperçu d'archivage : jeton, lien, plafond de taille, orphelins | proposé | E5.3 | [0033-apercu-d-archivage-jeton-lien-et-plafond.md](0033-apercu-d-archivage-jeton-lien-et-plafond.md) |
+| 0034 | Plafond de taille d'une page à archiver : 50 Mio (mesuré) | proposé | E5.3 | [0034-plafond-de-taille-d-une-page.md](0034-plafond-de-taille-d-une-page.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

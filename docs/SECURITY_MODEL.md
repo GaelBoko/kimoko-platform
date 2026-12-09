@@ -236,7 +236,7 @@ Notes :
 
 | Règle | Effet |
 |---|---|
-| Brouillon (R1) | Lisible et modifiable par l'auteur du document et les invités actifs **seulement** |
+| Brouillon (R1) | Lisible et modifiable par l'auteur du document et les invités actifs **seulement** ; sur un fonds institutionnel, l'archiviste ou l'administrateur voit et modifie aussi les seuls brouillons qu'il a créés (H-33, ADR 0023) |
 | Document `restricted` (H-21) | Lisible par auteur, invités, archivistes, administrateurs |
 | Page `withdrawn` (H-02) | Mention visible de ceux qui voyaient la page ; contenu lisible des deux approbateurs seulement (quarantaine) |
 | Document scellé | Plus aucune écriture sauf `internal_visibility` (DB-23) |
@@ -259,6 +259,7 @@ Notes :
 | `require(perm, resource)` | Avant toute action sur une ressource chargée ; lève `NotFound` si l'utilisateur ne peut pas **lire** la ressource, `ForbiddenAction` s'il peut la lire mais pas agir (API-02) |
 | `filter_query(perm, query)` | Ajoute à une requête SQLAlchemy le prédicat de droits correspondant (jointures `document`, `document_member`, `page.state`, `internal_visibility`) **avant** tout tri, limite ou comptage |
 | `can(perm, resource) -> bool` | Calcul de l'objet `can` des réponses (API-04) ; jamais utilisé pour autoriser |
+| `holds_role(roles) -> bool` | Après `require`, quand des données désignent le rôle requis (`validation_transition_rule`) ; même règle de second facteur |
 
 Règles de décision (E1.3) :
 
@@ -441,7 +442,7 @@ Au plus 1 000 entrées, 2 Gio décompressés, taux de compression ≤ 100, aucun
 
 ### 12.4 Isolement des traitements
 
-Les conversions (LibreOffice, OCRmyPDF/Ghostscript, Tesseract, ffmpeg, faster-whisper, WeasyPrint hors aperçu, veraPDF) s'exécutent dans `worker-ingest` :
+Les conversions (LibreOffice, OCRmyPDF/Ghostscript, Tesseract, ffmpeg, faster-whisper, WeasyPrint hors aperçu) s'exécutent dans `worker-ingest` :
 
 - **aucun réseau sortant** (réseau Docker interne sans passerelle) ;
 - utilisateur non root, système de fichiers en lecture seule hors répertoire de travail temporaire ;
@@ -450,7 +451,7 @@ Les conversions (LibreOffice, OCRmyPDF/Ghostscript, Tesseract, ffmpeg, faster-wh
 - profil LibreOffice sans macros (exécution des macros désactivée) ; WeasyPrint sans accès réseau (résolveur d'URL qui refuse tout schéma autre que les ressources locales du gabarit) ;
 - versions exactes des outils enregistrées (`conversion_engine`, `engine_version`).
 
-L'aperçu WeasyPrint de l'API (pool de processus) n'accède qu'aux fichiers déjà `clean` de la page et au gabarit embarqué, sans réseau.
+L'aperçu WeasyPrint de l'API (pool de processus) n'accède qu'aux fichiers déjà `clean` de la page et au gabarit embarqué, sans réseau. veraPDF valide dans l'API le seul PDF ainsi produit (ADR 0029).
 
 ### 12.5 Distribution des fichiers privés
 
@@ -468,7 +469,7 @@ La copie publique est **régénérée** : métadonnées EXIF/XMP/IPTC, propriét
 
 - Validation Pydantic stricte (`extra="forbid"`, longueurs maximales, formats, énumérations).
 - Taille de corps JSON limitée (1 Mio) ; profondeur JSON limitée (contenu ProseMirror : 64 niveaux, 10 000 nœuds) 🔷 SEC-11.
-- Contenu ProseMirror validé contre un **schéma de nœuds et de marques autorisés** côté serveur ; `text_plain` recalculé par le serveur, jamais accepté du client.
+- Contenu ProseMirror validé contre un **schéma de nœuds et de marques autorisés** côté serveur ; `text_plain` recalculé par le serveur, jamais accepté du client. Schéma (E4.4) : nœuds `doc`, `paragraph`, `text`, `heading` (niveau 1 à 6), `blockquote`, `bulletList`, `orderedList`, `listItem`, `codeBlock`, `horizontalRule`, `hardBreak` ; marques `bold`, `italic`, `strike`, `underline`, `code`, `link` (`href` en `http`, `https` ou `mailto`). Tout nœud, marque ou attribut hors de cette liste est **refusé** (`422`), jamais retiré en silence.
 - URL de sources : schémas `http`/`https` seulement ; **jamais récupérées** par le serveur (pas de risque SSRF) 🔷 SEC-12.
 
 ### 13.2 Sorties
@@ -552,7 +553,7 @@ Voir `DOMAIN_MODEL.md` §8.3. Résumé de sécurité :
 | Accès | Export des données du compte ; recherche des mentions dans les fonds par l'organisation responsable |
 | Rectification | Brouillon : modification ; page archivée : **erratum** (R3) ; données de compte : modification |
 | Opposition à la publication | Retrait de la publication (la page archivée reste privée) ; révocation du consentement → retrait automatique |
-| Effacement | Brouillon : suppression ; page archivée : **retrait exceptionnel** (H-02, double validation) avec effacement cryptographique si l'obligation légale l'impose ; compte : désactivation et pseudonymisation du nom affiché dans l'interface (l'identifiant reste dans le journal) 🔷 SEC-15 |
+| Effacement | Brouillon : suppression (avec ses consentements, ADR 0026) ; page archivée : **retrait exceptionnel** (H-02, double validation) avec effacement cryptographique si l'obligation légale l'impose ; compte : désactivation et pseudonymisation du nom affiché dans l'interface (l'identifiant reste dans le journal) 🔷 SEC-15 |
 | Révocation d'un consentement | `ConsentRevoked` → retrait des publications concernées ; la page archivée n'est pas modifiée |
 
 ### 14.4 Conservation

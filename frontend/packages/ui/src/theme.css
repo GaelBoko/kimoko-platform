@@ -1,0 +1,137 @@
+/* Direction "Le Registre": the only place where colours and fonts are defined. */
+@source ".";
+
+@font-face {
+  font-family: "Registre Texte";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/texte-400-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+0300-036F, U+1E00-1EFF;
+}
+@font-face {
+  font-family: "Registre Texte";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/texte-400-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-036F, U+2000-206F,
+    U+20AC, U+2122, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: "Registre Texte";
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/texte-600-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+0300-036F, U+1E00-1EFF;
+}
+@font-face {
+  font-family: "Registre Texte";
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/texte-600-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-036F, U+2000-206F,
+    U+20AC, U+2122, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: "Registre Titre";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/titre-400-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+0300-036F, U+1E00-1EFF;
+}
+@font-face {
+  font-family: "Registre Titre";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/titre-400-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-036F, U+2000-206F,
+    U+20AC, U+2122, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: "Registre Titre";
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/titre-600-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+0300-036F, U+1E00-1EFF;
+}
+@font-face {
+  font-family: "Registre Titre";
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/titre-600-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-036F, U+2000-206F,
+    U+20AC, U+2122, U+2190-2193, U+2212;
+}
+
+:root {
+  color-scheme: light dark;
+  --k-ink: #1a1e29;
+  --k-paper: #f6f5f1;
+  --k-sheet: #fffefb;
+  --k-late: #97391a;
+  --k-late-d: #7c2e14;
+  --k-late-w: #f8ebe4;
+  --k-on-late: #ffffff;
+  --k-muted: #535866;
+  --k-rule: #d6d2c6;
+  --k-margin: #ce8b6e;
+  --k-field: #74767f;
+  --k-ok: #265c42;
+  --k-ok-w: #e6f0e9;
+  --k-bar: #1a1e29;
+  --k-on-bar: #f6f5f1;
+  --k-bar-muted: #c3c6d0;
+  --k-bar-mark: #e8905f;
+  --k-hover: #ece9e0;
+}
+
+/* "Encre de nuit", validated on 08/12/2026. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --k-ink: #eceae3;
+    --k-paper: #14171f;
+    --k-sheet: #1d212c;
+    --k-late: #e8905f;
+    --k-late-d: #f2a880;
+    --k-late-w: #33221b;
+    --k-on-late: #1c0f08;
+    --k-muted: #aaafbd;
+    --k-rule: #343a4a;
+    --k-margin: #8a5a45;
+    --k-field: #7c8194;
+    --k-ok: #8fcba8;
+    --k-ok-w: #1b3027;
+    --k-bar: #0c0e13;
+    --k-on-bar: #eceae3;
+    --k-bar-muted: #aaafbd;
+    --k-bar-mark: #e8905f;
+    --k-hover: #262b38;
+  }
+}
+
+@theme inline {
+  --color-ink: var(--k-ink);
+  --color-paper: var(--k-paper);
+  --color-sheet: var(--k-sheet);
+  --color-late: var(--k-late);
+  --color-late-d: var(--k-late-d);
+  --color-late-w: var(--k-late-w);
+  --color-on-late: var(--k-on-late);
+  --color-muted: var(--k-muted);
+  --color-rule: var(--k-rule);
+  --color-margin: var(--k-margin);
+  --color-field: var(--k-field);
+  --color-ok: var(--k-ok);
+  --color-ok-w: var(--k-ok-w);
+  --color-bar: var(--k-bar);
+  --color-on-bar: var(--k-on-bar);
+  --color-bar-muted: var(--k-bar-muted);
+  --color-bar-mark: var(--k-bar-mark);
+  --color-hover: var(--k-hover);
+  --font-sans: "Registre Texte", system-ui, sans-serif;
+  --font-serif: "Registre Titre", Georgia, serif;
+  --radius-ctl: 3px;
+}

@@ -139,6 +139,18 @@ class AccessPolicy:
     ) -> dict[str, bool]:
         return {action: self.can(permission, resource) for action, permission in actions.items()}
 
+    def holds_role(self, roles: Iterable[str]) -> bool:
+        """Does the context exercise one of these organisation roles? For decisions taken from
+        data (`validation_transition_rule`), after `require`. Same second factor rule (SEC-01):
+        `MFA_REQUIRED` when only a blocked role would do."""
+        held = self.context.roles & frozenset(roles)
+        if self.context.mfa or any(not self._second_factor.requires([role]) for role in held):
+            return bool(held)
+        if held:
+            self._second_factor.require(held, mfa=False)
+            raise KimokoError(ErrorCode.MFA_REQUIRED)  # fail closed
+        return False
+
     def filter_query(self, permission: Permission, query: _SelectT) -> _SelectT:
         """`query` restricted to what the context may see, in the same SQL statement (INV-4)."""
         entitlement = self._entitlement(permission)

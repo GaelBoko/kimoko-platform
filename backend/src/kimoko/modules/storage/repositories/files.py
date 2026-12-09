@@ -6,6 +6,7 @@ Rows are written once; only `scan_state` and `format_details` change afterwards 
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -125,3 +126,13 @@ async def set_scan_state(
     session: AsyncSession, organization_id: UUID, file_id: UUID, state: ScanState
 ) -> None:
     await session.execute(_SET_SCAN, {"id": file_id, "org": organization_id, "state": state.value})
+
+
+_BY_IDS = text(_SELECT + " WHERE organization_id = :org AND id = ANY(:ids)")
+
+
+async def by_ids(
+    session: AsyncSession, organization_id: UUID, file_ids: Sequence[UUID]
+) -> list[FileRecord]:
+    params = {"org": organization_id, "ids": list(file_ids)}
+    return [_record(row) for row in (await session.execute(_BY_IDS, params)).all()]

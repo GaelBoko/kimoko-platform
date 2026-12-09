@@ -1,5 +1,6 @@
 """Facade of module `ingestion`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
+`OwnUploads` (E4.4): who uploaded a block file, asked by `documents` through its port.
 Uploads (E3.3): `UploadPurpose`, `UploadService`, `UploadRecord`, the announce rules and the policy
 registration. Verification, antivirus, conversion and OCR join in the following tasks.
 """
@@ -15,9 +16,11 @@ from kimoko.modules.ingestion.domain.uploads import (
 )
 from kimoko.modules.ingestion.policies import UploadTarget, register_policies
 from kimoko.modules.ingestion.repositories.uploads import UploadRecord
+from kimoko.modules.ingestion.services.ownership import OwnUploads
 from kimoko.modules.ingestion.services.uploads import PartUrl, UploadPlan, UploadService
 
 __all__ = [
+    "OwnUploads",
     "PartUrl",
     "UploadPlan",
     "UploadPurpose",

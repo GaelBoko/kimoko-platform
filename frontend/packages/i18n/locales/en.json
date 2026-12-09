@@ -1,6 +1,7 @@
 {
   "app": {
-    "name": "Kimoko"
+    "name": "Kimoko",
+    "screenTitle": "{{screen}} · {{name}}"
   },
   "auth": {
     "loading": "Loading…",
@@ -78,6 +79,281 @@
         "NOT_FOUND": "This invitation is no longer valid: ask for a new one.",
         "generic": "The acceptance did not complete. Try again in a moment."
       }
+    }
+  },
+  "navigation": {
+    "label": "Main navigation",
+    "home": "Home",
+    "documents": "My documents"
+  },
+  "documents": {
+    "title": "My documents",
+    "back": "Back to my documents",
+    "empty": "No document to show.",
+    "more": "Show more documents",
+    "youAreAuthor": "You are the author",
+    "institutional": "Institutional holding",
+    "updated": "Updated on {{date}}",
+    "state": {
+      "in_construction": "In construction",
+      "archived": "Living archive",
+      "sealed": "Sealed"
+    },
+    "visibility": {
+      "org": "Visible in the organisation",
+      "restricted": "Restricted access"
+    },
+    "sort": {
+      "updated": "Last change",
+      "created": "Creation date",
+      "title": "Title"
+    },
+    "filters": {
+      "scope": "Show",
+      "mine": "Those I authored",
+      "all": "All I may read",
+      "state": "State",
+      "anyState": "All states",
+      "sort": "Sort by",
+      "search": "Search in titles",
+      "submit": "Search"
+    },
+    "fields": {
+      "title": "Title",
+      "description": "Description",
+      "category": "Category",
+      "doc_type": "Document type",
+      "language": "Language (code, for instance fr or ln)",
+      "internal_visibility": "Internal visibility",
+      "is_institutional": "Institutional holding",
+      "slug": "Readable identifier"
+    },
+    "create": {
+      "open": "New document",
+      "title": "Create a document",
+      "submit": "Create the document"
+    },
+    "edit": {
+      "open": "Edit the document",
+      "close": "Close editing",
+      "title": "Edit the document",
+      "save": "Save",
+      "saved": "Changes saved.",
+      "reload": "Reload the current version (replaces what I typed)",
+      "sealed": "The document is sealed: only the internal visibility can still change.",
+      "slugHint": "Lowercase letters, digits and hyphens. Frozen after the first archived page."
+    },
+    "errors": {
+      "DOCUMENT_SEALED": "The document is sealed: this action is no longer possible.",
+      "FORBIDDEN_ACTION": "You are not allowed to do this.",
+      "NOT_FOUND": "Not found, or you have no access to it.",
+      "SLUG_FROZEN": "The readable identifier is frozen since the first archived page.",
+      "SLUG_TAKEN": "This readable identifier is already used in the organisation.",
+      "VALIDATION_ERROR": "Check the fields.",
+      "VERSION_CONFLICT": "Another change was saved meanwhile. Yours was not applied.",
+      "generic": "The operation did not complete. Try again in a moment.",
+      "PAGE_SEALED": "This page is no longer in construction: it cannot be changed.",
+      "REORDER_SET_MISMATCH": "The pages changed meanwhile. The list is refreshed: move again.",
+      "PAYLOAD_TOO_LARGE": "This content is too large. Split it into several blocks.",
+      "FILE_NOT_CLEAN": "This file did not pass the check: it cannot be added.",
+      "FILE_TOO_LARGE": "This file is too large.",
+      "UNSUPPORTED_MEDIA_TYPE": "This type of file is not accepted.",
+      "UPLOAD_EXPIRED": "The time to resume has passed. Send the file again.",
+      "ALREADY_LINKED": "This source is already cited in this block.",
+      "UNKNOWN_SOURCE": "This source is no longer available.",
+      "TOO_MANY": "This block has reached the maximum number of sources."
+    },
+    "fallbackTitle": "Document",
+    "noMatch": "No document matches these filters. Change the search or the state."
+  },
+  "pages": {
+    "workshop": "Workshop: pages in construction",
+    "empty": "No visible page in construction.",
+    "untitled": "Untitled page",
+    "newTitle": "Title of the new page",
+    "add": "Add the page",
+    "moveUp": "Move “{{title}}” up",
+    "moveDown": "Move “{{title}}” down",
+    "moved": "“{{title}}” is now at position {{position}}.",
+    "delete": "Delete “{{title}}”",
+    "deleteShort": "Delete",
+    "confirmDelete": "Permanently delete the page in construction “{{title}}”?",
+    "edit": "Edit “{{title}}”",
+    "editShort": "Edit",
+    "back": "Back to the workshop",
+    "readOnly": "You can read this page, not change it.",
+    "fields": {
+      "title": "Title",
+      "section_label": "Section",
+      "author_label": "Author"
+    },
+    "date": {
+      "precision": "Date precision",
+      "start": "Start",
+      "end": "End (optional)",
+      "decadeValue": "{{year}}s",
+      "precisions": {
+        "undated": "Undated",
+        "day": "Day",
+        "month": "Month",
+        "year": "Year",
+        "decade": "Decade"
+      },
+      "hints": {
+        "day": "A full date.",
+        "month": "As YYYY-MM.",
+        "year": "A four-digit year.",
+        "decade": "First year of the decade, for instance 1950."
+      }
+    },
+    "fallbackTitle": "Page"
+  },
+  "blocks": {
+    "title": "Blocks of the page",
+    "empty": "No block on this page.",
+    "heading": "Block {{number}} · {{type}}",
+    "types": {
+      "text": "Text",
+      "image": "Image",
+      "pdf": "PDF",
+      "audio": "Audio"
+    },
+    "newText": "New text block",
+    "hint": "An empty line separates two paragraphs.",
+    "add": "Add the block",
+    "text": "Text of block {{number}}",
+    "save": "Save block {{number}}",
+    "formatted": "This text has formatting the editor cannot change yet. You can move or delete it.",
+    "moveUp": "Move block {{number}} up",
+    "moveDown": "Move block {{number}} down",
+    "delete": "Delete block {{number}}",
+    "confirmDelete": "Permanently delete block {{number}} of this page in construction?",
+    "reorderMismatch": "The blocks changed meanwhile. Reload the current version, then move again.",
+    "files": {
+      "add": "Add a file",
+      "accepted": "Image (JPEG, PNG, TIFF, WebP), PDF or sound (WAV, FLAC, MP3, OGG, WebM, M4A).",
+      "file": "File",
+      "caption": "Caption (optional)",
+      "submit": "Add to the page",
+      "reading": "1 of 3: computing the fingerprint on your device…",
+      "sending": "2 of 3: sending, {{done}} of {{total}}",
+      "checking": "3 of 3: checking type, fingerprint and antivirus…",
+      "progress": "Upload progress",
+      "cancel": "Cancel the upload",
+      "resume": "Resume the upload",
+      "checkAgain": "Check again",
+      "abandon": "Give up",
+      "other": "Choose another file",
+      "interrupted": "The upload was interrupted. What was sent is kept for 24 hours: keep this page open.",
+      "slow": "The check is taking longer than expected. The file did arrive.",
+      "refused": {
+        "infected": "File refused: the antivirus found a threat. It was not kept.",
+        "hash_mismatch": "File refused: it arrived different from the original. Send it again.",
+        "rejected_type": "File refused: its content is not of an accepted type. It was not kept."
+      },
+      "blockCaption": "Caption of block {{number}}",
+      "saveCaption": "Save the caption of block {{number}}",
+      "fingerprint": "Fingerprint {{value}}",
+      "open": "Get a link to file {{number}}",
+      "link": "Open file {{number}} (link valid for 60 seconds)"
+    }
+  },
+  "notFound": {
+    "title": "Address not found",
+    "message": "This address does not match any screen.",
+    "home": "Back to home"
+  },
+  "trust": {
+    "label": "Status, origin and validation",
+    "status": "Status",
+    "origin": "Origin",
+    "validation": "Validation",
+    "statuses": {
+      "documented_fact": "Documented fact",
+      "interpretation": "Interpretation",
+      "hypothesis": "Hypothesis",
+      "emerging_idea": "Emerging idea",
+      "experimental_result": "Experimental result"
+    },
+    "origins": {
+      "human": "Human",
+      "ai": "AI",
+      "human_ai": "Human and AI"
+    },
+    "levels": {
+      "proposed": "Proposed",
+      "under_review": "Under review",
+      "validated": "Validated",
+      "contested": "Contested",
+      "rejected": "Rejected"
+    },
+    "unsourced": "Unsourced",
+    "cite": "Cite",
+    "copied": "Reference copied.",
+    "copyFailed": "Copy failed: select the reference."
+  },
+  "sources": {
+    "list": "Sources of block {{number}}",
+    "add": "Add a source",
+    "addTo": "Add a source to block {{number}}",
+    "remove": "Remove",
+    "removeFrom": "Remove source {{index}} from block {{number}}",
+    "unconfirmed": "type to be confirmed by an archivist",
+    "archivedPage": "Page {{number}} of an archived document",
+    "hiddenPage": "Refers to a page you cannot read",
+    "form": "Add a source to block {{number}}",
+    "origin": "Origin of the source",
+    "new": "New source",
+    "existing": "Reuse a source",
+    "type": "Type of source",
+    "choose": "Choose…",
+    "typeMissing": "Choose a type.",
+    "reference": "Reference",
+    "referenceHint": "Who, what, where, when",
+    "referenceMissing": "Write the reference.",
+    "url": "Web address (optional)",
+    "urlInvalid": "The address must start with http:// or https://.",
+    "locator": "Place in the source (optional)",
+    "locatorHint": "page, minute, folio",
+    "authorIdentified": "Author of the source identified",
+    "dateKnown": "Date of the source known",
+    "search": "Search a reference",
+    "searchScope": "Your sources and those of the pages you can read.",
+    "searching": "Searching…",
+    "searchFailed": "The source search failed.",
+    "retry": "Retry",
+    "noResult": "No matching source.",
+    "results": "Sources found",
+    "pickMissing": "Choose a source.",
+    "submit": "Cite this source",
+    "cancel": "Cancel",
+    "types": {
+      "peer_reviewed": "Peer-reviewed article",
+      "institutional": "Institutional document",
+      "book": "Book",
+      "technical_report": "Technical report",
+      "testimony": "Testimony",
+      "oral_source": "Oral source",
+      "personal_document": "Personal document"
+    }
+  },
+  "guests": {
+    "title": "Invited contributors",
+    "intro": "A guest prepares pages in construction. Only the author archives and seals.",
+    "empty": "Nobody is invited on this document.",
+    "since": "Invited on {{date}}",
+    "remove": "Remove",
+    "removeOf": "Remove {{name}}",
+    "confirm": "Remove the invitation of {{name}}? This person will no longer see the pages in construction of this document.",
+    "address": "Address of a member of the organization",
+    "addressMissing": "Write an e-mail address.",
+    "invite": "Invite",
+    "invited": "Invitation recorded.",
+    "sealed": "Sealed document: no more invitations. Removal is still possible.",
+    "errors": {
+      "UNKNOWN_MEMBER": "No member of the organization has this address. An administrator must first invite them into the organization.",
+      "CANNOT_INVITE": "You cannot invite yourself, nor the author of the document.",
+      "ALREADY_INVITED": "This person is already invited."
     }
   }
 }
