@@ -173,7 +173,12 @@ describe("blocks of a page (E4.7d)", () => {
   it("offers no write when I may not edit", async () => {
     await openEditor([ONE], () => null, { edit: false });
     expect(screen.getByText("Le marché")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /bloc/ })).toBeNull();
+    // The history of a block is a read: it stays. Every write is gone.
+    expect(
+      screen.queryByRole("button", {
+        name: /(Monter|Descendre|Supprimer|Qualifier|Ajouter).*bloc/,
+      }),
+    ).toBeNull();
   });
 });
 

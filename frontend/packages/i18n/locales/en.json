@@ -360,6 +360,47 @@
       "personal_document": "Personal document"
     }
   },
+  "qualify": {
+    "action": "Qualify",
+    "open": "Qualify block {{number}}",
+    "form": "Qualify block {{number}}",
+    "title": "Qualify block {{number}}",
+    "status": "Status of the content",
+    "reason": "Reason (required)",
+    "reasonHint": "Why this status, or why this examination?",
+    "reasonKept": "It is kept in the history of the block.",
+    "reasonMissing": "Write the reason for the change.",
+    "submit": "Save the qualification",
+    "exam": "Request an examination",
+    "close": "Close",
+    "saved": "Qualification saved.",
+    "locked": "This block is “{{level}}”: its status no longer changes, except through an archivist. Editing its text or removing a source puts it back to “Proposed”.",
+    "examTitle": "Request the examination of block {{number}}?",
+    "examText": "Once the block is under review, you can no longer change its status: only an archivist can. Editing its text or removing a source puts it back to “Proposed”.",
+    "examConfirm": "Request the examination",
+    "historyTitle": "Qualification history",
+    "ofBlock": "of block {{number}}",
+    "historyOf": "History of block {{number}}",
+    "changes_one": "{{count}} change",
+    "changes_other": "{{count}} changes",
+    "loading": "Loading the history…",
+    "historyFailed": "The history could not be read.",
+    "noChange": "No change recorded.",
+    "change": "{{field}}: {{from}} → {{to}}",
+    "by": "{{date}} · by {{who}}",
+    "reasons": {
+      "content_changed": "The content was changed after the examination.",
+      "source_removed": "A source was removed after the examination."
+    },
+    "errors": {
+      "forbidden": "Only an archivist can validate this content. Your request was not saved.",
+      "ai": "An AI cannot validate content.",
+      "locked": "This block is under review or already examined: only an archivist can change its status. Nothing was changed.",
+      "noRight": "You are not allowed to qualify this block.",
+      "needsArchived": "A documented fact needs a source that points to an archived page.",
+      "unchanged": "Choose a status other than the current one, or request an examination."
+    }
+  },
   "guests": {
     "title": "Invited contributors",
     "intro": "A guest prepares pages in construction. Only the author archives and seals.",

@@ -1,7 +1,7 @@
 // Trust of a block and its sources (E4.5a, R18): badges, citations, "Non sourcé". Linking and
 // unlinking are writes of the page: `Blocks` sends them with the shared `If-Match`.
 import type { components } from "@kimoko/api-private";
-import { Button, ContentBadges, Unsourced } from "@kimoko/ui";
+import { Button, Unsourced } from "@kimoko/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
@@ -10,6 +10,8 @@ import { useTranslation } from "react-i18next";
 import { ApiError, codeOf } from "../../api/client";
 import { useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
+import type { Confirmation } from "./ConfirmDialog";
+import { Qualify, type TrustChange } from "./Qualify";
 
 type Block = components["schemas"]["BlockOut"];
 type Cited = components["schemas"]["BlockSourceOut"];
@@ -31,8 +33,10 @@ export function Sources({
   number,
   editable,
   busy,
+  confirm,
   onCite,
   onRemove,
+  onQualify,
 }: {
   block: Block;
   number: number;
@@ -40,6 +44,8 @@ export function Sources({
   busy: boolean;
   onCite: (body: Citing, key: string, done: () => void) => void;
   onRemove: (sourceId: string) => void;
+  confirm: (request: Confirmation) => void;
+  onQualify: (body: TrustChange, key: string) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -50,10 +56,13 @@ export function Sources({
   };
   return (
     <div className="mt-3 border-0 border-t border-solid border-rule pt-2">
-      <ContentBadges
-        status={block.trust.status}
-        origin={block.trust.origin}
-        validation={block.trust.validation_level}
+      <Qualify
+        block={block}
+        number={number}
+        editable={editable}
+        busy={busy}
+        confirm={confirm}
+        onQualify={onQualify}
       />
       {block.sources.length > 0 && (
         <ul aria-label={t("sources.list", { number })} className="my-2 list-none p-0">

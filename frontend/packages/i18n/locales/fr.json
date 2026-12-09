@@ -360,6 +360,47 @@
       "personal_document": "Document personnel"
     }
   },
+  "qualify": {
+    "action": "Qualifier",
+    "open": "Qualifier le bloc {{number}}",
+    "form": "Qualifier le bloc {{number}}",
+    "title": "Qualifier le bloc {{number}}",
+    "status": "Statut du contenu",
+    "reason": "Raison (obligatoire)",
+    "reasonHint": "Pourquoi ce statut, ou pourquoi cet examen ?",
+    "reasonKept": "Elle est conservée dans l'historique du bloc.",
+    "reasonMissing": "Écrivez la raison du changement.",
+    "submit": "Enregistrer la qualification",
+    "exam": "Demander un examen",
+    "close": "Fermer",
+    "saved": "Qualification enregistrée.",
+    "locked": "Ce bloc est « {{level}} » : son statut ne change plus, sauf par un archiviste. Modifier son texte ou retirer une source le remet à « Proposé ».",
+    "examTitle": "Demander l'examen du bloc {{number}} ?",
+    "examText": "Une fois le bloc en examen, vous ne pourrez plus changer son statut : seul un archiviste le pourra. Modifier son texte ou retirer une source le remettra à « Proposé ».",
+    "examConfirm": "Demander l'examen",
+    "historyTitle": "Historique de la qualification",
+    "ofBlock": "du bloc {{number}}",
+    "historyOf": "Historique du bloc {{number}}",
+    "changes_one": "{{count}} changement",
+    "changes_other": "{{count}} changements",
+    "loading": "Chargement de l'historique…",
+    "historyFailed": "L'historique n'a pas pu être lu.",
+    "noChange": "Aucun changement enregistré.",
+    "change": "{{field}} : {{from}} → {{to}}",
+    "by": "{{date}} · par {{who}}",
+    "reasons": {
+      "content_changed": "Le contenu a été modifié après l'examen.",
+      "source_removed": "Une source a été retirée après l'examen."
+    },
+    "errors": {
+      "forbidden": "Seul un archiviste peut valider ce contenu. Votre demande n'a pas été enregistrée.",
+      "ai": "Une IA ne peut pas valider un contenu.",
+      "locked": "Ce bloc est en examen ou déjà examiné : seul un archiviste peut changer son statut. Rien n'a été modifié.",
+      "noRight": "Vous n'avez pas le droit de qualifier ce bloc.",
+      "needsArchived": "Un fait documenté exige une source qui renvoie à une page archivée.",
+      "unchanged": "Choisissez un autre statut que l'actuel, ou demandez un examen."
+    }
+  },
   "guests": {
     "title": "Contributeurs invités",
     "intro": "Un invité prépare des pages en construction. Seul l'auteur archive et scelle.",
