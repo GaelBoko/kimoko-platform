@@ -29,6 +29,8 @@ dependencies = [
     "rfc8785>=0.1.4",
     "python-magic>=0.4.27",
     "python-magic-bin>=0.4.14 ; sys_platform == 'win32'",
+    # Archivable representation, PDF/A-3b (BSD-3). Needs Pango at run time: image only (ADR 0029).
+    "weasyprint>=63",
 ]
 
 [project.scripts]
@@ -102,7 +104,7 @@ plugins = ["pydantic.mypy"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["procrastinate.*", "testcontainers.*"]
+module = ["procrastinate.*", "testcontainers.*", "weasyprint", "weasyprint.*"]
 ignore_missing_imports = true
 
 # --- pytest ----------------------------------------------------------------
