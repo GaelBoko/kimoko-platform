@@ -90,7 +90,12 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
             <p className="register-part">{t("documents.sealedWorkshop")}</p>
           ) : (
             // One primary action: the open form takes it from "add the page".
-            <Workshop documentId={documentId} primary={!editing} />
+            // No document-level `archive` right yet: guests, who cannot update, never see it.
+            <Workshop
+              documentId={documentId}
+              primary={!editing}
+              canArchive={record.can.update === true}
+            />
           )}
           {record.can.invite === true && <Guests documentId={documentId} sealed={sealed} />}
         </>

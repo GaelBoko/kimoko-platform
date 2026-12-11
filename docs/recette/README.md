@@ -83,6 +83,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E5-03](RCT-E5-03-archiver-plusieurs-pages.md) | Archiver plusieurs pages d'un coup : ordre, arrêt au premier échec, reprise (P3) | E5.6 | E5.6 | jouable (non jouée) |
 | [RCT-E5-04](RCT-E5-04-archiver-depuis-l-editeur.md) | « Archiver la page » dans l'éditeur : contrôles, aperçu, confirmation, sceau et citation (P3) | E5.9 | E5.9 | jouable (non jouée) |
 | [RCT-E5-05](RCT-E5-05-purger-les-orphelins.md) | Purger les objets orphelins de l'archive : compte dédié, désactivation par défaut | E5.7a | E5.7a | jouable (non jouée) |
+| [RCT-E5-06](RCT-E5-06-archiver-plusieurs-pages-depuis-l-atelier.md) | Archiver plusieurs pages depuis l'atelier : sélection, aperçus, confirmation unique, arrêt et reprise (P3) | E5.9 | E5.9 | jouable (non jouée) |
 
 ## Écrire une fiche
 

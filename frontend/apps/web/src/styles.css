@@ -1029,6 +1029,63 @@
   .page-seal > .archive-part + .archive-part {
     border-top: 1px solid var(--k-rule);
   }
+  .bulk-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--k-rule);
+  }
+  .archive-body > .bulk-list > .archive-part {
+    position: relative;
+    padding-left: 6rem;
+  }
+  .bulk-list > li + li {
+    border-top: 1px solid var(--k-rule);
+  }
+  .bulk-list .archive-rank {
+    position: absolute;
+    top: 0.875rem;
+    left: 1rem;
+  }
+  .bulk-list + .archive-part {
+    border-top: 1px solid var(--k-rule);
+  }
+  .bulk-choice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    column-gap: 0.875rem;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+
+    & input {
+      grid-row: span 2;
+      width: 1.375rem;
+      height: 1.375rem;
+      accent-color: var(--k-late);
+    }
+    & b {
+      font: 600 1.3rem/1.35 var(--font-serif);
+    }
+    & small {
+      grid-column: 2;
+      font-size: 0.875rem;
+      color: var(--k-muted);
+    }
+  }
+  .bulk-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.625rem;
+    padding-top: 0.875rem;
+
+    & p {
+      margin: 0 auto 0 0;
+    }
+  }
   .archive-facts {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -1063,6 +1120,15 @@
     .archive-body > .archive-part {
       padding-left: 4rem;
       padding-right: 0.75rem;
+    }
+    .archive-body > .bulk-list > .archive-part {
+      padding-left: 4rem;
+    }
+    .bulk-list .archive-rank {
+      left: 0.5rem;
+    }
+    .bulk-bar > * {
+      flex: 1 1 100%;
     }
     .archive-actions > * {
       flex: 1 1 100%;
