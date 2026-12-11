@@ -55,6 +55,14 @@ async def _bulk(
     )
 
 
+async def _can_archive_pages(env: ArchiveEnv, document: str) -> bool:
+    response = await env.client.get(
+        f"{PREFIX}/documents/{document}", headers=_headers("sub-ben", ORG_B)
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["can"]["archive_pages"]
+
+
 async def _states(env: ArchiveEnv, document: str) -> list[tuple[str, int | None]]:
     rows = await env.rows(
         "SELECT state::text, number FROM app.page WHERE document_id = $1"
@@ -203,6 +211,7 @@ async def test_an_organisation_can_turn_the_grouped_archiving_off(
 ):
     env = archive_env
     document, items = await _drafts(env, 1)
+    assert await _can_archive_pages(env, document) is True
     await _owner_sql(
         env.pg,
         ORG_B,
@@ -210,6 +219,7 @@ async def test_an_organisation_can_turn_the_grouped_archiving_off(
         '{"archiving.allow_bulk_archive": false}',
         ORG_B,
     )
+    assert await _can_archive_pages(env, document) is False
     refused = await _bulk(env, document, items)
     assert (refused.status_code, refused.json()["code"]) == (403, "FORBIDDEN_ACTION")
     assert await _events(env) == 0
