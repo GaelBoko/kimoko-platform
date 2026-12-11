@@ -541,6 +541,7 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | `storage.on_page_withdrawn` | default | `PageWithdrawn` avec effacement cryptographique | Destruction de la clé de page |
 | `storage.fixity_sweep` | fixity | Quotidienne (E13.2 ; la vérification ciblée d'un objet, `kimoko storage verify-file`, existe dès E3.6) | Vérifie une fraction des objets `archive` sur chaque copie (100 % en 30 jours) |
 | `storage.orphan_sweep` | fixity | Quotidienne | Purge les objets `archive` jamais référencés depuis 24 h |
+| `storage.working_purge` | fixity | Quotidienne | Supprime les fichiers de `working` que plus rien n'utilise (ADR 0038) ; désactivée par défaut |
 | `storage.replication_monitor` | fixity | Horaire | Retard de réplication, âge de la dernière sauvegarde |
 | `audit.verify_chain` | default | Quotidienne (plateforme) | Recalcule chaque chaîne, alerte en cas de rupture |
 | `identity.cleanup_invitations` | default | Quotidienne, 01:00 | Supprime les invitations en attente dont l'échéance est passée, organisation par organisation (E2.4b) ; les acceptées restent |
@@ -763,6 +764,8 @@ KEK par organisation dans OpenBao ; DEK par page archivée (AES-256-GCM par segm
 Les écritures S3 de l'archivage précèdent le COMMIT. Si la transaction échoue, les objets écrits deviennent orphelins. `storage.orphan_sweep` supprime les objets du bucket `archive` **jamais référencés** par un `file_object` depuis plus de 24 h. C'est la **seule** suppression permise dans `archive`, exécutée par un compte de service dédié, jamais par l'API.
 
 Garde-fous (E5.7a, ADR 0037) : la tâche est désactivée par défaut (`ORPHAN_SWEEP_ENABLED`) ; au-delà de 100 orphelins, un passage échoue sans rien supprimer ; seules les clés de la forme écrite par l'archivage, sous le préfixe d'une organisation connue, sont examinées ; la suppression vise une version précise et chaque purge est journalisée (`ORPHAN_PURGED`).
+
+Dans `working`, `storage.working_purge` (E5.7b, ADR 0038) supprime les aperçus d'archivage après 24 h, et les fichiers de bloc ou preuves de consentement non référencés après 7 jours ; la ligne `file_object` reste, marquée `purged_at`.
 
 ### 13.5 Intégrité et copies
 

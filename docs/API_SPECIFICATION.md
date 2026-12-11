@@ -232,12 +232,14 @@ Schémas réutilisés (noms des composants OpenAPI entre parenthèses). Les exem
   "continues_document_id": null, "next_page_number": 13,
   "sealed_at": null, "sealed_by": null,
   "counts": { "archived_pages": 12, "draft_pages": 3, "withdrawn_pages": 0 },
-  "can": { "add_page": true, "seal": false, "publish": true, "invite": true },
+  "can": { "add_page": true, "seal": false, "publish": true, "invite": true, "archive_pages": true },
   "created_at": "…", "updated_at": "…"
 }
 ```
 
 🔷 **API-04** — L'objet `can` indique les actions permises **pour l'utilisateur courant** (calculées par `AccessPolicy`), pour que l'interface n'affiche que les boutons utiles. Il ne remplace jamais la vérification serveur.
+
+`can.archive_pages` (archivage groupé, §9.3) est vrai si la personne détient `page.archive` sur le document (jamais un contributeur invité, H-08), si le document n'est pas scellé et si l'organisation n'a pas désactivé `archiving.allow_bulk_archive`. Il ne dit pas s'il reste des pages en construction : voir les compteurs.
 
 ### 7.2 Page et blocs
 

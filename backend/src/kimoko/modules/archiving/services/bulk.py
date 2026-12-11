@@ -22,10 +22,14 @@ from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.idempotency import CommitHook
 from kimoko.core.security.access import AccessPolicy
-from kimoko.modules.archiving.domain.bulk import BULK_SETTING, in_display_order
+from kimoko.modules.archiving.domain.bulk import in_display_order
 from kimoko.modules.archiving.repositories import seal
 from kimoko.modules.archiving.services.preview import PageArchiveService
-from kimoko.modules.documents.api import read_archived_page, read_bulk_selection
+from kimoko.modules.documents.api import (
+    bulk_archive_allowed,
+    read_archived_page,
+    read_bulk_selection,
+)
 from kimoko.modules.identity.api import organization_settings
 from kimoko.modules.storage.api import file_records
 
@@ -73,7 +77,7 @@ class BulkArchiveService:
             organization_id = policy.context.organization_id
             assert organization_id is not None  # `read_bulk_selection` required it
             settings = await organization_settings(uow, organization_id)
-        if settings.get(BULK_SETTING, True) is not True:
+        if not bulk_archive_allowed(settings):
             raise KimokoError(ErrorCode.FORBIDDEN_ACTION)
         order = [
             (p.state == "draft", (p.draft_position if p.state == "draft" else p.number) or 0)

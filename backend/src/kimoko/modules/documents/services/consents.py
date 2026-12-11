@@ -41,7 +41,7 @@ from kimoko.modules.provenance.api import (
     is_valid,
     validate_consent,
 )
-from kimoko.modules.storage.api import FileRole, OrganizationKeys, ScanState, file_records
+from kimoko.modules.storage.api import FileRole, OrganizationKeys, ScanState, hold_file
 
 __all__ = ["ConsentService", "ConsentView", "delete_with_draft", "page_consents"]
 
@@ -221,7 +221,7 @@ class ConsentService:
     async def _check_proof(self, uow: UnitOfWork, policy: AccessPolicy, file_id: UUID) -> None:
         """A clean consent proof uploaded by the caller; unknown and someone else's look alike."""
         organization_id, user_id = member(policy)
-        record = (await file_records(uow, organization_id, [file_id])).get(file_id)
+        record = await hold_file(uow, organization_id, file_id)
         if (
             record is None
             or record.role is not FileRole.CONSENT_PROOF

@@ -18,6 +18,7 @@ from kimoko.modules.ingestion.policies import UploadTarget, register_policies
 from kimoko.modules.ingestion.repositories.uploads import UploadRecord
 from kimoko.modules.ingestion.services.ownership import OwnUploads
 from kimoko.modules.ingestion.services.uploads import PartUrl, UploadPlan, UploadService
+from kimoko.modules.ingestion.services.working_files import WorkingFileUse
 
 __all__ = [
     "OwnUploads",
@@ -27,6 +28,7 @@ __all__ = [
     "UploadRecord",
     "UploadService",
     "UploadTarget",
+    "WorkingFileUse",
     "allowed_media_types",
     "file_limit",
     "part_size_for",

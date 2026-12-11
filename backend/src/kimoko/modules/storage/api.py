@@ -9,6 +9,8 @@
 - `FixityService` (E3.6): targeted integrity check of one object, `fixity_check` + journal;
 - `OrphanSweep` and `archive_sweeper(settings)` (E5.7a): the purge of the unreferenced objects
   of the archive, the only code holding the account that may delete there;
+- `WorkingPurge` (E5.7b): removes the files of `working` that nothing needs, through the port
+  `FileUse`; `hold_file` locks a file about to be attached;
 - `FileService`: records a stored file in `app.file_object`; `FileRecord` is its DTO.
 """
 
@@ -48,7 +50,7 @@ from kimoko.modules.storage.providers.s3 import S3ObjectStore
 from kimoko.modules.storage.providers.s3_sweeper import S3ArchiveSweeper
 from kimoko.modules.storage.repositories.files import FileRecord
 from kimoko.modules.storage.services.downloads import DownloadLink, FileDownloads, OpenedFile
-from kimoko.modules.storage.services.files import FileService, file_records
+from kimoko.modules.storage.services.files import FileService, file_records, hold_file
 from kimoko.modules.storage.services.fixity import (
     FixityOutcome,
     FixityService,
@@ -56,6 +58,7 @@ from kimoko.modules.storage.services.fixity import (
 )
 from kimoko.modules.storage.services.organization_keys import OrganizationKeys
 from kimoko.modules.storage.services.orphan_sweep import OrphanSweep
+from kimoko.modules.storage.services.working_purge import FileUse, WorkingPurge
 
 __all__ = [
     "DEK_BYTES",
@@ -67,6 +70,7 @@ __all__ = [
     "FileRecord",
     "FileRole",
     "FileService",
+    "FileUse",
     "FixityOutcome",
     "FixityService",
     "KeyProvider",
@@ -86,6 +90,7 @@ __all__ = [
     "TooManyOrphansError",
     "UnsupportedEncryptionError",
     "UploadedPart",
+    "WorkingPurge",
     "archive_sweeper",
     "content_key",
     "decrypt_stream",
@@ -93,6 +98,7 @@ __all__ = [
     "encrypted_size",
     "file_downloads",
     "file_records",
+    "hold_file",
     "is_sha256",
     "is_valid_key",
     "key_provider",

@@ -231,6 +231,8 @@ class WorkerSettings(_PrivateDatabase, _ObjectStorage, _Presign, _PrivateBuckets
     orphan_sweep_enabled: bool = False
     s3_orphan_sweeper_access_key_file: SecretFile | None = None
     s3_orphan_sweeper_secret_key_file: SecretFile | None = None
+    # worker-default, task storage.working_purge: removes unused files of `working` (ADR 0038).
+    working_purge_enabled: bool = False
 
     def require(self, *fields: str) -> None:
         missing = [name.upper() for name in fields if getattr(self, name) is None]
