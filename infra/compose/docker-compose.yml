@@ -113,6 +113,8 @@ services:
       - s3_public_writer_secret_key
       - s3_public_reader_access_key
       - s3_public_reader_secret_key
+      - s3_orphan_sweeper_access_key
+      - s3_orphan_sweeper_secret_key
     volumes:
       - ../minio/init.sh:/opt/kimoko/init.sh:ro
       - ../minio/policies:/opt/kimoko/policies:ro
@@ -397,10 +399,16 @@ services:
       MAIL_FROM: ${MAIL_FROM:?}
       KIMOKO_APP_URL: ${KIMOKO_APP_URL:?}  # links of the notification e-mails (E2.6b)
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+      # storage.orphan_sweep, the only task deleting in the archive: off unless asked (ADR 0037).
+      ORPHAN_SWEEP_ENABLED: ${ORPHAN_SWEEP_ENABLED:-false}
+      S3_ORPHAN_SWEEPER_ACCESS_KEY_FILE: ${S3_ORPHAN_SWEEPER_ACCESS_KEY_FILE:-/run/secrets/s3_orphan_sweeper_access_key}
+      S3_ORPHAN_SWEEPER_SECRET_KEY_FILE: ${S3_ORPHAN_SWEEPER_SECRET_KEY_FILE:-/run/secrets/s3_orphan_sweeper_secret_key}
     secrets:
       - private_database_password
       - s3_private_access_key
       - s3_private_secret_key
+      - s3_orphan_sweeper_access_key
+      - s3_orphan_sweeper_secret_key
       - openbao_token
       - local_master_key
       - smtp_password
@@ -616,6 +624,8 @@ secrets:
   s3_public_writer_secret_key: { file: ./secrets/s3_public_writer_secret_key }
   s3_public_reader_access_key: { file: ./secrets/s3_public_reader_access_key }
   s3_public_reader_secret_key: { file: ./secrets/s3_public_reader_secret_key }
+  s3_orphan_sweeper_access_key: { file: ./secrets/s3_orphan_sweeper_access_key }
+  s3_orphan_sweeper_secret_key: { file: ./secrets/s3_orphan_sweeper_secret_key }
   openbao_token: { file: ./secrets/openbao_token }
   local_master_key: { file: ./secrets/local_master_key }
   action_token_hmac_key: { file: ./secrets/action_token_hmac_key }

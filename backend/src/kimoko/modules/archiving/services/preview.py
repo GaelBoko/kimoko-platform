@@ -290,6 +290,17 @@ class PageArchiveService:
                 await on_commit(uow, done)
         return done
 
+    def previewed_digest(
+        self, token: str, page_id: UUID, organization_id: UUID, user_id: UUID
+    ) -> str | None:
+        """The digest of the PDF a valid token of this person names for this page, else `None`."""
+        try:
+            claims = self._verify(token, page_id, organization_id, user_id)
+        except KimokoError:
+            return None
+        digest = claims.data.get("preview_sha256")
+        return digest if isinstance(digest, str) else None
+
     def _verify(
         self, token: str, page_id: UUID, organization_id: UUID, user_id: UUID
     ) -> ActionClaims:

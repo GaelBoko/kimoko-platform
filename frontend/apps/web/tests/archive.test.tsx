@@ -16,7 +16,7 @@ import {
 resetBetweenTests();
 
 const A = page("a1", "Page A");
-const detail = { ...A, can: { edit: true }, blocks: [], consents: [] };
+const detail = { ...A, can: { edit: true, archive: true }, blocks: [], consents: [] };
 const HASH = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
 
 const passed = { code: "title_present", outcome: "passed", message: null, block_ids: null };
@@ -66,7 +66,7 @@ const sealed = {
   document_state: "archived",
 };
 
-async function openDialog(answer: (request: Request, path: string) => Response | null) {
+async function openEditor(answer: (request: Request, path: string) => Response | null) {
   const fetch = serve(
     documentsApi((request) => {
       const path = new URL(request.url).pathname;
@@ -82,6 +82,10 @@ async function openDialog(answer: (request: Request, path: string) => Response |
   await openDocuments();
   fireEvent.click(await screen.findByRole("link", { name: "Mouyondzi" }));
   fireEvent.click(await screen.findByRole("link", { name: "Modifier « Page A »" }));
+  return fetch;
+}
+async function openDialog(answer: (request: Request, path: string) => Response | null) {
+  const fetch = await openEditor(answer);
   fireEvent.click(await screen.findByRole("button", { name: "Archiver…" }));
   const dialog = within(await screen.findByRole("alertdialog"));
   return { fetch, dialog };
@@ -177,6 +181,28 @@ describe("archive a page (E5.9)", () => {
     await dialog.findByRole("heading", { name: "Page 12 archivée" });
     const keys = sent(fetch, "/archive").map((r) => r.headers.get("Idempotency-Key"));
     expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("shows the seal and the citation of a page already archived", async () => {
+    const { seal, citation } = sealed;
+    const archived = { ...detail, state: "archived", number: 12, seal, citation, can: {} };
+    await openEditor((_, path) =>
+      path === `/api/v1/pages/${A.id}` ? json(archived, 200, { ETag: '"a2"' }) : null,
+    );
+    expect(await screen.findByText(citation.text)).toBeTruthy();
+    expect(screen.getByText("Auteur fictif")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Archiver…" })).toBeNull();
+    await expectAccessible();
+  });
+
+  it("does not offer archiving to who may only edit (H-08)", async () => {
+    await openEditor((_, path) =>
+      path === `/api/v1/pages/${A.id}`
+        ? json({ ...detail, can: { edit: true, archive: false } }, 200, { ETag: '"a1"' })
+        : null,
+    );
+    expect(await screen.findByRole("heading", { name: "Page A" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Archiver…" })).toBeNull();
   });
 
   it("explains a page that is too large", async () => {

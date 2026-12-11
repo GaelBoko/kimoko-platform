@@ -185,6 +185,22 @@ async def read_many(
     return [PageRecord(*row) for row in (await session.execute(query)).all()]
 
 
+async def seal_columns(
+    session: AsyncSession, organization_id: UUID, page_id: UUID
+) -> tuple[int, str, UUID] | None:
+    """(number, sealed_hash, archival file) of an archived page. The caller checked the rights."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT number, sealed_hash, archival_file_id FROM app.page"
+                " WHERE id = :page AND organization_id = :org AND state = 'archived'"
+            ),
+            {"page": page_id, "org": organization_id},
+        )
+    ).one_or_none()
+    return None if row is None else (row.number, row.sealed_hash, row.archival_file_id)
+
+
 async def draft_positions(
     session: AsyncSession, policy: AccessPolicy, organization_id: UUID, document_id: UUID
 ) -> dict[UUID, int]:

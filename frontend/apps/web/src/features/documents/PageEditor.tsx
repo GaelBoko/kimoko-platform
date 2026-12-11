@@ -2,7 +2,7 @@
 // saved with `If-Match` (API-03), then archived (E5.9). On a 412 the typed values stay on
 // screen until the user chooses to reload.
 import type { components } from "@kimoko/api-private";
-import { Button } from "@kimoko/ui";
+import { Button, SealBadge } from "@kimoko/ui";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useId, useRef, useState } from "react";
@@ -17,6 +17,7 @@ import { Blocks } from "./Blocks";
 import { documentErrorKey, readErrorKey } from "./errors";
 import { DateFields } from "./DateFields";
 import { dateValues, formatPageDate, pageDate } from "./pageDate";
+import { SealRecord } from "./SealRecord";
 import type { Version } from "./version";
 
 type Page = components["schemas"]["PageDetailOut"];
@@ -102,8 +103,7 @@ function Editor({ version, onReload }: { version: Version; onReload: () => Promi
         }
         onReload={onReload}
       />
-      {/* The API gives no `archive` right: it answers 403 to who may only edit. */}
-      {base.record.can.edit === true && <ArchivePage base={base} onSaved={setBase} />}
+      {base.record.can.archive === true && <ArchivePage base={base} onSaved={setBase} />}
     </>
   );
 }
@@ -209,11 +209,21 @@ function Form({
         <div>
           <ScreenTitle id={`${id}-heading`} title={base.record.title || t("pages.untitled")} />
           <p className="document-meta">
-            <span className="register-state">{t("documents.state.in_construction")}</span>
+            {base.record.seal === null ? (
+              <span className="register-state">{t("documents.state.in_construction")}</span>
+            ) : (
+              <SealBadge />
+            )}
           </p>
         </div>
       </div>
-      {!editable && <p className="register-note">{t("pages.readOnly")}</p>}
+      {base.record.seal !== null && base.record.citation !== null ? (
+        <section className="page-seal">
+          <SealRecord seal={base.record.seal} citation={base.record.citation} heading="h2" />
+        </section>
+      ) : (
+        !editable && <p className="register-note">{t("pages.readOnly")}</p>
+      )}
       <section className="sheet">
         <button
           type="button"

@@ -26,6 +26,7 @@ class KimokoMinio:
     access_key: str
     secret_key: str
     buckets: dict[str, str]
+    container_id: str = ""  # to run `mc` or the init script next to it
 
     def client(self):  # type: ignore[no-untyped-def]
         return boto3.client(
@@ -57,7 +58,7 @@ def kimoko_minio() -> Iterator[KimokoMinio]:
     )
     with container:
         endpoint = f"http://{container.get_container_host_ip()}:{container.get_exposed_port(9000)}"
-        minio = KimokoMinio(endpoint, user, password, BUCKETS)
+        minio = KimokoMinio(endpoint, user, password, BUCKETS, container.get_wrapped_container().id)
         client = minio.client()
         for kind, name in BUCKETS.items():
             client.create_bucket(Bucket=name, ObjectLockEnabledForBucket=kind == "archive")

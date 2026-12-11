@@ -412,7 +412,28 @@ class PageOut(BaseModel):
     updated_at: datetime
 
 
+class SignatoryOut(BaseModel):
+    id: UUID
+    display_name: str
+    orcid: str | None
+
+
+class SealOut(BaseModel):
+    sealed_hash: str
+    sealed_hash_short: str
+    archived_at: datetime
+    archived_by: SignatoryOut
+    manifest_version: int
+
+
+class CitationOut(BaseModel):
+    text: str
+    public_identifier: str | None  # none until the page is published (H-18)
+
+
 class PageDetailOut(PageOut):
+    seal: SealOut | None = Field(description="`null` pour un brouillon.")
+    citation: CitationOut | None = Field(description="`null` pour un brouillon.")
     can: dict[str, bool]
     blocks: list[BlockOut] = Field(description="Vide pour une page retirée.")
     consents: list[ConsentSummaryOut] = Field(description="Ceux de la page elle-même.")

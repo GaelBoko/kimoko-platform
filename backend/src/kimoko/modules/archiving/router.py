@@ -17,19 +17,30 @@ from kimoko.modules.archiving.domain.manifest import MANIFEST_VERSION
 from kimoko.modules.archiving.schemas import (
     ArchiveIn,
     ArchivePreviewOut,
+    BulkArchiveIn,
+    BulkArchiveOut,
+    BulkErrorOut,
+    BulkResultOut,
     CheckOut,
-    CitationOut,
     PageSealOut,
     PreviewFileOut,
-    SealOut,
-    SignatoryOut,
+)
+from kimoko.modules.archiving.services.bulk import (
+    BulkArchiveService,
+    BulkItem,
+    BulkResult,
 )
 from kimoko.modules.archiving.services.preview import (
     ArchivedPage,
     PageArchiveService,
     message_of,
 )
-from kimoko.modules.identity.api import access_policy, required_idempotency_key
+from kimoko.modules.documents.api import PageSeal, citation_out, seal_out
+from kimoko.modules.identity.api import (
+    access_policy,
+    database_sessions,
+    required_idempotency_key,
+)
 
 router = APIRouter(tags=["archiving"])
 
@@ -123,30 +134,72 @@ async def archive_page(
 
 def _archived(done: ArchivedPage, locale: str) -> PageSealOut:
     sealed = done.sealed
-    day = sealed.sealed_at.date()
-    shown = day.strftime("%d/%m/%Y") if locale == "fr" else day.isoformat()
+    shown = PageSeal(
+        sealed.sealed_hash,
+        sealed.sealed_at,
+        done.signatory_id,
+        done.signatory_name,
+        done.signatory_orcid,
+        MANIFEST_VERSION,
+    )
     return PageSealOut(
         page_id=sealed.page_id,
         state="archived",
         number=sealed.number,
-        seal=SealOut(
-            sealed_hash=sealed.sealed_hash,
-            sealed_hash_short=sealed.sealed_hash[:8],
-            archived_at=sealed.sealed_at,
-            archived_by=SignatoryOut(
-                id=done.signatory_id, display_name=done.signatory_name, orcid=done.signatory_orcid
-            ),
-            manifest_version=MANIFEST_VERSION,
+        seal=seal_out(shown),
+        citation=citation_out(
+            shown, title=done.document_title, number=sealed.number, locale=locale
         ),
-        citation=CitationOut(
-            text=i18n.translate(
-                "archiving.citation",
-                locale,
-                title=done.document_title,
-                number=sealed.number,
-                date=shown,
-            ),
-            public_identifier=None,
-        ),
-        document_state=done.sealed.document_state,
+        document_state=sealed.document_state,
+    )
+
+
+@router.post(
+    "/documents/{document_id}/pages:archive",
+    response_model=BulkArchiveOut,
+    summary="Archiver plusieurs pages d'un document (H-07)",
+    description="`Idempotency-Key` obligatoire ; 1 à 50 pages, dans l'ordre d'affichage. Une "
+    "transaction par page ; au premier échec la page est `failed` et les suivantes "
+    "`not_attempted`. Refusé en entier : `422 BULK_ORDER_INVALID`, `422 "
+    "ARCHIVE_CONFIRMATION_REQUIRED`, `409 DOCUMENT_SEALED`, `403 FORBIDDEN_ACTION` "
+    "(`archiving.allow_bulk_archive`), `404`.",
+)
+async def archive_pages(
+    document_id: UUID,
+    body: BulkArchiveIn,
+    request: Request,
+    policy: Policy,
+    service: Service,
+    key: RequiredKey,
+) -> JSONResponse:
+    locale = i18n.negotiate_locale(request.headers.get("accept-language"))
+
+    def render(done: tuple[BulkResult, ...]) -> StoredResponse:
+        out = BulkArchiveOut(results=[_bulk_result(r, locale) for r in done])
+        return idempotency.render(200, out.model_dump(mode="json", exclude_none=True))
+
+    respond = IdempotentResponse(key, render)
+    done = await BulkArchiveService(database_sessions(request), service).archive(
+        policy,
+        document_id,
+        [BulkItem(i.page_id, i.archive_token) for i in body.items],
+        confirm=body.confirm,
+        on_commit=respond,
+    )
+    return respond.response(done)
+
+
+def _bulk_result(result: BulkResult, locale: str) -> BulkResultOut:
+    error = None
+    if result.error is not None:
+        error = BulkErrorOut(
+            code=result.error.value,
+            title=i18n.translate(f"errors.{result.error.value}.title", locale),
+        )
+    return BulkResultOut(
+        page_id=result.page_id,
+        outcome=result.outcome,
+        number=result.number,
+        sealed_hash=result.sealed_hash,
+        error=error,
     )
