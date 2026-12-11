@@ -226,7 +226,9 @@ class WorkerSettings(_PrivateDatabase, _ObjectStorage, _Presign, _PrivateBuckets
     mail_from: str | None = None
     # Links of the notification e-mails (E2.6b).
     kimoko_app_url: AnyHttpUrl | None = None
-    # worker-default, task storage.orphan_sweep only (ADR 0006)
+    # worker-default, task storage.orphan_sweep only (ADR 0006). Off by default: it must stay off
+    # after the database is restored from a backup (ADR 0037).
+    orphan_sweep_enabled: bool = False
     s3_orphan_sweeper_access_key_file: SecretFile | None = None
     s3_orphan_sweeper_secret_key_file: SecretFile | None = None
 

@@ -762,6 +762,8 @@ KEK par organisation dans OpenBao ; DEK par page archivée (AES-256-GCM par segm
 
 Les écritures S3 de l'archivage précèdent le COMMIT. Si la transaction échoue, les objets écrits deviennent orphelins. `storage.orphan_sweep` supprime les objets du bucket `archive` **jamais référencés** par un `file_object` depuis plus de 24 h. C'est la **seule** suppression permise dans `archive`, exécutée par un compte de service dédié, jamais par l'API.
 
+Garde-fous (E5.7a, ADR 0037) : la tâche est désactivée par défaut (`ORPHAN_SWEEP_ENABLED`) ; au-delà de 100 orphelins, un passage échoue sans rien supprimer ; seules les clés de la forme écrite par l'archivage, sous le préfixe d'une organisation connue, sont examinées ; la suppression vise une version précise et chaque purge est journalisée (`ORPHAN_PURGED`).
+
 ### 13.5 Intégrité et copies
 
 Trois copies ✅ : MinIO principal, réplique de site (MinIO), copie hors site chiffrée (restic). `storage.fixity_sweep` vérifie chaque copie ; un échec déclenche une alerte, une entrée de journal et la restauration depuis une copie saine (runbook).
