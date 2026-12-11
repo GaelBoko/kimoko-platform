@@ -2,7 +2,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { DOC, documentsApi, openDocuments, page } from "./documentsFixtures";
+import { DOC, document as DOCUMENT, documentsApi, openDocuments, page } from "./documentsFixtures";
 import {
   expectAccessible,
   fakeClient,
@@ -166,6 +166,25 @@ describe("archive several pages (E5.9)", () => {
     await dialog.findByRole("heading", { name: "1 page archivée" });
     const keys = sent(fetch, BULK).map((r) => r.headers.get("Idempotency-Key"));
     expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("is not offered without the right on the document", async () => {
+    serve(
+      documentsApi((request) => {
+        const path = new URL(request.url).pathname;
+        if (path === `/api/v1/documents/${DOC}`) {
+          return json({ ...DOCUMENT, can: { update: true, archive_pages: false } });
+        }
+        return path === `/api/v1/documents/${DOC}/pages`
+          ? json({ items: [A, B], next_cursor: null })
+          : null;
+      }),
+    );
+    renderApp(fakeClient(signedIn()));
+    await openDocuments();
+    fireEvent.click(await screen.findByRole("link", { name: "Mouyondzi" }));
+    expect(await screen.findByText("Page B")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Archiver plusieurs pages…" })).toBeNull();
   });
 
   it("takes twenty pages at most", async () => {

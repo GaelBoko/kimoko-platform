@@ -29,13 +29,12 @@ Compte auteur. Un document en construction avec quatre pages `P1` à `P4`, chacu
 | 8 | « Reprendre avec la page restante », cocher, archiver | « 1 page archivée », numéro suivant celui de `P1`. | | |
 | 9 | « Sceau et citation » | La page archivée s'ouvre avec son sceau. | | |
 | 10 | Retour à l'atelier | Seules `P2` et `P3` restent, sans cases à cocher. | | |
-| 11 | En contributeur invité, ouvrir le document | Pas de bouton « Archiver plusieurs pages… ». | | |
+| 11 | En contributeur invité, ouvrir le document ; puis, en auteur, avec `archiving.allow_bulk_archive` à `false` dans les paramètres de l'organisation | Pas de bouton « Archiver plusieurs pages… » dans les deux cas. | | |
 | 12 | 375, 768, 1440 px, clair et sombre, au clavier seul | Pas de défilement horizontal ; le focus reste dans la fenêtre. | | |
 
 ## Limites connues
 
 - L'écran limite le lot à 20 pages (l'API en accepte 50).
-- L'API ne donne pas de droit d'archivage au niveau du document : le bouton apparaît à qui peut modifier le document. Si l'organisation a désactivé l'archivage groupé, le refus n'arrive qu'à la confirmation.
 - Pas encore contrôlé dans un navigateur : tests unitaires seulement.
 
 ## Remise en état
