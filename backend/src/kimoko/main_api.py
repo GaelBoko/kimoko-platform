@@ -33,6 +33,7 @@ from kimoko.modules.admin.router import router as admin_router
 from kimoko.modules.archiving.api import (
     PageArchiveService,
     PageSealer,
+    RecordedSeals,
     VeraPdfValidator,
     WeasyPrintRenderer,
 )
@@ -113,6 +114,7 @@ def build_app(
     register_ingestion_policies(app.state.policies)  # uploads (E3.3b)
     register_documents_policies(app.state.policies)  # document.read/update (E4.2)
     app.state.uploaded_files = OwnUploads()  # own files (documents, E4.4)
+    app.state.page_seals = RecordedSeals()  # seal of a page read (documents, E5.9)
     if object_store is not None:  # uploads (storage, E3.3b)
         app.state.object_store = object_store
     if key_provider is not None:  # file downloads (storage, E3.5)

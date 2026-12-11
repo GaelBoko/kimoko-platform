@@ -10,10 +10,12 @@ from kimoko.modules.archiving.providers.verapdf_validator import VeraPdfValidato
 from kimoko.modules.archiving.providers.weasyprint_renderer import WeasyPrintRenderer
 from kimoko.modules.archiving.services.preview import PageArchiveService
 from kimoko.modules.archiving.services.sealing import PageSealer, SealedPage
+from kimoko.modules.archiving.services.seals import RecordedSeals
 
 __all__ = [
     "PageArchiveService",
     "PageSealer",
+    "RecordedSeals",
     "SealedPage",
     "VeraPdfValidator",
     "WeasyPrintRenderer",

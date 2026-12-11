@@ -22,11 +22,8 @@ from kimoko.modules.archiving.schemas import (
     BulkErrorOut,
     BulkResultOut,
     CheckOut,
-    CitationOut,
     PageSealOut,
     PreviewFileOut,
-    SealOut,
-    SignatoryOut,
 )
 from kimoko.modules.archiving.services.bulk import (
     BulkArchiveService,
@@ -38,6 +35,7 @@ from kimoko.modules.archiving.services.preview import (
     PageArchiveService,
     message_of,
 )
+from kimoko.modules.documents.api import PageSeal, citation_out, seal_out
 from kimoko.modules.identity.api import (
     access_policy,
     database_sessions,
@@ -136,32 +134,23 @@ async def archive_page(
 
 def _archived(done: ArchivedPage, locale: str) -> PageSealOut:
     sealed = done.sealed
-    day = sealed.sealed_at.date()
-    shown = day.strftime("%d/%m/%Y") if locale == "fr" else day.isoformat()
+    shown = PageSeal(
+        sealed.sealed_hash,
+        sealed.sealed_at,
+        done.signatory_id,
+        done.signatory_name,
+        done.signatory_orcid,
+        MANIFEST_VERSION,
+    )
     return PageSealOut(
         page_id=sealed.page_id,
         state="archived",
         number=sealed.number,
-        seal=SealOut(
-            sealed_hash=sealed.sealed_hash,
-            sealed_hash_short=sealed.sealed_hash[:8],
-            archived_at=sealed.sealed_at,
-            archived_by=SignatoryOut(
-                id=done.signatory_id, display_name=done.signatory_name, orcid=done.signatory_orcid
-            ),
-            manifest_version=MANIFEST_VERSION,
+        seal=seal_out(shown),
+        citation=citation_out(
+            shown, title=done.document_title, number=sealed.number, locale=locale
         ),
-        citation=CitationOut(
-            text=i18n.translate(
-                "archiving.citation",
-                locale,
-                title=done.document_title,
-                number=sealed.number,
-                date=shown,
-            ),
-            public_identifier=None,
-        ),
-        document_state=done.sealed.document_state,
+        document_state=sealed.document_state,
     )
 
 
