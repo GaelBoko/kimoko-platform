@@ -68,6 +68,8 @@ secrets:
   keycloak_admin_client_secret: { file: /etc/kimoko/secrets/keycloak_admin_client_secret }
   minio_root_user: { file: /etc/kimoko/secrets/minio_root_user }
   minio_root_password: { file: /etc/kimoko/secrets/minio_root_password }
+  s3_orphan_sweeper_access_key: { file: /etc/kimoko/secrets/s3_orphan_sweeper_access_key }
+  s3_orphan_sweeper_secret_key: { file: /etc/kimoko/secrets/s3_orphan_sweeper_secret_key }
   s3_private_access_key: { file: /etc/kimoko/secrets/s3_private_access_key }
   s3_private_secret_key: { file: /etc/kimoko/secrets/s3_private_secret_key }
   s3_public_writer_access_key: { file: /etc/kimoko/secrets/s3_public_writer_access_key }

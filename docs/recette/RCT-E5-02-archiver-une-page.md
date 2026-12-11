@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Tâche | E5.4c |
+| Tâche | E5.4c ; relecture du sceau (E5.9) |
 | Version minimale | `epic/E5-archiving` après fusion d'E5.4c ; image `api` reconstruite (WeasyPrint, veraPDF) |
 | Durée | ~25 min |
 | Règles vérifiées | R5, INV-1, INV-2, INV-6, INV-11, ADR 0031, 0033, 0035 |
@@ -30,6 +30,8 @@ Archiver une page avec le jeton de l'aperçu : elle reçoit son numéro, son sce
 | 9 | Archiver une page avec le jeton d'une autre page, ou celui d'un autre membre | `409 ARCHIVE_TOKEN_INVALID`. | | |
 | 10 | Archiver avec `TOKEN_B` | `404`. | | |
 | 11 | Journal de l'organisation | Une entrée `PAGE_ARCHIVED` par page archivée, sans titre ni texte ; `make audit-verify` : chaîne intacte. | | |
+| 12 | `GET $API/pages/$PAGE` avec `TOKEN_A` | `seal` et `citation` identiques à la réponse de l'étape 3 ; `can.archive: false`. | | |
+| 13 | `GET` d'une page encore en construction, par son auteur puis par un contributeur invité | `seal: null`, `citation: null` ; `can.archive` vaut `true` pour l'auteur, `false` pour l'invité (H-08), qui garde `can.edit: true`. | | |
 
 ## Remise en état
 

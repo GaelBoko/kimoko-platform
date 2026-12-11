@@ -77,10 +77,12 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-27](RCT-E4-27-parcours-clavier-de-l-editeur.md) | Éditeur de page au clavier et au lecteur d'écran : qualifier, consentements, sources, blocs, focus et annonces | F9 | F9 | jouable (non jouée) |
 | [RCT-E4-28](RCT-E4-28-consentements-d-une-page-entiere.md) | Consentements d'une page entière : enregistrer, lister, révoquer, ETag relu | F11 | F11 | jouable (non jouée) |
 | [RCT-E4-29](RCT-E4-29-boutons-aria-disabled-et-focus.md) | Boutons occupés ou inactifs : focus conservé au clavier, annonce « Envoi en cours… » | F13 | F13 | jouable (non jouée) |
-| [RCT-E4-21](RCT-E4-21-preparer-les-comptes-et-lancer-p1-p2.md) | Préparer les comptes et lancer les parcours P1 et P2 (clôture d'E4) | E4 | E4 | reportée (étapes 2 à 5) |
+| [RCT-E4-30](RCT-E4-30-preparer-les-comptes-et-lancer-p1-p2.md) | Préparer les comptes et lancer les parcours P1 et P2 (clôture d'E4) | E4 | E4 | reportée (étapes 2 à 5) |
 | [RCT-E5-01](RCT-E5-01-apercu-d-archivage.md) | Aperçu d'archivage d'une page : contrôles, PDF/A, jeton (P3) | E5.3 | E5.3 | jouable (non jouée) |
 | [RCT-E5-02](RCT-E5-02-archiver-une-page.md) | Archiver et sceller une page : numéro, sceau, idempotence, jeton (P3) | E5.4c | E5.4c | jouable (non jouée) |
-| [RCT-E5-03](RCT-E5-03-archiver-depuis-l-editeur.md) | « Archiver la page » dans l'éditeur : contrôles, aperçu, confirmation, sceau et citation (P3) | E5.9 | E5.9 | jouable (non jouée) |
+| [RCT-E5-03](RCT-E5-03-archiver-plusieurs-pages.md) | Archiver plusieurs pages d'un coup : ordre, arrêt au premier échec, reprise (P3) | E5.6 | E5.6 | jouable (non jouée) |
+| [RCT-E5-04](RCT-E5-04-archiver-depuis-l-editeur.md) | « Archiver la page » dans l'éditeur : contrôles, aperçu, confirmation, sceau et citation (P3) | E5.9 | E5.9 | jouable (non jouée) |
+| [RCT-E5-05](RCT-E5-05-purger-les-orphelins.md) | Purger les objets orphelins de l'archive : compte dédié, désactivation par défaut | E5.7a | E5.7a | jouable (non jouée) |
 
 ## Écrire une fiche
 

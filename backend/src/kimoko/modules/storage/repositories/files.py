@@ -72,6 +72,10 @@ _BY_KEY = text(
     _SELECT + " WHERE organization_id = :org AND bucket = CAST(:bucket AS app.storage_bucket)"
     " AND object_key = :key"
 )
+_REFERENCED = text(
+    "SELECT object_key FROM app.file_object WHERE organization_id = :org"
+    " AND bucket = 'archive' AND object_key = ANY(:keys)"
+)
 _SET_SCAN = text(
     "UPDATE app.file_object SET scan_state = CAST(:state AS app.scan_state)"
     " WHERE id = :id AND organization_id = :org"
@@ -136,3 +140,11 @@ async def by_ids(
 ) -> list[FileRecord]:
     params = {"org": organization_id, "ids": list(file_ids)}
     return [_record(row) for row in (await session.execute(_BY_IDS, params)).all()]
+
+
+async def referenced_archive_keys(
+    session: AsyncSession, organization_id: UUID, keys: Sequence[str]
+) -> set[str]:
+    """Those of `keys` that a record of the organisation points at, in the archive."""
+    rows = await session.execute(_REFERENCED, {"org": organization_id, "keys": list(keys)})
+    return {row.object_key for row in rows}

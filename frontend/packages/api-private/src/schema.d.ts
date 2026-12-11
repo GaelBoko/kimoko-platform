@@ -604,6 +604,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/pages:archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archiver plusieurs pages d'un document (H-07)
+         * @description `Idempotency-Key` obligatoire ; 1 à 50 pages, dans l'ordre d'affichage. Une transaction par page ; au premier échec la page est `failed` et les suivantes `not_attempted`. Refusé en entier : `422 BULK_ORDER_INVALID`, `422 ARCHIVE_CONFIRMATION_REQUIRED`, `409 DOCUMENT_SEALED`, `403 FORBIDDEN_ACTION` (`archiving.allow_bulk_archive`), `404`.
+         */
+        post: operations["archive_pages_api_v1_documents__document_id__pages_archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources": {
         parameters: {
             query?: never;
@@ -1124,6 +1144,56 @@ export interface components {
             date_known: boolean | null;
             /** Locator */
             locator: string | null;
+        };
+        /** BulkArchiveIn */
+        BulkArchiveIn: {
+            /** Items */
+            items: components["schemas"]["BulkItemIn"][];
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+        };
+        /** BulkArchiveOut */
+        BulkArchiveOut: {
+            /** Results */
+            results: components["schemas"]["BulkResultOut"][];
+        };
+        /** BulkErrorOut */
+        BulkErrorOut: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+        };
+        /** BulkItemIn */
+        BulkItemIn: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Archive Token */
+            archive_token: string;
+        };
+        /** BulkResultOut */
+        BulkResultOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "archived" | "failed" | "not_attempted";
+            /** Number */
+            number?: number | null;
+            /** Sealed Hash */
+            sealed_hash?: string | null;
+            error?: components["schemas"]["BulkErrorOut"] | null;
         };
         /** CheckOut */
         CheckOut: {
@@ -1886,6 +1956,10 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** @description `null` pour un brouillon. */
+            seal: components["schemas"]["SealOut"] | null;
+            /** @description `null` pour un brouillon. */
+            citation: components["schemas"]["CitationOut"] | null;
             /** Can */
             can: {
                 [key: string]: boolean;
@@ -3643,6 +3717,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageSealOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_pages_api_v1_documents__document_id__pages_archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkArchiveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkArchiveOut"];
                 };
             };
             /** @description Validation Error */

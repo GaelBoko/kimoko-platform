@@ -2,6 +2,8 @@
 
 E4.2: documents in construction (create, list, read, update), their rights rule and the
 `DocumentTarget` the other modules of E4 build their own checks on.
+E5.9: `PageSeals`, the port `archiving` fills so that a read of a page shows its seal.
+E5.6: `read_bulk_selection` and `read_archived_page`, for the grouped archiving.
 E5.4b: `reserve_page_number` and `mark_page_archived`, the documents side of archiving.
 E5.3: `read_draft_snapshot`, the draft read for the archiving preview.
 E4.5c: `ConsentUploadTarget` for the upload of a proof (`ingestion`).
@@ -19,10 +21,17 @@ from kimoko.modules.documents.policies import (
     DraftUploadTarget,
     register_policies,
 )
+from kimoko.modules.documents.presentation import citation_out, seal_out
 from kimoko.modules.documents.repositories.documents import has_invitation
+from kimoko.modules.documents.schemas import CitationOut, SealOut
 from kimoko.modules.documents.services.archived import mark_page_archived, reserve_page_number
 from kimoko.modules.documents.services.blocks import BlockService, BlockView
-from kimoko.modules.documents.services.common import UploadedFiles
+from kimoko.modules.documents.services.bulk import (
+    ArchivedColumns,
+    read_archived_page,
+    read_bulk_selection,
+)
+from kimoko.modules.documents.services.common import PageSeal, PageSeals, UploadedFiles
 from kimoko.modules.documents.services.consents import ConsentView
 from kimoko.modules.documents.services.documents import (
     DocumentDetail,
@@ -35,8 +44,10 @@ from kimoko.modules.documents.services.snapshot import DraftSnapshot, read_draft
 from kimoko.modules.documents.services.sources import SourceService, SourceView
 
 __all__ = [
+    "ArchivedColumns",
     "BlockService",
     "BlockView",
+    "CitationOut",
     "ConsentUploadTarget",
     "ConsentView",
     "DocumentDetail",
@@ -47,14 +58,21 @@ __all__ = [
     "DraftSnapshot",
     "DraftUploadTarget",
     "PageListing",
+    "PageSeal",
+    "PageSeals",
     "PageService",
     "PageView",
+    "SealOut",
     "SourceService",
     "SourceView",
     "UploadedFiles",
+    "citation_out",
     "has_invitation",
     "mark_page_archived",
+    "read_archived_page",
+    "read_bulk_selection",
     "read_draft_snapshot",
     "register_policies",
     "reserve_page_number",
+    "seal_out",
 ]
