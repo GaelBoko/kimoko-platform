@@ -367,7 +367,7 @@ Précisions de la réalisation (E4.6, contributeurs) : `GET`, `POST` et `DELETE 
 | GET | `/blocks/{id}/trust-history` | `document.read` | | | 200 | | Historique `status_change` |
 | POST | `/pages/{id}/archive:preview` | `page.archive` | | | 200 | `PAGE_SEALED`, `DOCUMENT_SEALED` | Contrôles R5 + aperçu + jeton — §9.1 |
 | POST | `/pages/{id}/archive` | `page.archive` | **O** | | 200 | `ARCHIVE_TOKEN_INVALID`, `ARCHIVE_TOKEN_STALE`, `PAGE_SEALED`, `DOCUMENT_SEALED` | Archive (P3) — §9.2 |
-| POST | `/documents/{id}/pages:archive` | `page.archive` | **O** | | 200 | | Archivage groupé (H-07) — §9.3 |
+| POST | `/documents/{id}/pages:archive` | `page.archive` | **O** | | 200 | `BULK_ORDER_INVALID`, `DOCUMENT_SEALED` | Archivage groupé (H-07) — §9.3 |
 | POST | `/pages/{id}/errata` | `page.draft.write` | A | | 201 | `ERRATUM_TARGET_INVALID`, `DOCUMENT_SEALED` | Crée un brouillon d'erratum en fin de document lié à la page (P7) |
 | GET | `/pages/{id}/files/{file_id}:download-url` | `document.read` | | | 200 | | `{ "url", "expires_at" }` (60 s, lien signé vers `/files/content/{token}`, ADR 0022) ; `FILE_ACCESSED` pour un original |
 | GET | `/pages/{id}/seal` | `document.read` | | | 200 | | Manifeste (JSON), empreinte, dernier résultat d'intégrité |
@@ -608,6 +608,13 @@ Précisions de la réalisation (E5.4c) :
 ```
 
 Les pages doivent être données dans l'ordre d'affichage des brouillons ; sinon `422 BULK_ORDER_INVALID`.
+
+Précisions de la réalisation (E5.6, ADR 0036) :
+
+- Refus du lot entier, avant tout archivage : `422 ARCHIVE_CONFIRMATION_REQUIRED`, `422 VALIDATION_ERROR` (aucun élément ou plus de 50), `404` (document ou page inaccessible, page d'un autre document), `403 FORBIDDEN_ACTION` (droit `page.archive` absent, ou `archiving.allow_bulk_archive` désactivé), `409 DOCUMENT_SEALED`, `422 BULK_ORDER_INVALID`.
+- La sélection peut sauter des brouillons, sans les intervertir ni répéter une page.
+- Chaque page suit les règles du §9.2 ; son éventuel échec donne `error.code` et `error.title`. Les champs sans objet sont absents de la réponse.
+- Un lot interrompu se renvoie tel quel : une page déjà scellée par la même personne à partir de l'aperçu de son jeton (encore valide) est rapportée `archived`.
 
 ### 9.4 `POST /api/v1/pages/{id}/errata`
 

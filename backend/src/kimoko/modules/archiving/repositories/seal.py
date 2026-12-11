@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-__all__ = ["insert_page_key", "insert_page_seal"]
+__all__ = ["insert_page_key", "insert_page_seal", "sealed_by"]
 
 _INSERT_KEY = text(
     "INSERT INTO app.page_key (page_id, organization_id, kek_ref, wrapped_dek)"
@@ -20,6 +20,16 @@ _INSERT_SEAL = text(
     " manifest_version, sealed_at, sealed_by, audit_entry_id)"
     " VALUES (:page, :org, :manifest, :sha256, :version, :at, :by, :audit)"
 )
+
+_SIGNER = text(
+    "SELECT sealed_by FROM app.page_seal WHERE page_id = :page AND organization_id = :org"
+)
+
+
+async def sealed_by(session: AsyncSession, organization_id: UUID, page_id: UUID) -> UUID | None:
+    """Who sealed the page; `None` if it has no seal."""
+    found = await session.execute(_SIGNER, {"page": page_id, "org": organization_id})
+    return found.scalar_one_or_none()
 
 
 async def insert_page_key(
