@@ -6,10 +6,9 @@ from collections.abc import Sequence
 from itertools import pairwise
 from typing import Final
 
-__all__ = ["BULK_SETTING", "MAX_PAGES", "in_display_order"]
+__all__ = ["MAX_PAGES", "in_display_order"]
 
 MAX_PAGES: Final = 50  # API-13: the duration of a request is bounded
-BULK_SETTING: Final = "archiving.allow_bulk_archive"  # DOMAIN_MODEL §14, default: allowed
 
 
 def in_display_order(pages: Sequence[tuple[bool, int]]) -> bool:

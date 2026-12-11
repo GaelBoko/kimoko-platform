@@ -122,6 +122,8 @@ async def test_restricted_visibility_and_the_administrator(
     invited = await _invite(client, document_id, ADMIN, user_id=str(people["sub-ada"]))
     assert invited.status_code == 201, invited.text
     assert (await _page(client, page["id"], "sub-ada")).status_code == 200
+    guest = await _call(client, "GET", f"/documents/{document_id}", subject="sub-ada")
+    assert guest.json()["can"]["archive_pages"] is False  # H-08
 
     detail = await _call(client, "GET", f"/documents/{document_id}")
     assert detail.json()["can"]["invite"] is True

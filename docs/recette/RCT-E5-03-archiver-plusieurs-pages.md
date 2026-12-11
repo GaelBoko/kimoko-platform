@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Tâche | E5.6 |
+| Tâche | E5.6, E5.9 |
 | Version minimale | `epic/E5-archiving` après fusion d'E5.6 ; image `api` reconstruite |
 | Durée | ~20 min |
 | Règles vérifiées | H-07, API-13, INV-1, INV-2, ADR 0036 |
@@ -26,6 +26,8 @@ Archiver un lot de pages d'un document, une transaction par page, avec arrêt au
 | 5 | Envoyer `P4` avec `TOKEN_B` | `404` ou `403` ; `P4` reste en construction. | | |
 | 6 | Envoyer 51 éléments | `422 VALIDATION_ERROR`. | | |
 | 7 | Journal de l'organisation | Une entrée `PAGE_ARCHIVED` par page ; `make audit-verify` : chaîne intacte. | | |
+| 8 | `GET $API/documents/$DOC` avec `TOKEN_A`, puis comme contributeur invité du document | `can.archive_pages` vaut `true` pour l'auteur, `false` pour l'invité (H-08). | | |
+| 9 | Mettre `archiving.allow_bulk_archive` à `false` dans les paramètres de l'organisation, puis relire `DOC` avec `TOKEN_A` et envoyer `P4` en lot | `can.archive_pages: false` ; le lot répond `403 FORBIDDEN_ACTION`. `GET $API/pages/$P4` garde `can.archive: true`. | | |
 
 ## Remise en état
 
