@@ -17,6 +17,10 @@ from kimoko.modules.archiving.domain.manifest import MANIFEST_VERSION
 from kimoko.modules.archiving.schemas import (
     ArchiveIn,
     ArchivePreviewOut,
+    BulkArchiveIn,
+    BulkArchiveOut,
+    BulkErrorOut,
+    BulkResultOut,
     CheckOut,
     CitationOut,
     PageSealOut,
@@ -24,12 +28,21 @@ from kimoko.modules.archiving.schemas import (
     SealOut,
     SignatoryOut,
 )
+from kimoko.modules.archiving.services.bulk import (
+    BulkArchiveService,
+    BulkItem,
+    BulkResult,
+)
 from kimoko.modules.archiving.services.preview import (
     ArchivedPage,
     PageArchiveService,
     message_of,
 )
-from kimoko.modules.identity.api import access_policy, required_idempotency_key
+from kimoko.modules.identity.api import (
+    access_policy,
+    database_sessions,
+    required_idempotency_key,
+)
 
 router = APIRouter(tags=["archiving"])
 
@@ -149,4 +162,55 @@ def _archived(done: ArchivedPage, locale: str) -> PageSealOut:
             public_identifier=None,
         ),
         document_state=done.sealed.document_state,
+    )
+
+
+@router.post(
+    "/documents/{document_id}/pages:archive",
+    response_model=BulkArchiveOut,
+    summary="Archiver plusieurs pages d'un document (H-07)",
+    description="`Idempotency-Key` obligatoire ; 1 à 50 pages, dans l'ordre d'affichage. Une "
+    "transaction par page ; au premier échec la page est `failed` et les suivantes "
+    "`not_attempted`. Refusé en entier : `422 BULK_ORDER_INVALID`, `422 "
+    "ARCHIVE_CONFIRMATION_REQUIRED`, `409 DOCUMENT_SEALED`, `403 FORBIDDEN_ACTION` "
+    "(`archiving.allow_bulk_archive`), `404`.",
+)
+async def archive_pages(
+    document_id: UUID,
+    body: BulkArchiveIn,
+    request: Request,
+    policy: Policy,
+    service: Service,
+    key: RequiredKey,
+) -> JSONResponse:
+    locale = i18n.negotiate_locale(request.headers.get("accept-language"))
+
+    def render(done: tuple[BulkResult, ...]) -> StoredResponse:
+        out = BulkArchiveOut(results=[_bulk_result(r, locale) for r in done])
+        return idempotency.render(200, out.model_dump(mode="json", exclude_none=True))
+
+    respond = IdempotentResponse(key, render)
+    done = await BulkArchiveService(database_sessions(request), service).archive(
+        policy,
+        document_id,
+        [BulkItem(i.page_id, i.archive_token) for i in body.items],
+        confirm=body.confirm,
+        on_commit=respond,
+    )
+    return respond.response(done)
+
+
+def _bulk_result(result: BulkResult, locale: str) -> BulkResultOut:
+    error = None
+    if result.error is not None:
+        error = BulkErrorOut(
+            code=result.error.value,
+            title=i18n.translate(f"errors.{result.error.value}.title", locale),
+        )
+    return BulkResultOut(
+        page_id=result.page_id,
+        outcome=result.outcome,
+        number=result.number,
+        sealed_hash=result.sealed_hash,
+        error=error,
     )

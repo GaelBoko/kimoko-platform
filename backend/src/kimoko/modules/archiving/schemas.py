@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from kimoko.modules.archiving.domain.bulk import MAX_PAGES
+
 CheckOutcomeOut = Literal["passed", "failed", "uncertain", "error", "skipped"]
 
 
@@ -39,6 +41,33 @@ class ArchivePreviewOut(BaseModel):
 class ArchiveIn(BaseModel):
     archive_token: str = Field(min_length=1, max_length=4096)
     confirm: bool = False  # absent or false: `422 ARCHIVE_CONFIRMATION_REQUIRED`
+
+
+class BulkItemIn(BaseModel):
+    page_id: UUID
+    archive_token: str = Field(min_length=1, max_length=4096)
+
+
+class BulkArchiveIn(BaseModel):
+    items: list[BulkItemIn] = Field(min_length=1, max_length=MAX_PAGES)  # API-13
+    confirm: bool = False
+
+
+class BulkErrorOut(BaseModel):
+    code: str
+    title: str
+
+
+class BulkResultOut(BaseModel):
+    page_id: UUID
+    outcome: Literal["archived", "failed", "not_attempted"]
+    number: int | None = None  # `archived` only
+    sealed_hash: str | None = None  # `archived` only
+    error: BulkErrorOut | None = None  # `failed` only
+
+
+class BulkArchiveOut(BaseModel):
+    results: list[BulkResultOut]
 
 
 class SignatoryOut(BaseModel):
