@@ -24,7 +24,7 @@ from kimoko.core.ids import new_id
 from kimoko.core.pagination import CursorCodec
 from kimoko.core.security.action_tokens import ActionPurpose, ActionTokens
 from kimoko.main_api import PREFIX, build_app
-from kimoko.modules.archiving.api import PageArchiveService
+from kimoko.modules.archiving.api import PageArchiveService, PageSealer
 from kimoko.modules.archiving.domain.rendition import (
     PageLabels,
     Rendition,
@@ -158,6 +158,12 @@ async def client(
         renderer=renderer,  # type: ignore[arg-type]
         validator=validator,  # type: ignore[arg-type]
         tokens=ActionTokens([KEY]),
+        sealer=PageSealer(
+            store=cast(ObjectStore, store),
+            provider=provider,
+            software_version="0.1.0",
+            renderer="weasyprint-63",
+        ),  # not used by the preview
         max_page_bytes=limits["max"],
         timeout_seconds=5,
     )

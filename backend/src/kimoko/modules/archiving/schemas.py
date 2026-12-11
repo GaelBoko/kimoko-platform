@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 CheckOutcomeOut = Literal["passed", "failed", "uncertain", "error", "skipped"]
 
@@ -34,3 +34,36 @@ class ArchivePreviewOut(BaseModel):
     archive_token: str | None
     token_expires_at: datetime | None
     warning_text: str
+
+
+class ArchiveIn(BaseModel):
+    archive_token: str = Field(min_length=1, max_length=4096)
+    confirm: bool = False  # absent or false: `422 ARCHIVE_CONFIRMATION_REQUIRED`
+
+
+class SignatoryOut(BaseModel):
+    id: UUID
+    display_name: str
+    orcid: str | None
+
+
+class SealOut(BaseModel):
+    sealed_hash: str
+    sealed_hash_short: str
+    archived_at: datetime
+    archived_by: SignatoryOut
+    manifest_version: int
+
+
+class CitationOut(BaseModel):
+    text: str
+    public_identifier: str | None  # none until the page is published (H-18)
+
+
+class PageSealOut(BaseModel):
+    page_id: UUID
+    state: Literal["archived"]
+    number: int
+    seal: SealOut
+    citation: CitationOut
+    document_state: Literal["in_construction", "archived", "sealed"]

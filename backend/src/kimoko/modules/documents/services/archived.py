@@ -14,7 +14,7 @@ from uuid import UUID
 
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
-from kimoko.modules.documents.repositories import blocks, pages
+from kimoko.modules.documents.repositories import blocks, documents, pages
 
 __all__ = ["mark_page_archived", "reserve_page_number"]
 
@@ -27,6 +27,7 @@ async def reserve_page_number(uow: UnitOfWork, organization_id: UUID, document_i
 async def mark_page_archived(
     uow: UnitOfWork,
     organization_id: UUID,
+    document_id: UUID,
     page_id: UUID,
     *,
     number: int,
@@ -35,9 +36,10 @@ async def mark_page_archived(
     sealed_hash: str,
     archival_file_id: UUID,
     block_files: Mapping[UUID, UUID],
-) -> None:
+) -> str:
     """Point each block at its archived file (`block_files`: block -> file), then move the page
-    from `draft` to `archived` under `number`. Raises `PAGE_SEALED` if it is no longer a draft."""
+    from `draft` to `archived` under `number`. Raises `PAGE_SEALED` if it is no longer a draft.
+    Returns the state of the document, which follows its pages (R8)."""
     session = uow.session
     for block_id, file_id in block_files.items():
         await blocks.set_file(session, organization_id, page_id, block_id, file_id)
@@ -53,3 +55,4 @@ async def mark_page_archived(
     )
     if not done:
         raise KimokoError(ErrorCode.PAGE_SEALED)
+    return await documents.state_of(session, organization_id, document_id)
