@@ -318,7 +318,7 @@ export function Blocks({
           {blocks.map((block, index) => {
             const number = index + 1;
             return (
-              <li key={block.id}>
+              <li key={block.id} id={`block-${block.id}`} tabIndex={-1}>
                 <div className="register-folio">
                   <b className="register-rank">
                     <span className="sr-only">{t("blocks.rank")} </span>

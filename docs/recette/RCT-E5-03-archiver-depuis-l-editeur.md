@@ -1,0 +1,49 @@
+# RCT-E5-03 — Archiver une page depuis l'éditeur
+
+| | |
+|---|---|
+| Tâche | E5.9 |
+| Version minimale | Front avec E5.9 ; images `web` et `api` reconstruites, base migrée (`make dev`) |
+| Durée | ~15 min |
+| Règles vérifiées | P3, R5, INV-1 (affichage), INV-2, INV-11 |
+
+## Objectif
+
+Archiver une page depuis son éditeur : voir ce qui bloque, le régler, relire l'aperçu, confirmer, puis lire le sceau et la citation.
+
+## Prérequis
+
+Compte auteur. Un document en construction avec une page : titre, auteur renseigné, deux blocs de texte dont **un seul** avec une source. Données fictives.
+
+## Étapes
+
+| N° | Action | Résultat attendu | OK/KO | Observé |
+|---|---|---|---|---|
+| 1 | Ouvrir la page, aller en bas, « Archiver… » | La fenêtre s'ouvre, « Préparation de l'aperçu… », numéro en pointillés. | | |
+| 2 | Lire les contrôles | « 1 point à régler » ; « Sources · à corriger » ; lien « Aller au bloc 2 » ; pas de bouton d'archivage. | | |
+| 3 | « Aller au bloc 2 » | La fenêtre se ferme, le focus est sur le bloc 2. | | |
+| 4 | Rouvrir, cocher « Archiver quand même, avec la mention Non sourcé » | Nouveau contrôle, puis « Les 8 contrôles sont réussis ». | | |
+| 5 | « Ouvrir l'aperçu » | Le PDF s'ouvre dans un nouvel onglet et montre le contenu de la page. | | |
+| 6 | « Archiver définitivement » sans cocher « J'ai relu l'aperçu. » | Rien n'est archivé, un message demande de cocher la case. | | |
+| 7 | Échap | La fenêtre se ferme, le focus revient sur « Archiver… », la page est toujours en construction. | | |
+| 8 | Ouvrir la même page dans un second onglet et la modifier pendant que l'aperçu est ouvert dans le premier ; confirmer dans le premier | « La page a été modifiée depuis l'aperçu. Rien n'a été archivé. » ; « Refaire l'aperçu ». | | |
+| 9 | Refaire l'aperçu, cocher, « Archiver définitivement » | « Page N archivée », numéro en trait plein, « Scellé », date, auteur, empreinte, citation. | | |
+| 10 | « Afficher en entier », puis « Citer » | Empreinte complète ; la citation est copiée. | | |
+| 11 | « Retour à l'atelier » | L'atelier s'affiche ; la page n'est plus parmi les brouillons. | | |
+| 12 | 375, 768, 1440 px, au clavier seul | Pas de défilement horizontal ; le focus reste dans la fenêtre. | | |
+
+## Limites connues
+
+- Le sceau et la citation ne s'affichent qu'à la fin de l'archivage : l'API de lecture d'une page ne les renvoie pas encore.
+- « Archiver… » apparaît à toute personne qui peut modifier la page ; un contributeur invité reçoit « Seul l'auteur du document peut archiver cette page ».
+- Une page de plus de 50 Mio est refusée à l'archivage, alors que ses fichiers ont pu être envoyés.
+- Contrôle navigateur du 11/12 : étapes 1, 2, 4, 5, 7, 9, 11 et 12 jouées par script (page de texte seul, sans fichier) ; les autres ne sont couvertes que par les tests unitaires ou pas du tout (3 et 8).
+
+## Remise en état
+
+Une page archivée ne se supprime pas : `make reset-dev` pour repartir de zéro.
+
+## Historique
+
+| Date | Version | Testeur | Résultat | Remarques |
+|---|---|---|---|---|

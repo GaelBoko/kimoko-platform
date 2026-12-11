@@ -1,5 +1,5 @@
 // "Éditeur de page" (P2): title, date, section, author and blocks of a page in construction,
-// saved with `If-Match` (API-03). Archiving comes with E5. On a 412 the typed values stay on
+// saved with `If-Match` (API-03), then archived (E5.9). On a 412 the typed values stay on
 // screen until the user chooses to reload.
 import type { components } from "@kimoko/api-private";
 import { Button } from "@kimoko/ui";
@@ -12,6 +12,7 @@ import { ApiError, codeOf } from "../../api/client";
 import { LoadError } from "../session/LoadError";
 import { ScreenTitle } from "../session/ScreenTitle";
 import { useSession } from "../session/SessionProvider";
+import { ArchivePage } from "./ArchivePage";
 import { Blocks } from "./Blocks";
 import { documentErrorKey, readErrorKey } from "./errors";
 import { DateFields } from "./DateFields";
@@ -101,6 +102,8 @@ function Editor({ version, onReload }: { version: Version; onReload: () => Promi
         }
         onReload={onReload}
       />
+      {/* The API gives no `archive` right: it answers 403 to who may only edit. */}
+      {base.record.can.edit === true && <ArchivePage base={base} onSaved={setBase} />}
     </>
   );
 }
