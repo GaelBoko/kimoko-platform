@@ -6758,6 +6758,28 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "seal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SealOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` pour un brouillon."
+          },
+          "citation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CitationOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` pour un brouillon."
+          },
           "can": {
             "additionalProperties": {
               "type": "boolean"
@@ -6797,6 +6819,8 @@
           "corrects_page_id",
           "created_at",
           "updated_at",
+          "seal",
+          "citation",
           "can",
           "blocks",
           "consents"

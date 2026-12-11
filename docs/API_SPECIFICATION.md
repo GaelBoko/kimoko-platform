@@ -279,7 +279,7 @@ Schémas réutilisés (noms des composants OpenAPI entre parenthèses). Les exem
 }
 ```
 
-Règles : `seal` est `null` pour un brouillon ; `withdrawal` contient la mention publique pour une page `withdrawn`, et le contenu des blocs est alors **omis** pour qui n'est pas approbateur (quarantaine) ; le nom des personnes concernées par un consentement n'est renvoyé qu'aux rôles `consent.manage`.
+Règles : `seal` et `citation` sont `null` pour un brouillon ; `can.archive` n'est vrai que pour un brouillon d'un document non scellé et pour qui a `page.archive` (jamais un contributeur invité, H-08) ; le nom et l'ORCID de `seal.archived_by` sont ceux du profil actuel, et `citation.text` reprend le titre actuel du document (le numéro et la date ne changent pas) ; `withdrawal` contient la mention publique pour une page `withdrawn`, et le contenu des blocs est alors **omis** pour qui n'est pas approbateur (quarantaine) ; le nom des personnes concernées par un consentement n'est renvoyé qu'aux rôles `consent.manage`.
 
 ---
 

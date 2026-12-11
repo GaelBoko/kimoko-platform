@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from kimoko.modules.archiving.domain.bulk import MAX_PAGES
+from kimoko.modules.documents.api import CitationOut, SealOut
 
 CheckOutcomeOut = Literal["passed", "failed", "uncertain", "error", "skipped"]
 
@@ -68,25 +69,6 @@ class BulkResultOut(BaseModel):
 
 class BulkArchiveOut(BaseModel):
     results: list[BulkResultOut]
-
-
-class SignatoryOut(BaseModel):
-    id: UUID
-    display_name: str
-    orcid: str | None
-
-
-class SealOut(BaseModel):
-    sealed_hash: str
-    sealed_hash_short: str
-    archived_at: datetime
-    archived_by: SignatoryOut
-    manifest_version: int
-
-
-class CitationOut(BaseModel):
-    text: str
-    public_identifier: str | None  # none until the page is published (H-18)
 
 
 class PageSealOut(BaseModel):

@@ -72,7 +72,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E5-01](RCT-E5-01-apercu-d-archivage.md) | Aperçu d'archivage d'une page : contrôles, PDF/A, jeton (P3) | E5.3 | E5.3 | jouable (non jouée) |
 | [RCT-E5-02](RCT-E5-02-archiver-une-page.md) | Archiver et sceller une page : numéro, sceau, idempotence, jeton (P3) | E5.4c | E5.4c | jouable (non jouée) |
 | [RCT-E5-03](RCT-E5-03-archiver-plusieurs-pages.md) | Archiver plusieurs pages d'un coup : ordre, arrêt au premier échec, reprise (P3) | E5.6 | E5.6 | jouable (non jouée) |
-| [RCT-E5-04](RCT-E5-04-purger-les-orphelins.md) | Purger les objets orphelins de l'archive : compte dédié, désactivation par défaut | E5.7a | E5.7a | jouable (non jouée) |
+| [RCT-E5-05](RCT-E5-05-purger-les-orphelins.md) | Purger les objets orphelins de l'archive : compte dédié, désactivation par défaut | E5.7a | E5.7a | jouable (non jouée) |
 
 ## Écrire une fiche
 

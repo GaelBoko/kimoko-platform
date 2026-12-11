@@ -18,6 +18,7 @@ from kimoko.main_api import PREFIX
 from tests.fixtures.archive_api import TITLE_CANARY, ArchiveEnv
 from tests.integration.documents.test_blocks_api import _call, _text
 from tests.integration.documents.test_documents_api import _owner_sql
+from tests.integration.documents.test_guests_api import _invite
 from tests.integration.documents.test_pages_api import _page
 from tests.integration.identity.test_me_api import ORG_B, ORG_C, _headers
 
@@ -74,6 +75,44 @@ async def test_a_previewed_page_is_sealed_journalled_and_announced(
     assert len(journal) == 1
     for text in (event["payload"], journal[0]["details"], done.text):
         assert TITLE_CANARY not in text  # identifiers and metadata only (INV-6)
+
+
+async def test_a_later_read_of_the_page_shows_the_same_seal_and_citation(
+    archive_env: ArchiveEnv, people: dict[str, UUID]
+):
+    env = archive_env
+    _, page = await env.complete_page()
+    before = (await _page(env.client, page)).json()
+    assert (before["seal"], before["citation"]) == (None, None)
+    assert before["can"] == {"edit": True, "archive": True}
+    done = (await env.archive(page, (await env.preview(page))["archive_token"])).json()
+
+    after = (await _page(env.client, page)).json()
+    assert after["seal"] == done["seal"]
+    assert after["citation"] == done["citation"]
+    assert after["can"] == {"edit": False, "archive": False}
+    english = await env.client.get(
+        f"{PREFIX}/pages/{page}",
+        headers=_headers("sub-ben", ORG_B) | {"Accept-Language": "en"},
+    )
+    assert english.json()["citation"]["text"].startswith("Fonds, page 1, archived on ")
+    # H-21: another author reads the seal too, without any right to archive.
+    ada = (await _page(env.client, page, "sub-ada")).json()
+    assert (ada["seal"], ada["can"]["archive"]) == (done["seal"], False)
+    fay = await env.client.get(f"{PREFIX}/pages/{page}", headers=_headers("sub-fay", ORG_C))
+    assert fay.status_code == 404
+    assert done["seal"]["sealed_hash"] not in fay.text
+
+
+async def test_a_guest_edits_the_draft_but_is_not_offered_to_archive_it(
+    archive_env: ArchiveEnv, people: dict[str, UUID]
+):
+    env = archive_env
+    document, page = await env.complete_page()
+    invited = await _invite(env.client, document, user_id=str(people["sub-eve"]))
+    assert invited.status_code == 201, invited.text
+    seen = (await _page(env.client, page, "sub-eve")).json()
+    assert seen["can"] == {"edit": True, "archive": False}  # H-08
 
 
 async def test_the_same_key_replays_the_answer_and_another_key_finds_it_sealed(

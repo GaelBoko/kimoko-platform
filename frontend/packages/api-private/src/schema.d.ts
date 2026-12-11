@@ -1956,6 +1956,10 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** @description `null` pour un brouillon. */
+            seal: components["schemas"]["SealOut"] | null;
+            /** @description `null` pour un brouillon. */
+            citation: components["schemas"]["CitationOut"] | null;
             /** Can */
             can: {
                 [key: string]: boolean;
