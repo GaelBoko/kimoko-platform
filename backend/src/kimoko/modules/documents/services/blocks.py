@@ -54,6 +54,7 @@ from kimoko.modules.storage.api import (
     FileRole,
     ScanState,
     file_records,
+    hold_file,
     plaintext_size,
 )
 
@@ -366,7 +367,7 @@ async def _check_attachable(
 ) -> None:
     """An unknown file and someone else's look alike (`UNKNOWN_FILE`)."""
     organization_id, user_id = member(policy)
-    record = (await file_records(uow, organization_id, [file_id])).get(file_id)
+    record = await hold_file(uow, organization_id, file_id)
     if (
         record is None
         or record.role is not FileRole.BLOCK_FILE

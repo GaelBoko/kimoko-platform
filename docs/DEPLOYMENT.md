@@ -253,6 +253,7 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 | `S3_PUBLIC_READER_ACCESS_KEY_FILE`, `…_SECRET_KEY_FILE` | **public-api uniquement** | Lecture du bucket `public` |
 | `S3_ORPHAN_SWEEPER_ACCESS_KEY_FILE`, `…_SECRET_KEY_FILE` | **worker-default** (tâche `storage.orphan_sweep` seulement) | Seul compte autorisé à contourner la rétention, pour les objets jamais référencés |
 | `ORPHAN_SWEEP_ENABLED` | **worker-default** | Active `storage.orphan_sweep` ; `false` par défaut, à remettre à `false` avant toute restauration de la base (§16.4, ADR 0037) |
+| `WORKING_PURGE_ENABLED` | **worker-default** | Active `storage.working_purge` (fichiers inutilisés de `working`) ; `false` par défaut (ADR 0038) |
 | `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` (adresse interne), `OIDC_JWKS_CACHE_SECONDS`, `OIDC_MFA_ACR_VALUES` (JSON, H-26) | api | Validation des jetons, second facteur (SEC-01) |
 | `KEYCLOAK_ADMIN_URL` (adresse interne), `KEYCLOAK_ADMIN_REALM`, `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_SECRET_FILE` | api | Création de comptes, e-mail d'activation, groupe `mfa-required` (droits limités, E1.5c) |
 | `KEY_PROVIDER` (`openbao` \| `local`), `OPENBAO_ADDR`, `OPENBAO_TOKEN_FILE` / `LOCAL_MASTER_KEY_FILE` | api, workers | Fournisseur de clés (SEC-05) |
@@ -480,7 +481,7 @@ Une sauvegarde non testée est considérée comme **inexistante** : l'âge du de
 
 Une base restaurée à un instant antérieur ne connaît plus les pages archivées depuis : leurs objets ressemblent à des orphelins, et `storage.orphan_sweep` les **détruirait** (ADR 0037).
 
-1. Mettre `ORPHAN_SWEEP_ENABLED=false` **avant** de redémarrer les workers.
+1. Mettre `ORPHAN_SWEEP_ENABLED=false` et `WORKING_PURGE_ENABLED=false` **avant** de redémarrer les workers.
 2. Réconcilier la base et le bucket `archive` (retrouver les objets sans ligne `file_object` plus récents que le point de restauration).
 3. Ne réactiver la purge qu'une fois cet écart expliqué.
 
@@ -553,6 +554,7 @@ Planifiées par Procrastinate (tâches périodiques) dans les workers, en heure 
 | `audit.verify_chain` | Quotidienne, 02:00 | default |
 | `storage.fixity_sweep` | Quotidienne, 03:00 (fraction ~1/30) | default (file `fixity`) |
 | `storage.orphan_sweep` | Quotidienne, 04:00 | default (file `fixity`) |
+| `storage.working_purge` | Quotidienne, 04:30 | default (file `fixity`) |
 | `storage.replication_monitor` | Horaire | default (file `fixity`) |
 | `publication.expire_due` | Quotidienne, 00:15 | publisher |
 | `publication.collect_incoming_reports` | Toutes les 5 min (ARCH-07) | publisher |

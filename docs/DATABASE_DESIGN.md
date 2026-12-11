@@ -231,7 +231,7 @@ CREATE POLICY own_membership ON app.membership FOR SELECT
 
 ### 4.5 Tâches qui traversent les organisations
 
-Les tâches de plateforme (`storage.fixity_sweep`, `audit.verify_chain`, `publication.expire_due`, `storage.orphan_sweep`) **itèrent** sur les organisations (table globale `organization`) et ouvrent une transaction par organisation avec `app.current_org_id` fixé. Aucun rôle `BYPASSRLS` n'est utilisé. Les agrégats de supervision passent par les fonctions de §15.3.
+Les tâches de plateforme (`storage.fixity_sweep`, `audit.verify_chain`, `publication.expire_due`, `storage.orphan_sweep`, `storage.working_purge`) **itèrent** sur les organisations (table globale `organization`) et ouvrent une transaction par organisation avec `app.current_org_id` fixé. Aucun rôle `BYPASSRLS` n'est utilisé. Les agrégats de supervision passent par les fonctions de §15.3.
 
 ### 4.6 Limite connue
 
@@ -440,6 +440,7 @@ Règles :
 - Un fichier n'est référencé par un bloc, un import ou un consentement que si `scan_state = 'clean'` (contrôle applicatif + trigger §14).
 - Réalisé en E3.3a (ADR 0021, H-32) : `app.organization_key` (DEK d'organisation enveloppée, une ligne par organisation, sans UPDATE ni DELETE) ; `app.upload` ajoute `part_size` et `scan_state` au DDL ci-dessus, n'est visible que de son créateur (politique RESTRICTIVE) et `app_rw` ne modifie que `file_id`, `scan_state` et `completed_at`.
 - `file_object` n'est jamais supprimé ; un fichier de brouillon abandonné reste dans `working` jusqu'à la purge (§13.6).
+- Réalisé en E5.7b (ADR 0038, migration `e5_7b_private_working_purge`) : `file_object.purged_at timestamptz` (l'objet de `working` a été supprimé, la ligne reste), `ck_file_object_purged` (`working` seulement), index partiel `ix_file_object_purgeable`, `app_rw` reçoit `UPDATE (purged_at)` ; `trg_file_object_purge` (message `file_in_use`) refuse de purger un fichier référencé par un bloc, une page ou un consentement.
 - Réalisé en E3.1a : `app_rw` n'a que `SELECT`, `INSERT` et `UPDATE (scan_state, format_details)` ; `scan_state` ne quitte jamais un état final (`file_scan_state_final`) et ne revient pas à `pending` ; contraintes ajoutées : `ck_file_object_sha256` (hexadécimal minuscule), `ck_file_object_key` (relative, sans `..`), `ck_file_object_details`.
 
 ---

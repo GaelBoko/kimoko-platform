@@ -427,6 +427,7 @@ class PageArchiveService:
             extension="pdf",
         )
         dek = await self._keys.dek(uow, organization_id)
+        await self._files.hold(uow, organization_id, Bucket.WORKING, key)
         with contextlib.suppress(ObjectExistsError):  # same content, same object
             await self._store.put_stream(
                 Bucket.WORKING,

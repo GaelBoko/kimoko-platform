@@ -9,6 +9,7 @@ the scan decides (E3.4).
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from uuid import UUID
 
 from kimoko.core.db import UnitOfWork
@@ -25,7 +26,7 @@ from kimoko.modules.storage.domain.object_store import ObjectStore
 from kimoko.modules.storage.repositories import files
 from kimoko.modules.storage.repositories.files import FileRecord
 
-__all__ = ["FileService", "file_records"]
+__all__ = ["FileService", "file_records", "hold_file"]
 
 _ENCRYPTIONS = frozenset({"org_dek", "page_dek", "none"})
 
@@ -73,7 +74,15 @@ class FileService:
         if record.sha256 != sha256 or record.size_bytes != size_bytes:
             # A content-addressed key can only name its own content: the store is inconsistent.
             raise KimokoError(ErrorCode.UPLOAD_HASH_MISMATCH)
+        if record.purged_at is not None:  # the same content is stored again (ADR 0038)
+            await files.set_purged(session, organization_id, record.id, None)
+            record = replace(record, purged_at=None)
         return record
+
+    async def hold(self, uow: UnitOfWork, organization_id: UUID, bucket: Bucket, key: str) -> None:
+        """Before writing an object that may already be recorded: lock its record, so that the
+        purge cannot remove the object between the write and `record` (ADR 0038)."""
+        await files.lock_key(uow.session, organization_id, bucket, key)
 
     async def get(self, uow: UnitOfWork, organization_id: UUID, file_id: UUID) -> FileRecord:
         record = await files.by_id(uow.session, organization_id, file_id)
@@ -102,3 +111,10 @@ async def file_records(
         return {}
     found = await files.by_ids(uow.session, organization_id, file_ids)
     return {record.id: record for record in found}
+
+
+async def hold_file(uow: UnitOfWork, organization_id: UUID, file_id: UUID) -> FileRecord | None:
+    """The file about to be attached, locked until the end of the transaction so that it is not
+    purged meanwhile; `None` if unknown or already purged (ADR 0038)."""
+    record = await files.share(uow.session, organization_id, file_id)
+    return None if record is None or record.purged_at is not None else record
