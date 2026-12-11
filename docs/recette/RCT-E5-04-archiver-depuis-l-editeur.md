@@ -1,4 +1,4 @@
-# RCT-E5-03 — Archiver une page depuis l'éditeur
+# RCT-E5-04 — Archiver une page depuis l'éditeur
 
 | | |
 |---|---|
@@ -31,11 +31,11 @@ Compte auteur. Un document en construction avec une page : titre, auteur renseig
 | 10 | « Afficher en entier », puis « Citer » | Empreinte complète ; la citation est copiée. | | |
 | 11 | « Retour à l'atelier » | L'atelier s'affiche ; la page n'est plus parmi les brouillons. | | |
 | 12 | 375, 768, 1440 px, au clavier seul | Pas de défilement horizontal ; le focus reste dans la fenêtre. | | |
+| 13 | Revenir à l'adresse de la page archivée (historique du navigateur) et recharger | « Scellé », date, auteur, empreinte et citation ; pas de bouton « Archiver… » ; contenu non modifiable. | | |
+| 14 | En contributeur invité, ouvrir une page en construction | La page est modifiable ; pas de bouton « Archiver… ». | | |
 
 ## Limites connues
 
-- Le sceau et la citation ne s'affichent qu'à la fin de l'archivage : l'API de lecture d'une page ne les renvoie pas encore.
-- « Archiver… » apparaît à toute personne qui peut modifier la page ; un contributeur invité reçoit « Seul l'auteur du document peut archiver cette page ».
 - Une page de plus de 50 Mio est refusée à l'archivage, alors que ses fichiers ont pu être envoyés.
 - Contrôle navigateur du 11/12 : étapes 1, 2, 4, 5, 7, 9, 11 et 12 jouées par script (page de texte seul, sans fichier) ; les autres ne sont couvertes que par les tests unitaires ou pas du tout (3 et 8).
 

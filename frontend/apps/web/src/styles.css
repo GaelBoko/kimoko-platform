@@ -983,6 +983,7 @@
     margin: 0;
   }
   .archive-dialog .link-button,
+  .page-seal .link-button,
   .archive-link {
     display: inline-flex;
     align-items: center;
@@ -1020,6 +1021,13 @@
     background: var(--k-ok-w);
     border: 1px solid var(--k-ok);
     border-radius: 3px;
+  }
+  .page-seal {
+    border: 1px solid var(--k-rule);
+    border-radius: 3px;
+  }
+  .page-seal > .archive-part + .archive-part {
+    border-top: 1px solid var(--k-rule);
   }
   .archive-facts {
     display: grid;

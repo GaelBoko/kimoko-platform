@@ -2,7 +2,7 @@
 // citation. Archiving is irreversible: nothing is sent before the preview has been confirmed.
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import type { components } from "@kimoko/api-private";
-import { Button, Citation, SealBadge } from "@kimoko/ui";
+import { Button, SealBadge } from "@kimoko/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useRef, useState } from "react";
@@ -12,6 +12,7 @@ import { ApiError, codeOf } from "../../api/client";
 import { IDEMPOTENCY_HEADER, newIdempotencyKey } from "../../api/idempotency";
 import { dateFormat } from "../../dateFormat";
 import { useSession } from "../session/SessionProvider";
+import { SealRecord } from "./SealRecord";
 import type { Version } from "./version";
 
 type Preview = components["schemas"]["ArchivePreviewOut"];
@@ -79,7 +80,6 @@ function Dialog({
   const [reviewed, setReviewed] = useState(false);
   const [missingReview, setMissingReview] = useState(false);
   const [detail, setDetail] = useState(false);
-  const [fullHash, setFullHash] = useState(false);
   // One key per preview: confirming again after a lost answer replays the first 200.
   const [key, setKey] = useState(() => newIdempotencyKey());
   const target = useRef<string | null>(null);
@@ -289,35 +289,7 @@ function Dialog({
                   <SealBadge /> · {t("archiveDialog.sealed")}
                 </p>
               </div>
-              <div className="archive-part">
-                <h3>{t("archiveDialog.seal")}</h3>
-                <dl className="archive-facts">
-                  <dt>{t("archiveDialog.archivedAt")}</dt>
-                  <dd>
-                    {when(sealed.seal.archived_at, { dateStyle: "short", timeStyle: "short" })}
-                  </dd>
-                  <dt>{t("archiveDialog.archivedBy")}</dt>
-                  <dd>{sealed.seal.archived_by.display_name}</dd>
-                  <dt>{t("archiveDialog.fingerprint")}</dt>
-                  <dd>
-                    <code>
-                      {fullHash ? sealed.seal.sealed_hash : `${sealed.seal.sealed_hash_short}…`}
-                    </code>{" "}
-                    <button
-                      type="button"
-                      className="link-button"
-                      aria-expanded={fullHash}
-                      onClick={() => setFullHash(!fullHash)}
-                    >
-                      {t(fullHash ? "archiveDialog.hideHash" : "archiveDialog.showHash")}
-                    </button>
-                  </dd>
-                </dl>
-              </div>
-              <div className="archive-part">
-                <h3>{t("archiveDialog.cite")}</h3>
-                <Citation identifier={sealed.citation.text} />
-              </div>
+              <SealRecord seal={sealed.seal} citation={sealed.citation} heading="h3" />
             </>
           ) : (
             result !== undefined &&
