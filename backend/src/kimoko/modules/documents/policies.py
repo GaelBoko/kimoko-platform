@@ -293,6 +293,8 @@ class InviteRule:
 def register_policies(registry: PolicyRegistry) -> None:
     registry.register(READ_PERMISSIONS, DocumentRule())
     registry.register((Permission.PAGE_DRAFT_WRITE,), PageDraftRule())
+    # page.archive (E5.3): own / institutional, the same decision on a `DocumentTarget`.
+    registry.register((Permission.PAGE_ARCHIVE,), PageDraftRule())
     registry.register((Permission.SOURCE_CREATE,), SourceRule())
     registry.register((Permission.TRUST_CHANGE,), TrustRule())
     registry.register((Permission.CONSENT_MANAGE,), ConsentRule())

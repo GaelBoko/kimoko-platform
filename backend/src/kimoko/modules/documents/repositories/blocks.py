@@ -29,6 +29,7 @@ __all__ = [
     "page_of",
     "positions",
     "read_many",
+    "set_file",
     "set_positions",
     "set_trust",
     "update",
@@ -182,6 +183,20 @@ async def set_trust(
     statement = f"UPDATE app.block SET {assignments} WHERE organization_id = :org AND id = :id"  # noqa: S608
     parameters = dict(changes) | {"org": organization_id, "id": block_id}
     await session.execute(text(statement), parameters)
+
+
+async def set_file(
+    session: AsyncSession, organization_id: UUID, page_id: UUID, block_id: UUID, file_id: UUID
+) -> None:
+    """Point a block of a draft at the archived copy of its file (E5.4b); the database requires
+    the file to be clean and the page to be a draft."""
+    await session.execute(
+        text(
+            "UPDATE app.block SET file_id = :file"
+            " WHERE organization_id = :org AND page_id = :page AND id = :id"
+        ),
+        {"org": organization_id, "page": page_id, "id": block_id, "file": file_id},
+    )
 
 
 async def delete(session: AsyncSession, organization_id: UUID, block_id: UUID) -> None:

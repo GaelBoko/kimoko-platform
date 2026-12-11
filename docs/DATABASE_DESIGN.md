@@ -747,6 +747,8 @@ CREATE UNIQUE INDEX uq_page_withdrawal_open ON app.page_withdrawal (page_id)
 
 RLS : toutes les tables de cette section.
 
+Implémentation (E5.4a, migration `e5_4a_private_page_seal_key`) : `page_seal` et `page_key` seulement (`page_text`, `page_withdrawal`… arrivent avec leurs epics). Clés étrangères composites `fk_page_seal_page` et `fk_page_key_page` `(page_id, organization_id)` vers `page` ; `ck_page_seal_sha256`, `ck_page_seal_version`, `ck_page_seal_algorithm`, `ck_page_key_kek_ref`, `ck_page_key_shred`, `ck_page_key_shred_by` ; `audit_entry_id` sans clé étrangère (le journal est chaîné par organisation). Droits d'`app_rw` : `page_seal` SELECT et INSERT ; `page_key` SELECT, INSERT et UPDATE **par colonne** (`wrapped_dek`, `shredded_at`, `shredded_by`). Triggers : `trg_page_seal_consistency` (BEFORE INSERT : page `archived`, `manifest_sha256 = page.sealed_hash`, fichier manifeste de la même organisation, sinon `seal_mismatch`) ; `trg_a_append_only` et `trg_a_append_only_truncate` sur `page_seal` ; `trg_page_key_shred_once` (seule transition `wrapped_dek` non NULL → NULL, `kek_ref`, `page_id` et `organization_id` immuables, sinon `page_key_immutable`) ; **ajout au pack** `trg_a_page_key_no_delete` et `trg_a_page_key_no_delete_truncate` : une clé n'est jamais supprimée, propriétaire compris (un `DELETE` serait un effacement sans trace). Ordre dans la transaction d'archivage : la page est mise à jour (`state`, `sealed_hash`) **avant** l'insertion du sceau ; la ligne `page_key` est insérée dans la transaction d'archivage, pas au brouillon (ADR 0031, 0035) : la clé est générée avant l'écriture des objets d'archive, et n'est enregistrée qu'avec le commit. Les triggers d'immutabilité de `page`, `block` et `block_source` sont livrés en E5.5.
+
 ---
 
 ## 11. Base privée — import
@@ -1187,6 +1189,8 @@ RLS : `audit_log` (§4.4), `fixity_check`, `notification`, `upload`.
 | `trg_publication_page_number` | `publication_page` BEFORE INSERT | `public_number = page.number` de la page source ; page source `archived`. | `public_number_mismatch` | R6 |
 | `trg_check_result_immutable` | `publication_check_result` BEFORE UPDATE | Seules les colonnes de décision humaine peuvent être renseignées, une fois, sur un `uncertain`. | `check_result_immutable` | INV-11 |
 | `trg_status_change_logged` | — | (pas de trigger : l'insertion dans `status_change` est faite par le service, testée) | — | R19 |
+
+Implémentation (E5.5, migration `e5_5_private_immutability`) : `trg_a_page_immutable`, `trg_a_block_immutable` et `trg_a_block_source_immutable` portent le préfixe `trg_a_` de E4 (ils s'exécutent avant `trg_z_touch_updated_at`) ; `trg_document_state` est livré tel quel. Précisions : `trg_a_page_immutable` accepte `draft → archived` (numéro = `next_page_number - 1`, sinon `page_number_invalid` ; `id`, `organization_id`, `document_id`, `created_*` inchangés) et `archived → withdrawn` (seuls `state` et `updated_at` changent) ; `withdrawn` est terminal. `trg_a_block_immutable` compare `to_jsonb(NEW)` et `to_jsonb(OLD)` privés des colonnes `status`, `validation_level`, `validated_by`, `validated_at`, `updated_at` ; un bloc ne peut ni quitter une page archivée ni y entrer. INV-7 (ADR 0030) : `trg_documented_fact_requires_source` sur `block`, `trg_block_source_documented_fact` sur `block_source` et `trg_source_documented_fact` sur `source` (`UPDATE OF archived_page_id`) sont des contraintes différées qui partagent `app.check_documented_fact_source()` ; seule une page `archived` compte comme source. **Non couvert (E12)** : le retrait H-02 d'une page qui est la seule source d'un fait documenté d'origine IA. Les triggers de E4 ne changent pas (`touch_*` ne touchent déjà que les brouillons).
 | `trg_outbox_notify` | `outbox_event` AFTER INSERT FOR EACH STATEMENT | `pg_notify('outbox', '')`. | — | — |
 | `trg_touch_updated_at` | tables avec `updated_at` BEFORE UPDATE | `updated_at = now()` (sauf si la ligne est bloquée par un trigger d'immutabilité, qui s'exécute avant). | — | — |
 
@@ -1499,7 +1503,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | E2 | `audit_log`, `outbox_event`, `processed_event`, objets du schéma `procrastinate`, `idempotency_key`, `notification`, triggers d'ajout seul et de notification |
 | E3 | Types fichiers, `file_object`, `upload`, `fixity_check` |
 | E4 | `document`, `document_member`, `page`, `block`, `source_type` (+ données), `source`, `block_source`, `status_change`, `validation_transition_rule` (+ données), `consent`, triggers de documents et de brouillons |
-| E5 | `page_seal`, `page_key`, triggers d'immutabilité complets, `trg_documented_fact_requires_source` |
+| E5 | `page_seal`, `page_key` (E5.4a, faite) ; triggers d'immutabilité complets, `trg_document_state`, `trg_documented_fact_requires_source` (E5.5, faite) |
 | E6 | `page_text`, index FTS privés |
 | E7 | `imported_file`, `import_page_preview` |
 | E8 | Triggers de scellement du document, `v_page_errata` |

@@ -31,6 +31,7 @@ __all__ = [
     "page_counts",
     "read",
     "read_many",
+    "state_of",
     "update",
 ]
 
@@ -212,6 +213,16 @@ async def page_counts(
     )
     row = (await session.execute(query)).one()
     return PageCounts(row[0], row[1])
+
+
+async def state_of(session: AsyncSession, organization_id: UUID, document_id: UUID) -> str:
+    """The state of a document the caller already holds (it follows its pages, R8)."""
+    row = await session.execute(
+        select(document.c.state).where(
+            document.c.organization_id == organization_id, document.c.id == document_id
+        )
+    )
+    return str(row.scalar_one())
 
 
 async def has_invitation(session: AsyncSession, organization_id: UUID, user_id: UUID) -> bool:
