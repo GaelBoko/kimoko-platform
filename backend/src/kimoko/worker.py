@@ -54,6 +54,10 @@ _DEFAULT_REQUIRES: Final = (
     "kimoko_app_url",
 )
 _INGEST_REQUIRES: Final = ("clamav_host", "clamav_port")
+_SWEEP_REQUIRES: Final = (
+    "s3_orphan_sweeper_access_key_file",
+    "s3_orphan_sweeper_secret_key_file",
+)
 
 
 @dataclass(frozen=True)
@@ -95,6 +99,8 @@ def plan(raw_queues: Sequence[str]) -> WorkerPlan:
         return WorkerPlan("worker-ingest", queues, settings)
     if "default" in queues:
         settings.require(*_DEFAULT_REQUIRES)
+    if "fixity" in queues and settings.orphan_sweep_enabled:
+        settings.require(*_SWEEP_REQUIRES)
     return WorkerPlan("worker-default", queues, settings)
 
 
