@@ -564,6 +564,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pages/{page_id}/archive:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Contrôles, aperçu et jeton d'archivage d'une page (P3)
+         * @description Aucune écriture métier. `200` même si des contrôles échouent. `archive_token` seulement si tous les contrôles sont `passed` (INV-11) ; l'aperçu est la représentation qui sera scellée (R5). `503 PREVIEW_TIMEOUT` au-delà de 10 s.
+         */
+        post: operations["preview_archive_api_v1_pages__page_id__archive_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archiver et sceller une page (P3)
+         * @description `Idempotency-Key` obligatoire. Le jeton vient de `archive:preview`. `409 ARCHIVE_TOKEN_INVALID` (signature, expiration, autre page ou autre membre), `409 ARCHIVE_TOKEN_STALE` (le brouillon a changé depuis l'aperçu), `409 PAGE_SEALED` (avec la même clé, la réponse initiale est renvoyée), `409 DOCUMENT_SEALED`, `422 ARCHIVE_CONFIRMATION_REQUIRED`, `422 ARCHIVE_PRECHECK_FAILED`.
+         */
+        post: operations["archive_page_api_v1_pages__page_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources": {
         parameters: {
             query?: never;
@@ -805,6 +845,37 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ArchiveIn */
+        ArchiveIn: {
+            /** Archive Token */
+            archive_token: string;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+        };
+        /** ArchivePreviewOut */
+        ArchivePreviewOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Next Number */
+            next_number: number;
+            /** Checks */
+            checks: components["schemas"]["CheckOut"][];
+            /** Can Archive */
+            can_archive: boolean;
+            preview: components["schemas"]["PreviewFileOut"] | null;
+            /** Archive Token */
+            archive_token: string | null;
+            /** Token Expires At */
+            token_expires_at: string | null;
+            /** Warning Text */
+            warning_text: string;
+        };
         /** ArchivedPageOut */
         ArchivedPageOut: {
             /**
@@ -1053,6 +1124,27 @@ export interface components {
             date_known: boolean | null;
             /** Locator */
             locator: string | null;
+        };
+        /** CheckOut */
+        CheckOut: {
+            /** Code */
+            code: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "passed" | "failed" | "uncertain" | "error" | "skipped";
+            /** Message */
+            message?: string | null;
+            /** Block Ids */
+            block_ids?: string[] | null;
+        };
+        /** CitationOut */
+        CitationOut: {
+            /** Text */
+            text: string;
+            /** Public Identifier */
+            public_identifier: string | null;
         };
         /**
          * ConsentIn
@@ -1897,6 +1989,28 @@ export interface components {
             /** Unsourced Accepted */
             unsourced_accepted?: boolean | null;
         };
+        /** PageSealOut */
+        PageSealOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /**
+             * State
+             * @constant
+             */
+            state: "archived";
+            /** Number */
+            number: number;
+            seal: components["schemas"]["SealOut"];
+            citation: components["schemas"]["CitationOut"];
+            /**
+             * Document State
+             * @enum {string}
+             */
+            document_state: "in_construction" | "archived" | "sealed";
+        };
         /** PartUrlOut */
         PartUrlOut: {
             /** Part Number */
@@ -1926,6 +2040,20 @@ export interface components {
              */
             expires_at: string;
         };
+        /** PreviewFileOut */
+        PreviewFileOut: {
+            /** Pdf Url */
+            pdf_url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Sha256 */
+            sha256: string;
+            /** Page Count */
+            page_count: number;
+        };
         /** ReadinessStatus */
         ReadinessStatus: {
             /**
@@ -1937,6 +2065,33 @@ export interface components {
             checks: {
                 [key: string]: "ok" | "unavailable";
             };
+        };
+        /** SealOut */
+        SealOut: {
+            /** Sealed Hash */
+            sealed_hash: string;
+            /** Sealed Hash Short */
+            sealed_hash_short: string;
+            /**
+             * Archived At
+             * Format: date-time
+             */
+            archived_at: string;
+            archived_by: components["schemas"]["SignatoryOut"];
+            /** Manifest Version */
+            manifest_version: number;
+        };
+        /** SignatoryOut */
+        SignatoryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+            /** Orcid */
+            orcid: string | null;
         };
         /**
          * SourceIn
@@ -3416,6 +3571,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadUrlOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_archive_api_v1_pages__page_id__archive_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_page_api_v1_pages__page_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSealOut"];
                 };
             };
             /** @description Validation Error */

@@ -337,6 +337,7 @@ services:
       RATE_LIMITS: ${RATE_LIMITS:?}
       PREVIEW_POOL_SIZE: ${PREVIEW_POOL_SIZE:-2}
       PREVIEW_TIMEOUT_SECONDS: ${PREVIEW_TIMEOUT_SECONDS:-10}
+      ARCHIVE_MAX_PAGE_BYTES: ${ARCHIVE_MAX_PAGE_BYTES:-52428800}
     secrets:
       - private_database_password
       - s3_private_access_key

@@ -252,7 +252,7 @@ flowchart TB
   storage --> core
   provenance --> core
   documents --> identity & storage & provenance
-  archiving --> documents & storage & provenance
+  archiving --> identity & documents & storage & provenance
   ingestion --> identity & storage & documents
   search --> documents
   publication --> archiving & provenance & storage & documents

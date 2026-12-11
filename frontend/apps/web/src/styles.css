@@ -895,3 +895,169 @@
     }
   }
 }
+
+/* "Archiver la page" (E5.9): the register margin carries the number, dashed until it is final. */
+@layer components {
+  .archive-entry {
+    margin-top: 1.5rem;
+  }
+  .archive-dialog {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: min(40rem, calc(100vw - 1rem));
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    background: var(--k-paper);
+    border: 1px solid var(--k-field);
+    border-top: 4px solid var(--k-ink);
+    border-radius: 3px;
+  }
+  .archive-dialog h2,
+  .archive-dialog h3 {
+    margin: 0 0 0.5rem;
+  }
+  .archive-head {
+    display: grid;
+    grid-template-columns: 4.75rem 1fr;
+    border-bottom: 1px solid var(--k-rule);
+  }
+  .archive-folio {
+    display: flex;
+    justify-content: center;
+    padding-top: 1.25rem;
+  }
+  .archive-rank {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 2px dashed var(--k-field);
+    border-radius: 3px;
+    font-family: var(--font-serif);
+    font-size: 1.25rem;
+  }
+  .archive-rank.is-final {
+    border: 2px solid var(--k-ink);
+  }
+  .archive-head .archive-part {
+    border: 0;
+  }
+  .archive-body {
+    background: linear-gradient(var(--k-margin), var(--k-margin)) 4.75rem 0 / 1px 100% no-repeat;
+  }
+  .archive-body > .archive-part {
+    padding-left: 6rem;
+  }
+  .archive-part {
+    min-width: 0;
+    padding: 0.875rem 1.25rem;
+  }
+  .archive-body > .archive-part + .archive-part {
+    border-top: 1px solid var(--k-rule);
+  }
+  .archive-checks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .archive-checks li {
+    display: grid;
+    grid-template-columns: 1.5rem 1fr;
+    gap: 0.5rem;
+    padding: 0.3rem 0;
+  }
+  .check-ok {
+    color: var(--k-ok);
+  }
+  .check-ko {
+    color: var(--k-late);
+  }
+  .check-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    margin: 0;
+  }
+  .archive-dialog .link-button,
+  .archive-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--k-late);
+    text-decoration: underline;
+  }
+  .check-accept {
+    display: flex;
+    gap: 0.625rem;
+    align-items: flex-start;
+    min-height: 2.75rem;
+    padding-top: 0.625rem;
+  }
+  .check-accept input {
+    width: 1.375rem;
+    height: 1.375rem;
+    flex: none;
+    accent-color: var(--k-late);
+  }
+  .archive-warning {
+    margin: 0;
+    padding: 0.625rem 0.875rem;
+    background: var(--k-late-w);
+    border: 1px solid var(--k-late);
+    border-radius: 3px;
+  }
+  .archive-done {
+    margin: 0;
+    padding: 0.625rem 0.875rem;
+    background: var(--k-ok-w);
+    border: 1px solid var(--k-ok);
+    border-radius: 3px;
+  }
+  .archive-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem 1rem;
+    margin: 0;
+  }
+  .archive-facts dt {
+    color: var(--k-muted);
+  }
+  .archive-facts dd {
+    margin: 0;
+  }
+  .archive-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.625rem;
+    padding: 0.875rem 1.25rem;
+    border-top: 1px solid var(--k-ink);
+  }
+  @media (max-width: 30rem) {
+    .archive-head {
+      grid-template-columns: 3.25rem 1fr;
+    }
+    .archive-rank {
+      width: 2.25rem;
+      height: 2.25rem;
+    }
+    .archive-body {
+      background-position-x: 3.25rem;
+    }
+    .archive-body > .archive-part {
+      padding-left: 4rem;
+      padding-right: 0.75rem;
+    }
+    .archive-actions > * {
+      flex: 1 1 100%;
+    }
+  }
+}

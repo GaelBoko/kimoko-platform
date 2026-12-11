@@ -200,6 +200,15 @@ async def test_ai_content_is_not_a_documented_fact_without_an_archived_source(
     accepted = await _trust(client, block_id, status="documented_fact")
     assert accepted.status_code == 200, accepted.text
 
+    # ADR 0030: the last archived citation of that fact cannot be removed (deferred trigger,
+    # translated at commit). The person first changes the status of the block.
+    etag = (await _page(client, page["id"])).headers["ETag"]
+    removal = await _call(
+        client, "DELETE", f"/blocks/{block_id}/sources/{cited.json()['id']}", etag
+    )
+    assert removal.status_code == 422, removal.text
+    assert removal.json()["code"] == "DOCUMENTED_FACT_REQUIRES_ARCHIVED_SOURCE"
+
 
 async def test_a_system_actor_never_validates():
     """INV-7: the AI acts as a system actor; refused before anything is read."""

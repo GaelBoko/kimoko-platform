@@ -34,6 +34,10 @@ __all__ = [
     "delete",
     "draft_positions",
     "insert",
+    "lock_next_number",
+    "mark_archived",
+    "next_number",
+    "number_of",
     "numbers_of",
     "read",
     "read_many",
@@ -273,6 +277,19 @@ async def delete(session: AsyncSession, organization_id: UUID, page_id: UUID) ->
         await session.execute(text(statement), parameters)
 
 
+async def next_number(session: AsyncSession, organization_id: UUID, document_id: UUID) -> int:
+    """The number the next archived page would take (a withdrawn page keeps its number, H-02).
+    Informative for a preview: archiving numbers under the lock of the document (INV-2)."""
+    row = await session.execute(
+        text(
+            "SELECT coalesce(max(number), 0) + 1 FROM app.page"
+            " WHERE organization_id = :org AND document_id = :document"
+        ),
+        {"org": organization_id, "document": document_id},
+    )
+    return int(row.scalar_one())
+
+
 async def set_positions(
     session: AsyncSession, organization_id: UUID, positions: Mapping[UUID, int]
 ) -> None:
@@ -290,3 +307,65 @@ async def set_positions(
         ),
         [{"org": organization_id, "id": i, "position": p} for i, p in positions.items()],
     )
+
+
+async def number_of(session: AsyncSession, organization_id: UUID, page_id: UUID) -> int | None:
+    """The number of an archived page of the organisation (the target of an erratum)."""
+    row = await session.execute(
+        text("SELECT number FROM app.page WHERE organization_id = :org AND id = :id"),
+        {"org": organization_id, "id": page_id},
+    )
+    return row.scalar_one_or_none()
+
+
+async def lock_next_number(session: AsyncSession, organization_id: UUID, document_id: UUID) -> int:
+    """Lock the document (serialises the archivings, INV-2) and read its counter."""
+    row = await session.execute(
+        text(
+            "SELECT next_page_number FROM app.document"
+            " WHERE organization_id = :org AND id = :id FOR UPDATE"
+        ),
+        {"org": organization_id, "id": document_id},
+    )
+    return int(row.scalar_one())
+
+
+async def mark_archived(
+    session: AsyncSession,
+    organization_id: UUID,
+    page_id: UUID,
+    *,
+    number: int,
+    archived_by: UUID,
+    archived_at: datetime,
+    sealed_hash: str,
+    archival_file_id: UUID,
+) -> bool:
+    """`draft -> archived` with `number` (DB-22: the counter of the document moves first, then
+    the page takes `counter - 1`; the triggers check both). False if the page is not a draft."""
+    await session.execute(
+        text(
+            "UPDATE app.document SET next_page_number = next_page_number + 1"
+            " WHERE organization_id = :org"
+            " AND id = (SELECT document_id FROM app.page WHERE id = :id AND organization_id = :org)"
+        ),
+        {"org": organization_id, "id": page_id},
+    )
+    done = await session.execute(
+        text(
+            "UPDATE app.page SET state = 'archived', number = :number, draft_position = NULL,"
+            " sealed_hash = :sealed, archived_at = :at, archived_by = :by,"
+            " archival_file_id = :file"
+            " WHERE organization_id = :org AND id = :id AND state = 'draft'"
+        ),
+        {
+            "org": organization_id,
+            "id": page_id,
+            "number": number,
+            "sealed": sealed_hash,
+            "at": archived_at,
+            "by": archived_by,
+            "file": archival_file_id,
+        },
+    )
+    return bool(done.rowcount == 1)  # type: ignore[attr-defined]  # CursorResult

@@ -122,7 +122,7 @@ export function Citation({
   };
   return (
     <p className="flex flex-wrap items-center gap-3">
-      <code className="break-all select-all">{identifier}</code>
+      <code className="[overflow-wrap:anywhere] select-all">{identifier}</code>
       <Button onClick={() => void copy()}>{t.cite}</Button>
       <span role="status">{outcome}</span>
     </p>

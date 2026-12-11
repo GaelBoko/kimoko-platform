@@ -283,7 +283,7 @@ Contraintes ✅ : open source uniquement, hébergeable sur site, PostgreSQL, sto
 | Stockage objet | MinIO (S3) + Object Lock | Client `aioboto3` ; buckets privés et bucket `public` |
 | Identité | Keycloak (OIDC, Authorization Code + PKCE) | Identité dans Keycloak, rôles par organisation dans l'application |
 | Clés | OpenBao (moteur *transit*) | `LocalKeyProvider` accepté en pilote, derrière la même interface |
-| Traitements documentaires | LibreOffice headless, OCRmyPDF/Tesseract, veraPDF, WeasyPrint (PDF/A-3b), Pillow/pyvips, ffmpeg, faster-whisper | Uniquement dans le conteneur `worker-ingest`, sans réseau sortant |
+| Traitements documentaires | LibreOffice headless, OCRmyPDF/Tesseract, veraPDF, WeasyPrint (PDF/A-3b), Pillow/pyvips, ffmpeg, faster-whisper | Uniquement dans le conteneur `worker-ingest`, sans réseau sortant ; exception : WeasyPrint et veraPDF de l'aperçu d'archivage, dans l'API (ADR 0029) |
 | Sécurité des fichiers | ClamAV, exiftool, qpdf, mat2, `python-magic` | Type MIME vérifié par *magic bytes* |
 | Données personnelles | Presidio + spaCy `fr_core_news_lg` + reconnaisseurs locaux | Contrôle « Confidentialité » |
 | Front privé | React 18 + TypeScript + Vite, TanStack Router/Query, vite-plugin-pwa (Workbox), Dexie | `frontend/apps/web` |
@@ -411,7 +411,7 @@ core
 | Un cas d'usage (« archiver une page ») | `modules/<m>/services/` |
 | Une vérification de droit | `modules/<m>/policies.py`, appelée via `AccessPolicy.require()` ou `filter_query()` dans le service |
 | Une requête SQL | `modules/<m>/repositories/` |
-| Un traitement lourd (OCR, conversion, rendu, contrôles, génération publique, empreintes de gros fichiers) | `modules/<m>/tasks.py`, **jamais dans une requête HTTP** (exception : aperçu WeasyPrint d'une page saisie, < 2 s, en pool de processus) |
+| Un traitement lourd (OCR, conversion, rendu, contrôles, génération publique, empreintes de gros fichiers) | `modules/<m>/tasks.py`, **jamais dans une requête HTTP** (exception : aperçu d'archivage, rendu WeasyPrint en pool de processus puis validation veraPDF, moins de 10 s, ADR 0029) |
 | Un élément transverse (heure, identifiants, erreurs, transaction, journal) | `core/` |
 | Un écran ou une fonctionnalité de la PWA | `frontend/apps/web/src/features/<domaine>/` |
 | Une page du portail | `frontend/apps/portal/app/` |

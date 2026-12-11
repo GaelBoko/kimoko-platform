@@ -81,6 +81,12 @@ class FileService:
             raise KimokoError(ErrorCode.NOT_FOUND)
         return record
 
+    async def find(
+        self, uow: UnitOfWork, organization_id: UUID, bucket: Bucket, key: str
+    ) -> FileRecord | None:
+        """The record of the object stored under `key`, if one references it."""
+        return await files.by_key(uow.session, organization_id, bucket, key)
+
     async def set_scan_state(
         self, uow: UnitOfWork, organization_id: UUID, file_id: UUID, state: ScanState
     ) -> None:
