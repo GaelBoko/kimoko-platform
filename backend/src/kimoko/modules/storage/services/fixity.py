@@ -20,6 +20,7 @@ import structlog
 
 from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import UnitOfWork
+from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.events import Outbox
 from kimoko.modules.storage.domain.envelope import EnvelopeError, decrypt_stream
 from kimoko.modules.storage.domain.keys import object_context
@@ -64,6 +65,8 @@ class FixityService:
         self, uow: UnitOfWork, actor: AuditActor, organization_id: UUID, file_id: UUID
     ) -> FixityOutcome:
         file = await self._files.get(uow, organization_id, file_id)
+        if file.purged_at is not None:  # removed on purpose, not an integrity failure
+            raise KimokoError(ErrorCode.NOT_FOUND)
         if file.encryption == "page_dek":
             raise UnsupportedEncryptionError(file.encryption)
         outcome, observed = await self._read(uow, organization_id, file)
