@@ -26,6 +26,7 @@ from kimoko.core.security.access import AccessPolicy
 from kimoko.core.security.permissions import Permission
 from kimoko.modules.documents.domain.documents import (
     INSTITUTIONAL_ROLES,
+    bulk_archive_allowed,
     slug_candidates,
     slugify,
     validate_fields,
@@ -34,6 +35,7 @@ from kimoko.modules.documents.domain.documents import (
 from kimoko.modules.documents.repositories import documents
 from kimoko.modules.documents.repositories.documents import DocumentRecord, PageCounts
 from kimoko.modules.documents.services.common import load_target, member
+from kimoko.modules.identity.api import organization_settings
 
 __all__ = ["DocumentDetail", "DocumentPage", "DocumentService", "DocumentView"]
 
@@ -245,9 +247,15 @@ class DocumentService:
     ) -> DocumentDetail:
         target = await load_target(uow, record)
         counts = await documents.page_counts(uow.session, policy.context, record.id)
+        organization_id, _ = member(policy)
+        settings = await organization_settings(uow, organization_id)
         can = {
             "update": policy.can(Permission.DOCUMENT_UPDATE, target),
             "invite": policy.can(Permission.DOCUMENT_INVITE, target),
+            # The grouped archiving. H-08: never a guest. INV-10: nor anyone once sealed.
+            "archive_pages": record.state != "sealed"
+            and policy.can(Permission.PAGE_ARCHIVE, target)
+            and bulk_archive_allowed(settings),
         }
         return DocumentDetail(record, etag_of(record.id, record.updated_at), counts, can)
 

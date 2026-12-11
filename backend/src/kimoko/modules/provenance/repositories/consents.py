@@ -7,6 +7,7 @@ page is no longer in construction.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from uuid import UUID
@@ -131,3 +132,17 @@ async def delete(
         {"org": organization_id, "page": page_id, "block": block_id},
     )
     return [row[0] for row in rows.all()]
+
+
+_PROOFS = text(
+    "SELECT proof_file_id FROM app.consent"
+    " WHERE organization_id = :org AND proof_file_id = ANY(:ids)"
+)
+
+
+async def proofs_among(
+    session: AsyncSession, organization_id: UUID, file_ids: Sequence[UUID]
+) -> set[UUID]:
+    """Those of `file_ids` that a consent keeps as its proof, revoked or not."""
+    rows = await session.execute(_PROOFS, {"org": organization_id, "ids": list(file_ids)})
+    return {row.proof_file_id for row in rows}
