@@ -30,7 +30,7 @@ ADR [0023](../adr/0023-brouillons-des-fonds-institutionnels.md) à [0027](../adr
 
 | Critère | Vérifié par | Réserve |
 |---|---|---|
-| ⛔ P1 et P2 passent en test e2e | `frontend/e2e/tests/p1-…`, `p2-…` | **Non vérifié** : pas d'exécution complète. Aucun workflow CI ne les lance (`.github/workflows/e2e.yml` absent) |
+| ⛔ P1 et P2 passent en test e2e | `frontend/e2e/tests/p1-…`, `p2-…` | **Vérifié en local le 13/12/2026** : 4 tests sur 4 (ordinateur et mobile) sur une pile d'audit neuve construite depuis `epic/E5-front` avec stockage. Pas encore en CI : `e2e.yml` est écrit (PR F18) mais n'a jamais tourné, le compte GitHub étant bloqué pour facturation |
 | ⛔ Brouillon visible de l'auteur et des invités seulement (R1, DOM-12) | `test_documents_api.py`, `test_pages_api.py`, `test_guests_api.py` | Fonds institutionnels : chacun voit aussi les brouillons qu'il a créés (H-33) |
 | ⛔ Un invité ne peut ni archiver ni sceller | `test_access_policy.py` (refus d'archiver) | Testé sur la matrice des droits seulement, et pour l'archivage : les endpoints arrivent en E5 et E8 |
 | Deux modifications concurrentes → 412 | `test_pages_api.py` | — |
@@ -82,7 +82,7 @@ Fiches RCT-E4-21 à 29 : **non jouées**. Les numéros RCT-E4-08 et 09 restent *
 - **Profil JS** (3 passes, profileur du navigateur) : aucun point chaud. Temps propre de la meilleure fonction de l'application : 37 à 69 ms ; travail natif du navigateur (`program`) 780 à 1 200 ms ; attente réseau ≈ 2 000 ms. L'écart d'environ 500 ms entre `token` et `me` n'est pas du JS identifiable. Le profileur modifie les temps : ces passes ont donné un LCP de 2 752 à 3 420 ms (médiane 2 860 ms), écart non expliqué, non retenu comme gain.
 - **Ce qui reste** : la chaîne `token` → `me` → `documents` est séquentielle (départs à ≈ 950, 1 670 et 2 335 ms, 150 ms d'aller-retour à chaque marche). Lancer `documents` en parallèle de `me` gagnerait environ 200 ms mais exige une revue de sécurité INV-5 : **non fait, abandonné** (décision du 13/12/2026 : 200 ms ne suffisent pas et le risque INV-5 n'est pas levé). Au-delà, il faudrait changer l'API ou le parcours de connexion ; **non chiffré, à rouvrir seulement par une décision d'architecture**.
 
-**Rappel** : `e2e.yml` est toujours absent de `.github/workflows` ; P1 et P2 ne sont toujours pas exécutés en entier (critère bloquant inchangé).
+**Mise à jour (13/12/2026)** : P1 et P2 ont été exécutés en entier en local (4 tests sur 4, ordinateur et mobile, pile d'audit avec stockage, Chrome). Le workflow `e2e.yml` est écrit dans la PR F18 mais n'a pas encore tourné sur GitHub (compte bloqué pour facturation) : le critère reste à confirmer en CI.
 
 ## Reporté (avec sa tâche cible)
 
