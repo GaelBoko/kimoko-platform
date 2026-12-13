@@ -69,7 +69,7 @@ Branche `epic/E4-front`, 3a4503e, poussée. Une tâche = une branche fusionnée 
 
 Vérifications du 09/12/2026 sur 3a4503e : PWA 169 tests, portail 6 tests, ESLint, TypeScript, Prettier, `check_forbidden_names` et build sans erreur. Contrôles en navigateur réel sur une pile jetable (375, 768 et 1440 px) : axe sans violation, aucune erreur console sur les écrans contrôlés ; Membres et invitations non vérifiés à F13 (administrateur avec second facteur absent de la pile), couverts par tests unitaires seulement.
 
-Fiches RCT-E4-21 à 29 : **non jouées**. Les fiches RCT-E4-08 et 09 n'existent pas (numéros sautés entre 07 et 10) ; à décider s'il faut les écrire ou les laisser vides.
+Fiches RCT-E4-21 à 29 : **non jouées**. Les numéros RCT-E4-08 et 09 restent **vides** (décision du 13/12/2026) : la ROADMAP n'a pas de tâche E4.8 et toutes les tâches d'E4 ayant un comportement observable ont leur fiche.
 
 **Performance (LCP de « Mes documents »)** : mesuré à froid sur une pile jetable, CPU ×4, 1,6 Mbps, 150 ms (scripts hors dépôt). La cible de 2,5 s n'est **pas atteinte** ; la piste est close côté front, sauf décision d'architecture.
 
