@@ -71,7 +71,7 @@ Vérifications du 09/12/2026 sur 3a4503e : PWA 169 tests, portail 6 tests, ESLin
 
 Fiches RCT-E4-21 à 29 : **non jouées**. Les numéros RCT-E4-08 et 09 restent **vides** (décision du 13/12/2026) : la ROADMAP n'a pas de tâche E4.8 et toutes les tâches d'E4 ayant un comportement observable ont leur fiche.
 
-**Performance (LCP de « Mes documents »)** : mesuré à froid sur une pile jetable, CPU ×4, 1,6 Mbps, 150 ms (scripts hors dépôt). La cible de 2,5 s n'est **pas atteinte** ; la piste est close côté front, sauf décision d'architecture.
+**Performance (LCP de « Mes documents »)** : mesuré à froid sur une pile jetable, CPU ×4, 1,6 Mbps, 150 ms (scripts hors dépôt). La cible de 2,5 s n'est **pas atteinte** (3 684 ms) : **écart accepté, piste close le 13/12/2026**.
 
 | Étape | LCP médian | Remarque |
 |---|---|---|
@@ -80,7 +80,7 @@ Fiches RCT-E4-21 à 29 : **non jouées**. Les numéros RCT-E4-08 et 09 restent *
 | F16 (police préchargée) | 3 684 ms | police demandée dès ≈ 500 ms ; gain d'environ 100 ms, dans le bruit (un essai simulé avait laissé croire à 300 ms) |
 
 - **Profil JS** (3 passes, profileur du navigateur) : aucun point chaud. Temps propre de la meilleure fonction de l'application : 37 à 69 ms ; travail natif du navigateur (`program`) 780 à 1 200 ms ; attente réseau ≈ 2 000 ms. L'écart d'environ 500 ms entre `token` et `me` n'est pas du JS identifiable. Le profileur modifie les temps : ces passes ont donné un LCP de 2 752 à 3 420 ms (médiane 2 860 ms), écart non expliqué, non retenu comme gain.
-- **Ce qui reste** : la chaîne `token` → `me` → `documents` est séquentielle (départs à ≈ 950, 1 670 et 2 335 ms, 150 ms d'aller-retour à chaque marche). Lancer `documents` en parallèle de `me` gagnerait environ 200 ms mais exige une revue de sécurité INV-5 : **non fait, à décider**. Au-delà, il faudrait changer l'API ou le parcours de connexion.
+- **Ce qui reste** : la chaîne `token` → `me` → `documents` est séquentielle (départs à ≈ 950, 1 670 et 2 335 ms, 150 ms d'aller-retour à chaque marche). Lancer `documents` en parallèle de `me` gagnerait environ 200 ms mais exige une revue de sécurité INV-5 : **non fait, abandonné** (décision du 13/12/2026 : 200 ms ne suffisent pas et le risque INV-5 n'est pas levé). Au-delà, il faudrait changer l'API ou le parcours de connexion ; **non chiffré, à rouvrir seulement par une décision d'architecture**.
 
 **Rappel** : `e2e.yml` est toujours absent de `.github/workflows` ; P1 et P2 ne sont toujours pas exécutés en entier (critère bloquant inchangé).
 
