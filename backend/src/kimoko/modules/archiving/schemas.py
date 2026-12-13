@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -78,3 +78,21 @@ class PageSealOut(BaseModel):
     seal: SealOut
     citation: CitationOut
     document_state: Literal["in_construction", "archived", "sealed"]
+
+
+class SealVerificationAcceptedOut(BaseModel):
+    page_id: UUID
+    requested_at: datetime  # the result is the one of `GET .../seal` checked after this instant
+
+
+class IntegrityOut(BaseModel):
+    outcome: Literal["ok", "failed", "error", "never_checked"]  # only `ok` is a success
+    checked_at: datetime | None
+
+
+class SealRecordOut(BaseModel):
+    page_id: UUID
+    sealed_hash: str
+    manifest_version: int
+    manifest: dict[str, Any] | None  # `null` when the stored object is not the sealed one
+    integrity: IntegrityOut
