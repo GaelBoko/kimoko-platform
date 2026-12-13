@@ -4,7 +4,7 @@
 - Branche : `epic/E4-documents` (front `epic/E4-front` fusionné jusqu'à 11534eb à la date du 08/12), **pas encore fusionnée dans `main`**. Depuis, le front a continué sur `epic/E4-front` (3a4503e, 09/12) : voir « Mise à jour du front » ; ces tâches **ne sont pas** dans `epic/E4-documents`.
 - Rédigé par : Claude Code, pour Gael
 
-**État : toutes les tâches sont fusionnées, mais l'epic n'est pas close.** Le critère bloquant « P1 et P2 passent en test e2e » n'est pas vérifié : les parcours sont écrits, ils n'ont pas été exécutés en entier sur le code fusionné.
+**État : toutes les tâches sont fusionnées, mais l'epic n'est pas close.** Le critère bloquant « P1 et P2 passent en test e2e » est **accepté en l'état** (décision du 13/12/2026) : les parcours ont passé en local, ils n'ont pas tourné en CI.
 
 Vérifications du 08/12/2026 sur 11534eb (le front a été revérifié le 09/12, voir plus bas) : 1227 tests back-end réussis (suite complète) ; 117 tests de la PWA et 6 du portail ; ruff, mypy strict, import-linter, frontières de modules, noms interdits, ESLint, Prettier, TypeScript et build front sans erreur.
 
@@ -30,7 +30,7 @@ ADR [0023](../adr/0023-brouillons-des-fonds-institutionnels.md) à [0027](../adr
 
 | Critère | Vérifié par | Réserve |
 |---|---|---|
-| ⛔ P1 et P2 passent en test e2e | `frontend/e2e/tests/p1-…`, `p2-…` | **Vérifié en local le 13/12/2026** : 4 tests sur 4 (ordinateur et mobile) sur une pile d'audit neuve construite depuis `epic/E5-front` avec stockage. Pas encore en CI : `e2e.yml` est écrit (PR F18) mais n'a jamais tourné, le compte GitHub étant bloqué pour facturation |
+| ⛔ P1 et P2 passent en test e2e | `frontend/e2e/tests/p1-…`, `p2-…` | **Vérifié en local le 13/12/2026** : 4 tests sur 4 (ordinateur et mobile) sur une pile d'audit neuve construite depuis `epic/E5-front` avec stockage. Pas en CI : `e2e.yml` est fusionné mais n'a jamais tourné, le compte GitHub étant bloqué pour facturation. **Critère accepté en l'état** par décision du 13/12/2026 : le passage local fait foi ; sans exécution en CI, une régression de P1 ou P2 ne se verrait qu'en les relançant à la main |
 | ⛔ Brouillon visible de l'auteur et des invités seulement (R1, DOM-12) | `test_documents_api.py`, `test_pages_api.py`, `test_guests_api.py` | Fonds institutionnels : chacun voit aussi les brouillons qu'il a créés (H-33) |
 | ⛔ Un invité ne peut ni archiver ni sceller | `test_access_policy.py` (refus d'archiver) | Testé sur la matrice des droits seulement, et pour l'archivage : les endpoints arrivent en E5 et E8 |
 | Deux modifications concurrentes → 412 | `test_pages_api.py` | — |
@@ -82,7 +82,7 @@ Fiches RCT-E4-21 à 29 : **non jouées**. Les numéros RCT-E4-08 et 09 restent *
 - **Profil JS** (3 passes, profileur du navigateur) : aucun point chaud. Temps propre de la meilleure fonction de l'application : 37 à 69 ms ; travail natif du navigateur (`program`) 780 à 1 200 ms ; attente réseau ≈ 2 000 ms. L'écart d'environ 500 ms entre `token` et `me` n'est pas du JS identifiable. Le profileur modifie les temps : ces passes ont donné un LCP de 2 752 à 3 420 ms (médiane 2 860 ms), écart non expliqué, non retenu comme gain.
 - **Ce qui reste** : la chaîne `token` → `me` → `documents` est séquentielle (départs à ≈ 950, 1 670 et 2 335 ms, 150 ms d'aller-retour à chaque marche). Lancer `documents` en parallèle de `me` gagnerait environ 200 ms mais exige une revue de sécurité INV-5 : **non fait, abandonné** (décision du 13/12/2026 : 200 ms ne suffisent pas et le risque INV-5 n'est pas levé). Au-delà, il faudrait changer l'API ou le parcours de connexion ; **non chiffré, à rouvrir seulement par une décision d'architecture**.
 
-**Mise à jour (13/12/2026)** : P1 et P2 ont été exécutés en entier en local (4 tests sur 4, ordinateur et mobile, pile d'audit avec stockage, Chrome). Le workflow `e2e.yml` est écrit dans la PR F18 mais n'a pas encore tourné sur GitHub (compte bloqué pour facturation) : le critère reste à confirmer en CI.
+**Mise à jour (13/12/2026)** : P1 et P2 ont été exécutés en entier en local (4 tests sur 4, ordinateur et mobile, pile d'audit avec stockage, Chrome). Le workflow `e2e.yml` est fusionné dans `epic/E5-front` mais n'a pas encore tourné sur GitHub (compte bloqué pour facturation). **Décision du 13/12/2026 : le critère est accepté en l'état**, sur la foi du passage local. Il pourra être confirmé en CI quand le compte sera débloqué (relancer le workflow ; le corriger s'il échoue, il n'a jamais été exécuté).
 
 ## Reporté (avec sa tâche cible)
 
@@ -94,7 +94,7 @@ Fiches RCT-E4-21 à 29 : **non jouées**. Les numéros RCT-E4-08 et 09 restent *
 
 ## Pour clore l'epic
 
-1. Exécuter P1 et P2 sur la pile de développement (images reconstruites, base migrée, `author@dev.local` avec le rôle `author`, `guest@dev.local` membre) et noter le résultat ici.
+1. ~~Exécuter P1 et P2 sur la pile de développement~~ Fait en local le 13/12/2026 (4 tests sur 4) ; passage en CI non exigé (critère accepté en l'état).
 2. Jouer les fiches quand les démonstrations reprennent.
 3. Fusionner `epic/E4-documents` dans `main`, sur décision de Gael.
 4. Démarrer E5, sur instruction.
