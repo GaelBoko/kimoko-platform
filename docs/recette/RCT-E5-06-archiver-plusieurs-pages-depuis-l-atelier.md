@@ -35,7 +35,7 @@ Compte auteur. Un document en construction avec quatre pages `P1` à `P4`, chacu
 ## Limites connues
 
 - L'écran limite le lot à 20 pages (l'API en accepte 50).
-- Pas encore contrôlé dans un navigateur : tests unitaires seulement.
+- Contrôlé dans Chrome le 13/12/2026 par script (pile d'audit avec stockage) : étapes 1 à 12, sans écart après correction du focus. Parcours à la main non joué.
 
 ## Remise en état
 
@@ -45,3 +45,4 @@ Une page archivée ne se supprime pas : `make reset-dev` pour repartir de zéro.
 
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
+| 13/12/2026 | `0e7f23f` | Script Playwright (Claude) | OK, étapes 1 à 12 | Défauts trouvés puis corrigés : focus à l'ouverture et à la fermeture, noms accessibles des liens |
