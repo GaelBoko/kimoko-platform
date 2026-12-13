@@ -76,6 +76,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E5-07](RCT-E5-07-purger-working.md) | Purger les fichiers inutilisés de `working` : désactivation par défaut, brouillons intacts | E5.7b | E5.7b | jouable (non jouée) |
 | [RCT-E5-08](RCT-E5-08-verifier-le-sceau-d-une-page.md) | Vérifier le sceau d'une page archivée : manifeste, recalcul des empreintes, résultat | E5.8 | E5.8 | jouable (non jouée) |
 | [RCT-E6-01](RCT-E6-01-texte-natif-d-une-page.md) | Texte reconnu d'une page archivée : texte natif des blocs de texte, une ligne courante, sceau intact | E6.1a | E6.1a | jouable (non jouée) |
+| [RCT-E6-02](RCT-E6-02-texte-d-un-pdf.md) | Texte d'un PDF archivé : couche texte lue dans l'archive, PDF scanné sans texte, sceau intact | E6.1b | E6.1b | jouable (non jouée) |
 
 ## Écrire une fiche
 

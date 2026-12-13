@@ -21,6 +21,7 @@ from kimoko.core.events import DomainEvent, Outbox, event_class
 from kimoko.core.handlers import ReceivedEvent, event_handler
 from kimoko.modules.ingestion.events import UploadCompleted, UploadVerified
 from kimoko.modules.ingestion.providers.clamd import ClamdScanner
+from kimoko.modules.ingestion.providers.pypdf_extractor import PypdfExtractor
 from kimoko.modules.ingestion.services.recognition import PageRecognition
 from kimoko.modules.ingestion.services.scan import UploadScanner
 from kimoko.modules.ingestion.services.verification import UploadVerifier
@@ -32,10 +33,21 @@ from kimoko.modules.storage.api import (
 )
 
 blueprint = procrastinate.Blueprint()
+_pdf_extractor: PypdfExtractor | None = None
+
+
+def _extractor() -> PypdfExtractor:
+    """One pool of extraction processes per worker, started on first use."""
+    global _pdf_extractor
+    if _pdf_extractor is None:
+        _pdf_extractor = PypdfExtractor()
+    return _pdf_extractor
 
 
 def _settings(
-    received: ReceivedEvent[UploadCompleted] | ReceivedEvent[UploadVerified],
+    received: ReceivedEvent[UploadCompleted]
+    | ReceivedEvent[UploadVerified]
+    | ReceivedEvent[DomainEvent],
 ) -> WorkerSettings:
     settings = received.resources.settings
     if settings is None:
@@ -73,4 +85,8 @@ async def scan_upload(uow: UnitOfWork, received: ReceivedEvent[UploadVerified]) 
 )
 async def recognize_page(uow: UnitOfWork, received: ReceivedEvent[DomainEvent]) -> None:
     assert received.organization_id is not None  # a page belongs to an organisation
-    await PageRecognition().recognize(uow, received.organization_id, received.event.aggregate_id)
+    settings = _settings(received)
+    recognition = PageRecognition(
+        store=object_store(settings), provider=key_provider(settings), extractor=_extractor()
+    )
+    await recognition.recognize(uow, received.organization_id, received.event.aggregate_id)

@@ -63,6 +63,15 @@ async def _archived(env: ArchiveEnv) -> str:
     return page
 
 
+@pytest.fixture(autouse=True)
+def _no_files(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The text blocks of these pages need neither the store nor the key service nor a PDF reader
+    (the PDF blocks have their own test, `test_recognize_pdf.py`)."""
+    monkeypatch.setattr(handlers, "object_store", lambda _: object())
+    monkeypatch.setattr(handlers, "key_provider", lambda _: object())
+    monkeypatch.setattr(handlers, "_extractor", lambda: object())
+
+
 async def _recognize(env: ArchiveEnv, worker_sessions: async_sessionmaker[AsyncSession]) -> int:
     """Run `ingestion.recognize_page` for every `PageArchived` of the outbox; how many applied."""
     events = await env.rows(
