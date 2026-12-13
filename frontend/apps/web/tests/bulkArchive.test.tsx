@@ -110,6 +110,17 @@ describe("archive several pages (E5.9)", () => {
     expect(screen.queryByRole("button", { name: "Quitter la sélection" })).toBeNull();
   });
 
+  it("gives the focus back when the dialog closes", async () => {
+    await openSelection(previews());
+    choose(/Page A/);
+    const check = screen.getByRole("button", { name: "Vérifier la page" });
+    const dialog = await verify("Vérifier la page");
+    await dialog.findByRole("button", { name: "Archiver définitivement la page" });
+    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(check));
+  });
+
   it("archives nothing while a page is not ready; it can be removed", async () => {
     await openSelection(previews([B.id]));
     choose(/Page A/);
