@@ -2,6 +2,7 @@
 
 E4.2: documents in construction (create, list, read, update), their rights rule and the
 `DocumentTarget` the other modules of E4 build their own checks on.
+E5.8: `require_archived_page` and `read_sealed_content`, for the verification of a seal.
 E5.9: `bulk_archive_allowed`, shared by `can.archive_pages` and the grouped archiving.
 E5.9: `PageSeals`, the port `archiving` fills so that a read of a page shows its seal.
 E5.7b: `referenced_files`, for the purge of `working`.
@@ -44,6 +45,12 @@ from kimoko.modules.documents.services.documents import (
 )
 from kimoko.modules.documents.services.file_references import referenced_files
 from kimoko.modules.documents.services.pages import PageListing, PageService, PageView
+from kimoko.modules.documents.services.sealed import (
+    SealedBlock,
+    SealedContent,
+    read_sealed_content,
+    require_archived_page,
+)
 from kimoko.modules.documents.services.snapshot import DraftSnapshot, read_draft_snapshot
 from kimoko.modules.documents.services.sources import SourceService, SourceView
 
@@ -67,6 +74,8 @@ __all__ = [
     "PageService",
     "PageView",
     "SealOut",
+    "SealedBlock",
+    "SealedContent",
     "SourceService",
     "SourceView",
     "UploadedFiles",
@@ -77,8 +86,10 @@ __all__ = [
     "read_archived_page",
     "read_bulk_selection",
     "read_draft_snapshot",
+    "read_sealed_content",
     "referenced_files",
     "register_policies",
+    "require_archived_page",
     "reserve_page_number",
     "seal_out",
 ]

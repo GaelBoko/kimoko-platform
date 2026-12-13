@@ -1,5 +1,6 @@
 """Archiving endpoints (API_SPECIFICATION.md §9). No rights rule here: the service reads the draft
-with the rights in the query (`404`) then checks `page.archive` (`403`)."""
+with the rights in the query (`404`) then checks `page.archive` (`403`). The seal of a page is for
+whoever reads the page."""
 
 from __future__ import annotations
 
@@ -22,8 +23,11 @@ from kimoko.modules.archiving.schemas import (
     BulkErrorOut,
     BulkResultOut,
     CheckOut,
+    IntegrityOut,
     PageSealOut,
     PreviewFileOut,
+    SealRecordOut,
+    SealVerificationAcceptedOut,
 )
 from kimoko.modules.archiving.services.bulk import (
     BulkArchiveService,
@@ -35,12 +39,19 @@ from kimoko.modules.archiving.services.preview import (
     PageArchiveService,
     message_of,
 )
+from kimoko.modules.archiving.services.verification import (
+    SealVerification,
+    VerificationRequest,
+    request_verification,
+)
 from kimoko.modules.documents.api import PageSeal, citation_out, seal_out
 from kimoko.modules.identity.api import (
     access_policy,
     database_sessions,
+    idempotency_key,
     required_idempotency_key,
 )
+from kimoko.modules.storage.api import KeyProvider, ObjectStore
 
 router = APIRouter(tags=["archiving"])
 
@@ -56,6 +67,18 @@ def archive_service(request: Request) -> PageArchiveService:
 
 Service = Annotated[PageArchiveService, Depends(archive_service)]
 RequiredKey = Annotated[IdempotentRequest, Depends(required_idempotency_key)]
+AcceptedKey = Annotated[IdempotentRequest | None, Depends(idempotency_key)]
+
+
+def seal_verification(request: Request) -> SealVerification:
+    store: ObjectStore | None = getattr(request.app.state, "object_store", None)
+    provider: KeyProvider | None = getattr(request.app.state, "key_provider", None)
+    if store is None or provider is None:
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    return SealVerification(store, provider)
+
+
+Verification = Annotated[SealVerification, Depends(seal_verification)]
 
 
 @router.post(
@@ -203,3 +226,51 @@ def _bulk_result(result: BulkResult, locale: str) -> BulkResultOut:
         sealed_hash=result.sealed_hash,
         error=error,
     )
+
+
+@router.get(
+    "/pages/{page_id}/seal",
+    response_model=SealRecordOut,
+    summary="Sceau d'une page archivée : manifeste, empreinte, dernière vérification",
+    description="Droit `document.read`. `integrity.outcome` : `ok`, `failed`, `error` (la "
+    "vérification n'a pas pu aboutir) ou `never_checked` ; seul `ok` est un succès. `manifest` "
+    "est `null` si l'objet conservé n'est pas celui qui a été scellé. `404`, "
+    "`409 PAGE_NOT_ARCHIVED`.",
+)
+async def read_seal(
+    page_id: UUID, request: Request, policy: Policy, verification: Verification
+) -> SealRecordOut:
+    found = await verification.read(database_sessions(request), policy, page_id)
+    return SealRecordOut(
+        page_id=found.page_id,
+        sealed_hash=found.sealed_hash,
+        manifest_version=found.manifest_version,
+        manifest=found.manifest,
+        integrity=IntegrityOut(
+            outcome=found.integrity.outcome, checked_at=found.integrity.checked_at
+        ),
+    )
+
+
+@router.post(
+    "/pages/{page_id}/seal:verify",
+    status_code=202,
+    response_model=SealVerificationAcceptedOut,
+    summary="Demander la vérification du sceau d'une page",
+    description="Droit `document.read`, `Idempotency-Key` acceptée. Les empreintes sont "
+    "recalculées par une tâche : relire `GET /pages/{id}/seal` (en-tête `Location`) jusqu'à ce "
+    "que `integrity.checked_at` atteigne `requested_at`. `404`, `409 PAGE_NOT_ARCHIVED`.",
+)
+async def verify_seal(
+    page_id: UUID, request: Request, policy: Policy, key: AcceptedKey
+) -> JSONResponse:
+    def render(asked: VerificationRequest) -> StoredResponse:
+        location = str(request.app.url_path_for("read_seal", page_id=str(asked.page_id)))
+        body = SealVerificationAcceptedOut(page_id=asked.page_id, requested_at=asked.requested_at)
+        return idempotency.render(202, body, {"Location": location})
+
+    respond = IdempotentResponse(key, render)
+    asked = await request_verification(
+        database_sessions(request), policy, page_id, on_commit=respond
+    )
+    return respond.response(asked)

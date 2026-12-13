@@ -533,6 +533,7 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | `publication.run_checks` | publication | `PublicationAuthorized`, recontrôle | Campagne de contrôles |
 | `publication.generate_public_copy` | publication | Campagne `ready` | Copie publique + écriture `pub` + bucket `public` → `PublicationPublished` |
 | `publication.on_page_archived` | publication | `PageArchived` | Pages futures (H-03) |
+| `archiving.on_seal_verification_requested` | fixity | `SealVerificationRequested` | Recalcule les empreintes d'une page et les compare à son manifeste → `fixity_check` |
 | `publication.on_document_sealed` | publication | `DocumentSealed` | Désactive l'inclusion des pages futures |
 | `publication.on_page_withdrawn` | publication | `PageWithdrawn` | Remplace la page publique par la mention de retrait |
 | `publication.on_consent_revoked` | publication | `ConsentRevoked` | Retire les pages concernées |
@@ -571,6 +572,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` | `publication` | `publication` (publisher) | 1 |
 | `FixityFailed` | `storage` | `admin` (alerte) | 1 |
 | `AuditVerificationRequested` | `admin` (`POST /audit:verify`, `/platform/audit:verify`) | `admin` (`admin.on_audit_verification_requested` : vérifie la chaîne et termine le rapport, E2.2b) | 1 |
+| `SealVerificationRequested` | `archiving` (`POST /pages/{id}/seal:verify`) | `archiving` (`archiving.on_seal_verification_requested`, E5.8) | 1 |
 | `ActiveAccountInvited` | `identity` (`POST /organizations/{id}/invitations`, compte déjà actif) | `identity` (`identity.on_active_account_invited` : e-mail « une invitation vous attend », E2.6c) | 1 |
 | `NotificationCreated` | `core.notifications` (`Notifier.notify`, pour le module producteur) | `identity` (`identity.on_notification_created` : copie par e-mail si le type et l'organisation la demandent, H-31, E2.6b) | 1 |
 
