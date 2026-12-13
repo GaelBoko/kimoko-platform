@@ -3,6 +3,12 @@
 `ingestion.verify_upload` (queue `ingest`, i.e. `worker-ingest`) checks a finished upload and
 re-writes it encrypted (E3.3c; `services.verification`), then announces `UploadVerified`.
 `ingestion.scan_upload` runs the antivirus on it (E3.4; `services.scan`).
+`ingestion.recognize_page` records the recognised text of a page once it is archived (E6.1;
+`services.recognition`).
+
+`PageArchived` belongs to `archiving`, a sibling layer: it is looked up by name in the event
+registry (`core.events.event_class`), which the worker fills with every module's `events` before
+loading the handlers, so that `ingestion` never imports `archiving`.
 """
 
 from __future__ import annotations
@@ -11,10 +17,11 @@ import procrastinate
 
 from kimoko.core.config import WorkerSettings
 from kimoko.core.db import UnitOfWork
-from kimoko.core.events import Outbox
+from kimoko.core.events import DomainEvent, Outbox, event_class
 from kimoko.core.handlers import ReceivedEvent, event_handler
 from kimoko.modules.ingestion.events import UploadCompleted, UploadVerified
 from kimoko.modules.ingestion.providers.clamd import ClamdScanner
+from kimoko.modules.ingestion.services.recognition import PageRecognition
 from kimoko.modules.ingestion.services.scan import UploadScanner
 from kimoko.modules.ingestion.services.verification import UploadVerifier
 from kimoko.modules.storage.api import (
@@ -59,3 +66,11 @@ async def scan_upload(uow: UnitOfWork, received: ReceivedEvent[UploadVerified]) 
         ClamdScanner(settings.clamav_host, settings.clamav_port),
     )
     await scanner.scan(uow, received.organization_id, received.event.upload_id)
+
+
+@event_handler(
+    blueprint, event_class("PageArchived"), name="ingestion.recognize_page", queue="ingest"
+)
+async def recognize_page(uow: UnitOfWork, received: ReceivedEvent[DomainEvent]) -> None:
+    assert received.organization_id is not None  # a page belongs to an organisation
+    await PageRecognition().recognize(uow, received.organization_id, received.event.aggregate_id)

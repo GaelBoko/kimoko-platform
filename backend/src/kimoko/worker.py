@@ -107,7 +107,11 @@ def plan(raw_queues: Sequence[str]) -> WorkerPlan:
 def module_blueprints() -> Iterator[procrastinate.Blueprint]:
     """The `blueprint` of every `kimoko.modules.<m>.handlers` (ARCH-02) and `.tasks`; importing a
     handlers module also registers its subscriptions (`core.events.subscribe`)."""
-    for module in pkgutil.iter_modules(kimoko.modules.__path__):
+    modules = list(pkgutil.iter_modules(kimoko.modules.__path__))
+    for module in modules:  # every event is declared before a handler looks one up by name
+        if importlib.util.find_spec(f"kimoko.modules.{module.name}.events") is not None:
+            importlib.import_module(f"kimoko.modules.{module.name}.events")
+    for module in modules:
         for part in ("handlers", "tasks"):
             name = f"kimoko.modules.{module.name}.{part}"
             if importlib.util.find_spec(name) is None:

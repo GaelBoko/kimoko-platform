@@ -18,6 +18,7 @@ __all__ = ["SealedBlock", "SealedContent", "read_sealed_content", "require_archi
 
 @dataclass(frozen=True, slots=True)
 class SealedBlock:
+    id: UUID
     position: int
     type: str
     text_content: dict[str, Any] | None
@@ -54,6 +55,7 @@ async def read_sealed_content(
         sealed_hash,
         archival_file_id,
         tuple(
-            SealedBlock(b.position, b.type, b.text_content, b.text_plain, b.file_id) for b in found
+            SealedBlock(b.id, b.position, b.type, b.text_content, b.text_plain, b.file_id)
+            for b in found
         ),
     )
