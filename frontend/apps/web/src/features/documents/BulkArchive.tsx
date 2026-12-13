@@ -248,7 +248,10 @@ export function BulkArchive({
         <AlertDialog.Content
           className="archive-dialog"
           // The previews start with the dialog; Radix mounts it once per opening.
-          onOpenAutoFocus={() => {
+          onOpenAutoFocus={(event) => {
+            // Radix would focus an `AlertDialog.Cancel`, and this dialog has none.
+            event.preventDefault();
+            exit.current?.focus();
             closed.current = false;
             void check(pages);
           }}
