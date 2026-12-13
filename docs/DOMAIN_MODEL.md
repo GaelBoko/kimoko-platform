@@ -917,6 +917,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `PublicationExpired` | Une publication a expiré | `publication_id` | Publication (publisher) |
 | `PublicationSuspended` / `PublicationResumed` | Modération | `publication_id` | Publication (publisher) |
 | `FixityFailed` | Une vérification d'intégrité échoue | `file_object_id`, `copy_location` | Administration |
+| `SealVerificationRequested` | Un lecteur demande la vérification du sceau d'une page | `page_id` | Archivage |
 
 Un nouvel événement est ajouté ici **et** dans `ARCHITECTURE.md` §11, dans la même PR.
 

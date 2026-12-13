@@ -21,3 +21,14 @@ class PageArchived(DomainEvent):
     document_id: UUID
     number: int
     sealed_hash: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SealVerificationRequested(DomainEvent):
+    """`POST /pages/{id}/seal:verify` (E5.8): recompute the digests of the page."""
+
+    event_type: ClassVar[str] = "SealVerificationRequested"
+    aggregate_type: ClassVar[str] = "page"
+    aggregate_field: ClassVar[str] = "page_id"
+
+    page_id: UUID

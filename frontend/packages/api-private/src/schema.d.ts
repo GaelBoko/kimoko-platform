@@ -624,6 +624,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pages/{page_id}/seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sceau d'une page archivée : manifeste, empreinte, dernière vérification
+         * @description Droit `document.read`. `integrity.outcome` : `ok`, `failed`, `error` (la vérification n'a pas pu aboutir) ou `never_checked` ; seul `ok` est un succès. `manifest` est `null` si l'objet conservé n'est pas celui qui a été scellé. `404`, `409 PAGE_NOT_ARCHIVED`.
+         */
+        get: operations["read_seal_api_v1_pages__page_id__seal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/seal:verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demander la vérification du sceau d'une page
+         * @description Droit `document.read`, `Idempotency-Key` acceptée. Les empreintes sont recalculées par une tâche : relire `GET /pages/{id}/seal` (en-tête `Location`) jusqu'à ce que `integrity.checked_at` atteigne `requested_at`. `404`, `409 PAGE_NOT_ARCHIVED`.
+         */
+        post: operations["verify_seal_api_v1_pages__page_id__seal_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources": {
         parameters: {
             query?: never;
@@ -1654,6 +1694,16 @@ export interface components {
              */
             status: "ok";
         };
+        /** IntegrityOut */
+        IntegrityOut: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "ok" | "failed" | "error" | "never_checked";
+            /** Checked At */
+            checked_at: string | null;
+        };
         /**
          * InvitationIn
          * @description Invitation d'une adresse avec des rôles, accordés quand la personne accepte (H-28).
@@ -2154,6 +2204,36 @@ export interface components {
             archived_by: components["schemas"]["SignatoryOut"];
             /** Manifest Version */
             manifest_version: number;
+        };
+        /** SealRecordOut */
+        SealRecordOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Sealed Hash */
+            sealed_hash: string;
+            /** Manifest Version */
+            manifest_version: number;
+            /** Manifest */
+            manifest: {
+                [key: string]: unknown;
+            } | null;
+            integrity: components["schemas"]["IntegrityOut"];
+        };
+        /** SealVerificationAcceptedOut */
+        SealVerificationAcceptedOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
         };
         /** SignatoryOut */
         SignatoryOut: {
@@ -3756,6 +3836,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkArchiveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_seal_api_v1_pages__page_id__seal_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealRecordOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_seal_api_v1_pages__page_id__seal_verify_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealVerificationAcceptedOut"];
                 };
             };
             /** @description Validation Error */
