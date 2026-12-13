@@ -22,7 +22,7 @@ Compte auteur. Un document en construction avec quatre pages `P1` à `P4`, chacu
 | 1 | Ouvrir le document, « Archiver plusieurs pages… » | Une case par page ; plus de flèches, de « Supprimer » ni d'ajout de page. | | |
 | 2 | Cocher `P4`, `P2`, `P1` | « 3 pages choisies (20 au plus) ». | | |
 | 3 | « Vérifier les 3 pages » | « Préparation de l'aperçu 1 sur 3… », puis `P2` signalée sans source ; pas de bouton d'archivage. | | |
-| 4 | « Retirer « P2 » du lot » | Deux pages prêtes, numéros en pointillés, dans l'ordre `P1`, `P4`. | | |
+| 4 | Sous `P2`, « Retirer du lot » | Deux pages prêtes, numéros en pointillés, dans l'ordre `P1`, `P4`. | | |
 | 5 | Ouvrir un aperçu | Le PDF s'ouvre dans un nouvel onglet. | | |
 | 6 | « Archiver définitivement 2 pages » sans cocher la case | Rien n'est archivé, un message demande de cocher. | | |
 | 7 | Dans un second onglet, modifier `P4` ; cocher et archiver dans le premier | « 1 page archivée sur 2 » ; `P1` a son numéro en trait plein ; `P4` « Modifiée depuis son aperçu ». | | |
@@ -35,7 +35,7 @@ Compte auteur. Un document en construction avec quatre pages `P1` à `P4`, chacu
 ## Limites connues
 
 - L'écran limite le lot à 20 pages (l'API en accepte 50).
-- Pas encore contrôlé dans un navigateur : tests unitaires seulement.
+- Contrôlé dans Chrome le 13/12/2026 par script (pile d'audit avec stockage) : étapes 1 à 12, sans écart après correction du focus. Parcours à la main non joué.
 
 ## Remise en état
 
@@ -45,3 +45,4 @@ Une page archivée ne se supprime pas : `make reset-dev` pour repartir de zéro.
 
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
+| 13/12/2026 | `0e7f23f` | Script Playwright (Claude) | OK, étapes 1 à 12 | Défauts trouvés puis corrigés : focus à l'ouverture et à la fermeture, noms accessibles des liens |

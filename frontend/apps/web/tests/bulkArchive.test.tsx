@@ -86,6 +86,8 @@ describe("archive several pages (E5.9)", () => {
     choose(/Page A/);
     const dialog = await verify("Vérifier les 2 pages");
     expect(await dialog.findByText("Elles recevront les numéros 12 à 13")).toBeTruthy();
+    // The focus enters the dialog (it stayed on the opener in a real browser).
+    expect(screen.getByRole("alertdialog").contains(document.activeElement)).toBe(true);
     await expectAccessible();
     const confirm = dialog.getByRole("button", { name: "Archiver définitivement 2 pages" });
     fireEvent.click(confirm);
@@ -108,6 +110,17 @@ describe("archive several pages (E5.9)", () => {
     expect(screen.queryByRole("button", { name: "Quitter la sélection" })).toBeNull();
   });
 
+  it("gives the focus back when the dialog closes", async () => {
+    await openSelection(previews());
+    choose(/Page A/);
+    const check = screen.getByRole("button", { name: "Vérifier la page" });
+    const dialog = await verify("Vérifier la page");
+    await dialog.findByRole("button", { name: "Archiver définitivement la page" });
+    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(check));
+  });
+
   it("archives nothing while a page is not ready; it can be removed", async () => {
     await openSelection(previews([B.id]));
     choose(/Page A/);
@@ -116,7 +129,7 @@ describe("archive several pages (E5.9)", () => {
     expect(await dialog.findByText("Titre manquant.")).toBeTruthy();
     expect(dialog.queryByRole("button", { name: /Archiver définitivement/ })).toBeNull();
     await expectAccessible();
-    fireEvent.click(dialog.getByRole("button", { name: "Retirer « Page B » du lot" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Retirer du lot : Page B" }));
     expect(
       await dialog.findByRole("button", { name: "Archiver définitivement la page" }),
     ).toBeTruthy();

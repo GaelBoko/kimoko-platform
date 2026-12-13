@@ -54,6 +54,7 @@ export function Workshop({
   const queryKey = ["pages", activeOrganizationId, documentId];
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const checkButton = useRef<HTMLButtonElement>(null);
   // `null` outside the selection mode of a bulk archiving.
   const [selection, setSelection] = useState<string[] | null>(null);
   const [batch, setBatch] = useState<Page[] | null>(null);
@@ -265,6 +266,7 @@ export function Workshop({
           <p role="status">{t("bulkArchive.chosen", { count: chosen.length, max: BULK_LIMIT })}</p>
           <Button onClick={leaveSelection}>{t("bulkArchive.leave")}</Button>
           <Button
+            ref={checkButton}
             variant={primary ? "primary" : "outline"}
             aria-disabled={chosen.length === 0}
             onClick={() => chosen.length > 0 && setBatch(chosen)}
@@ -281,6 +283,8 @@ export function Workshop({
             setBatch(null);
             if (done) leaveSelection();
           }}
+          // Back on the button that opened it, or on the heading once the selection is over.
+          onRestoreFocus={(done) => (done ? heading : checkButton).current?.focus()}
         />
       )}
       {drafts.data !== undefined && !selecting && (

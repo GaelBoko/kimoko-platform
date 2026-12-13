@@ -49,12 +49,15 @@ export function BulkArchive({
   documentId,
   pages,
   onClose,
+  onRestoreFocus,
 }: {
   documentId: string;
   /** In the order of the screen: it is the order of the numbers. */
   pages: Page[];
   /** `done`: at least one page was archived, the selection no longer stands. */
   onClose: (done: boolean) => void;
+  /** Called once the dialog is gone: the focus trap would undo any earlier `focus()`. */
+  onRestoreFocus: (done: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
   const { api, activeOrganizationId } = useSession();
@@ -248,11 +251,17 @@ export function BulkArchive({
         <AlertDialog.Content
           className="archive-dialog"
           // The previews start with the dialog; Radix mounts it once per opening.
-          onOpenAutoFocus={() => {
+          onOpenAutoFocus={(event) => {
+            // Radix would focus an `AlertDialog.Cancel`, and this dialog has none.
+            event.preventDefault();
+            exit.current?.focus();
             closed.current = false;
             void check(pages);
           }}
-          onCloseAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            onRestoreFocus(archived.current);
+          }}
           onEscapeKeyDown={(event) => {
             event.preventDefault();
             if (!archive.isPending) close();
