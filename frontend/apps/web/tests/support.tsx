@@ -1,6 +1,6 @@
 // Shared by the screen tests: a signed-in application against a faked API, and the axe check.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, configure, render } from "@testing-library/react";
 import axe from "axe-core";
 import { User } from "oidc-client-ts";
 import type { ReactNode } from "react";
@@ -72,6 +72,8 @@ export function resetBetweenTests() {
   // The routes other than "Mes documents" load on demand: transformed once here, not inside the
   // first test that opens them (a screen test would then exceed the default wait of `findBy`).
   beforeAll(async () => {
+    // `findBy` and `waitFor` wait 1 s by default: too short when several suites share the machine.
+    configure({ asyncUtilTimeout: 5_000 });
     await Promise.all([
       import("../src/features/documents/DocumentScreen"),
       import("../src/features/documents/PageEditor"),
