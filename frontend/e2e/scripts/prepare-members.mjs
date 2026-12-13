@@ -54,9 +54,12 @@ const sql = (query) =>
     query,
   ]).toString();
 
-const browser = await chromium.launch(
-  process.env.E2E_CHANNEL ? { channel: process.env.E2E_CHANNEL } : {},
-);
+const browser = await chromium.launch({
+  ...(process.env.E2E_CHANNEL && { channel: process.env.E2E_CHANNEL }),
+  ...(process.env.E2E_HOST_RULES && {
+    args: [`--host-resolver-rules=${process.env.E2E_HOST_RULES}`],
+  }),
+});
 try {
   await firstSignIn(browser, author);
   await firstSignIn(browser, member);
