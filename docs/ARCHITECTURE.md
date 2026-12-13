@@ -527,6 +527,8 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | `ingestion.scan_upload` | ingest | `UploadVerified` | Antivirus ClamAV (`INSTREAM`, texte clair déchiffré en flux) → `file_object.scan_state` et `upload.scan_state` : `clean` ou `infected` (objet supprimé) ; clamd en panne = échec rejoué, jamais un succès (E3.4, INV-11) |
 | `ingestion.convert_import` | ingest | `ImportUploaded` | Conversion, découpe en pages, PDF/A, aperçus → `ImportConverted` |
 | `ingestion.recognize_page` | ingest | `PageArchived` | OCR / transcription / texte natif → `page_text` → `PageTextUpdated` |
+
+Réalisation (E6.1a) : `ingestion.recognize_page` ne traite que le **texte natif des blocs `text`** (moteur `native-text`, version `1`, qualité 1) : lecture du contenu scellé par `documents.read_sealed_content`, une ligne `page_text` courante par bloc, `PAGE_TEXT_RECORDED` (identifiants et moteur, jamais le texte) et `PageTextUpdated` dans la même transaction, acteur système `system:recognition`. Texte de PDF, OCR et transcription : E6.1b à E6.1d. Le handler s'abonne à `PageArchived` **par son nom** (`core.events.event_class`), car `archiving` et `ingestion` sont deux couches sœurs ; le worker importe d'abord les `events` de tous les modules (`worker.module_blueprints`). Relancer un moteur, ou en changer la version, ajoute une ligne et déplace `is_current` sans toucher à la page.
 | `ingestion.derivatives` | ingest | `PageArchived` | Miniatures, versions légères |
 | `ingestion.rerun_ocr` | ingest | Commande d'administration | Nouvelle version de `page_text`, page scellée intacte |
 | `search.index_page` | default | `PageTextUpdated` | Mise à jour de l'index privé |

@@ -3,6 +3,7 @@
 `OwnUploads` (E4.4): who uploaded a block file, asked by `documents` through its port.
 Uploads (E3.3): `UploadPurpose`, `UploadService`, `UploadRecord`, the announce rules and the policy
 registration. Verification, antivirus, conversion and OCR join in the following tasks.
+`PageTextUpdated` (E6.1): the event the search index will react to.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from kimoko.modules.ingestion.domain.uploads import (
     part_size_for,
     validate_announcement,
 )
+from kimoko.modules.ingestion.events import PageTextUpdated
 from kimoko.modules.ingestion.policies import UploadTarget, register_policies
 from kimoko.modules.ingestion.repositories.uploads import UploadRecord
 from kimoko.modules.ingestion.services.ownership import OwnUploads
@@ -22,6 +24,7 @@ from kimoko.modules.ingestion.services.working_files import WorkingFileUse
 
 __all__ = [
     "OwnUploads",
+    "PageTextUpdated",
     "PartUrl",
     "UploadPlan",
     "UploadPurpose",
