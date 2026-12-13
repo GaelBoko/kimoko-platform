@@ -9,6 +9,8 @@ export default defineConfig({
   build: { sourcemap: false },
   test: {
     environment: "jsdom",
+    // One worker per core (20 here) overloads jsdom: screen tests then time out at random.
+    maxWorkers: 4,
     // Screen tests exceed 5 s on a loaded machine.
     testTimeout: 15_000,
     css: { include: [/theme\.css/] },

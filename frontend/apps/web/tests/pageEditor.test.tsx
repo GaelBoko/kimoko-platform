@@ -89,6 +89,9 @@ describe("page editor (E4.7c)", () => {
 
   it("keeps the focus on « Enregistrer » while saving (F13)", async () => {
     const fetch = await openEditor(() => null);
+    // The sheet moves the focus to its first field on the next frame: wait for it, so that it cannot
+    // land after a test has put the focus elsewhere (slow machine).
+    await waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT"));
     hold(fetch, "PATCH");
     const save = saveButton();
     save.focus();
