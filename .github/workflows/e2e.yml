@@ -1,0 +1,49 @@
+# Journeys P1 and P2 (Playwright) on the full development stack (ROADMAP.md E4.7, frontend/e2e/README.md).
+# The stack is the one of `make dev`: development accounts only, never a real environment.
+name: e2e
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: P1 and P2 on the development stack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install the frontend dependencies and the browser
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @kimoko/e2e exec playwright install --with-deps chromium
+      - name: Start the stack
+        run: |
+          make dev
+          make migrate
+          make bootstrap
+      - name: Prepare the two accounts
+        working-directory: frontend
+        run: pnpm --filter @kimoko/e2e exec node scripts/prepare-members.mjs
+      - name: Journeys
+        run: make e2e
+      - name: Logs of the stack
+        if: failure()
+        run: docker compose --project-directory infra/compose -f infra/compose/docker-compose.yml logs --no-color --tail 200
