@@ -37,7 +37,8 @@ Compte auteur. Un document en construction avec une page : titre, auteur renseig
 ## Limites connues
 
 - Une page de plus de 50 Mio est refusée à l'archivage, alors que ses fichiers ont pu être envoyés.
-- Contrôle navigateur du 11/12 : étapes 1, 2, 4, 5, 7, 9, 11 et 12 jouées par script (page de texte seul, sans fichier) ; les autres ne sont couvertes que par les tests unitaires ou pas du tout (3 et 8).
+- Contrôle navigateur du 13/12/2026 : les 14 étapes jouées par script (Chrome, pile d'audit avec stockage), page de texte seul, sans fichier. Le parcours à la main n'a pas été fait.
+- Une page de contrôle par largeur à l'étape 12 : le choix « Non sourcé » est enregistré sur la page, donc la case n'existe plus au second passage.
 
 ## Remise en état
 
@@ -47,3 +48,4 @@ Une page archivée ne se supprime pas : `make reset-dev` pour repartir de zéro.
 
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
+| 13/12/2026 | `726edbf` | Script Playwright (Claude) | OK, étapes 1 à 14 | Seul code d'erreur vu : 409 attendu à l'étape 8 ; aucun écart |
