@@ -308,6 +308,13 @@ async def _page_seal(conn: asyncpg.Connection, org: UUID) -> None:
         row_id("document", org),
         USERS[org],
     )
+    await conn.execute(  # a block, for the recognised text (`_page_text`)
+        "INSERT INTO app.block (id, organization_id, page_id, position, type, text_content)"
+        " VALUES ($1, $2, $3, 1, 'text', '{}'::jsonb)",
+        row_id("text_block", org),
+        org,
+        page,
+    )
     await conn.execute(
         "UPDATE app.document SET next_page_number = next_page_number + 1 WHERE id = $1",
         row_id("document", org),
@@ -341,6 +348,18 @@ async def _page_key(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _page_text(conn: asyncpg.Connection, org: UUID) -> None:
+    # The recognised text of the block of the sealed page (see `_page_seal`).
+    await conn.execute(
+        "INSERT INTO app.page_text (id, organization_id, page_id, block_id, engine,"
+        " engine_version, plain_text) VALUES ($1, $2, $3, $4, 'native-text', '1', 'Texte fictif')",
+        row_id("page_text", org),
+        org,
+        row_id("sealed_page", org),
+        row_id("text_block", org),
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
@@ -363,6 +382,7 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "consent": _consent,
     "page_seal": _page_seal,
     "page_key": _page_key,
+    "page_text": _page_text,
 }
 
 
