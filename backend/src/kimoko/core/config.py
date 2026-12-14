@@ -218,6 +218,9 @@ class WorkerSettings(_PrivateDatabase, _ObjectStorage, _Presign, _PrivateBuckets
     # worker-ingest
     clamav_host: str | None = None
     clamav_port: int | None = Field(default=None, ge=1, le=65535)
+    # Transcription (E6.1d, ADR 0042): the model is embedded in the image, never downloaded.
+    whisper_model: str = "small"
+    whisper_model_dir: str | None = None
     # worker-default
     smtp_host: str | None = None
     smtp_port: int | None = Field(default=None, ge=1, le=65535)

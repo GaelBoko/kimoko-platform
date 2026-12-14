@@ -4,7 +4,8 @@
 re-writes it encrypted (E3.3c; `services.verification`), then announces `UploadVerified`.
 `ingestion.scan_upload` runs the antivirus on it (E3.4; `services.scan`).
 `ingestion.recognize_page` records the recognised text of a page once it is archived (E6.1;
-`services.recognition`): native text, text layer of a PDF, OCR of images and scans.
+`services.recognition`): native text, text layer of a PDF, OCR of images and scans, and the
+transcription of recordings.
 
 `PageArchived` belongs to `archiving`, a sibling layer: it is looked up by name in the event
 registry (`core.events.event_class`), which the worker fills with every module's `events` before
@@ -21,6 +22,7 @@ from kimoko.core.events import DomainEvent, Outbox, event_class
 from kimoko.core.handlers import ReceivedEvent, event_handler
 from kimoko.modules.ingestion.events import UploadCompleted, UploadVerified
 from kimoko.modules.ingestion.providers.clamd import ClamdScanner
+from kimoko.modules.ingestion.providers.faster_whisper_transcriber import FasterWhisperTranscriber
 from kimoko.modules.ingestion.providers.pypdf_extractor import PypdfExtractor
 from kimoko.modules.ingestion.providers.tesseract_ocr import TesseractOcr
 from kimoko.modules.ingestion.services.recognition import PageRecognition
@@ -36,6 +38,7 @@ from kimoko.modules.storage.api import (
 blueprint = procrastinate.Blueprint()
 _pdf_extractor: PypdfExtractor | None = None
 _ocr_engine: TesseractOcr | None = None
+_transcriber_engine: FasterWhisperTranscriber | None = None
 
 
 def _extractor() -> PypdfExtractor:
@@ -52,6 +55,16 @@ def _ocr() -> TesseractOcr:
     if _ocr_engine is None:
         _ocr_engine = TesseractOcr()
     return _ocr_engine
+
+
+def _transcriber(settings: WorkerSettings) -> FasterWhisperTranscriber:
+    """One transcription engine per worker; its process starts on first use (E6.1d)."""
+    global _transcriber_engine
+    if _transcriber_engine is None:
+        _transcriber_engine = FasterWhisperTranscriber(
+            model=settings.whisper_model, model_dir=settings.whisper_model_dir
+        )
+    return _transcriber_engine
 
 
 def _settings(
@@ -101,5 +114,6 @@ async def recognize_page(uow: UnitOfWork, received: ReceivedEvent[DomainEvent]) 
         provider=key_provider(settings),
         extractor=_extractor(),
         ocr_engine=_ocr(),
+        transcriber=_transcriber(settings),
     )
     await recognition.recognize(uow, received.organization_id, received.event.aggregate_id)

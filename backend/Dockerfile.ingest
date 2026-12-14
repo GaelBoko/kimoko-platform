@@ -7,8 +7,8 @@
 # Keep the two files aligned (base images, uv, user, environment).
 #
 # E0 skeleton: no document tool yet. LibreOffice headless, OCRmyPDF/Tesseract, Ghostscript, qpdf,
-# ffmpeg, faster-whisper and its embedded models, exiftool and mat2 join the runtime stage with
-# the ingestion tasks (E6; Tesseract is there since E6.1c), downloaded at build time from verified sources (digest), never at
+# exiftool and mat2 join the runtime stage with
+# the ingestion tasks (E6; Tesseract is there since E6.1c, ffmpeg and faster-whisper with its model since E6.1d), downloaded at build time from verified sources (digest), never at
 # run time. The container runs without outbound network (CLAUDE.md §10.3).
 
 ARG PYTHON_IMAGE=python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
@@ -24,26 +24,34 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/app/.venv
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --group ingest --no-install-project
 COPY src ./src
 COPY migrations ./migrations
 COPY alembic.ini ./
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --group ingest
+# The speech model is embedded here, at build time, in the layout of the Hugging Face cache that
+# faster-whisper reads with `local_files_only` (ADR 0042). Pin WHISPER_MODEL_REVISION to a commit.
+ARG WHISPER_MODEL=small
+ARG WHISPER_MODEL_REVISION=main
+RUN /app/.venv/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download('Systran/faster-whisper-${WHISPER_MODEL}', revision='${WHISPER_MODEL_REVISION}', cache_dir='/app/models')"
 
 FROM ${PYTHON_IMAGE} AS runtime
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="kimoko-backend-ingest" \
       org.opencontainers.image.version="${VERSION}"
-# libmagic: real file type by magic bytes (SEC-07, E3.3c).
+# libmagic: real file type by magic bytes (SEC-07, E3.3c). Tesseract and its French data: OCR
+# (ADR 0041). ffmpeg: decoding of the recordings before transcription (ADR 0042).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libmagic1 \
+    && apt-get install -y --no-install-recommends libmagic1 ffmpeg tesseract-ocr tesseract-ocr-fra \
     && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 kimoko \
     && useradd --system --uid 10001 --gid kimoko --no-create-home --home-dir /nonexistent \
        --shell /usr/sbin/nologin kimoko
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    WHISPER_MODEL=small \
+    WHISPER_MODEL_DIR=/app/models
 WORKDIR /app
 COPY --from=build --chown=root:root /app /app
 USER 10001:10001
