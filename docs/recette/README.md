@@ -80,6 +80,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E6-03](RCT-E6-03-ocr-d-une-image-et-d-un-scan.md) | OCR d'une image et d'un PDF scanné : texte et positions des mots, PDF à texte non relu, sceau intact | E6.1c | E6.1c | jouable (non jouée) |
 | [RCT-E6-04](RCT-E6-04-transcription-d-un-enregistrement.md) | Transcription d'un enregistrement audio : texte et horodatage des mots, sceau intact | E6.1d | E6.1d | jouable (non jouée) |
 | [RCT-E6-05](RCT-E6-05-miniatures-et-versions-legeres.md) | Miniatures et versions légères d'une page archivée : WebP sans métadonnées, PDF, sceau intact | E6.3a | E6.3a | jouable (non jouée) |
+| [RCT-E6-06](RCT-E6-06-copie-legere-opus.md) | Copie légère Opus d'un enregistrement archivé : sans étiquettes, jamais plus lourde, sceau intact | E6.3b | E6.3b | jouable (non jouée) |
 
 ## Écrire une fiche
 
