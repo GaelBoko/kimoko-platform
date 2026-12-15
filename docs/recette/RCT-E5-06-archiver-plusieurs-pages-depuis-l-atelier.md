@@ -13,41 +13,54 @@ Choisir plusieurs pages dans l'atelier, relire leurs aperçus, les archiver en u
 
 ## Scénario en bref
 
-Un document en construction a quatre pages, `P1` à `P4`, dont `P2` sans source. L'auteur en choisit plusieurs dans l'atelier, les fait contrôler (`P2` est signalée), la retire du lot, relit les aperçus, puis les archive en une fois. Pendant ce temps une page est modifiée dans un autre onglet : elle est refusée alors que l'autre est archivée, et l'écran permet de reprendre avec la page restante. Les étapes 11 et 12 vérifient que le bouton n'apparaît ni pour un invité ni quand l'organisation désactive l'archivage groupé, puis la mise en page en 375, 768 et 1440 px.
+Tu es l'auteur d'un document en construction qui a quatre pages, `P1` à `P4`. `P2` n'a pas de source. Dans l'atelier, tu choisis plusieurs pages, Kimoko les contrôle (il signale `P2`), tu la retires du lot, tu relis les aperçus, puis tu archives les pages restantes en une fois. Pendant ce temps, une page est modifiée dans un autre onglet : elle est refusée alors que l'autre est archivée, et l'écran te permet de reprendre avec la page restante. L'étape 11 vérifie que le bouton n'apparaît ni pour un invité ni quand l'organisation désactive l'archivage groupé, et l'étape 12 la mise en page.
+
+## Mots utilisés dans cette fiche
+
+- **Archiver** : figer une page pour toujours. Elle devient « scellée » : on ne peut plus la modifier ni la supprimer.
+- **Aperçu** : un PDF qui montre exactement ce qui sera archivé.
+- **Contrôles** : vérifications automatiques faites avant l'archivage (auteur renseigné, sources, etc.).
+- **Atelier** : l'écran d'un document, qui liste ses pages. On l'ouvre depuis « Mes documents ».
+- **Focus** : l'élément actif au clavier (bouton, champ, bloc), reconnaissable à son contour visible.
+- **Empreinte** : une longue suite de caractères qui prouve que la page n'a pas changé depuis l'archivage.
+- **Citation** : le texte à copier pour citer la page archivée.
 
 ## Se connecter
 
-1. Ouvrir l'application (en développement : `https://app.kimoko.localhost`) et cliquer sur **« Se connecter »**, en haut à droite.
-2. Sur l'écran de connexion, saisir l'adresse et le mot de passe du compte, puis valider.
+1. Ouvrir la fenêtre de navigateur préparée pour la recette (elle pointe vers `https://app.kimoko.localhost`) et cliquer sur **« Se connecter »**, en haut à droite.
+2. Saisir l'adresse et le mot de passe du compte, puis valider.
 3. Dans le menu, cliquer sur **« Mes documents »**.
 
 | Compte | Adresse | Mot de passe | Pour |
 |---|---|---|---|
 | Auteur | `author@dev.local` | `kimoko-dev-password` | toutes les étapes, sauf mention contraire |
-| Contributeur invité | `guest@dev.local` | `kimoko-dev-password` | l'étape « invité » (membre de l'organisation ; à inviter d'abord sur le document, depuis ses invités) |
+| Contributeur invité | `guest@dev.local` | `kimoko-dev-password` | l'étape « invité » : le compte est membre de l'organisation, mais il faut d'abord l'inviter sur le document (écran du document, rubrique des invités). Ouvrir sa session dans une fenêtre de navigation privée pour garder celle de l'auteur. |
 
-Comptes et mot de passe fictifs, valables sur la stack de développement seulement. Ouvrir une seconde session (invité) dans une fenêtre de navigation privée, pour ne pas perdre celle de l'auteur.
+Comptes et mot de passe fictifs, valables sur la stack de développement seulement.
 
 ## Prérequis
 
-Compte auteur. Un document en construction avec quatre pages `P1` à `P4`, chacune avec un auteur et un bloc de texte sourcé, sauf `P2` dont le bloc n'a pas de source. Données fictives.
+Déjà préparés sur la stack de recette : le document **« Recette E5-06, lot 19293 »**, avec les pages `P1` à `P4`. Chacune a un auteur et un bloc de texte sourcé, sauf `P2` dont le bloc n'a **pas** de source. Données fictives. Si ce document n'existe pas ou a déjà été archivé, demander de recréer les données : une page archivée ne se rejoue pas.
 
 ## Étapes
 
-| N° | Action | Résultat attendu | OK/KO | Observé |
+À chaque étape : faire ce qui est écrit dans « À faire », comparer avec « Ce que tu dois voir », puis écrire **OK** ou **KO** dans la colonne suivante. En cas de KO, noter dans « Observé » ce que tu vois à la place (message, capture d'écran).
+
+| N° | À faire | Ce que tu dois voir | OK/KO | Observé |
 |---|---|---|---|---|
-| 1 | Ouvrir le document, « Archiver plusieurs pages… » | Une case par page ; plus de flèches, de « Supprimer » ni d'ajout de page. | | |
-| 2 | Cocher `P4`, `P2`, `P1` | « 3 pages choisies (20 au plus) ». | | |
-| 3 | « Vérifier les 3 pages » | « Préparation de l'aperçu 1 sur 3… », puis `P2` signalée sans source ; pas de bouton d'archivage. | | |
-| 4 | Sous `P2`, « Retirer du lot » | Deux pages prêtes, numéros en pointillés, dans l'ordre `P1`, `P4`. | | |
-| 5 | Ouvrir un aperçu | Le PDF s'ouvre dans un nouvel onglet. | | |
-| 6 | « Archiver définitivement 2 pages » sans cocher la case | Rien n'est archivé, un message demande de cocher. | | |
-| 7 | Dans un second onglet, modifier `P4` ; cocher et archiver dans le premier | « 1 page archivée sur 2 » ; `P1` a son numéro en trait plein ; `P4` « Modifiée depuis son aperçu ». | | |
-| 8 | « Reprendre avec la page restante », cocher, archiver | « 1 page archivée », numéro suivant celui de `P1`. | | |
-| 9 | « Sceau et citation » | La page archivée s'ouvre avec son sceau. | | |
-| 10 | Retour à l'atelier | Seules `P2` et `P3` restent, sans cases à cocher. | | |
-| 11 | En contributeur invité, ouvrir le document ; puis, en auteur, avec `archiving.allow_bulk_archive` à `false` dans les paramètres de l'organisation | Pas de bouton « Archiver plusieurs pages… » dans les deux cas. | | |
-| 12 | 375, 768, 1440 px, clair et sombre, au clavier seul | Pas de défilement horizontal ; le focus reste dans la fenêtre. | | |
+| 0 | Se connecter en auteur (voir plus haut), cliquer sur « Mes documents », ouvrir le document **« Recette E5-06, lot 19293 »**. | L'atelier du document s'affiche, avec les pages `P1` à `P4`. | | |
+| 1 | Cliquer sur **« Archiver plusieurs pages… »**. | Chaque page a une case à cocher. Les flèches de déplacement, les boutons « Supprimer » et l'ajout de page ont disparu. | | |
+| 2 | Cocher `P4`, puis `P2`, puis `P1`. | « 3 pages choisies (20 au plus) ». | | |
+| 3 | Cliquer sur **« Vérifier les 3 pages »**. | « Préparation de l'aperçu 1 sur 3… », puis `P2` est signalée comme sans source. Il n'y a pas de bouton pour archiver. | | |
+| 4 | Sous `P2`, cliquer sur **« Retirer du lot »**. | Il reste deux pages prêtes, avec des numéros en pointillés, dans l'ordre `P1`, `P4`. | | |
+| 5 | Cliquer sur le lien d'ouverture d'un aperçu (« Ouvrir l'aperçu… »). | Le PDF s'ouvre dans un nouvel onglet. | | |
+| 6 | Cliquer sur **« Archiver définitivement 2 pages »** **sans** cocher la case de relecture. | Rien n'est archivé. Un message demande de cocher la case. | | |
+| 7 | Ouvrir un **second onglet** de la même fenêtre, y ouvrir `P4` et la modifier (changer un texte, enregistrer). Revenir au premier onglet, cocher la case et archiver. | « 1 page archivée sur 2 ». `P1` a son numéro en trait plein. `P4` est signalée « Modifiée depuis son aperçu ». | | |
+| 8 | Cliquer sur **« Reprendre avec la page restante »**, cocher la case, archiver. | « 1 page archivée ». Son numéro suit celui de `P1`. | | |
+| 9 | Cliquer sur **« Sceau et citation »**. | La page archivée s'ouvre avec son sceau. | | |
+| 10 | Revenir à l'atelier. | Seules `P2` et `P3` restent, sans cases à cocher. | | |
+| 11 | **Invité** : se connecter avec le compte invité (fenêtre privée) et ouvrir le document. Puis, en auteur, avec le réglage `archiving.allow_bulk_archive` à `false` dans les paramètres de l'organisation. | Pas de bouton « Archiver plusieurs pages… » dans les deux cas. *Le réglage de l'organisation n'a pas d'écran : demander à un développeur de le changer, sinon noter « non jouée » pour cette moitié.* | | |
+| 12 | Avec les outils du navigateur (touche F12, puis `Ctrl+Maj+M`), régler la largeur sur **375**, **768**, puis **1440** pixels, en thème clair puis sombre (réglage de Windows). Refaire un tour de la fenêtre d'archivage **au clavier seulement** (touche Tab). | Pas de barre de défilement horizontale. Au clavier, le focus reste dans la fenêtre ouverte, il ne s'en échappe pas. | | |
 
 ## Limites connues
 
