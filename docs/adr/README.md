@@ -56,6 +56,7 @@
 | 0040 | Texte des PDF d'une page archivée et lecture de l'archive : pypdf en processus séparé, plafond du texte, objets altérés jamais indexés | proposé | E6.1b | [0040-texte-des-pdf-et-lecture-de-l-archive.md](0040-texte-des-pdf-et-lecture-de-l-archive.md) |
 | 0041 | OCR Tesseract des images et des PDF scannés : Tesseract par apt, positions chiffrées avec la clé d'organisation, rendu pypdfium2, plafonds | proposé | E6.1c | [0041-ocr-tesseract-des-images-et-des-pdf-scannes.md](0041-ocr-tesseract-des-images-et-des-pdf-scannes.md) |
 | 0042 | Transcription des enregistrements : faster-whisper `small` int8 en processus séparé, ffmpeg, une heure au plus, modèle embarqué | proposé | E6.1d | [0042-transcription-faster-whisper.md](0042-transcription-faster-whisper.md) |
+| 0043 | Dérivés d'une page : miniatures et versions légères en WebP, table `block_derivative`, aucune métadonnée de l'original | proposé | E6.3a | [0043-derives-miniatures-et-versions-legeres.md](0043-derives-miniatures-et-versions-legeres.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

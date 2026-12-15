@@ -3,6 +3,8 @@
 `ingestion.verify_upload` (queue `ingest`, i.e. `worker-ingest`) checks a finished upload and
 re-writes it encrypted (E3.3c; `services.verification`), then announces `UploadVerified`.
 `ingestion.scan_upload` runs the antivirus on it (E3.4; `services.scan`).
+`ingestion.make_derivatives` makes the thumbnails and light copies of a page once it is archived
+(E6.3a; `services.derivatives`).
 `ingestion.recognize_page` records the recognised text of a page once it is archived (E6.1;
 `services.recognition`): native text, text layer of a PDF, OCR of images and scans, and the
 transcription of recordings.
@@ -25,6 +27,8 @@ from kimoko.modules.ingestion.providers.clamd import ClamdScanner
 from kimoko.modules.ingestion.providers.faster_whisper_transcriber import FasterWhisperTranscriber
 from kimoko.modules.ingestion.providers.pypdf_extractor import PypdfExtractor
 from kimoko.modules.ingestion.providers.tesseract_ocr import TesseractOcr
+from kimoko.modules.ingestion.providers.webp_derivatives import WebpDerivatives
+from kimoko.modules.ingestion.services.derivatives import PageDerivatives
 from kimoko.modules.ingestion.services.recognition import PageRecognition
 from kimoko.modules.ingestion.services.scan import UploadScanner
 from kimoko.modules.ingestion.services.verification import UploadVerifier
@@ -39,6 +43,7 @@ blueprint = procrastinate.Blueprint()
 _pdf_extractor: PypdfExtractor | None = None
 _ocr_engine: TesseractOcr | None = None
 _transcriber_engine: FasterWhisperTranscriber | None = None
+_derivative_maker: WebpDerivatives | None = None
 
 
 def _extractor() -> PypdfExtractor:
@@ -55,6 +60,14 @@ def _ocr() -> TesseractOcr:
     if _ocr_engine is None:
         _ocr_engine = TesseractOcr()
     return _ocr_engine
+
+
+def _maker() -> WebpDerivatives:
+    """One pool of reduction processes per worker, started on first use (E6.3a)."""
+    global _derivative_maker
+    if _derivative_maker is None:
+        _derivative_maker = WebpDerivatives()
+    return _derivative_maker
 
 
 def _transcriber(settings: WorkerSettings) -> FasterWhisperTranscriber:
@@ -117,3 +130,15 @@ async def recognize_page(uow: UnitOfWork, received: ReceivedEvent[DomainEvent]) 
         transcriber=_transcriber(settings),
     )
     await recognition.recognize(uow, received.organization_id, received.event.aggregate_id)
+
+
+@event_handler(
+    blueprint, event_class("PageArchived"), name="ingestion.make_derivatives", queue="ingest"
+)
+async def make_derivatives(uow: UnitOfWork, received: ReceivedEvent[DomainEvent]) -> None:
+    assert received.organization_id is not None  # a page belongs to an organisation
+    settings = _settings(received)
+    derivatives = PageDerivatives(
+        _maker(), store=object_store(settings), provider=key_provider(settings)
+    )
+    await derivatives.make(uow, received.organization_id, received.event.aggregate_id)

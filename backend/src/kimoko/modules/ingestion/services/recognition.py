@@ -52,6 +52,7 @@ from kimoko.modules.ingestion.domain.transcription import (
 )
 from kimoko.modules.ingestion.events import PageTextUpdated
 from kimoko.modules.ingestion.repositories import page_text
+from kimoko.modules.ingestion.services.sealed_reader import SealedFileUnavailableError, SealedReader
 from kimoko.modules.storage.api import (
     Bucket,
     FileRole,
@@ -76,8 +77,7 @@ SYSTEM_ACTOR = "system:recognition"
 _log = structlog.get_logger(__name__)
 
 
-class RecognitionUnavailableError(RuntimeError):
-    """The store or the key service could not be reached: the job fails and is retried."""
+RecognitionUnavailableError = SealedFileUnavailableError
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,11 +95,10 @@ class _Found:
 class _Read:
     """What one run has read: each archive file once, whatever the number of blocks using it."""
 
-    contents: dict[UUID, bytes | None] = field(default_factory=dict)
+    sealed: SealedReader
     extracted: dict[UUID, ExtractedPdf | None] = field(default_factory=dict)
     ocr: dict[UUID, OcrOutcome | None] = field(default_factory=dict)
     heard: dict[UUID, TranscriptionOutcome | None] = field(default_factory=dict)
-    failed: list[FixityOutcome] = field(default_factory=list)
 
 
 class PageRecognition:
@@ -135,7 +134,7 @@ class PageRecognition:
             return 0
         actor = AuditActor.system_actor(SYSTEM_ACTOR)
         found: list[_Found] = []
-        read = _Read()
+        read = _Read(SealedReader(self._fixity, self._page_keys))
         for block in content.blocks:
             if block.type == "text":
                 if not await self._is_new(uow, organization_id, block.id, ENGINE, ENGINE_VERSION):
@@ -155,7 +154,7 @@ class PageRecognition:
                 audio = await self._audio_block(uow, organization_id, page_id, block, read)
                 if audio is not None:
                     found.append(audio)
-        for result in read.failed:  # all read before the journal is locked
+        for result in read.sealed.failed:  # all read before the journal is locked
             await self._fixity_failed(uow, actor, organization_id, result)
         for item in found:
             await self._record(uow, actor, organization_id, page_id, item)
@@ -357,26 +356,7 @@ class PageRecognition:
     ) -> bytes | None:
         """The clear content of an archive file, read once; `None` if it is not what was sealed
         (altered, missing): it is reported and never indexed."""
-        if file_id in read.contents:
-            return read.contents[file_id]
-        fixity, keys = self._fixity, self._page_keys
-        if fixity is None or keys is None:
-            return None
-        page_keys = keys
-
-        async def page_key() -> bytes:
-            return await page_keys.dek(uow, organization_id, page_id)
-
-        result = await fixity.examine(
-            uow, organization_id, file_id, data_key=page_key, keep_content=True
-        )
-        if result.outcome == "error":
-            raise RecognitionUnavailableError(f"cannot read file {file_id}")
-        content = result.content if result.ok else None
-        if content is None:
-            read.failed.append(result)  # altered, missing or unreadable: never indexed
-        read.contents[file_id] = content
-        return content
+        return await read.sealed.content(uow, organization_id, page_id, file_id)
 
     async def _fixity_failed(
         self, uow: UnitOfWork, actor: AuditActor, organization_id: UUID, result: FixityOutcome
