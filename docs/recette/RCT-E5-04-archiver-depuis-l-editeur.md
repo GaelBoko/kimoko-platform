@@ -11,6 +11,23 @@
 
 Archiver une page depuis son éditeur : voir ce qui bloque, le régler, relire l'aperçu, confirmer, puis lire le sceau et la citation.
 
+## Scénario en bref
+
+Une page d'un document contient deux blocs de texte, dont un seul avec une source. L'auteur l'archive depuis son éditeur : il voit d'abord ce qui bloque (le bloc sans source), le règle ou l'accepte avec la mention « Non sourcé », relit l'aperçu PDF, puis confirme. La page devient archivée : numéro définitif, sceau, empreinte, citation. Les étapes 6 à 8 vérifient les garde-fous : case de relecture obligatoire, Échap qui annule, refus si la page a été modifiée depuis l'aperçu. L'étape 13 vérifie qu'elle reste scellée après rechargement, et la 14 qu'un invité ne peut pas archiver.
+
+## Se connecter
+
+1. Ouvrir l'application (en développement : `https://app.kimoko.localhost`) et cliquer sur **« Se connecter »**, en haut à droite.
+2. Sur l'écran de connexion, saisir l'adresse et le mot de passe du compte, puis valider.
+3. Dans le menu, cliquer sur **« Mes documents »**.
+
+| Compte | Adresse | Mot de passe | Pour |
+|---|---|---|---|
+| Auteur | `author@dev.local` | `kimoko-dev-password` | toutes les étapes, sauf mention contraire |
+| Contributeur invité | `guest@dev.local` | `kimoko-dev-password` | l'étape « invité » (membre de l'organisation ; à inviter d'abord sur le document, depuis ses invités) |
+
+Comptes et mot de passe fictifs, valables sur la stack de développement seulement. Ouvrir une seconde session (invité) dans une fenêtre de navigation privée, pour ne pas perdre celle de l'auteur.
+
 ## Prérequis
 
 Compte auteur. Un document en construction avec une page : titre, auteur renseigné, deux blocs de texte dont **un seul** avec une source. Données fictives.
