@@ -49,7 +49,7 @@ Contrôles propres à l'epic, tous couverts par des tests d'intégration : un ob
 
 - **Aucun moteur réel exécuté** : sur le poste de développement, Tesseract et ffmpeg sont absents. 4 tests sont ignorés (3 transcription/OCR, 1 encodeur Opus réel). Le comportement réel (qualité de lecture, durée de transcription, sortie Opus) reste à mesurer, dans l'image ou sur un autre poste. La qualité sur le fonds réel est un risque déjà inscrit dans la roadmap.
 - **Image `worker-ingest` jamais construite** (`make images` non lancé). Trois choses n'y sont pas vérifiées : l'installation de Tesseract et de sa langue française, la présence de `libopus` dans ffmpeg, et l'embarquement du modèle Whisper.
-- **`WHISPER_MODEL_REVISION=main`** : la révision du modèle n'est pas épinglée sur un commit vérifié, ce qui rend la construction non reproductible.
+- ~~`WHISPER_MODEL_REVISION=main`~~ : épinglé sur le commit `536b0662…` le 16/12/2026 (ADR 0042). Il reste à vérifier la construction de l'image.
 - **Écart d'E6.1c découvert en E6.1d** : `Dockerfile.ingest` n'installait pas Tesseract, contrairement à ce que disait l'ADR 0041. Corrigé en E6.1d et noté dans l'ADR 0042.
 - **Test instable `test_org_a_cannot_write_for_org_b[page]`** (erreur `page_sealed`) : il échoue aussi sur `epic/E5-archiving`, donc avant E6. Il a passé vert le 15/12 et échoué le 16/12 ; cause toujours inconnue. Sur E6.5, il a passé.
 - **Échec `test_recognize_audio.py::test_the_journal_and_the_events_carry_identifiers_never_the_text`** (suite E6.5) : `RequestTimeTooSkewed` de MinIO après la veille du poste ; le test passe seul. Aucun défaut de code.
@@ -70,7 +70,7 @@ Contrôles propres à l'epic, tous couverts par des tests d'intégration : un ob
 ## Pour clore l'epic
 
 1. Ouvrir les PR dans l'ordre : E6.1b, E6.1c, E6.1d, E6.3a, E6.3b, E6.4, E6.5 (chacune vers `epic/E6-text`). Après chaque fusion en squash, fusionner `epic/E6-text` dans la branche suivante (`git checkout --ours` sur les conflits), sans réécrire l'historique.
-2. Construire l'image `worker-ingest` (`make images`) et vérifier Tesseract (français), `libopus` et le modèle Whisper ; épingler `WHISPER_MODEL_REVISION` sur un commit vérifié.
+2. Construire l'image `worker-ingest` (`make images`) et vérifier Tesseract (français), `libopus` et le modèle Whisper. (`WHISPER_MODEL_REVISION` est épinglé.)
 3. Exécuter une fois les moteurs réels sur un scan français et un audio de 2 min, puis noter les durées et la qualité ici.
 4. Décider du jalon du front de lecture (visionneuse), l'endpoint existant depuis E6.5.
 5. Jouer les fiches RCT-E6-01 à 08 quand les démonstrations reprennent.
