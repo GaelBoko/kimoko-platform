@@ -1029,6 +1029,31 @@
   .page-seal > .archive-part + .archive-part {
     border-top: 1px solid var(--k-rule);
   }
+  .recognized {
+    margin-top: 1.5rem;
+  }
+  .recognized-block {
+    border-top: 1px solid var(--k-rule);
+    padding-top: 0.75rem;
+  }
+  .recognized-engine {
+    color: var(--k-muted, inherit);
+    font-size: 0.875rem;
+  }
+  /* The text keeps its line breaks; a long unbroken string never widens the page. */
+  .recognized-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .recognized-files {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .recognized-files img {
+    max-width: 100%;
+    height: auto;
+  }
   .bulk-list {
     list-style: none;
     margin: 0;

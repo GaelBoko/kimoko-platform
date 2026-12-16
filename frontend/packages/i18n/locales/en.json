@@ -649,5 +649,31 @@
       "PAGE_TOO_LARGE": "Files too large to be archived. Spread them over several pages.",
       "PREVIEW_TIMEOUT": "The preview took too long."
     }
+  },
+  "recognizedText": {
+    "heading": "Recognised text",
+    "loading": "Reading the recognised text…",
+    "notArchived": "The recognised text can only be read once the page is archived.",
+    "notice": "Automatic proposal from the machine: the sealed content of this page remains the original, not this text.",
+    "block": "Block {{number}}",
+    "none": "No recognised text for this block.",
+    "engine": "Engine: {{engine}} {{version}}",
+    "quality": "Estimated quality: {{percent}}%",
+    "qualityUnknown": "Quality not assessed",
+    "shown": "{{shown}} characters shown out of {{total}}",
+    "more": "Show more",
+    "derivatives": "Derived files",
+    "kinds": {
+      "thumbnail": "Thumbnail",
+      "light_copy": "Light copy",
+      "layout": "Text positions"
+    },
+    "fileFacts": "{{type}} · {{size}} · {{engine}} {{version}}",
+    "openFile": "Open: {{kind}} (block {{number}})",
+    "fileLink": "{{kind}} (block {{number}}), open in a new tab",
+    "showThumbnail": "Show: {{kind}} (block {{number}})",
+    "thumbnailAlt": "Thumbnail of block {{number}}",
+    "expired": "The link has expired.",
+    "retryFile": "Ask for a new link"
   }
 }

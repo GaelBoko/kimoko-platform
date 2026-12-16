@@ -649,5 +649,31 @@
       "PAGE_TOO_LARGE": "Fichiers trop volumineux pour être archivés. Répartissez-les sur plusieurs pages.",
       "PREVIEW_TIMEOUT": "L’aperçu a pris trop de temps."
     }
+  },
+  "recognizedText": {
+    "heading": "Texte reconnu",
+    "loading": "Lecture du texte reconnu…",
+    "notArchived": "Le texte reconnu n'est lisible qu'une fois la page archivée.",
+    "notice": "Proposition automatique de la machine : le contenu scellé de cette page reste l'original, pas ce texte.",
+    "block": "Bloc {{number}}",
+    "none": "Aucun texte reconnu pour ce bloc.",
+    "engine": "Moteur : {{engine}} {{version}}",
+    "quality": "Qualité estimée : {{percent}} %",
+    "qualityUnknown": "Qualité non évaluée",
+    "shown": "{{shown}} caractères affichés sur {{total}}",
+    "more": "Afficher la suite",
+    "derivatives": "Fichiers dérivés",
+    "kinds": {
+      "thumbnail": "Miniature",
+      "light_copy": "Copie légère",
+      "layout": "Positions du texte"
+    },
+    "fileFacts": "{{type}} · {{size}} · {{engine}} {{version}}",
+    "openFile": "Ouvrir : {{kind}} (bloc {{number}})",
+    "fileLink": "{{kind}} (bloc {{number}}), ouvrir dans un nouvel onglet",
+    "showThumbnail": "Afficher : {{kind}} (bloc {{number}})",
+    "thumbnailAlt": "Miniature du bloc {{number}}",
+    "expired": "Le lien a expiré.",
+    "retryFile": "Demander un nouveau lien"
   }
 }

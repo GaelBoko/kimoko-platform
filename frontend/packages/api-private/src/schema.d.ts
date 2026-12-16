@@ -372,6 +372,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pages/{page_id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Texte reconnu courant et fichiers dérivés d'une page archivée, par bloc
+         * @description Droit de lire la page. `409 PAGE_NOT_ARCHIVED` pour un brouillon, `404` pour une page retirée. Les fichiers (positions, miniatures, copies légères) se demandent un à un par `derived-files/{file_id}:download-url`.
+         */
+        get: operations["page_text_api_v1_pages__page_id__text_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/derived-files/{file_id}:download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lien de 60 secondes vers un fichier de positions ou un dérivé de la page
+         * @description `404` pour un fichier qui n'est pas de cette page.
+         */
+        get: operations["derived_file_url_api_v1_pages__page_id__derived_files__file_id__download_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents": {
         parameters: {
             query?: never;
@@ -618,6 +658,46 @@ export interface paths {
          * @description `Idempotency-Key` obligatoire ; 1 à 50 pages, dans l'ordre d'affichage. Une transaction par page ; au premier échec la page est `failed` et les suivantes `not_attempted`. Refusé en entier : `422 BULK_ORDER_INVALID`, `422 ARCHIVE_CONFIRMATION_REQUIRED`, `409 DOCUMENT_SEALED`, `403 FORBIDDEN_ACTION` (`archiving.allow_bulk_archive`), `404`.
          */
         post: operations["archive_pages_api_v1_documents__document_id__pages_archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sceau d'une page archivée : manifeste, empreinte, dernière vérification
+         * @description Droit `document.read`. `integrity.outcome` : `ok`, `failed`, `error` (la vérification n'a pas pu aboutir) ou `never_checked` ; seul `ok` est un succès. `manifest` est `null` si l'objet conservé n'est pas celui qui a été scellé. `404`, `409 PAGE_NOT_ARCHIVED`.
+         */
+        get: operations["read_seal_api_v1_pages__page_id__seal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/seal:verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demander la vérification du sceau d'une page
+         * @description Droit `document.read`, `Idempotency-Key` acceptée. Les empreintes sont recalculées par une tâche : relire `GET /pages/{id}/seal` (en-tête `Location`) jusqu'à ce que `integrity.checked_at` atteigne `requested_at`. `404`, `409 PAGE_NOT_ARCHIVED`.
+         */
+        post: operations["verify_seal_api_v1_pages__page_id__seal_verify_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1145,6 +1225,22 @@ export interface components {
             /** Locator */
             locator: string | null;
         };
+        /** BlockTextOut */
+        BlockTextOut: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /** Position */
+            position: number;
+            /** Type */
+            type: string;
+            /** @description `null` : pas encore reconnu, ou rien à lire dans ce bloc. */
+            text: components["schemas"]["RecognisedTextOut"] | null;
+            /** Derivatives */
+            derivatives: components["schemas"]["DerivedFileOut"][];
+        };
         /** BulkArchiveIn */
         BulkArchiveIn: {
             /** Items */
@@ -1400,6 +1496,27 @@ export interface components {
             /** Subject Label */
             subject_label: string;
         };
+        /** DerivedFileOut */
+        DerivedFileOut: {
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /**
+             * Kind
+             * @description `thumbnail` ou `light_copy`.
+             */
+            kind: string;
+            /** Media Type */
+            media_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Engine */
+            engine: string;
+            /** Engine Version */
+            engine_version: string;
+        };
         /** DocumentDetailOut */
         DocumentDetailOut: {
             /**
@@ -1653,6 +1770,16 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** IntegrityOut */
+        IntegrityOut: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "ok" | "failed" | "error" | "never_checked";
+            /** Checked At */
+            checked_at: string | null;
         };
         /**
          * InvitationIn
@@ -2085,6 +2212,16 @@ export interface components {
              */
             document_state: "in_construction" | "archived" | "sealed";
         };
+        /** PageTextOut */
+        PageTextOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Blocks */
+            blocks: components["schemas"]["BlockTextOut"][];
+        };
         /** PartUrlOut */
         PartUrlOut: {
             /** Part Number */
@@ -2140,6 +2277,25 @@ export interface components {
                 [key: string]: "ok" | "unavailable";
             };
         };
+        /** RecognisedTextOut */
+        RecognisedTextOut: {
+            /** Engine */
+            engine: string;
+            /** Engine Version */
+            engine_version: string;
+            /**
+             * Quality Score
+             * @description Confiance du moteur (0 à 1), si connue.
+             */
+            quality_score: number | null;
+            /** Plain Text */
+            plain_text: string;
+            /**
+             * Layout File Id
+             * @description Fichier des positions (OCR) ; son lien se demande à `derived-files/…`.
+             */
+            layout_file_id: string | null;
+        };
         /** SealOut */
         SealOut: {
             /** Sealed Hash */
@@ -2154,6 +2310,36 @@ export interface components {
             archived_by: components["schemas"]["SignatoryOut"];
             /** Manifest Version */
             manifest_version: number;
+        };
+        /** SealRecordOut */
+        SealRecordOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Sealed Hash */
+            sealed_hash: string;
+            /** Manifest Version */
+            manifest_version: number;
+            /** Manifest */
+            manifest: {
+                [key: string]: unknown;
+            } | null;
+            integrity: components["schemas"]["IntegrityOut"];
+        };
+        /** SealVerificationAcceptedOut */
+        SealVerificationAcceptedOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
         };
         /** SignatoryOut */
         SignatoryOut: {
@@ -3111,6 +3297,73 @@ export interface operations {
             };
         };
     };
+    page_text_api_v1_pages__page_id__text_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageTextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    derived_file_url_api_v1_pages__page_id__derived_files__file_id__download_url_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_documents_api_v1_documents_get: {
         parameters: {
             query?: {
@@ -3756,6 +4009,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkArchiveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_seal_api_v1_pages__page_id__seal_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealRecordOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_seal_api_v1_pages__page_id__seal_verify_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealVerificationAcceptedOut"];
                 };
             };
             /** @description Validation Error */

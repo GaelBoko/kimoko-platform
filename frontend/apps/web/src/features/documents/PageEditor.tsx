@@ -17,6 +17,7 @@ import { Blocks } from "./Blocks";
 import { documentErrorKey, readErrorKey } from "./errors";
 import { DateFields } from "./DateFields";
 import { dateValues, formatPageDate, pageDate } from "./pageDate";
+import { RecognizedText } from "./RecognizedText";
 import { SealRecord } from "./SealRecord";
 import type { Version } from "./version";
 
@@ -224,6 +225,8 @@ function Form({
       ) : (
         !editable && <p className="register-note">{t("pages.readOnly")}</p>
       )}
+      {/* The text read by the machine exists for an archived page only (E6.5). */}
+      {base.record.seal !== null && <RecognizedText pageId={base.record.id} />}
       <section className="sheet">
         <button
           type="button"

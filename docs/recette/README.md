@@ -86,6 +86,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E5-05](RCT-E5-05-purger-les-orphelins.md) | Purger les objets orphelins de l'archive : compte dédié, désactivation par défaut | E5.7a | E5.7a | jouable (non jouée) |
 | [RCT-E5-06](RCT-E5-06-archiver-plusieurs-pages-depuis-l-atelier.md) | Archiver plusieurs pages depuis l'atelier : sélection, aperçus, confirmation unique, arrêt et reprise (P3) | E5.9 | E5.9 | jouée par script le 13/12/2026 |
 | [RCT-E5-07](RCT-E5-07-purger-working.md) | Purger les fichiers inutilisés de `working` : désactivation par défaut, brouillons intacts | E5.7b | E5.7b | jouable (non jouée) |
+| [RCT-E6-09](RCT-E6-09-lire-le-texte-reconnu-a-l-ecran.md) | Lire à l'écran le texte reconnu d'une page archivée : moteur et qualité, tranches, liens de 60 s | E6.5 (front) | E6.5 | jouable (non jouée) |
 
 ## Écrire une fiche
 
