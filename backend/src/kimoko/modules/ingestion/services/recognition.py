@@ -4,8 +4,9 @@ The page is read as sealed (`documents.read_sealed_content`). Two kinds of block
 any recognition engine: a `text` block (E6.1a) and the text layer of a `pdf` block (E6.1b). An
 `image` block, and a `pdf` block with no text layer (a scan), are read by the OCR (E6.1c, ADR 0041):
 the positions of the words go to a file `word_positions`, encrypted with the key of the
-organisation, linked by `page_text.layout_file_id`. Each gets a current `page_text` row, one journal
-entry and `PageTextUpdated`, in one transaction.
+organisation, linked by `page_text.layout_file_id`. An `audio` block is transcribed the same way
+(E6.1d, ADR 0042): the timings of the words go to the same kind of file. Each gets a current
+`page_text` row, one journal entry and `PageTextUpdated`, in one transaction.
 Nothing is written to the page, its blocks, its seal or the archive bucket: the text is a derived,
 recomputable copy (H-20, INV-1). Running it again finds the runs already recorded and does nothing
 (idempotent).
@@ -35,7 +36,7 @@ from kimoko.core.db import UnitOfWork
 from kimoko.core.events import Outbox
 from kimoko.core.ids import new_id
 from kimoko.modules.documents.api import SealedBlock, read_sealed_content
-from kimoko.modules.ingestion.domain import ocr, pdf_text
+from kimoko.modules.ingestion.domain import ocr, pdf_text, transcription
 from kimoko.modules.ingestion.domain.native_text import (
     ENGINE,
     ENGINE_VERSION,
@@ -44,6 +45,11 @@ from kimoko.modules.ingestion.domain.native_text import (
 )
 from kimoko.modules.ingestion.domain.ocr import OcrEngine, OcrError, OcrOutcome
 from kimoko.modules.ingestion.domain.pdf_text import ExtractedPdf, PdfTextError, PdfTextExtractor
+from kimoko.modules.ingestion.domain.transcription import (
+    TranscriptionEngine,
+    TranscriptionError,
+    TranscriptionOutcome,
+)
 from kimoko.modules.ingestion.events import PageTextUpdated
 from kimoko.modules.ingestion.repositories import page_text
 from kimoko.modules.storage.api import (
@@ -92,6 +98,7 @@ class _Read:
     contents: dict[UUID, bytes | None] = field(default_factory=dict)
     extracted: dict[UUID, ExtractedPdf | None] = field(default_factory=dict)
     ocr: dict[UUID, OcrOutcome | None] = field(default_factory=dict)
+    heard: dict[UUID, TranscriptionOutcome | None] = field(default_factory=dict)
     failed: list[FixityOutcome] = field(default_factory=list)
 
 
@@ -105,11 +112,13 @@ class PageRecognition:
         provider: KeyProvider | None = None,
         extractor: PdfTextExtractor | None = None,
         ocr_engine: OcrEngine | None = None,
+        transcriber: TranscriptionEngine | None = None,
     ) -> None:
         self._audit = audit or AuditLog()
         self._outbox = outbox or Outbox()
         self._extractor = extractor
         self._ocr = ocr_engine
+        self._transcriber = transcriber
         self._store = store
         self._fixity = (
             None
@@ -142,6 +151,10 @@ class PageRecognition:
                 image = await self._ocr_block(uow, organization_id, page_id, block, read, "image")
                 if image is not None:
                     found.append(image)
+            elif block.type == "audio" and block.file_id is not None:
+                audio = await self._audio_block(uow, organization_id, page_id, block, read)
+                if audio is not None:
+                    found.append(audio)
         for result in read.failed:  # all read before the journal is locked
             await self._fixity_failed(uow, actor, organization_id, result)
         for item in found:
@@ -276,6 +289,62 @@ class PageRecognition:
             return await self._ocr.recognize_image(content, max_pixels=ocr.MAX_PIXELS)
         except OcrError as error:  # too large, damaged, too slow: no text, not a failure
             _log.warning("ocr_unreadable", code=error.code, file_id=str(file_id))
+            return None
+
+    async def _audio_block(
+        self,
+        uow: UnitOfWork,
+        organization_id: UUID,
+        page_id: UUID,
+        block: SealedBlock,
+        read: _Read,
+    ) -> _Found | None:
+        """The words of a recording, with their timings (E6.1d, ADR 0042)."""
+        engine, file_id = self._transcriber, block.file_id
+        if engine is None or file_id is None:
+            _log.warning("transcription_skipped", reason="no_engine", block_id=str(block.id))
+            return None
+        tool_version = await engine.version()
+        name = transcription.engine_name(engine.model)
+        version = transcription.engine_version(tool_version)
+        if not await self._is_new(uow, organization_id, block.id, name, version):
+            return None
+        if file_id not in read.heard:  # a file used by two blocks is heard once
+            read.heard[file_id] = await self._hear(uow, organization_id, page_id, file_id, read)
+        outcome = read.heard[file_id]
+        if outcome is None:
+            return None
+        speech = transcription.recognized(outcome, model=engine.model, tool_version=tool_version)
+        if speech is None:
+            return None
+        return _Found(
+            block.id,
+            name,
+            version,
+            speech.text,
+            speech.quality,
+            truncated=speech.truncated,
+            layout=speech.positions,
+        )
+
+    async def _hear(
+        self,
+        uow: UnitOfWork,
+        organization_id: UUID,
+        page_id: UUID,
+        file_id: UUID,
+        read: _Read,
+    ) -> TranscriptionOutcome | None:
+        assert self._transcriber is not None
+        content = await self._content(uow, organization_id, page_id, file_id, read)
+        if content is None:
+            return None
+        try:
+            return await self._transcriber.transcribe(
+                content, max_seconds=transcription.MAX_DURATION_SECONDS
+            )
+        except TranscriptionError as error:  # damaged, too slow: no text, not a failure
+            _log.warning("transcription_unreadable", code=error.code, file_id=str(file_id))
             return None
 
     async def _content(

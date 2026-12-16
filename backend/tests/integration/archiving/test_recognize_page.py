@@ -70,6 +70,7 @@ def _no_files(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(handlers, "object_store", lambda _: object())
     monkeypatch.setattr(handlers, "key_provider", lambda _: object())
     monkeypatch.setattr(handlers, "_extractor", lambda: object())
+    monkeypatch.setattr(handlers, "_transcriber", lambda _: object())
 
 
 async def _recognize(env: ArchiveEnv, worker_sessions: async_sessionmaker[AsyncSession]) -> int:

@@ -40,6 +40,11 @@ dependencies = [
 kimoko = "kimoko.cli:main"
 
 [dependency-groups]
+# Speech recognition (MIT; brings ctranslate2 and onnxruntime): the image of `worker-ingest` only
+# (ADR 0042). Not in `dev`: the tests use a deterministic engine.
+ingest = [
+    "faster-whisper>=1.1",
+]
 dev = [
     "ruff>=0.8",
     "mypy>=1.13",
@@ -107,7 +112,7 @@ plugins = ["pydantic.mypy"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["procrastinate.*", "testcontainers.*", "weasyprint", "weasyprint.*", "PIL", "PIL.*", "pypdfium2", "pypdfium2.*"]
+module = ["faster_whisper", "faster_whisper.*", "numpy", "numpy.*", "procrastinate.*", "testcontainers.*", "weasyprint", "weasyprint.*", "PIL", "PIL.*", "pypdfium2", "pypdfium2.*"]
 ignore_missing_imports = true
 
 # --- pytest ----------------------------------------------------------------
