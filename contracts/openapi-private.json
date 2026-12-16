@@ -1283,6 +1283,138 @@
         }
       }
     },
+    "/api/v1/pages/{page_id}/text": {
+      "get": {
+        "tags": [
+          "uploads"
+        ],
+        "summary": "Texte reconnu courant et fichiers dérivés d'une page archivée, par bloc",
+        "description": "Droit de lire la page. `409 PAGE_NOT_ARCHIVED` pour un brouillon, `404` pour une page retirée. Les fichiers (positions, miniatures, copies légères) se demandent un à un par `derived-files/{file_id}:download-url`.",
+        "operationId": "page_text_api_v1_pages__page_id__text_get",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageTextOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pages/{page_id}/derived-files/{file_id}:download-url": {
+      "get": {
+        "tags": [
+          "uploads"
+        ],
+        "summary": "Lien de 60 secondes vers un fichier de positions ou un dérivé de la page",
+        "description": "`404` pour un fichier qui n'est pas de cette page.",
+        "operationId": "derived_file_url_api_v1_pages__page_id__derived_files__file_id__download_url_get",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadLinkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents": {
       "get": {
         "tags": [
@@ -4887,6 +5019,50 @@
         ],
         "title": "BlockSourceOut"
       },
+      "BlockTextOut": {
+        "properties": {
+          "block_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Block Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecognisedTextOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` : pas encore reconnu, ou rien à lire dans ce bloc."
+          },
+          "derivatives": {
+            "items": {
+              "$ref": "#/components/schemas/DerivedFileOut"
+            },
+            "type": "array",
+            "title": "Derivatives"
+          }
+        },
+        "type": "object",
+        "required": [
+          "block_id",
+          "position",
+          "type",
+          "text",
+          "derivatives"
+        ],
+        "title": "BlockTextOut"
+      },
       "BulkArchiveIn": {
         "properties": {
           "items": {
@@ -5574,6 +5750,46 @@
           "subject_label"
         ],
         "title": "ConsentWithSubjectOut"
+      },
+      "DerivedFileOut": {
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "`thumbnail` ou `light_copy`."
+          },
+          "media_type": {
+            "type": "string",
+            "title": "Media Type"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_id",
+          "kind",
+          "media_type",
+          "size_bytes",
+          "engine",
+          "engine_version"
+        ],
+        "title": "DerivedFileOut"
       },
       "DocumentDetailOut": {
         "properties": {
@@ -7313,6 +7529,28 @@
         ],
         "title": "PageSealOut"
       },
+      "PageTextOut": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockTextOut"
+            },
+            "type": "array",
+            "title": "Blocks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "blocks"
+        ],
+        "title": "PageTextOut"
+      },
       "PartUrlOut": {
         "properties": {
           "part_number": {
@@ -7422,6 +7660,56 @@
           "checks"
         ],
         "title": "ReadinessStatus"
+      },
+      "RecognisedTextOut": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score",
+            "description": "Confiance du moteur (0 à 1), si connue."
+          },
+          "plain_text": {
+            "type": "string",
+            "title": "Plain Text"
+          },
+          "layout_file_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout File Id",
+            "description": "Fichier des positions (OCR) ; son lien se demande à `derived-files/…`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine",
+          "engine_version",
+          "quality_score",
+          "plain_text",
+          "layout_file_id"
+        ],
+        "title": "RecognisedTextOut"
       },
       "SealOut": {
         "properties": {

@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID
 
 from kimoko.core.db import UnitOfWork
-from kimoko.core.errors import ErrorCode, KimokoError
+from kimoko.core.errors import ErrorCode, KimokoError, NotFoundError
 from kimoko.core.security.access import AccessPolicy
 from kimoko.modules.documents.repositories import blocks, pages
 from kimoko.modules.documents.services.common import read_page
@@ -39,10 +39,15 @@ class SealedContent:
     blocks: tuple[SealedBlock, ...]
 
 
-async def require_archived_page(uow: UnitOfWork, policy: AccessPolicy, page_id: UUID) -> None:
+async def require_archived_page(
+    uow: UnitOfWork, policy: AccessPolicy, page_id: UUID, *, withdrawn_is_missing: bool = False
+) -> None:
     """`404` unless the caller reads the page (`document.read`), then `409 PAGE_NOT_ARCHIVED`
-    for a draft or a withdrawn page."""
+    for a draft or a withdrawn page; with `withdrawn_is_missing`, a withdrawn page is a `404`
+    too (its content is in quarantine, H-02)."""
     record = await read_page(uow, policy, page_id)
+    if withdrawn_is_missing and record.state == "withdrawn":
+        raise NotFoundError()
     if record.state != "archived":
         raise KimokoError(ErrorCode.PAGE_NOT_ARCHIVED)
 
