@@ -25,18 +25,24 @@ from kimoko.modules.identity.api import (
 from kimoko.modules.ingestion.domain.uploads import UploadPurpose
 from kimoko.modules.ingestion.repositories.uploads import UploadRecord
 from kimoko.modules.ingestion.schemas import (
+    BlockTextOut,
+    DerivedFileOut,
     DownloadLinkOut,
+    PageTextOut,
     PartUrlOut,
+    RecognisedTextOut,
     UploadIn,
     UploadPlanOut,
     UploadStateOut,
 )
+from kimoko.modules.ingestion.services.reading import PageText, TextReader
 from kimoko.modules.ingestion.services.uploads import UploadPlan, UploadService
 from kimoko.modules.storage.api import (
     FileDownloads,
     KeyProvider,
     ObjectStore,
     OrganizationKeys,
+    file_downloads,
 )
 
 router = APIRouter(tags=["uploads"])
@@ -158,6 +164,69 @@ async def upload_download_url(
         )
     return DownloadLinkOut(
         url=str(request.url_for("read_file", token=link.token).path), expires_at=link.expires_at
+    )
+
+
+@router.get(
+    "/pages/{page_id}/text",
+    response_model=PageTextOut,
+    summary="Texte reconnu courant et fichiers dérivés d'une page archivée, par bloc",
+    description="Droit de lire la page. `409 PAGE_NOT_ARCHIVED` pour un brouillon, `404` pour une "
+    "page retirée. Les fichiers (positions, miniatures, copies légères) se demandent un à un "
+    "par `derived-files/{file_id}:download-url`.",
+)
+async def page_text(page_id: UUID, policy: Policy, sessions: Sessions) -> PageTextOut:
+    return _text_out(await TextReader(sessions).read(policy, page_id))
+
+
+@router.get(
+    "/pages/{page_id}/derived-files/{file_id}:download-url",
+    response_model=DownloadLinkOut,
+    summary="Lien de 60 secondes vers un fichier de positions ou un dérivé de la page",
+    description="`404` pour un fichier qui n'est pas de cette page.",
+)
+async def derived_file_url(
+    page_id: UUID, file_id: UUID, request: Request, policy: Policy, sessions: Sessions
+) -> DownloadLinkOut:
+    downloads = file_downloads(request.app.state)
+    link = await TextReader(sessions).download_link(policy, page_id, file_id, downloads)
+    return DownloadLinkOut(
+        url=str(request.app.url_path_for("read_file", token=link.token)),
+        expires_at=link.expires_at,
+    )
+
+
+def _text_out(view: PageText) -> PageTextOut:
+    return PageTextOut(
+        page_id=view.page_id,
+        blocks=[
+            BlockTextOut(
+                block_id=b.block_id,
+                position=b.position,
+                type=b.type,
+                text=None
+                if b.text is None
+                else RecognisedTextOut(
+                    engine=b.text.engine,
+                    engine_version=b.text.engine_version,
+                    quality_score=b.text.quality_score,
+                    plain_text=b.text.plain_text,
+                    layout_file_id=b.text.layout_file_id,
+                ),
+                derivatives=[
+                    DerivedFileOut(
+                        file_id=d.file_id,
+                        kind=d.kind,
+                        media_type=d.media_type,
+                        size_bytes=d.size_bytes,
+                        engine=d.engine,
+                        engine_version=d.engine_version,
+                    )
+                    for d in b.derivatives
+                ],
+            )
+            for b in view.blocks
+        ],
     )
 
 

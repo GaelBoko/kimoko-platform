@@ -374,7 +374,8 @@ Précisions de la réalisation (E4.6, contributeurs) : `GET`, `POST` et `DELETE 
 | GET | `/pages/{id}/files/{file_id}:download-url` | `document.read` | | | 200 | | `{ "url", "expires_at" }` (60 s, lien signé vers `/files/content/{token}`, ADR 0022) ; `FILE_ACCESSED` pour un original |
 | GET | `/pages/{id}/seal` | `document.read` | | | 200 | `PAGE_NOT_ARCHIVED` | Manifeste (JSON), empreinte, dernier résultat d'intégrité |
 | POST | `/pages/{id}/seal:verify` | `document.read` | A | | 202 | `PAGE_NOT_ARCHIVED` | Vérification d'intégrité à la demande (recalcul des empreintes) 🔷 API-08 |
-| GET | `/pages/{id}/text` | `document.read` | | | 200 | | Texte reconnu courant par bloc + positions (URL présignée), moteur, qualité |
+| GET | `/pages/{id}/text` | `document.read` | | | 200 | `PAGE_NOT_ARCHIVED` | Par bloc (dans l'ordre) : texte reconnu courant (moteur, version, qualité, texte, `layout_file_id`) ou `null`, et dérivés les plus récents (`file_id`, `kind`, `media_type`, `size_bytes`). Page retirée : 404. Pas d'URL intégrée (ADR 0046) |
+| GET | `/pages/{id}/derived-files/{file_id}:download-url` | `document.read` | | | 200 | | `{ "url", "expires_at" }` (60 s) pour un fichier de positions ou un dérivé de CETTE page, sinon 404 (ADR 0046) |
 
 Précisions de la réalisation (E4.3, pages) : la liste est paginée par curseur et ne montre un brouillon qu'à l'auteur et aux invités actifs, plus, sur un fonds institutionnel, à l'archiviste ou à l'administrateur qui l'a créé (H-33, ADR 0023) ; `draft_position` est le **rang parmi les brouillons visibles** ; `date` vaut `{ start, end, precision }` (`undated` sans dates, sinon `start` obligatoire) ; `pages:reorder` permute les places des brouillons visibles et ne change l'`ETag` que des pages déplacées (aucun `ETag` exigé). Ordre des refus : `404` (invisible), `403`, `428`/`412`, puis `PAGE_SEALED`. Journal : `PAGE_CREATED`, `PAGE_DRAFT_UPDATED` (noms des champs), `PAGE_DELETED_DRAFT`, `PAGE_REORDERED`.
 

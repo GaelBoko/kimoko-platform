@@ -372,6 +372,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pages/{page_id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Texte reconnu courant et fichiers dérivés d'une page archivée, par bloc
+         * @description Droit de lire la page. `409 PAGE_NOT_ARCHIVED` pour un brouillon, `404` pour une page retirée. Les fichiers (positions, miniatures, copies légères) se demandent un à un par `derived-files/{file_id}:download-url`.
+         */
+        get: operations["page_text_api_v1_pages__page_id__text_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pages/{page_id}/derived-files/{file_id}:download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lien de 60 secondes vers un fichier de positions ou un dérivé de la page
+         * @description `404` pour un fichier qui n'est pas de cette page.
+         */
+        get: operations["derived_file_url_api_v1_pages__page_id__derived_files__file_id__download_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents": {
         parameters: {
             query?: never;
@@ -1185,6 +1225,22 @@ export interface components {
             /** Locator */
             locator: string | null;
         };
+        /** BlockTextOut */
+        BlockTextOut: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /** Position */
+            position: number;
+            /** Type */
+            type: string;
+            /** @description `null` : pas encore reconnu, ou rien à lire dans ce bloc. */
+            text: components["schemas"]["RecognisedTextOut"] | null;
+            /** Derivatives */
+            derivatives: components["schemas"]["DerivedFileOut"][];
+        };
         /** BulkArchiveIn */
         BulkArchiveIn: {
             /** Items */
@@ -1439,6 +1495,27 @@ export interface components {
             created_at: string;
             /** Subject Label */
             subject_label: string;
+        };
+        /** DerivedFileOut */
+        DerivedFileOut: {
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /**
+             * Kind
+             * @description `thumbnail` ou `light_copy`.
+             */
+            kind: string;
+            /** Media Type */
+            media_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Engine */
+            engine: string;
+            /** Engine Version */
+            engine_version: string;
         };
         /** DocumentDetailOut */
         DocumentDetailOut: {
@@ -2135,6 +2212,16 @@ export interface components {
              */
             document_state: "in_construction" | "archived" | "sealed";
         };
+        /** PageTextOut */
+        PageTextOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Blocks */
+            blocks: components["schemas"]["BlockTextOut"][];
+        };
         /** PartUrlOut */
         PartUrlOut: {
             /** Part Number */
@@ -2189,6 +2276,25 @@ export interface components {
             checks: {
                 [key: string]: "ok" | "unavailable";
             };
+        };
+        /** RecognisedTextOut */
+        RecognisedTextOut: {
+            /** Engine */
+            engine: string;
+            /** Engine Version */
+            engine_version: string;
+            /**
+             * Quality Score
+             * @description Confiance du moteur (0 à 1), si connue.
+             */
+            quality_score: number | null;
+            /** Plain Text */
+            plain_text: string;
+            /**
+             * Layout File Id
+             * @description Fichier des positions (OCR) ; son lien se demande à `derived-files/…`.
+             */
+            layout_file_id: string | null;
         };
         /** SealOut */
         SealOut: {
@@ -3166,6 +3272,73 @@ export interface operations {
             };
             path: {
                 upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_text_api_v1_pages__page_id__text_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageTextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    derived_file_url_api_v1_pages__page_id__derived_files__file_id__download_url_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                page_id: string;
+                file_id: string;
             };
             cookie?: never;
         };

@@ -53,3 +53,37 @@ class DownloadLinkOut(BaseModel):
         description="Lien signé de 60 s vers le contenu déchiffré (`/files/content/…`)."
     )
     expires_at: datetime
+
+
+class RecognisedTextOut(BaseModel):
+    engine: str
+    engine_version: str
+    quality_score: float | None = Field(description="Confiance du moteur (0 à 1), si connue.")
+    plain_text: str
+    layout_file_id: UUID | None = Field(
+        description="Fichier des positions (OCR) ; son lien se demande à `derived-files/…`."
+    )
+
+
+class DerivedFileOut(BaseModel):
+    file_id: UUID
+    kind: str = Field(description="`thumbnail` ou `light_copy`.")
+    media_type: str
+    size_bytes: int
+    engine: str
+    engine_version: str
+
+
+class BlockTextOut(BaseModel):
+    block_id: UUID
+    position: int
+    type: str
+    text: RecognisedTextOut | None = Field(
+        description="`null` : pas encore reconnu, ou rien à lire dans ce bloc."
+    )
+    derivatives: list[DerivedFileOut]
+
+
+class PageTextOut(BaseModel):
+    page_id: UUID
+    blocks: list[BlockTextOut]
