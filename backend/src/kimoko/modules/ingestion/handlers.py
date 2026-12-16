@@ -25,6 +25,7 @@ from kimoko.core.handlers import ReceivedEvent, event_handler
 from kimoko.modules.ingestion.events import UploadCompleted, UploadVerified
 from kimoko.modules.ingestion.providers.clamd import ClamdScanner
 from kimoko.modules.ingestion.providers.faster_whisper_transcriber import FasterWhisperTranscriber
+from kimoko.modules.ingestion.providers.opus_derivatives import OpusDerivatives
 from kimoko.modules.ingestion.providers.pypdf_extractor import PypdfExtractor
 from kimoko.modules.ingestion.providers.tesseract_ocr import TesseractOcr
 from kimoko.modules.ingestion.providers.webp_derivatives import WebpDerivatives
@@ -44,6 +45,7 @@ _pdf_extractor: PypdfExtractor | None = None
 _ocr_engine: TesseractOcr | None = None
 _transcriber_engine: FasterWhisperTranscriber | None = None
 _derivative_maker: WebpDerivatives | None = None
+_opus_reducer: OpusDerivatives | None = None
 
 
 def _extractor() -> PypdfExtractor:
@@ -68,6 +70,14 @@ def _maker() -> WebpDerivatives:
     if _derivative_maker is None:
         _derivative_maker = WebpDerivatives()
     return _derivative_maker
+
+
+def _opus() -> OpusDerivatives:
+    """One encoder per worker; `ffmpeg` is started per recording (E6.3b)."""
+    global _opus_reducer
+    if _opus_reducer is None:
+        _opus_reducer = OpusDerivatives()
+    return _opus_reducer
 
 
 def _transcriber(settings: WorkerSettings) -> FasterWhisperTranscriber:
@@ -139,6 +149,9 @@ async def make_derivatives(uow: UnitOfWork, received: ReceivedEvent[DomainEvent]
     assert received.organization_id is not None  # a page belongs to an organisation
     settings = _settings(received)
     derivatives = PageDerivatives(
-        _maker(), store=object_store(settings), provider=key_provider(settings)
+        _maker(),
+        store=object_store(settings),
+        provider=key_provider(settings),
+        audio=_opus(),
     )
     await derivatives.make(uow, received.organization_id, received.event.aggregate_id)

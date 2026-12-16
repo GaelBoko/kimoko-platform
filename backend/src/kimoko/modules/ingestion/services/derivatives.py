@@ -1,11 +1,12 @@
-"""Thumbnails and light copies of an archived page (E6.3a; ARCHITECTURE.md §10, ADR 0043).
+"""Thumbnails and light copies of an archived page (E6.3a, E6.3b; ADR 0043, 0044).
 
-The page is read as sealed (`documents.read_sealed_content`), each image or PDF file is read from
-`archive` through `SealedReader` (decrypted with the key of the page, hash checked: an altered
-object is never reduced, it is reported as `FixityService` does), and reduced by a `DerivativeMaker`
-in a process of its own. Each derivative is a file of the bucket `derivatives`, encrypted with the
-key of the organisation (it is not sealed and outlives a cryptographic erasure of the page, H-20),
-under a content-addressed key, linked to its block by `block_derivative`, with one journal entry.
+The page is read as sealed (`documents.read_sealed_content`), each image, PDF or audio file is
+read from `archive` through `SealedReader` (decrypted with the key of the page, hash checked: an
+altered object is never reduced, it is reported as `FixityService` does), and reduced by a
+`DerivativeMaker` (images, PDF) or an `AudioReducer` (Opus), each in a process of its own. Each
+derivative is a file of the bucket `derivatives`, encrypted with the key of the organisation (it is
+not sealed and outlives a cryptographic erasure of the page, H-20), under a content-addressed key,
+linked to its block by `block_derivative`, with one journal entry.
 
 Nothing is written to the page, its blocks, its seal or the archive bucket (INV-1). Running it again
 finds the thumbnail recorded and does nothing (idempotent). A file that cannot be read gives no
@@ -28,7 +29,12 @@ from kimoko.core.db import UnitOfWork
 from kimoko.core.ids import new_id
 from kimoko.modules.documents.api import SealedBlock, read_sealed_content
 from kimoko.modules.ingestion.domain import derivatives
-from kimoko.modules.ingestion.domain.derivatives import Derivative, DerivativeError, DerivativeMaker
+from kimoko.modules.ingestion.domain.derivatives import (
+    AudioReducer,
+    Derivative,
+    DerivativeError,
+    DerivativeMaker,
+)
 from kimoko.modules.ingestion.repositories import block_derivative
 from kimoko.modules.ingestion.services.sealed_reader import SealedReader
 from kimoko.modules.storage.api import (
@@ -74,9 +80,11 @@ class PageDerivatives:
         *,
         store: ObjectStore,
         provider: KeyProvider,
+        audio: AudioReducer | None = None,
         audit: AuditLog | None = None,
     ) -> None:
         self._maker = maker
+        self._audio = audio
         self._store = store
         self._audit = audit or AuditLog()
         self._fixity = FixityService(store, OrganizationKeys(provider))
@@ -90,20 +98,29 @@ class PageDerivatives:
         if content is None:  # not archived (a draft, or a page withdrawn since): nothing to read
             return 0
         pillow, pdfium = await self._maker.library_versions()
+        opus: str | None = None  # asked of ffmpeg only if the page has a recording
         reader = SealedReader(self._fixity, self._page_keys)
         reduced: dict[UUID, tuple[Derivative, ...] | None] = {}  # a file used twice: made once
         made: list[_Made] = []
         for block in content.blocks:
-            if block.file_id is None or block.type not in ("image", "pdf"):
+            if block.file_id is None or block.type not in ("image", "pdf", "audio"):
                 continue
-            engine, version = (
-                (derivatives.ENGINE_IMAGE, derivatives.engine_version(pillow))
-                if block.type == "image"
-                else (derivatives.ENGINE_PDF, derivatives.engine_version(pdfium))
-            )
-            thumbnail = derivatives.DerivativeKind.THUMBNAIL.value
+            if block.type == "audio":
+                if self._audio is None:
+                    continue
+                if opus is None:
+                    opus = await self._audio.version()
+                engine, version = derivatives.ENGINE_AUDIO, opus
+                kind = derivatives.DerivativeKind.LIGHT_COPY.value
+            else:
+                engine, version = (
+                    (derivatives.ENGINE_IMAGE, derivatives.engine_version(pillow))
+                    if block.type == "image"
+                    else (derivatives.ENGINE_PDF, derivatives.engine_version(pdfium))
+                )
+                kind = derivatives.DerivativeKind.THUMBNAIL.value
             if await block_derivative.run_exists(
-                uow.session, organization_id, block.id, thumbnail, engine, version
+                uow.session, organization_id, block.id, kind, engine, version
             ):
                 continue  # its derivatives are already recorded
             data = await reader.content(uow, organization_id, page_id, block.file_id)
@@ -125,6 +142,11 @@ class PageDerivatives:
         try:
             if block.type == "image":
                 return await self._maker.from_image(data, max_pixels=derivatives.MAX_PIXELS)
+            if block.type == "audio":
+                assert self._audio is not None  # only asked for when there is an encoder
+                light = await self._audio.from_audio(data)
+                kept = derivatives.keeps_light_audio(len(data), len(light.data))
+                return (light,) if kept else ()  # a "light" copy that is not lighter is not kept
             return await self._maker.from_pdf(data, max_pixels=derivatives.MAX_PIXELS)
         except DerivativeError as error:  # too large, damaged, too slow: none, not a failure
             _log.warning("derivative_unreadable", code=error.code, block_id=str(block.id))
@@ -176,7 +198,9 @@ class PageDerivatives:
         data = item.data
         sha256 = hashlib.sha256(data).hexdigest()
         role = _ROLES[item.kind]
-        key = content_key(organization_id, page_id, role=role, sha256=sha256, extension="webp")
+        key = content_key(
+            organization_id, page_id, role=role, sha256=sha256, extension=item.extension
+        )
         files = FileService(self._store)
         await files.hold(uow, organization_id, Bucket.DERIVATIVES, key)
         dek = await self._org_keys.dek(uow, organization_id)
@@ -193,7 +217,7 @@ class PageDerivatives:
             bucket=Bucket.DERIVATIVES,
             key=key,
             role=role,
-            media_type=derivatives.MEDIA_TYPE,
+            media_type=item.media_type,
             size_bytes=encrypted_size(len(data)),
             sha256=sha256,
             encryption="org_dek",
