@@ -53,6 +53,7 @@
 | 0037 | Garde-fous de la purge des orphelins : désactivée par défaut, limite par passage | proposé | E5.7a | [0037-garde-fous-de-la-purge-des-orphelins.md](0037-garde-fous-de-la-purge-des-orphelins.md) |
 | 0038 | Purge des fichiers inutilisés de `working` : délais, `purged_at`, désactivation par défaut | proposé | E5.7b | [0038-purge-de-working.md](0038-purge-de-working.md) |
 | 0039 | Vérification du sceau d'une page : lecture du résultat, écarts de texte, demandes en rafale | proposé | E5.8 | [0039-verification-du-sceau-d-une-page.md](0039-verification-du-sceau-d-une-page.md) |
+| 0040 | Texte des PDF d'une page archivée et lecture de l'archive : pypdf en processus séparé, plafond du texte, objets altérés jamais indexés | proposé | E6.1b | [0040-texte-des-pdf-et-lecture-de-l-archive.md](0040-texte-des-pdf-et-lecture-de-l-archive.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
