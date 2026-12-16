@@ -30,9 +30,10 @@ COPY migrations ./migrations
 COPY alembic.ini ./
 RUN uv sync --frozen --no-dev --group ingest
 # The speech model is embedded here, at build time, in the layout of the Hugging Face cache that
-# faster-whisper reads with `local_files_only` (ADR 0042). Pin WHISPER_MODEL_REVISION to a commit.
+# faster-whisper reads with `local_files_only` (ADR 0042). The revision is a commit of
+# Systran/faster-whisper-small (checked 16/12/2026); changing WHISPER_MODEL means pinning its own commit.
 ARG WHISPER_MODEL=small
-ARG WHISPER_MODEL_REVISION=main
+ARG WHISPER_MODEL_REVISION=536b0662742c02347bc0e980a01041f333bce120
 RUN /app/.venv/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download('Systran/faster-whisper-${WHISPER_MODEL}', revision='${WHISPER_MODEL_REVISION}', cache_dir='/app/models')"
 
 FROM ${PYTHON_IMAGE} AS runtime

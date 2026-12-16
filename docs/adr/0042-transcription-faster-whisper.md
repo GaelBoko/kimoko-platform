@@ -31,7 +31,7 @@ E6.1d transcrit les blocs `audio` d'une page archivée, enregistre le texte dans
 
 - Aucune migration, aucun endpoint, aucune opération de journal nouvelle (`PAGE_TEXT_RECORDED` existe).
 - L'image `kimoko-backend-ingest` grossit (modèle `small` : environ 500 Mo, plus `ctranslate2` et `onnxruntime` ; à mesurer à la construction).
-- **Point ouvert** : le modèle est téléchargé à la construction depuis Hugging Face (`Systran/faster-whisper-small`) ; `WHISPER_MODEL_REVISION` vaut `main` par défaut, il faut l'épingler sur un commit vérifié (empreinte) avant la première version déployée.
+- Le modèle est téléchargé à la construction depuis Hugging Face (`Systran/faster-whisper-small`). `WHISPER_MODEL_REVISION` est épinglé sur le commit `536b0662742c02347bc0e980a01041f333bce120` (dépôt inchangé depuis le 23/11/2023, relevé le 16/12/2026) : la construction est reproductible. Changer de modèle (`WHISPER_MODEL`) impose d'épingler le commit de ce modèle.
 - Les horodatages n'ont pas encore de lecteur (suivi dans l'enregistrement : E9).
 - Une page retirée ou effacée (E12) devra purger ces fichiers, comme ceux de l'OCR.
 - Réversible : relancer avec un autre modèle ajoute une ligne sans toucher au scellé (E6.4).
