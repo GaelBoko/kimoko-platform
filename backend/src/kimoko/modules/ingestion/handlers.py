@@ -4,7 +4,7 @@
 re-writes it encrypted (E3.3c; `services.verification`), then announces `UploadVerified`.
 `ingestion.scan_upload` runs the antivirus on it (E3.4; `services.scan`).
 `ingestion.recognize_page` records the recognised text of a page once it is archived (E6.1;
-`services.recognition`).
+`services.recognition`): native text, text layer of a PDF, OCR of images and scans.
 
 `PageArchived` belongs to `archiving`, a sibling layer: it is looked up by name in the event
 registry (`core.events.event_class`), which the worker fills with every module's `events` before
@@ -22,6 +22,7 @@ from kimoko.core.handlers import ReceivedEvent, event_handler
 from kimoko.modules.ingestion.events import UploadCompleted, UploadVerified
 from kimoko.modules.ingestion.providers.clamd import ClamdScanner
 from kimoko.modules.ingestion.providers.pypdf_extractor import PypdfExtractor
+from kimoko.modules.ingestion.providers.tesseract_ocr import TesseractOcr
 from kimoko.modules.ingestion.services.recognition import PageRecognition
 from kimoko.modules.ingestion.services.scan import UploadScanner
 from kimoko.modules.ingestion.services.verification import UploadVerifier
@@ -34,6 +35,7 @@ from kimoko.modules.storage.api import (
 
 blueprint = procrastinate.Blueprint()
 _pdf_extractor: PypdfExtractor | None = None
+_ocr_engine: TesseractOcr | None = None
 
 
 def _extractor() -> PypdfExtractor:
@@ -42,6 +44,14 @@ def _extractor() -> PypdfExtractor:
     if _pdf_extractor is None:
         _pdf_extractor = PypdfExtractor()
     return _pdf_extractor
+
+
+def _ocr() -> TesseractOcr:
+    """One OCR engine per worker; its processes are started on first use (E6.1c)."""
+    global _ocr_engine
+    if _ocr_engine is None:
+        _ocr_engine = TesseractOcr()
+    return _ocr_engine
 
 
 def _settings(
@@ -87,6 +97,9 @@ async def recognize_page(uow: UnitOfWork, received: ReceivedEvent[DomainEvent]) 
     assert received.organization_id is not None  # a page belongs to an organisation
     settings = _settings(received)
     recognition = PageRecognition(
-        store=object_store(settings), provider=key_provider(settings), extractor=_extractor()
+        store=object_store(settings),
+        provider=key_provider(settings),
+        extractor=_extractor(),
+        ocr_engine=_ocr(),
     )
     await recognition.recognize(uow, received.organization_id, received.event.aggregate_id)

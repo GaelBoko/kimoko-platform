@@ -23,8 +23,8 @@ _CLEAR_CURRENT = text(
 )
 _INSERT = text(
     "INSERT INTO app.page_text (id, organization_id, page_id, block_id, engine, engine_version,"
-    " plain_text, quality_score) VALUES (:id, :org, :page, :block, :engine, :version, :text,"
-    " :quality)"
+    " plain_text, quality_score, layout_file_id) VALUES (:id, :org, :page, :block, :engine,"
+    " :version, :text, :quality, :layout)"
 )
 
 
@@ -53,6 +53,7 @@ async def insert_current(
     engine_version: str,
     plain_text: str,
     quality_score: float | None,
+    layout_file_id: UUID | None = None,
 ) -> None:
     """The new run becomes the current text of the block; the previous one stays, not current."""
     await session.execute(_CLEAR_CURRENT, {"block": block_id, "org": organization_id})
@@ -67,5 +68,6 @@ async def insert_current(
             "version": engine_version,
             "text": plain_text,
             "quality": quality_score,
+            "layout": layout_file_id,
         },
     )
