@@ -47,7 +47,8 @@ def kimoko_minio() -> Iterator[KimokoMinio]:
         docker.from_env().images.get(MINIO_IMAGE)
     except Exception:
         pytest.skip(f"image {MINIO_IMAGE} not built (run `make dev` once)")
-    user, password = "kimoko-test", secrets.token_urlsafe(24)
+    # token_hex: a urlsafe token may start with "-", which `mc` reads as an option.
+    user, password = "kimoko-test", secrets.token_hex(24)
     container = (
         DockerContainer(MINIO_IMAGE)
         .with_env("MINIO_ROOT_USER", user)
