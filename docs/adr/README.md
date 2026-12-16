@@ -58,6 +58,7 @@
 | 0042 | Transcription des enregistrements : faster-whisper `small` int8 en processus séparé, ffmpeg, une heure au plus, modèle embarqué | proposé | E6.1d | [0042-transcription-faster-whisper.md](0042-transcription-faster-whisper.md) |
 | 0043 | Dérivés d'une page : miniatures et versions légères en WebP, table `block_derivative`, aucune métadonnée de l'original | proposé | E6.3a | [0043-derives-miniatures-et-versions-legeres.md](0043-derives-miniatures-et-versions-legeres.md) |
 | 0044 | Copie légère audio : Opus 48 kbps par ffmpeg, même table `block_derivative`, jamais plus lourde que l'original | proposé | E6.3b | [0044-copie-legere-audio-opus.md](0044-copie-legere-audio-opus.md) |
+| 0045 | Relancer la reconnaissance du texte sur demande : commande `kimoko ingestion rerun`, événement `PageRecognitionRequested`, le plus récent gagne | proposé | E6.4 | [0045-relancer-la-reconnaissance-du-texte.md](0045-relancer-la-reconnaissance-du-texte.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

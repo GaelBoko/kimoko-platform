@@ -908,6 +908,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `ImportConverted` | La conversion d'un import a réussi | `imported_file_id`, `page_count` | Archivage (revue) |
 | `PageArchived` | Une page est scellée | `page_id`, `document_id`, `number`, `sealed_hash`, `is_erratum` | Traitements, Documents, Publication ; Connaissances, Veille (ph. 2–3) |
 | `PageTextUpdated` | Une nouvelle version courante du texte reconnu existe | `page_id`, `block_id`, `engine`, `engine_version` | Recherche |
+| `PageRecognitionRequested` | Une commande demande de refaire le texte reconnu d'une page archivée (E6.4) | `page_id` | Traitements (`ingestion.rerun_ocr`) |
 | `DocumentSealed` | Un document est scellé | `document_id` | Publication |
 | `PageWithdrawn` | Un retrait exceptionnel est exécuté | `page_id`, `document_id`, `reason_code`, `crypto_shred` | Publication, Stockage, Recherche |
 | `ConsentRevoked` | Un consentement est révoqué | `consent_id`, `page_id?`, `block_id?` | Publication |
@@ -931,7 +932,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 |---|---|
 | Identité | `USER_INVITED`, `USER_PROVISIONED`, `USER_PROFILE_UPDATED`, `ROLE_GRANTED`, `ROLE_REVOKED`, `MEMBERSHIP_REVOKED`, `INVITATION_ACCEPTED`, `GUEST_INVITED`, `GUEST_REVOKED` |
 | Documents | `DOCUMENT_CREATED`, `DOCUMENT_UPDATED`, `DOCUMENT_SEALED` |
-| Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED`, `PAGE_TEXT_RECORDED`, `PAGE_DERIVATIVE_RECORDED` |
+| Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED`, `PAGE_TEXT_RECORDED`, `PAGE_DERIVATIVE_RECORDED`, `PAGE_RECOGNITION_REQUESTED` |
 | Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
 | Import | `IMPORT_UPLOADED`, `IMPORT_ACCEPTED`, `IMPORT_REJECTED` |
 | Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |

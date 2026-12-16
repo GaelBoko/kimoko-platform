@@ -5,6 +5,7 @@ re-writes it encrypted (E3.3c; `services.verification`), then announces `UploadV
 `ingestion.scan_upload` runs the antivirus on it (E3.4; `services.scan`).
 `ingestion.make_derivatives` makes the thumbnails and light copies of a page once it is archived
 (E6.3a; `services.derivatives`).
+`ingestion.rerun_ocr` does it again on request, for a new engine (E6.4; `services.rerun`).
 `ingestion.recognize_page` records the recognised text of a page once it is archived (E6.1;
 `services.recognition`): native text, text layer of a PDF, OCR of images and scans, and the
 transcription of recordings.
@@ -22,7 +23,11 @@ from kimoko.core.config import WorkerSettings
 from kimoko.core.db import UnitOfWork
 from kimoko.core.events import DomainEvent, Outbox, event_class
 from kimoko.core.handlers import ReceivedEvent, event_handler
-from kimoko.modules.ingestion.events import UploadCompleted, UploadVerified
+from kimoko.modules.ingestion.events import (
+    PageRecognitionRequested,
+    UploadCompleted,
+    UploadVerified,
+)
 from kimoko.modules.ingestion.providers.clamd import ClamdScanner
 from kimoko.modules.ingestion.providers.faster_whisper_transcriber import FasterWhisperTranscriber
 from kimoko.modules.ingestion.providers.opus_derivatives import OpusDerivatives
@@ -126,20 +131,33 @@ async def scan_upload(uow: UnitOfWork, received: ReceivedEvent[UploadVerified]) 
     await scanner.scan(uow, received.organization_id, received.event.upload_id)
 
 
-@event_handler(
-    blueprint, event_class("PageArchived"), name="ingestion.recognize_page", queue="ingest"
-)
-async def recognize_page(uow: UnitOfWork, received: ReceivedEvent[DomainEvent]) -> None:
-    assert received.organization_id is not None  # a page belongs to an organisation
-    settings = _settings(received)
-    recognition = PageRecognition(
+def _recognition(settings: WorkerSettings) -> PageRecognition:
+    return PageRecognition(
         store=object_store(settings),
         provider=key_provider(settings),
         extractor=_extractor(),
         ocr_engine=_ocr(),
         transcriber=_transcriber(settings),
     )
+
+
+@event_handler(
+    blueprint, event_class("PageArchived"), name="ingestion.recognize_page", queue="ingest"
+)
+async def recognize_page(uow: UnitOfWork, received: ReceivedEvent[DomainEvent]) -> None:
+    assert received.organization_id is not None  # a page belongs to an organisation
+    recognition = _recognition(_settings(received))
     await recognition.recognize(uow, received.organization_id, received.event.aggregate_id)
+
+
+@event_handler(blueprint, PageRecognitionRequested, name="ingestion.rerun_ocr", queue="ingest")
+async def rerun_ocr(uow: UnitOfWork, received: ReceivedEvent[PageRecognitionRequested]) -> None:
+    """The text of an archived page made again, on request (E6.4): an engine or a version that
+    has not read a block yet adds a text, the others are found again and do nothing."""
+    assert received.organization_id is not None  # a page belongs to an organisation
+    await _recognition(_settings(received)).recognize(
+        uow, received.organization_id, received.event.page_id
+    )
 
 
 @event_handler(

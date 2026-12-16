@@ -13,7 +13,13 @@ from kimoko.core.security.access import AccessPolicy
 from kimoko.modules.documents.repositories import blocks, pages
 from kimoko.modules.documents.services.common import read_page
 
-__all__ = ["SealedBlock", "SealedContent", "read_sealed_content", "require_archived_page"]
+__all__ = [
+    "SealedBlock",
+    "SealedContent",
+    "list_archived_page_ids",
+    "read_sealed_content",
+    "require_archived_page",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +45,27 @@ async def require_archived_page(uow: UnitOfWork, policy: AccessPolicy, page_id: 
     record = await read_page(uow, policy, page_id)
     if record.state != "archived":
         raise KimokoError(ErrorCode.PAGE_NOT_ARCHIVED)
+
+
+async def list_archived_page_ids(
+    uow: UnitOfWork,
+    organization_id: UUID,
+    *,
+    document_id: UUID | None = None,
+    page_id: UUID | None = None,
+    after: UUID | None = None,
+    limit: int = 100,
+) -> list[UUID]:
+    """The archived pages of an organisation (drafts and withdrawn pages are not listed), a batch
+    at a time. Identifiers only: for a command that asks a task to act on each page."""
+    return await pages.archived_ids(
+        uow.session,
+        organization_id,
+        document_id=document_id,
+        page_id=page_id,
+        after=after,
+        limit=limit,
+    )
 
 
 async def read_sealed_content(
