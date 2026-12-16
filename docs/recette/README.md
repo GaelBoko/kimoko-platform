@@ -81,6 +81,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E6-04](RCT-E6-04-transcription-d-un-enregistrement.md) | Transcription d'un enregistrement audio : texte et horodatage des mots, sceau intact | E6.1d | E6.1d | jouable (non jouée) |
 | [RCT-E6-05](RCT-E6-05-miniatures-et-versions-legeres.md) | Miniatures et versions légères d'une page archivée : WebP sans métadonnées, PDF, sceau intact | E6.3a | E6.3a | jouable (non jouée) |
 | [RCT-E6-06](RCT-E6-06-copie-legere-opus.md) | Copie légère Opus d'un enregistrement archivé : sans étiquettes, jamais plus lourde, sceau intact | E6.3b | E6.3b | jouable (non jouée) |
+| [RCT-E6-07](RCT-E6-07-relancer-la-reconnaissance.md) | Relancer la reconnaissance du texte après un changement de moteur : texte ajouté, ancien conservé, sceau intact | E6.4 | E6.4 | jouable (non jouée) |
 
 ## Écrire une fiche
 

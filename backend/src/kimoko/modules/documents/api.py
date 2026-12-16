@@ -48,6 +48,7 @@ from kimoko.modules.documents.services.pages import PageListing, PageService, Pa
 from kimoko.modules.documents.services.sealed import (
     SealedBlock,
     SealedContent,
+    list_archived_page_ids,
     read_sealed_content,
     require_archived_page,
 )
@@ -82,6 +83,7 @@ __all__ = [
     "bulk_archive_allowed",
     "citation_out",
     "has_invitation",
+    "list_archived_page_ids",
     "mark_page_archived",
     "read_archived_page",
     "read_bulk_selection",

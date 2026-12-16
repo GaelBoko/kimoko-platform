@@ -45,3 +45,16 @@ class PageTextUpdated(DomainEvent):
     block_id: UUID
     engine: str
     engine_version: str
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class PageRecognitionRequested(DomainEvent):
+    """A command asks for the recognised text of an archived page to be made again (E6.4): a new
+    engine, or a new version of one, reads the page; `ingestion.rerun_ocr` follows. The page is
+    not touched. Identifiers only."""
+
+    event_type = "PageRecognitionRequested"
+    aggregate_type = "page"
+    aggregate_field = "page_id"
+
+    page_id: UUID
