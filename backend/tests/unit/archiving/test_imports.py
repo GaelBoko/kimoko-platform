@@ -1,0 +1,90 @@
+"""State machine of an import (E7.1; DOMAIN_MODEL.md §6.3; ADR 0047)."""
+
+from __future__ import annotations
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from kimoko.modules.archiving.domain.imports import (
+    ACTIVE_STATES,
+    TERMINAL_STATES,
+    TRANSITIONS,
+    ImportState,
+    InvalidImportTransitionError,
+    can_transition,
+    is_reviewable,
+    is_terminal,
+    require_transition,
+)
+
+S = ImportState
+
+# The diagram of §6.3, with `accepting` between the review and the acceptance (ADR 0047).
+EXPECTED = {
+    (S.UPLOADED, S.SCANNING),
+    (S.SCANNING, S.CONVERTING),
+    (S.SCANNING, S.FAILED),
+    (S.CONVERTING, S.AWAITING_REVIEW),
+    (S.CONVERTING, S.FAILED),
+    (S.AWAITING_REVIEW, S.ACCEPTING),
+    (S.AWAITING_REVIEW, S.REJECTED),
+    (S.ACCEPTING, S.ACCEPTED),
+    (S.ACCEPTING, S.FAILED),
+}
+
+
+def test_the_allowed_transitions_are_exactly_those_of_the_diagram():
+    found = {(source, target) for source, to in TRANSITIONS.items() for target in to}
+    assert found == EXPECTED
+
+
+def test_every_state_has_a_row():
+    assert set(TRANSITIONS) == set(ImportState)
+
+
+def test_failed_accepted_and_rejected_are_terminal():
+    assert {S.FAILED, S.ACCEPTED, S.REJECTED} == TERMINAL_STATES
+    assert set(ImportState) - TERMINAL_STATES == ACTIVE_STATES
+    assert all(is_terminal(state) for state in TERMINAL_STATES)
+    assert not any(is_terminal(state) for state in ACTIVE_STATES)
+
+
+def test_an_acceptance_cannot_skip_the_review_or_the_archiving():
+    for target in (S.ACCEPTED, S.ACCEPTING):
+        for source in (S.UPLOADED, S.SCANNING, S.CONVERTING):
+            assert not can_transition(source, target)
+    assert not can_transition(S.AWAITING_REVIEW, S.ACCEPTED)
+
+
+def test_only_the_review_state_is_reviewable():
+    assert [state for state in ImportState if is_reviewable(state)] == [S.AWAITING_REVIEW]
+
+
+def test_a_refused_transition_names_both_states():
+    with pytest.raises(InvalidImportTransitionError) as raised:
+        require_transition(S.ACCEPTED, S.FAILED)
+    assert (raised.value.source, raised.value.target) == (S.ACCEPTED, S.FAILED)
+    require_transition(S.ACCEPTING, S.FAILED)  # allowed: no error
+
+
+@given(st.lists(st.sampled_from(list(ImportState)), max_size=40))
+def test_no_sequence_of_events_leaves_a_terminal_state(targets):
+    state = S.UPLOADED
+    left_terminal = False
+    for target in targets:
+        if can_transition(state, target):
+            left_terminal = left_terminal or is_terminal(state)
+            state = target
+    assert not left_terminal
+
+
+@given(st.lists(st.sampled_from(list(ImportState)), max_size=40))
+def test_an_accepted_import_went_through_the_review(targets):
+    state, seen = S.UPLOADED, [S.UPLOADED]
+    for target in targets:
+        if can_transition(state, target):
+            state = target
+            seen.append(state)
+    if S.ACCEPTED in seen:
+        assert seen.index(S.AWAITING_REVIEW) < seen.index(S.ACCEPTING) < seen.index(S.ACCEPTED)

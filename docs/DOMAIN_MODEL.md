@@ -505,11 +505,13 @@ stateDiagram-v2
   scanning --> converting
   converting --> awaiting_review : conversion réussie (représentations + aperçus)
   converting --> failed : erreur de conversion
-  awaiting_review --> accepted : toutes les pages revues + acceptation
+  awaiting_review --> accepting : toutes les pages revues + acceptation
   awaiting_review --> rejected : abandon
+  accepting --> accepted : toutes les pages archivées
+  accepting --> failed : échec de l'archivage d'une page (les pages déjà archivées le restent)
 ```
 
-`failed`, `accepted` et `rejected` sont terminaux. Un import en échec peut être relancé en créant un nouvel import.
+`failed`, `accepted` et `rejected` sont terminaux. Un import en échec peut être relancé en créant un nouvel import. L'état `accepting` (E7.1, ADR 0047) est celui de l'acceptation asynchrone (API-15) ; il ne figurait pas dans la première version de ce diagramme. Un document n'a qu'un import *en cours* à la fois ; les imports terminés peuvent se succéder (R13).
 
 ### 6.4 Demande de publication
 
