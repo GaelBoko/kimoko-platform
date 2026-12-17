@@ -61,7 +61,7 @@
 | 0045 | Relancer la reconnaissance du texte sur demande : commande `kimoko ingestion rerun`, événement `PageRecognitionRequested`, le plus récent gagne | proposé | E6.4 | [0045-relancer-la-reconnaissance-du-texte.md](0045-relancer-la-reconnaissance-du-texte.md) |
 | 0046 | Lire le texte reconnu et les dérivés : `GET /pages/{id}/text`, liens à la demande, page retirée en 404 | proposé | E6.5 | [0046-lire-le-texte-reconnu-et-les-derives.md](0046-lire-le-texte-reconnu-et-les-derives.md) |
 | 0047 | Import : l'état `accepting` (acceptation asynchrone) et un seul import actif par document (R13) | proposé | E7.1 | [0047-import-etats-et-un-import-actif-par-document.md](0047-import-etats-et-un-import-actif-par-document.md) |
-| 0048 | Conversion des imports : LibreOffice seul dans `worker-ingest`, pages en `working`, échanges par événements, limites par défaut | proposé | E7.2a | [0048-conversion-des-imports-libreoffice-seul.md](0048-conversion-des-imports-libreoffice-seul.md) |
+| 0048 | Conversion des imports : LibreOffice seul dans `worker-ingest`, pages en `working`, échanges par événements, limites par défaut (H-38) | proposé | E7.2a, E7.2b | [0048-conversion-des-imports-libreoffice-seul.md](0048-conversion-des-imports-libreoffice-seul.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
