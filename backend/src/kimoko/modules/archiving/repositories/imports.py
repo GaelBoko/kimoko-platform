@@ -1,17 +1,185 @@
-"""`app.imported_file` and `app.import_page_preview` as the conversion writes them (E7.2c;
-DATABASE_DESIGN.md §11, ADR 0047). The only code of `archiving` that knows the two tables; the
-service of the review and acceptance (E7.3) extends it."""
+"""`app.imported_file` and `app.import_page_preview` (E7.2c, E7.3a; DATABASE_DESIGN.md §11,
+ADR 0047). The only code of `archiving` that knows the two tables.
+
+Reads of an import carry the rule of who sees it (its creator, or an archivist) in the statement
+(INV-4); RLS isolates the organisations (INV-5)."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kimoko.modules.archiving.domain.imports import ImportState
+from kimoko.modules.archiving.domain.imports import ACTIVE_STATES, ImportState
 
-__all__ = ["insert_preview", "lock_state", "mark_converted", "mark_failed"]
+__all__ = [
+    "ImportPreviewRecord",
+    "ImportRecord",
+    "archived_count",
+    "file_ids",
+    "has_active",
+    "insert",
+    "insert_preview",
+    "list_previews",
+    "lock_state",
+    "mark_converted",
+    "mark_failed",
+    "read",
+    "set_state",
+]
+
+_INSERT = text(
+    "INSERT INTO app.imported_file (id, organization_id, document_id, original_file_id,"
+    " original_format, created_by)"
+    " VALUES (:id, :org, :document, :file, :format, :user)"
+)
+_SET_STATE = text(
+    "UPDATE app.imported_file SET state = CAST(:state AS app.import_state)"
+    " WHERE id = :id AND organization_id = :org"
+)
+_ACTIVE = text(
+    "SELECT EXISTS (SELECT 1 FROM app.imported_file WHERE document_id = :document"
+    " AND organization_id = :org AND state::text = ANY(:active))"
+)
+_READ = text(
+    "SELECT id, document_id, state::text, original_file_id, original_format, rendition_file_id,"
+    " conversion_engine, page_count, unsourced_accepted, error_code, created_at, created_by"
+    " FROM app.imported_file WHERE id = :id AND organization_id = :org"
+    " AND (created_by = :user OR :archivist)"
+)
+_ARCHIVED = text(
+    "SELECT count(*) FROM app.import_page_preview"
+    " WHERE imported_file_id = :id AND organization_id = :org AND created_page_id IS NOT NULL"
+)
+_PREVIEWS = text(
+    "SELECT page_index, rendition_file_id, preview_file_id, title, page_date_start,"
+    " page_date_end, date_precision::text, sensitivity::text, reviewed, created_page_id"
+    " FROM app.import_page_preview WHERE imported_file_id = :id AND organization_id = :org"
+    " ORDER BY page_index"
+)
+_FILES = text(
+    "SELECT rendition_file_id FROM app.import_page_preview"
+    " WHERE imported_file_id = :id AND organization_id = :org"
+    " UNION SELECT preview_file_id FROM app.import_page_preview"
+    " WHERE imported_file_id = :id AND organization_id = :org"
+    " UNION SELECT rendition_file_id FROM app.imported_file"
+    " WHERE id = :id AND organization_id = :org AND rendition_file_id IS NOT NULL"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ImportRecord:
+    id: UUID
+    document_id: UUID
+    state: ImportState
+    original_file_id: UUID
+    original_format: str
+    rendition_file_id: UUID | None
+    conversion_engine: str | None
+    page_count: int | None
+    unsourced_accepted: bool
+    error_code: str | None
+    created_at: datetime
+    created_by: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class ImportPreviewRecord:
+    page_index: int
+    rendition_file_id: UUID
+    preview_file_id: UUID
+    title: str | None
+    date_start: date | None
+    date_end: date | None
+    date_precision: str
+    sensitivity: str
+    reviewed: bool
+    created_page_id: UUID | None
+
+
+async def insert(
+    session: AsyncSession,
+    organization_id: UUID,
+    import_id: UUID,
+    *,
+    document_id: UUID,
+    original_file_id: UUID,
+    original_format: str,
+    user_id: UUID,
+) -> None:
+    await session.execute(
+        _INSERT,
+        {
+            "id": import_id,
+            "org": organization_id,
+            "document": document_id,
+            "file": original_file_id,
+            "format": original_format,
+            "user": user_id,
+        },
+    )
+
+
+async def set_state(
+    session: AsyncSession, organization_id: UUID, import_id: UUID, state: ImportState
+) -> None:
+    """The trigger of the table refuses any transition the state machine does not know."""
+    await session.execute(
+        _SET_STATE, {"id": import_id, "org": organization_id, "state": state.value}
+    )
+
+
+async def has_active(session: AsyncSession, organization_id: UUID, document_id: UUID) -> bool:
+    """R13: an import of the document that has not ended."""
+    found = await session.execute(
+        _ACTIVE,
+        {
+            "document": document_id,
+            "org": organization_id,
+            "active": sorted(state.value for state in ACTIVE_STATES),
+        },
+    )
+    return bool(found.scalar_one())
+
+
+async def read(
+    session: AsyncSession,
+    organization_id: UUID,
+    import_id: UUID,
+    *,
+    user_id: UUID,
+    archivist: bool,
+) -> ImportRecord | None:
+    """The import if the caller created it or is an archivist; else `None` (404)."""
+    found = await session.execute(
+        _READ, {"id": import_id, "org": organization_id, "user": user_id, "archivist": archivist}
+    )
+    row = found.one_or_none()
+    if row is None:
+        return None
+    return ImportRecord(row[0], row[1], ImportState(row[2]), *row[3:])
+
+
+async def archived_count(session: AsyncSession, organization_id: UUID, import_id: UUID) -> int:
+    found = await session.execute(_ARCHIVED, {"id": import_id, "org": organization_id})
+    return int(found.scalar_one())
+
+
+async def list_previews(
+    session: AsyncSession, organization_id: UUID, import_id: UUID
+) -> list[ImportPreviewRecord]:
+    found = await session.execute(_PREVIEWS, {"id": import_id, "org": organization_id})
+    return [ImportPreviewRecord(*row) for row in found]
+
+
+async def file_ids(session: AsyncSession, organization_id: UUID, import_id: UUID) -> set[UUID]:
+    """Every converted file of the import: whole rendition, page renditions and thumbnails."""
+    found = await session.execute(_FILES, {"id": import_id, "org": organization_id})
+    return {row[0] for row in found}
+
 
 _LOCK = text(
     "SELECT state::text FROM app.imported_file WHERE id = :id AND organization_id = :org FOR UPDATE"

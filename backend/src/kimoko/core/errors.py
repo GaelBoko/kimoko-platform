@@ -50,6 +50,7 @@ class ErrorCode(StrEnum):
     UPLOAD_HASH_MISMATCH = "UPLOAD_HASH_MISMATCH"
     UPLOAD_INCOMPLETE = "UPLOAD_INCOMPLETE"
     UPLOAD_EXPIRED = "UPLOAD_EXPIRED"
+    IMPORT_IN_PROGRESS = "IMPORT_IN_PROGRESS"
     IMPORT_NOT_REVIEWABLE = "IMPORT_NOT_REVIEWABLE"
     IMPORT_PAGES_NOT_REVIEWED = "IMPORT_PAGES_NOT_REVIEWED"
     SOURCE_PAGE_NOT_ARCHIVED = "SOURCE_PAGE_NOT_ARCHIVED"
@@ -114,6 +115,7 @@ _STATUS_BY_CODE: Final[Mapping[ErrorCode, int]] = {
     ErrorCode.UPLOAD_HASH_MISMATCH: 422,
     ErrorCode.UPLOAD_INCOMPLETE: 422,
     ErrorCode.UPLOAD_EXPIRED: 409,
+    ErrorCode.IMPORT_IN_PROGRESS: 409,
     ErrorCode.IMPORT_NOT_REVIEWABLE: 409,
     ErrorCode.IMPORT_PAGES_NOT_REVIEWED: 422,
     ErrorCode.SOURCE_PAGE_NOT_ARCHIVED: 422,
@@ -246,6 +248,7 @@ _DB_MESSAGE_CODES: Final[Mapping[str, ErrorCode]] = {
 # Unique constraints a user can meet, by name (a duplicate key is a business outcome there).
 _DB_CONSTRAINT_CODES: Final[Mapping[str, ErrorCode]] = {
     "uq_document_org_slug": ErrorCode.SLUG_TAKEN,
+    "uq_imported_file_active_document": ErrorCode.IMPORT_IN_PROGRESS,  # R13
 }
 _UNIQUE_VIOLATION_SQLSTATE: Final = "23505"
 _UNIQUE_CONSTRAINT = re.compile(r'unique constraint "([a-z][a-z0-9_]*)"')

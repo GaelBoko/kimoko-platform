@@ -3068,6 +3068,278 @@
         }
       }
     },
+    "/api/v1/imports": {
+      "post": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "Importer un fichier : nouveau document ou ajout à un document (P4)",
+        "description": "Droit `document.import`, `Idempotency-Key` acceptée. Exactement un de `document` (nouveau document d'origine `import`) ou `document_id` (ajout à la fin d'un document non scellé, R13). Le fichier doit être un original d'import téléversé par l'appelant. La conversion est asynchrone : relire `GET /imports/{id}` (en-tête `Location`) jusqu'à `awaiting_review` ou `failed`. `404` (document), `409 DOCUMENT_SEALED`, `409 IMPORT_IN_PROGRESS`, `422 FILE_NOT_CLEAN`, `422 VALIDATION_ERROR` (`file_id` : `UNKNOWN_FILE`).",
+        "operationId": "create_import_api_v1_imports_post",
+        "parameters": [
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportCreateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{import_id}": {
+      "get": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "État d'un import",
+        "description": "Visible de son créateur et des archivistes ; `404` sinon (INV-5). `archived_pages` / `page_count` donnent l'avancement de l'acceptation.",
+        "operationId": "read_import_api_v1_imports__import_id__get",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{import_id}/pages": {
+      "get": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "Aperçus page par page d'un import (miniature, représentation, métadonnées DOM-10)",
+        "description": "Même visibilité que `GET /imports/{id}`. Liste vide tant que la conversion n'est pas finie. Titre par défaut « {titre du document} — page {n} » (`title_is_default`), « non datée », auteur du document. Les fichiers se demandent un à un par `GET /imports/{id}/files/{file_id}/download-url`.",
+        "operationId": "read_import_pages_api_v1_imports__import_id__pages_get",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPagesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{import_id}/files/{file_id}/download-url": {
+      "get": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "Lien signé de 60 s vers une miniature ou une représentation d'un import",
+        "description": "Même visibilité que l'import ; `404` pour un fichier qui n'est pas l'un de ses fichiers convertis.",
+        "operationId": "import_file_url_api_v1_imports__import_id__files__file_id__download_url_get",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportFileLinkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sources": {
       "get": {
         "tags": [
@@ -6456,6 +6728,278 @@
         ],
         "title": "HealthStatus"
       },
+      "ImportCreateIn": {
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewDocumentIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_id"
+        ],
+        "title": "ImportCreateIn",
+        "description": "Either `document` (a new document of origin `import`) or `document_id` (added to the end of\na document that is not sealed, R13): exactly one."
+      },
+      "ImportFileLinkOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "ImportFileLinkOut"
+      },
+      "ImportOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "uploaded",
+              "scanning",
+              "converting",
+              "awaiting_review",
+              "accepting",
+              "accepted",
+              "rejected",
+              "failed"
+            ],
+            "title": "State"
+          },
+          "original_format": {
+            "type": "string",
+            "title": "Original Format"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "archived_pages": {
+            "type": "integer",
+            "title": "Archived Pages"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "conversion_engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversion Engine"
+          },
+          "rendition_file_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rendition File Id"
+          },
+          "unsourced_accepted": {
+            "type": "boolean",
+            "title": "Unsourced Accepted"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "document_id",
+          "state",
+          "original_format",
+          "page_count",
+          "archived_pages",
+          "error_code",
+          "conversion_engine",
+          "rendition_file_id",
+          "unsourced_accepted",
+          "created_at"
+        ],
+        "title": "ImportOut"
+      },
+      "ImportPageOut": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "title_is_default": {
+            "type": "boolean",
+            "title": "Title Is Default"
+          },
+          "date_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Start"
+          },
+          "date_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date End"
+          },
+          "date_precision": {
+            "type": "string",
+            "title": "Date Precision"
+          },
+          "sensitivity": {
+            "type": "string",
+            "title": "Sensitivity"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Author Id"
+          },
+          "reviewed": {
+            "type": "boolean",
+            "title": "Reviewed"
+          },
+          "rendition_file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Rendition File Id"
+          },
+          "preview_file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Preview File Id"
+          },
+          "created_page_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created Page Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "title",
+          "title_is_default",
+          "date_start",
+          "date_end",
+          "date_precision",
+          "sensitivity",
+          "author_id",
+          "reviewed",
+          "rendition_file_id",
+          "preview_file_id",
+          "created_page_id"
+        ],
+        "title": "ImportPageOut"
+      },
+      "ImportPagesOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ImportPageOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ImportPagesOut"
+      },
       "IntegrityOut": {
         "properties": {
           "outcome": {
@@ -6784,6 +7328,33 @@
           "roles"
         ],
         "title": "MembershipOut"
+      },
+      "NewDocumentIn": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "NewDocumentIn"
       },
       "NotificationOut": {
         "properties": {

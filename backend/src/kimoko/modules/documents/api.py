@@ -1,5 +1,6 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
+E7.3a: `create_import_document`, `lock_import_document`, `document_brief` for an import.
 E4.2: documents in construction (create, list, read, update), their rights rule and the
 `DocumentTarget` the other modules of E4 build their own checks on.
 E5.8: `require_archived_page` and `read_sealed_content`, for the verification of a seal.
@@ -23,6 +24,7 @@ from kimoko.modules.documents.policies import (
     ConsentUploadTarget,
     DocumentTarget,
     DraftUploadTarget,
+    ImportTarget,
     register_policies,
 )
 from kimoko.modules.documents.presentation import citation_out, seal_out
@@ -44,6 +46,12 @@ from kimoko.modules.documents.services.documents import (
     DocumentView,
 )
 from kimoko.modules.documents.services.file_references import referenced_files
+from kimoko.modules.documents.services.imports import (
+    ImportDocument,
+    create_import_document,
+    document_brief,
+    lock_import_document,
+)
 from kimoko.modules.documents.services.pages import PageListing, PageService, PageView
 from kimoko.modules.documents.services.sealed import (
     SealedBlock,
@@ -69,6 +77,8 @@ __all__ = [
     "DocumentView",
     "DraftSnapshot",
     "DraftUploadTarget",
+    "ImportDocument",
+    "ImportTarget",
     "PageListing",
     "PageSeal",
     "PageSeals",
@@ -82,8 +92,11 @@ __all__ = [
     "UploadedFiles",
     "bulk_archive_allowed",
     "citation_out",
+    "create_import_document",
+    "document_brief",
     "has_invitation",
     "list_archived_page_ids",
+    "lock_import_document",
     "mark_page_archived",
     "read_archived_page",
     "read_bulk_selection",

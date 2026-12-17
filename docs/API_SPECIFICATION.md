@@ -408,9 +408,10 @@ Précisions de la réalisation (E5.8, sceau, ADR 0039) : `GET /pages/{id}/seal` 
 
 | Méthode | Chemin | Permission | Idem. | Succès | Erreurs | Description |
 |---|---|---|---|---|---|---|
-| POST | `/imports` | `document.import` | A | 202 | `FILE_NOT_CLEAN`, `DOCUMENT_SEALED` | `{ "file_id", "document": { "title", "description" } }` → nouveau document `origin=import` ; ou `{ "file_id", "document_id" }` → ajout à la fin d'un document non scellé (R13) |
-| GET | `/imports/{id}` | créateur, `archivist` | | 200 | | État, nombre de pages, `error_code` |
-| GET | `/imports/{id}/pages` | créateur, `archivist` | | 200 | | Aperçus page par page (miniature, représentation, métadonnées DOM-10, `reviewed`) |
+| POST | `/imports` | `document.import` | A | 202 | `FILE_NOT_CLEAN`, `DOCUMENT_SEALED`, `IMPORT_IN_PROGRESS`, `VALIDATION_ERROR` (`file_id` : `UNKNOWN_FILE`) | `{ "file_id", "document": { "title", "description" } }` → nouveau document `origin=import` ; ou `{ "file_id", "document_id" }` → ajout à la fin d'un document non scellé (R13) |
+| GET | `/imports/{id}` | créateur, `archivist` | | 200 | | État, `page_count`, `archived_pages`, `error_code`, `conversion_engine` ; `404` pour tout autre membre, y compris l'administrateur (INV-5) |
+| GET | `/imports/{id}/pages` | créateur, `archivist` | | 200 | | Aperçus page par page (`preview_file_id`, `rendition_file_id`, métadonnées DOM-10 avec leurs valeurs par défaut — `title_is_default`, « non datée », auteur du document —, `reviewed`) ; liste vide avant la fin de la conversion |
+| GET | `/imports/{id}/files/{file_id}/download-url` | créateur, `archivist` | | 200 | | Lien signé de 60 s vers une miniature ou une représentation de cet import (`404` pour tout autre fichier, l'original compris) ; contenu par `GET /files/content/{token}` |
 | PATCH | `/imports/{id}/pages/{index}` | créateur | | 200 | `IMPORT_NOT_REVIEWABLE` | Métadonnées de la page pendant la revue : `title`, `date`, `sensitivity` (DOM-10) 🔷 API-10 |
 | POST | `/imports/{id}/pages/{index}:review` | créateur | | 200 | `IMPORT_NOT_REVIEWABLE` | Marque la page comme vérifiée |
 | POST | `/imports/{id}/accept` | créateur | **O** | 202 | `IMPORT_PAGES_NOT_REVIEWED`, `CONSENT_REQUIRED`, `IMPORT_NOT_REVIEWABLE` | `{ "unsourced_accepted": true }` → archive les pages dans l'ordre (R12) — §9.8 |
@@ -1026,6 +1027,7 @@ Constantes dans `backend/src/kimoko/core/errors.py` ; libellés dans les catalog
 | `UPLOAD_HASH_MISMATCH` | 422 | Empreinte différente de l'annonce |
 | `UPLOAD_INCOMPLETE` | 422 | Parts manquantes |
 | `UPLOAD_EXPIRED` | 409 | Téléversement expiré |
+| `IMPORT_IN_PROGRESS` | 409 | Un import du document n'est pas terminé (R13) |
 | `IMPORT_NOT_REVIEWABLE` | 409 | Import hors de l'état `awaiting_review` |
 | `IMPORT_PAGES_NOT_REVIEWED` | 422 | Pages non revues (liste) |
 | `SOURCE_PAGE_NOT_ARCHIVED` | 422 | Source renvoyant à une page non archivée |
