@@ -54,6 +54,11 @@ from kimoko.modules.identity.services.bootstrap import (
 )
 from kimoko.modules.identity.services.directory import OrganizationDirectory
 from kimoko.modules.identity.services.identity_provider import IdentityAccount, IdentityProvider
+from kimoko.modules.identity.services.signatory import (
+    Signatory,
+    organization_settings,
+    signatory,
+)
 from kimoko.modules.identity.services.tenancy import TenancyService
 
 ORGANIZATION_HEADER: Final = "X-Organization-Id"
@@ -219,6 +224,7 @@ __all__ = (
     "MainOrganizationConflictError",
     "OrganizationDirectory",
     "OrganizationRecord",
+    "Signatory",
     "TenancyService",
     "access_policy",
     "authenticated_user",
@@ -227,8 +233,10 @@ __all__ = (
     "find_active_member",
     "identity_provider",
     "organization_context",
+    "organization_settings",
     "platform_access_policy",
     "platform_context",
     "require_second_factor",
     "requires_second_factor",
+    "signatory",
 )

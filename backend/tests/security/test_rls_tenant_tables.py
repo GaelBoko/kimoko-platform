@@ -154,11 +154,14 @@ async def test_org_a_cannot_write_for_org_b(app_rw: asyncpg.Connection, table: s
             ORG_B,
         )
         assert updated == "UPDATE 0"
-        # Moving a row of A to B is refused by WITH CHECK.
+        # Moving a row of A to B is refused by WITH CHECK. The seeded archived page is left out:
+        # the immutability trigger (INV-1, BEFORE UPDATE) refuses it first with `page_sealed`,
+        # which would hide the policy under test.
+        movable = " WHERE state = 'draft'" if table == "page" else ""
         with pytest.raises(asyncpg.InsufficientPrivilegeError):
             async with app_rw.transaction():
                 await app_rw.execute(
-                    f"UPDATE app.{table} SET organization_id = $1",  # noqa: S608
+                    f"UPDATE app.{table} SET organization_id = $1{movable}",  # noqa: S608
                     ORG_B,
                 )
     if can_delete:

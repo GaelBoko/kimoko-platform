@@ -107,8 +107,9 @@ def test_invalid_queue_sets_are_refused(raw, message):
 
 
 class _FakeWorkerSettings:
-    def __init__(self, present: set[str]):
+    def __init__(self, present: set[str], *, orphan_sweep_enabled: bool = False):
         self.present = present
+        self.orphan_sweep_enabled = orphan_sweep_enabled
         self.required: list[str] = []
 
     def require(self, *fields: str) -> None:
@@ -206,3 +207,14 @@ async def test_private_api_readiness_checks_the_key_set():
     await engine.dispose()
     assert ready.status_code == 503
     assert ready.json()["checks"] == {"database": "unavailable", "jwks": "unavailable"}
+
+
+def test_an_enabled_orphan_sweep_requires_the_credentials_of_its_account(monkeypatch):
+    fake = _FakeWorkerSettings(set(), orphan_sweep_enabled=True)
+    monkeypatch.setattr(worker, "load", lambda cls: fake)
+    with pytest.raises(ConfigurationError):
+        worker.plan(["fixity"])
+    assert fake.required == [
+        "s3_orphan_sweeper_access_key_file",
+        "s3_orphan_sweeper_secret_key_file",
+    ]

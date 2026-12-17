@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from importlib import metadata
 from typing import Final
 
 import httpx
@@ -29,7 +30,13 @@ from kimoko.core.security.action_tokens import ActionTokens
 from kimoko.core.security.tokens import TokenSettings, TokenVerifier
 from kimoko.modules.admin.api import register_policies as register_admin_policies
 from kimoko.modules.admin.router import router as admin_router
-from kimoko.modules.archiving.api import PageArchiveService, VeraPdfValidator, WeasyPrintRenderer
+from kimoko.modules.archiving.api import (
+    PageArchiveService,
+    PageSealer,
+    RecordedSeals,
+    VeraPdfValidator,
+    WeasyPrintRenderer,
+)
 from kimoko.modules.archiving.router import router as archiving_router
 from kimoko.modules.documents.api import register_policies as register_documents_policies
 from kimoko.modules.documents.consents_router import router as consents_router
@@ -107,6 +114,7 @@ def build_app(
     register_ingestion_policies(app.state.policies)  # uploads (E3.3b)
     register_documents_policies(app.state.policies)  # document.read/update (E4.2)
     app.state.uploaded_files = OwnUploads()  # own files (documents, E4.4)
+    app.state.page_seals = RecordedSeals()  # seal of a page read (documents, E5.9)
     if object_store is not None:  # uploads (storage, E3.3b)
         app.state.object_store = object_store
     if key_provider is not None:  # file downloads (storage, E3.5)
@@ -164,6 +172,12 @@ def create_app(settings: ApiSettings) -> FastAPI:
         renderer=renderer,
         validator=VeraPdfValidator(concurrency=settings.preview_pool_size),
         tokens=ActionTokens(secret_lines(settings.action_token_hmac_key_file)),
+        sealer=PageSealer(
+            store=store,
+            provider=provider,
+            software_version=metadata.version("kimoko"),  # written in every manifest (§6.6)
+            renderer=f"weasyprint-{metadata.version('weasyprint')}",
+        ),
         max_page_bytes=settings.archive_max_page_bytes,
         timeout_seconds=settings.preview_timeout_seconds,
     )

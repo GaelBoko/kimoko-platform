@@ -31,10 +31,14 @@ from kimoko.modules.documents.repositories.tables import document, page
 
 __all__ = [
     "PageRecord",
+    "archived_ids",
     "delete",
     "draft_positions",
     "insert",
+    "lock_next_number",
+    "mark_archived",
     "next_number",
+    "number_of",
     "numbers_of",
     "read",
     "read_many",
@@ -182,6 +186,52 @@ async def read_many(
     return [PageRecord(*row) for row in (await session.execute(query)).all()]
 
 
+async def seal_columns(
+    session: AsyncSession, organization_id: UUID, page_id: UUID
+) -> tuple[int, str, UUID] | None:
+    """(number, sealed_hash, archival file) of an archived page. The caller checked the rights."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT number, sealed_hash, archival_file_id FROM app.page"
+                " WHERE id = :page AND organization_id = :org AND state = 'archived'"
+            ),
+            {"page": page_id, "org": organization_id},
+        )
+    ).one_or_none()
+    return None if row is None else (row.number, row.sealed_hash, row.archival_file_id)
+
+
+async def archived_ids(
+    session: AsyncSession,
+    organization_id: UUID,
+    *,
+    document_id: UUID | None,
+    page_id: UUID | None,
+    after: UUID | None,
+    limit: int,
+) -> list[UUID]:
+    """Identifiers of the archived pages of an organisation, in order, after `after`. For a task
+    that acts for the platform on every page (no right of its own: the caller is a command)."""
+    rows = await session.execute(
+        text(
+            "SELECT id FROM app.page WHERE organization_id = :org AND state = 'archived'"
+            " AND (CAST(:document AS uuid) IS NULL OR document_id = :document)"
+            " AND (CAST(:page AS uuid) IS NULL OR id = :page)"
+            " AND (CAST(:after AS uuid) IS NULL OR id > :after)"
+            " ORDER BY id LIMIT :limit"
+        ),
+        {
+            "org": organization_id,
+            "document": document_id,
+            "page": page_id,
+            "after": after,
+            "limit": limit,
+        },
+    )
+    return [row.id for row in rows]
+
+
 async def draft_positions(
     session: AsyncSession, policy: AccessPolicy, organization_id: UUID, document_id: UUID
 ) -> dict[UUID, int]:
@@ -304,3 +354,65 @@ async def set_positions(
         ),
         [{"org": organization_id, "id": i, "position": p} for i, p in positions.items()],
     )
+
+
+async def number_of(session: AsyncSession, organization_id: UUID, page_id: UUID) -> int | None:
+    """The number of an archived page of the organisation (the target of an erratum)."""
+    row = await session.execute(
+        text("SELECT number FROM app.page WHERE organization_id = :org AND id = :id"),
+        {"org": organization_id, "id": page_id},
+    )
+    return row.scalar_one_or_none()
+
+
+async def lock_next_number(session: AsyncSession, organization_id: UUID, document_id: UUID) -> int:
+    """Lock the document (serialises the archivings, INV-2) and read its counter."""
+    row = await session.execute(
+        text(
+            "SELECT next_page_number FROM app.document"
+            " WHERE organization_id = :org AND id = :id FOR UPDATE"
+        ),
+        {"org": organization_id, "id": document_id},
+    )
+    return int(row.scalar_one())
+
+
+async def mark_archived(
+    session: AsyncSession,
+    organization_id: UUID,
+    page_id: UUID,
+    *,
+    number: int,
+    archived_by: UUID,
+    archived_at: datetime,
+    sealed_hash: str,
+    archival_file_id: UUID,
+) -> bool:
+    """`draft -> archived` with `number` (DB-22: the counter of the document moves first, then
+    the page takes `counter - 1`; the triggers check both). False if the page is not a draft."""
+    await session.execute(
+        text(
+            "UPDATE app.document SET next_page_number = next_page_number + 1"
+            " WHERE organization_id = :org"
+            " AND id = (SELECT document_id FROM app.page WHERE id = :id AND organization_id = :org)"
+        ),
+        {"org": organization_id, "id": page_id},
+    )
+    done = await session.execute(
+        text(
+            "UPDATE app.page SET state = 'archived', number = :number, draft_position = NULL,"
+            " sealed_hash = :sealed, archived_at = :at, archived_by = :by,"
+            " archival_file_id = :file"
+            " WHERE organization_id = :org AND id = :id AND state = 'draft'"
+        ),
+        {
+            "org": organization_id,
+            "id": page_id,
+            "number": number,
+            "sealed": sealed_hash,
+            "at": archived_at,
+            "by": archived_by,
+            "file": archival_file_id,
+        },
+    )
+    return bool(done.rowcount == 1)  # type: ignore[attr-defined]  # CursorResult

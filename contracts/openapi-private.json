@@ -1283,6 +1283,138 @@
         }
       }
     },
+    "/api/v1/pages/{page_id}/text": {
+      "get": {
+        "tags": [
+          "uploads"
+        ],
+        "summary": "Texte reconnu courant et fichiers dérivés d'une page archivée, par bloc",
+        "description": "Droit de lire la page. `409 PAGE_NOT_ARCHIVED` pour un brouillon, `404` pour une page retirée. Les fichiers (positions, miniatures, copies légères) se demandent un à un par `derived-files/{file_id}:download-url`.",
+        "operationId": "page_text_api_v1_pages__page_id__text_get",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageTextOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pages/{page_id}/derived-files/{file_id}:download-url": {
+      "get": {
+        "tags": [
+          "uploads"
+        ],
+        "summary": "Lien de 60 secondes vers un fichier de positions ou un dérivé de la page",
+        "description": "`404` pour un fichier qui n'est pas de cette page.",
+        "operationId": "derived_file_url_api_v1_pages__page_id__derived_files__file_id__download_url_get",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadLinkOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents": {
       "get": {
         "tags": [
@@ -2618,6 +2750,324 @@
         }
       }
     },
+    "/api/v1/pages/{page_id}/archive": {
+      "post": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "Archiver et sceller une page (P3)",
+        "description": "`Idempotency-Key` obligatoire. Le jeton vient de `archive:preview`. `409 ARCHIVE_TOKEN_INVALID` (signature, expiration, autre page ou autre membre), `409 ARCHIVE_TOKEN_STALE` (le brouillon a changé depuis l'aperçu), `409 PAGE_SEALED` (avec la même clé, la réponse initiale est renvoyée), `409 DOCUMENT_SEALED`, `422 ARCHIVE_CONFIRMATION_REQUIRED`, `422 ARCHIVE_PRECHECK_FAILED`.",
+        "operationId": "archive_page_api_v1_pages__page_id__archive_post",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageSealOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/pages:archive": {
+      "post": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "Archiver plusieurs pages d'un document (H-07)",
+        "description": "`Idempotency-Key` obligatoire ; 1 à 50 pages, dans l'ordre d'affichage. Une transaction par page ; au premier échec la page est `failed` et les suivantes `not_attempted`. Refusé en entier : `422 BULK_ORDER_INVALID`, `422 ARCHIVE_CONFIRMATION_REQUIRED`, `409 DOCUMENT_SEALED`, `403 FORBIDDEN_ACTION` (`archiving.allow_bulk_archive`), `404`.",
+        "operationId": "archive_pages_api_v1_documents__document_id__pages_archive_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkArchiveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkArchiveOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pages/{page_id}/seal": {
+      "get": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "Sceau d'une page archivée : manifeste, empreinte, dernière vérification",
+        "description": "Droit `document.read`. `integrity.outcome` : `ok`, `failed`, `error` (la vérification n'a pas pu aboutir) ou `never_checked` ; seul `ok` est un succès. `manifest` est `null` si l'objet conservé n'est pas celui qui a été scellé. `404`, `409 PAGE_NOT_ARCHIVED`.",
+        "operationId": "read_seal_api_v1_pages__page_id__seal_get",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SealRecordOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pages/{page_id}/seal:verify": {
+      "post": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "Demander la vérification du sceau d'une page",
+        "description": "Droit `document.read`, `Idempotency-Key` acceptée. Les empreintes sont recalculées par une tâche : relire `GET /pages/{id}/seal` (en-tête `Location`) jusqu'à ce que `integrity.checked_at` atteigne `requested_at`. `404`, `409 PAGE_NOT_ARCHIVED`.",
+        "operationId": "verify_seal_api_v1_pages__page_id__seal_verify_post",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SealVerificationAcceptedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sources": {
       "get": {
         "tags": [
@@ -3783,6 +4233,26 @@
   },
   "components": {
     "schemas": {
+      "ArchiveIn": {
+        "properties": {
+          "archive_token": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Archive Token"
+          },
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "archive_token"
+        ],
+        "title": "ArchiveIn"
+      },
       "ArchivePreviewOut": {
         "properties": {
           "page_id": {
@@ -4549,6 +5019,184 @@
         ],
         "title": "BlockSourceOut"
       },
+      "BlockTextOut": {
+        "properties": {
+          "block_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Block Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecognisedTextOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` : pas encore reconnu, ou rien à lire dans ce bloc."
+          },
+          "derivatives": {
+            "items": {
+              "$ref": "#/components/schemas/DerivedFileOut"
+            },
+            "type": "array",
+            "title": "Derivatives"
+          }
+        },
+        "type": "object",
+        "required": [
+          "block_id",
+          "position",
+          "type",
+          "text",
+          "derivatives"
+        ],
+        "title": "BlockTextOut"
+      },
+      "BulkArchiveIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BulkItemIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items"
+          },
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "BulkArchiveIn"
+      },
+      "BulkArchiveOut": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/BulkResultOut"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "results"
+        ],
+        "title": "BulkArchiveOut"
+      },
+      "BulkErrorOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title"
+        ],
+        "title": "BulkErrorOut"
+      },
+      "BulkItemIn": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "archive_token": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Archive Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "archive_token"
+        ],
+        "title": "BulkItemIn"
+      },
+      "BulkResultOut": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "archived",
+              "failed",
+              "not_attempted"
+            ],
+            "title": "Outcome"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "sealed_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sealed Hash"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BulkErrorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "outcome"
+        ],
+        "title": "BulkResultOut"
+      },
       "CheckOut": {
         "properties": {
           "code": {
@@ -4599,6 +5247,31 @@
           "outcome"
         ],
         "title": "CheckOut"
+      },
+      "CitationOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "public_identifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Identifier"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "public_identifier"
+        ],
+        "title": "CitationOut"
       },
       "ConsentIn": {
         "properties": {
@@ -5077,6 +5750,46 @@
           "subject_label"
         ],
         "title": "ConsentWithSubjectOut"
+      },
+      "DerivedFileOut": {
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "`thumbnail` ou `light_copy`."
+          },
+          "media_type": {
+            "type": "string",
+            "title": "Media Type"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_id",
+          "kind",
+          "media_type",
+          "size_bytes",
+          "engine",
+          "engine_version"
+        ],
+        "title": "DerivedFileOut"
       },
       "DocumentDetailOut": {
         "properties": {
@@ -5743,6 +6456,38 @@
         ],
         "title": "HealthStatus"
       },
+      "IntegrityOut": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "failed",
+              "error",
+              "never_checked"
+            ],
+            "title": "Outcome"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "checked_at"
+        ],
+        "title": "IntegrityOut"
+      },
       "InvitationIn": {
         "properties": {
           "email": {
@@ -6401,6 +7146,28 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "seal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SealOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` pour un brouillon."
+          },
+          "citation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CitationOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` pour un brouillon."
+          },
           "can": {
             "additionalProperties": {
               "type": "boolean"
@@ -6440,6 +7207,8 @@
           "corrects_page_id",
           "created_at",
           "updated_at",
+          "seal",
+          "citation",
           "can",
           "blocks",
           "consents"
@@ -6717,6 +7486,71 @@
         "title": "PagePatch",
         "description": "Champs envoyés seulement ; `null` efface la section, l'auteur affiché et la date."
       },
+      "PageSealOut": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "state": {
+            "type": "string",
+            "const": "archived",
+            "title": "State"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "seal": {
+            "$ref": "#/components/schemas/SealOut"
+          },
+          "citation": {
+            "$ref": "#/components/schemas/CitationOut"
+          },
+          "document_state": {
+            "type": "string",
+            "enum": [
+              "in_construction",
+              "archived",
+              "sealed"
+            ],
+            "title": "Document State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "state",
+          "number",
+          "seal",
+          "citation",
+          "document_state"
+        ],
+        "title": "PageSealOut"
+      },
+      "PageTextOut": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockTextOut"
+            },
+            "type": "array",
+            "title": "Blocks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "blocks"
+        ],
+        "title": "PageTextOut"
+      },
       "PartUrlOut": {
         "properties": {
           "part_number": {
@@ -6826,6 +7660,181 @@
           "checks"
         ],
         "title": "ReadinessStatus"
+      },
+      "RecognisedTextOut": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score",
+            "description": "Confiance du moteur (0 à 1), si connue."
+          },
+          "plain_text": {
+            "type": "string",
+            "title": "Plain Text"
+          },
+          "layout_file_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout File Id",
+            "description": "Fichier des positions (OCR) ; son lien se demande à `derived-files/…`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine",
+          "engine_version",
+          "quality_score",
+          "plain_text",
+          "layout_file_id"
+        ],
+        "title": "RecognisedTextOut"
+      },
+      "SealOut": {
+        "properties": {
+          "sealed_hash": {
+            "type": "string",
+            "title": "Sealed Hash"
+          },
+          "sealed_hash_short": {
+            "type": "string",
+            "title": "Sealed Hash Short"
+          },
+          "archived_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Archived At"
+          },
+          "archived_by": {
+            "$ref": "#/components/schemas/SignatoryOut"
+          },
+          "manifest_version": {
+            "type": "integer",
+            "title": "Manifest Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sealed_hash",
+          "sealed_hash_short",
+          "archived_at",
+          "archived_by",
+          "manifest_version"
+        ],
+        "title": "SealOut"
+      },
+      "SealRecordOut": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "sealed_hash": {
+            "type": "string",
+            "title": "Sealed Hash"
+          },
+          "manifest_version": {
+            "type": "integer",
+            "title": "Manifest Version"
+          },
+          "manifest": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest"
+          },
+          "integrity": {
+            "$ref": "#/components/schemas/IntegrityOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "sealed_hash",
+          "manifest_version",
+          "manifest",
+          "integrity"
+        ],
+        "title": "SealRecordOut"
+      },
+      "SealVerificationAcceptedOut": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "requested_at"
+        ],
+        "title": "SealVerificationAcceptedOut"
+      },
+      "SignatoryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "orcid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orcid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name",
+          "orcid"
+        ],
+        "title": "SignatoryOut"
       },
       "SourceIn": {
         "properties": {

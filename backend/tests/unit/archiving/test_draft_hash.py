@@ -8,8 +8,8 @@ from kimoko.modules.archiving.domain.draft_hash import (
     DraftBlock,
     DraftConsent,
     DraftContent,
-    draft_hash,
 )
+from kimoko.modules.archiving.services.fingerprints import draft_hash
 
 
 def _id(n: int) -> UUID:

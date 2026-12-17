@@ -8,6 +8,8 @@ the document first, then the page.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -36,6 +38,26 @@ class UploadedFiles(Protocol):
         *,
         purpose: str,
     ) -> bool: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PageSeal:
+    """The seal of an archived page, with the person who sealed it as they are shown."""
+
+    sealed_hash: str
+    sealed_at: datetime
+    signatory_id: UUID
+    signatory_name: str
+    signatory_orcid: str | None
+    manifest_version: int
+
+
+class PageSeals(Protocol):
+    """Port filled by `archiving` (a higher layer). The caller checked the right to read."""
+
+    async def read(
+        self, uow: UnitOfWork, organization_id: UUID, page_id: UUID
+    ) -> PageSeal | None: ...
 
 
 def member(policy: AccessPolicy) -> tuple[UUID, UUID]:

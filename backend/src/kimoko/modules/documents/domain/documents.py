@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Mapping
 from typing import Final
 
 from kimoko.core.errors import ErrorCode, FieldError, KimokoError
@@ -17,6 +18,7 @@ __all__ = [
     "INSTITUTIONAL_ROLES",
     "MAX_TITLE",
     "VISIBILITIES",
+    "bulk_archive_allowed",
     "slug_candidates",
     "slugify",
     "validate_fields",
@@ -30,6 +32,13 @@ INSTITUTIONAL_ROLES: Final = frozenset({"archivist", "org_admin"})
 _SLUG: Final = re.compile(r"^[a-z0-9-]{2,96}$")
 _LANGUAGE: Final = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$")  # BCP 47, H-16
 _MAX_TEXT: Final = 4000
+_BULK_SETTING: Final = "archiving.allow_bulk_archive"
+
+
+def bulk_archive_allowed(settings: Mapping[str, object]) -> bool:
+    """H-07: an organization may turn the grouped archiving off (DOMAIN_MODEL §14, default: on).
+    Any value but `true` turns it off (ADR 0036)."""
+    return settings.get(_BULK_SETTING, True) is True
 
 
 def slugify(title: str) -> str:

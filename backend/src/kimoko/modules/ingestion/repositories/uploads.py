@@ -6,6 +6,7 @@ as well. Only `file_id`, `scan_state` and `completed_at` change after the insert
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -178,3 +179,16 @@ async def has_file(
 ) -> bool:
     params = {"org": organization_id, "user": user_id, "file": file_id, "purpose": purpose}
     return (await session.execute(_HAS_FILE, params)).first() is not None
+
+
+_SENT_SINCE = text(
+    "SELECT DISTINCT file_id FROM app.upload WHERE organization_id = :org"
+    " AND file_id = ANY(:ids) AND COALESCE(completed_at, created_at) > :since"
+)
+
+
+async def sent_since(
+    session: AsyncSession, organization_id: UUID, file_ids: Sequence[UUID], since: datetime
+) -> set[UUID]:
+    params = {"org": organization_id, "ids": list(file_ids), "since": since}
+    return {row.file_id for row in await session.execute(_SENT_SINCE, params)}

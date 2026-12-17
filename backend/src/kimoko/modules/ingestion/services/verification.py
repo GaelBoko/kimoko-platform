@@ -137,6 +137,7 @@ class UploadVerifier:
         """Encrypt under the content-addressed key, record, link, delete the transit object."""
         dek = await self._keys.dek(uow, upload.organization_id)
         stored = encrypted_size(upload.announced_size)
+        await self._files.hold(uow, upload.organization_id, Bucket.WORKING, target)
         if await self._store.head(Bucket.WORKING, upload.working_key) is not None:
             with contextlib.suppress(ObjectExistsError):  # content-addressed: already stored
                 await self._store.put_stream(

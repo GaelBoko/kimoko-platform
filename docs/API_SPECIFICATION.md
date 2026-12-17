@@ -232,12 +232,14 @@ Schémas réutilisés (noms des composants OpenAPI entre parenthèses). Les exem
   "continues_document_id": null, "next_page_number": 13,
   "sealed_at": null, "sealed_by": null,
   "counts": { "archived_pages": 12, "draft_pages": 3, "withdrawn_pages": 0 },
-  "can": { "add_page": true, "seal": false, "publish": true, "invite": true },
+  "can": { "add_page": true, "seal": false, "publish": true, "invite": true, "archive_pages": true },
   "created_at": "…", "updated_at": "…"
 }
 ```
 
 🔷 **API-04** — L'objet `can` indique les actions permises **pour l'utilisateur courant** (calculées par `AccessPolicy`), pour que l'interface n'affiche que les boutons utiles. Il ne remplace jamais la vérification serveur.
+
+`can.archive_pages` (archivage groupé, §9.3) est vrai si la personne détient `page.archive` sur le document (jamais un contributeur invité, H-08), si le document n'est pas scellé et si l'organisation n'a pas désactivé `archiving.allow_bulk_archive`. Il ne dit pas s'il reste des pages en construction : voir les compteurs.
 
 ### 7.2 Page et blocs
 
@@ -279,7 +281,7 @@ Schémas réutilisés (noms des composants OpenAPI entre parenthèses). Les exem
 }
 ```
 
-Règles : `seal` est `null` pour un brouillon ; `withdrawal` contient la mention publique pour une page `withdrawn`, et le contenu des blocs est alors **omis** pour qui n'est pas approbateur (quarantaine) ; le nom des personnes concernées par un consentement n'est renvoyé qu'aux rôles `consent.manage`.
+Règles : `seal` et `citation` sont `null` pour un brouillon ; `can.archive` n'est vrai que pour un brouillon d'un document non scellé et pour qui a `page.archive` (jamais un contributeur invité, H-08) ; le nom et l'ORCID de `seal.archived_by` sont ceux du profil actuel, et `citation.text` reprend le titre actuel du document (le numéro et la date ne changent pas) ; `withdrawal` contient la mention publique pour une page `withdrawn`, et le contenu des blocs est alors **omis** pour qui n'est pas approbateur (quarantaine) ; le nom des personnes concernées par un consentement n'est renvoyé qu'aux rôles `consent.manage`.
 
 ---
 
@@ -367,16 +369,19 @@ Précisions de la réalisation (E4.6, contributeurs) : `GET`, `POST` et `DELETE 
 | GET | `/blocks/{id}/trust-history` | `document.read` | | | 200 | | Historique `status_change` |
 | POST | `/pages/{id}/archive:preview` | `page.archive` | | | 200 | `PAGE_SEALED`, `DOCUMENT_SEALED` | Contrôles R5 + aperçu + jeton — §9.1 |
 | POST | `/pages/{id}/archive` | `page.archive` | **O** | | 200 | `ARCHIVE_TOKEN_INVALID`, `ARCHIVE_TOKEN_STALE`, `PAGE_SEALED`, `DOCUMENT_SEALED` | Archive (P3) — §9.2 |
-| POST | `/documents/{id}/pages:archive` | `page.archive` | **O** | | 200 | | Archivage groupé (H-07) — §9.3 |
+| POST | `/documents/{id}/pages:archive` | `page.archive` | **O** | | 200 | `BULK_ORDER_INVALID`, `DOCUMENT_SEALED` | Archivage groupé (H-07) — §9.3 |
 | POST | `/pages/{id}/errata` | `page.draft.write` | A | | 201 | `ERRATUM_TARGET_INVALID`, `DOCUMENT_SEALED` | Crée un brouillon d'erratum en fin de document lié à la page (P7) |
 | GET | `/pages/{id}/files/{file_id}:download-url` | `document.read` | | | 200 | | `{ "url", "expires_at" }` (60 s, lien signé vers `/files/content/{token}`, ADR 0022) ; `FILE_ACCESSED` pour un original |
-| GET | `/pages/{id}/seal` | `document.read` | | | 200 | | Manifeste (JSON), empreinte, dernier résultat d'intégrité |
-| POST | `/pages/{id}/seal:verify` | `document.read` | A | | 202 | | Vérification d'intégrité à la demande (recalcul des empreintes) 🔷 API-08 |
-| GET | `/pages/{id}/text` | `document.read` | | | 200 | | Texte reconnu courant par bloc + positions (URL présignée), moteur, qualité |
+| GET | `/pages/{id}/seal` | `document.read` | | | 200 | `PAGE_NOT_ARCHIVED` | Manifeste (JSON), empreinte, dernier résultat d'intégrité |
+| POST | `/pages/{id}/seal:verify` | `document.read` | A | | 202 | `PAGE_NOT_ARCHIVED` | Vérification d'intégrité à la demande (recalcul des empreintes) 🔷 API-08 |
+| GET | `/pages/{id}/text` | `document.read` | | | 200 | `PAGE_NOT_ARCHIVED` | Par bloc (dans l'ordre) : texte reconnu courant (moteur, version, qualité, texte, `layout_file_id`) ou `null`, et dérivés les plus récents (`file_id`, `kind`, `media_type`, `size_bytes`). Page retirée : 404. Pas d'URL intégrée (ADR 0046) |
+| GET | `/pages/{id}/derived-files/{file_id}:download-url` | `document.read` | | | 200 | | `{ "url", "expires_at" }` (60 s) pour un fichier de positions ou un dérivé de CETTE page, sinon 404 (ADR 0046) |
 
 Précisions de la réalisation (E4.3, pages) : la liste est paginée par curseur et ne montre un brouillon qu'à l'auteur et aux invités actifs, plus, sur un fonds institutionnel, à l'archiviste ou à l'administrateur qui l'a créé (H-33, ADR 0023) ; `draft_position` est le **rang parmi les brouillons visibles** ; `date` vaut `{ start, end, precision }` (`undated` sans dates, sinon `start` obligatoire) ; `pages:reorder` permute les places des brouillons visibles et ne change l'`ETag` que des pages déplacées (aucun `ETag` exigé). Ordre des refus : `404` (invisible), `403`, `428`/`412`, puis `PAGE_SEALED`. Journal : `PAGE_CREATED`, `PAGE_DRAFT_UPDATED` (noms des champs), `PAGE_DELETED_DRAFT`, `PAGE_REORDERED`.
 
 Précisions de la réalisation (E4.4, blocs) : `POST /documents/{id}/pages` accepte `blocks` (200 par page au plus), ajoutés dans la même transaction ; `GET /pages/{id}` renvoie `blocks` (vide pour une page retirée), `sources` et `consents` arrivent en E4.5, `thumbnail_url` et `light_url` avec les copies de présentation. `text_content` est un document ProseMirror au schéma fermé (`SECURITY_MODEL.md` §13.1) ; `text_plain` est calculé par le serveur et refusé en entrée. Toute écriture d'un bloc exige l'`If-Match` **de la page** et renvoie son nouvel `ETag` (`POST` 201, `PATCH` 200 et `reorder` 200 en en-tête, `DELETE` 204 aussi) ; le type d'un bloc ne change pas. Un fichier est attaché seulement s'il a été **téléversé par l'appelant** comme fichier de bloc (sinon `422`, `errors[].code` = `UNKNOWN_FILE`), s'il est sain (`FILE_NOT_CLEAN`) et du type du bloc (`MEDIA_TYPE_MISMATCH`). Statut et validation ne se changent que par `/blocks/{id}/trust` (E4.5). Corps de requête de 1 Mio au plus (`413 PAYLOAD_TOO_LARGE`). Le lien `download-url` est relatif (`/api/v1/files/content/{token}`). Journal : `PAGE_DRAFT_UPDATED` avec `change` (`block_added`, `block_updated`, `block_removed`, `blocks_reordered`).
+
+Précisions de la réalisation (E5.8, sceau, ADR 0039) : `GET /pages/{id}/seal` renvoie `{ page_id, sealed_hash, manifest_version, manifest, integrity: { outcome, checked_at } }` ; `outcome` vaut `ok`, `failed`, `error` (la vérification n'a pas pu aboutir) ou `never_checked`, et **seul `ok` est un succès** ; `manifest` vaut `null` si l'objet conservé n'est pas celui qui a été scellé. L'empreinte SHA-256 du manifeste en JSON canonique (RFC 8785) est égale à `sealed_hash`. `POST .../seal:verify` renvoie `{ page_id, requested_at }` et `Location` : le résultat est celui dont `checked_at` atteint `requested_at`. La tâche recalcule le manifeste, le PDF/A et chaque fichier de bloc, et compare au manifeste les blocs enregistrés en base ; un écart sur un texte est porté par le fichier manifeste. Des demandes antérieures à une vérification concluante ne recalculent rien. Brouillon ou page retirée visible : `409 PAGE_NOT_ARCHIVED` ; page invisible : `404`. Journal : `FIXITY_CHECKED` ou `FIXITY_FAILED` par fichier, au nom du demandeur.
 
 ### 8.4 Retrait exceptionnel de page (H-02)
 
@@ -580,6 +585,15 @@ Précisions de la réalisation (E5.3) :
 
 Les traitements consécutifs (texte reconnu, dérivés, indexation, pages futures) sont asynchrones ; l'état du texte reconnu apparaît dans `GET /pages/{id}` (`recognized_text.status`).
 
+Précisions de la réalisation (E5.4c) :
+
+- Une seule transaction : le document puis la page sont verrouillés (même ordre que les modifications, E4.3), le brouillon est relu, le jeton vérifié, les contrôles rejoués, la page scellée (`PageSealer`), `PAGE_ARCHIVED` journalisé (`PAGE_ERRATUM_ADDED` en plus pour un erratum) et l'événement `PageArchived` (identifiants seulement : `page_id`, `document_id`, `number`, `sealed_hash`) écrit dans l'outbox. La réponse idempotente est enregistrée dans la même transaction.
+- Ordre des refus : `confirm` absent ou faux → `422 ARCHIVE_CONFIRMATION_REQUIRED` ; brouillon non visible → `404` ; sans `page.archive` → `403` ; `DOCUMENT_SEALED` / `PAGE_SEALED` ; puis le jeton.
+- `ARCHIVE_TOKEN_INVALID` couvre aussi un `preview_file_id` qui n'est pas la représentation `archival_rendition`, saine, de cette page dans `working`, ou dont l'empreinte n'est pas `preview_sha256` : ce qui est scellé est exactement l'aperçu montré (R5).
+- `ARCHIVE_TOKEN_STALE` : le `draft_hash` recalculé sous verrou diffère de celui du jeton.
+- `422 ARCHIVE_PRECHECK_FAILED` (extension `checks` : codes des contrôles non `passed`) si un des sept contrôles échoue au rejeu (par exemple consentement révoqué depuis l'aperçu) : seul `passed` est un succès (INV-11). Le contrôle PDF/A est établi par le jeton.
+- `citation.text` est traduit (`archiving.citation`) ; `public_identifier` reste `null` tant que la page n'est pas publiée (H-18). `document_state` est l'état du document après la page (R8). Les copies de `working` restent jusqu'à E5.7.
+
 ### 9.3 `POST /api/v1/documents/{id}/pages:archive` (archivage groupé, H-07)
 
 ```json
@@ -599,6 +613,13 @@ Les traitements consécutifs (texte reconnu, dérivés, indexation, pages future
 ```
 
 Les pages doivent être données dans l'ordre d'affichage des brouillons ; sinon `422 BULK_ORDER_INVALID`.
+
+Précisions de la réalisation (E5.6, ADR 0036) :
+
+- Refus du lot entier, avant tout archivage : `422 ARCHIVE_CONFIRMATION_REQUIRED`, `422 VALIDATION_ERROR` (aucun élément ou plus de 50), `404` (document ou page inaccessible, page d'un autre document), `403 FORBIDDEN_ACTION` (droit `page.archive` absent, ou `archiving.allow_bulk_archive` désactivé), `409 DOCUMENT_SEALED`, `422 BULK_ORDER_INVALID`.
+- La sélection peut sauter des brouillons, sans les intervertir ni répéter une page.
+- Chaque page suit les règles du §9.2 ; son éventuel échec donne `error.code` et `error.title`. Les champs sans objet sont absents de la réponse.
+- Un lot interrompu se renvoie tel quel : une page déjà scellée par la même personne à partir de l'aperçu de son jeton (encore valide) est rapportée `archived`.
 
 ### 9.4 `POST /api/v1/pages/{id}/errata`
 

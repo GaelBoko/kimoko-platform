@@ -47,7 +47,8 @@ secret s3_public_writer_access_key 20
 secret s3_public_writer_secret_key 40
 secret s3_public_reader_access_key 20
 secret s3_public_reader_secret_key 40
-# s3_orphan_sweeper_* : created in E3 with storage.orphan_sweep (ADR 0006).
+secret s3_orphan_sweeper_access_key 20
+secret s3_orphan_sweeper_secret_key 40
 # Keys
 secret openbao_token 32
 secret local_master_key 64

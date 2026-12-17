@@ -10,12 +10,13 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from kimoko.core import idempotency
+from kimoko.core import i18n, idempotency
 from kimoko.core.idempotency import IdempotentRequest, IdempotentResponse, StoredResponse
 from kimoko.core.pagination import CursorCodec, clamp_limit, cursor_codec
 from kimoko.core.security.access import AccessPolicy
 from kimoko.modules.documents.domain.blocks import NewBlock
 from kimoko.modules.documents.domain.pages import PageDate
+from kimoko.modules.documents.presentation import citation_out, seal_out
 from kimoko.modules.documents.repositories.documents import DocumentRecord
 from kimoko.modules.documents.repositories.pages import PageRecord
 from kimoko.modules.documents.schemas import (
@@ -44,7 +45,7 @@ from kimoko.modules.documents.schemas import (
     TrustOut,
 )
 from kimoko.modules.documents.services.blocks import BlockService, BlockView, WrittenBlock
-from kimoko.modules.documents.services.common import UploadedFiles
+from kimoko.modules.documents.services.common import PageSeals, UploadedFiles
 from kimoko.modules.documents.services.consents import ConsentView
 from kimoko.modules.documents.services.documents import (
     SORTS,
@@ -75,6 +76,13 @@ def downloads(request: Request) -> FileDownloads:
 
 
 Uploads = Annotated[UploadedFiles, Depends(uploaded_files)]
+
+
+def page_seals(request: Request) -> PageSeals:
+    return cast(PageSeals, request.app.state.page_seals)  # set by `build_app`
+
+
+Seals = Annotated[PageSeals, Depends(page_seals)]
 Downloads = Annotated[FileDownloads, Depends(downloads)]
 
 
@@ -245,11 +253,17 @@ async def reorder_pages(
 
 @router.get("/pages/{page_id}", response_model=PageDetailOut, summary="Une page et son ETag")
 async def get_page(
-    page_id: UUID, response: Response, policy: Policy, sessions: Sessions, cursors: Cursors
+    page_id: UUID,
+    request: Request,
+    response: Response,
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    seals: Seals,
 ) -> PageDetailOut:
-    view = await PageService(sessions, cursors).get(policy, page_id)
+    view = await PageService(sessions, cursors, seals=seals).get(policy, page_id)
     response.headers["ETag"] = view.etag
-    return _page_detail(view)
+    return _page_detail(view, i18n.negotiate_locale(request.headers.get("accept-language")))
 
 
 @router.patch(
@@ -468,9 +482,16 @@ def _page_out(record: PageRecord) -> PageOut:
     )
 
 
-def _page_detail(view: PageView) -> PageDetailOut:
+def _page_detail(view: PageView, locale: str = "fr") -> PageDetailOut:
+    seal, citation = view.seal, None
+    if seal is not None and view.record.number is not None:
+        citation = citation_out(
+            seal, title=view.document_title, number=view.record.number, locale=locale
+        )
     return PageDetailOut(
         **_page_out(view.record).model_dump(),
+        seal=None if seal is None else seal_out(seal),
+        citation=citation,
         can=view.can,
         blocks=[_block_out(b) for b in view.blocks],
         consents=[_consent_summary(c) for c in view.consents],

@@ -2,6 +2,12 @@
 
 E4.2: documents in construction (create, list, read, update), their rights rule and the
 `DocumentTarget` the other modules of E4 build their own checks on.
+E5.8: `require_archived_page` and `read_sealed_content`, for the verification of a seal.
+E5.9: `bulk_archive_allowed`, shared by `can.archive_pages` and the grouped archiving.
+E5.9: `PageSeals`, the port `archiving` fills so that a read of a page shows its seal.
+E5.7b: `referenced_files`, for the purge of `working`.
+E5.6: `read_bulk_selection` and `read_archived_page`, for the grouped archiving.
+E5.4b: `reserve_page_number` and `mark_page_archived`, the documents side of archiving.
 E5.3: `read_draft_snapshot`, the draft read for the archiving preview.
 E4.5c: `ConsentUploadTarget` for the upload of a proof (`ingestion`).
 E4.5a: sources (`SourceService`), stored by `provenance`.
@@ -12,29 +18,50 @@ file (`ingestion`).
 
 from __future__ import annotations
 
+from kimoko.modules.documents.domain.documents import bulk_archive_allowed
 from kimoko.modules.documents.policies import (
     ConsentUploadTarget,
     DocumentTarget,
     DraftUploadTarget,
     register_policies,
 )
+from kimoko.modules.documents.presentation import citation_out, seal_out
 from kimoko.modules.documents.repositories.documents import has_invitation
+from kimoko.modules.documents.schemas import CitationOut, SealOut
+from kimoko.modules.documents.services.archived import mark_page_archived, reserve_page_number
 from kimoko.modules.documents.services.blocks import BlockService, BlockView
-from kimoko.modules.documents.services.common import UploadedFiles
+from kimoko.modules.documents.services.bulk import (
+    ArchivedColumns,
+    read_archived_page,
+    read_bulk_selection,
+)
+from kimoko.modules.documents.services.common import PageSeal, PageSeals, UploadedFiles
+from kimoko.modules.documents.services.consents import ConsentView
 from kimoko.modules.documents.services.documents import (
     DocumentDetail,
     DocumentPage,
     DocumentService,
     DocumentView,
 )
+from kimoko.modules.documents.services.file_references import referenced_files
 from kimoko.modules.documents.services.pages import PageListing, PageService, PageView
+from kimoko.modules.documents.services.sealed import (
+    SealedBlock,
+    SealedContent,
+    list_archived_page_ids,
+    read_sealed_content,
+    require_archived_page,
+)
 from kimoko.modules.documents.services.snapshot import DraftSnapshot, read_draft_snapshot
 from kimoko.modules.documents.services.sources import SourceService, SourceView
 
 __all__ = [
+    "ArchivedColumns",
     "BlockService",
     "BlockView",
+    "CitationOut",
     "ConsentUploadTarget",
+    "ConsentView",
     "DocumentDetail",
     "DocumentPage",
     "DocumentService",
@@ -43,12 +70,28 @@ __all__ = [
     "DraftSnapshot",
     "DraftUploadTarget",
     "PageListing",
+    "PageSeal",
+    "PageSeals",
     "PageService",
     "PageView",
+    "SealOut",
+    "SealedBlock",
+    "SealedContent",
     "SourceService",
     "SourceView",
     "UploadedFiles",
+    "bulk_archive_allowed",
+    "citation_out",
     "has_invitation",
+    "list_archived_page_ids",
+    "mark_page_archived",
+    "read_archived_page",
+    "read_bulk_selection",
     "read_draft_snapshot",
+    "read_sealed_content",
+    "referenced_files",
     "register_policies",
+    "require_archived_page",
+    "reserve_page_number",
+    "seal_out",
 ]

@@ -70,6 +70,19 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-20](RCT-E4-20-inviter-un-contributeur-dans-l-atelier.md) | « Atelier » : inviter un contributeur par son adresse puis le retirer (H-08) | E4.7g | E4.7g | jouable (non jouée) |
 | [RCT-E4-21](RCT-E4-21-preparer-les-comptes-et-lancer-p1-p2.md) | Préparer les comptes et lancer les parcours P1 et P2 (clôture d'E4) | E4 | E4 | reportée (étapes 2 à 5) |
 | [RCT-E5-01](RCT-E5-01-apercu-d-archivage.md) | Aperçu d'archivage d'une page : contrôles, PDF/A, jeton (P3) | E5.3 | E5.3 | jouable (non jouée) |
+| [RCT-E5-02](RCT-E5-02-archiver-une-page.md) | Archiver et sceller une page : numéro, sceau, idempotence, jeton (P3) | E5.4c | E5.4c | jouable (non jouée) |
+| [RCT-E5-03](RCT-E5-03-archiver-plusieurs-pages.md) | Archiver plusieurs pages d'un coup : ordre, arrêt au premier échec, reprise (P3) | E5.6 | E5.6 | jouable (non jouée) |
+| [RCT-E5-05](RCT-E5-05-purger-les-orphelins.md) | Purger les objets orphelins de l'archive : compte dédié, désactivation par défaut | E5.7a | E5.7a | jouable (non jouée) |
+| [RCT-E5-07](RCT-E5-07-purger-working.md) | Purger les fichiers inutilisés de `working` : désactivation par défaut, brouillons intacts | E5.7b | E5.7b | jouable (non jouée) |
+| [RCT-E5-08](RCT-E5-08-verifier-le-sceau-d-une-page.md) | Vérifier le sceau d'une page archivée : manifeste, recalcul des empreintes, résultat | E5.8 | E5.8 | jouable (non jouée) |
+| [RCT-E6-01](RCT-E6-01-texte-natif-d-une-page.md) | Texte reconnu d'une page archivée : texte natif des blocs de texte, une ligne courante, sceau intact | E6.1a | E6.1a | jouable (non jouée) |
+| [RCT-E6-02](RCT-E6-02-texte-d-un-pdf.md) | Texte d'un PDF archivé : couche texte lue dans l'archive, PDF scanné sans texte, sceau intact | E6.1b | E6.1b | jouable (non jouée) |
+| [RCT-E6-03](RCT-E6-03-ocr-d-une-image-et-d-un-scan.md) | OCR d'une image et d'un PDF scanné : texte et positions des mots, PDF à texte non relu, sceau intact | E6.1c | E6.1c | jouable (non jouée) |
+| [RCT-E6-04](RCT-E6-04-transcription-d-un-enregistrement.md) | Transcription d'un enregistrement audio : texte et horodatage des mots, sceau intact | E6.1d | E6.1d | jouable (non jouée) |
+| [RCT-E6-05](RCT-E6-05-miniatures-et-versions-legeres.md) | Miniatures et versions légères d'une page archivée : WebP sans métadonnées, PDF, sceau intact | E6.3a | E6.3a | jouable (non jouée) |
+| [RCT-E6-06](RCT-E6-06-copie-legere-opus.md) | Copie légère Opus d'un enregistrement archivé : sans étiquettes, jamais plus lourde, sceau intact | E6.3b | E6.3b | jouable (non jouée) |
+| [RCT-E6-07](RCT-E6-07-relancer-la-reconnaissance.md) | Relancer la reconnaissance du texte après un changement de moteur : texte ajouté, ancien conservé, sceau intact | E6.4 | E6.4 | jouable (non jouée) |
+| [RCT-E6-08](RCT-E6-08-lire-le-texte-reconnu.md) | Lire le texte reconnu et les dérivés d'une page archivée par l'API : ordre, texte courant, liens de 60 s, droits | E6.5 | E6.5 | jouable (non jouée) |
 
 ## Écrire une fiche
 

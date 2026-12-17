@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import builtins
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import UUID
 
@@ -37,6 +37,8 @@ from kimoko.modules.documents.repositories import pages
 from kimoko.modules.documents.repositories.pages import PageRecord
 from kimoko.modules.documents.services.blocks import BlockView, insert_block, read_blocks
 from kimoko.modules.documents.services.common import (
+    PageSeal,
+    PageSeals,
     UploadedFiles,
     draft_for_write,
     journal,
@@ -64,6 +66,8 @@ class PageView:
     can: dict[str, bool]
     blocks: builtins.list[BlockView] = field(default_factory=list)
     consents: list[ConsentView] = field(default_factory=list)  # of the page itself
+    seal: PageSeal | None = None  # read by `get` only: the other views are drafts
+    document_title: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,10 +82,12 @@ class PageService:
         sessions: async_sessionmaker[AsyncSession],
         cursors: CursorCodec,
         uploads: UploadedFiles | None = None,
+        seals: PageSeals | None = None,
     ) -> None:
         self._sessions = sessions
         self._cursors = cursors
         self._uploads = uploads  # needed to create a page with blocks
+        self._seals = seals  # needed to read a page
 
     async def list(
         self,
@@ -129,7 +135,13 @@ class PageService:
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
             record = await read_page(uow, policy, page_id)
             document = await read_document(uow, policy, record.document_id)
-            return await _view(uow, policy, record, await load_target(uow, document))
+            view = await _view(uow, policy, record, await load_target(uow, document))
+            if record.state == "draft":
+                return view
+            if self._seals is None:
+                raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+            seal = await self._seals.read(uow, document.organization_id, page_id)
+            return replace(view, seal=seal, document_title=document.title)
 
     async def create(
         self,
@@ -278,7 +290,14 @@ def _columns(changes: dict[str, Any]) -> dict[str, Any]:
 async def _view(
     uow: UnitOfWork, policy: AccessPolicy, record: PageRecord, target: DocumentTarget
 ) -> PageView:
-    can = {"edit": record.state == "draft" and policy.can(Permission.PAGE_DRAFT_WRITE, target)}
+    draft = record.state == "draft"
+    can = {
+        "edit": draft and policy.can(Permission.PAGE_DRAFT_WRITE, target),
+        # H-08: a guest writes drafts but never archives. INV-10: nor anyone once sealed.
+        "archive": draft
+        and target.state != "sealed"
+        and policy.can(Permission.PAGE_ARCHIVE, target),
+    }
     # Blocks of a withdrawn page stay in quarantine until approvers get their own access (H-02).
     content = [] if record.state == "withdrawn" else await read_blocks(uow, policy, record.id)
     agreed = [] if record.state == "withdrawn" else await page_consents(uow, policy, record.id)

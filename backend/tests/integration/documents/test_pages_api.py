@@ -177,7 +177,8 @@ async def test_pages_are_added_at_the_end_edited_and_deleted_with_their_journal(
     body = first.json()
     assert (body["state"], body["number"], body["draft_position"]) == ("draft", None, 1)
     assert body["date"] == {"start": "1958-01-01", "end": "1958-12-31", "precision": "year"}
-    assert body["can"] == {"edit": True}
+    assert body["can"] == {"edit": True, "archive": True}
+    assert (body["seal"], body["citation"]) == (None, None)
     second = await _add(client, document_id, title="Deux")
     assert second.json()["draft_position"] == 2
     assert second.json()["date"]["precision"] == "undated"
@@ -334,7 +335,10 @@ async def test_the_pages_are_listed_archived_first_then_drafts_by_cursor(
         assert (refused.status_code, refused.json()["code"]) == (409, "PAGE_SEALED")
     # Another author reads the archived page, never the drafts (H-21, R1).
     assert await _titles(client, document_id, "sub-ada") == [("C", None)]
-    assert (await _page(client, ids[2], "sub-ada")).json()["can"] == {"edit": False}
+    assert (await _page(client, ids[2], "sub-ada")).json()["can"] == {
+        "edit": False,
+        "archive": False,
+    }
     assert (await _page(client, ids[0], "sub-ada")).status_code == 404
     assert (await _add(client, document_id, "sub-ada")).status_code == 403
 

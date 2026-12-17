@@ -7,6 +7,10 @@
   `docs/storage-format.md`), `KeyProvider` and `key_provider(settings)` (OpenBao or local);
 - `FileDownloads` (E3.5): signed 60 s download links for private files, decrypted as a stream;
 - `FixityService` (E3.6): targeted integrity check of one object, `fixity_check` + journal;
+- `OrphanSweep` and `archive_sweeper(settings)` (E5.7a): the purge of the unreferenced objects
+  of the archive, the only code holding the account that may delete there;
+- `WorkingPurge` (E5.7b): removes the files of `working` that nothing needs, through the port
+  `FileUse`; `hold_file` locks a file about to be attached;
 - `FileService`: records a stored file in `app.file_object`; `FileRecord` is its DTO.
 """
 
@@ -39,18 +43,23 @@ from kimoko.modules.storage.domain.object_store import (
     ObjectStore,
     UploadedPart,
 )
+from kimoko.modules.storage.domain.orphans import TooManyOrphansError
 from kimoko.modules.storage.providers.local_keys import LocalKeyProvider
 from kimoko.modules.storage.providers.openbao_keys import OpenBaoKeyProvider
 from kimoko.modules.storage.providers.s3 import S3ObjectStore
+from kimoko.modules.storage.providers.s3_sweeper import S3ArchiveSweeper
 from kimoko.modules.storage.repositories.files import FileRecord
 from kimoko.modules.storage.services.downloads import DownloadLink, FileDownloads, OpenedFile
-from kimoko.modules.storage.services.files import FileService, file_records
+from kimoko.modules.storage.services.files import FileService, file_records, hold_file
 from kimoko.modules.storage.services.fixity import (
     FixityOutcome,
     FixityService,
     UnsupportedEncryptionError,
 )
 from kimoko.modules.storage.services.organization_keys import OrganizationKeys
+from kimoko.modules.storage.services.orphan_sweep import OrphanSweep
+from kimoko.modules.storage.services.page_keys import PageKeys
+from kimoko.modules.storage.services.working_purge import FileUse, WorkingPurge
 
 __all__ = [
     "DEK_BYTES",
@@ -62,6 +71,7 @@ __all__ = [
     "FileRecord",
     "FileRole",
     "FileService",
+    "FileUse",
     "FixityOutcome",
     "FixityService",
     "KeyProvider",
@@ -74,16 +84,23 @@ __all__ = [
     "OpenBaoKeyProvider",
     "OpenedFile",
     "OrganizationKeys",
+    "OrphanSweep",
+    "PageKeys",
+    "S3ArchiveSweeper",
     "S3ObjectStore",
     "ScanState",
+    "TooManyOrphansError",
     "UnsupportedEncryptionError",
     "UploadedPart",
+    "WorkingPurge",
+    "archive_sweeper",
     "content_key",
     "decrypt_stream",
     "encrypt_stream",
     "encrypted_size",
     "file_downloads",
     "file_records",
+    "hold_file",
     "is_sha256",
     "is_valid_key",
     "key_provider",
@@ -106,6 +123,19 @@ def object_store(settings: ApiSettings | WorkerSettings) -> S3ObjectStore:
         },
         access_key=settings.s3_private_access_key_file.get_secret_value().strip(),
         secret_key=settings.s3_private_secret_key_file.get_secret_value().strip(),
+    )
+
+
+def archive_sweeper(settings: WorkerSettings) -> S3ArchiveSweeper:
+    """The archive seen by `svc-orphan-sweeper`, for `storage.orphan_sweep` alone."""
+    settings.require("s3_orphan_sweeper_access_key_file", "s3_orphan_sweeper_secret_key_file")
+    assert settings.s3_orphan_sweeper_access_key_file is not None
+    assert settings.s3_orphan_sweeper_secret_key_file is not None
+    return S3ArchiveSweeper(
+        endpoint=str(settings.s3_endpoint).rstrip("/"),
+        bucket=settings.kimoko_storage_bucket_archive,
+        access_key=settings.s3_orphan_sweeper_access_key_file.get_secret_value().strip(),
+        secret_key=settings.s3_orphan_sweeper_secret_key_file.get_secret_value().strip(),
     )
 
 

@@ -1,5 +1,6 @@
 {
   "app.name": "Kimoko",
+  "archiving.citation": "{title}, page {number}, archivée le {date}",
   "archiving.precheck.at_least_one_block.failed": "La page ne contient aucun contenu : ajoutez un texte ou un fichier.",
   "archiving.precheck.author_present.failed": "Indiquez l'auteur du contenu de la page.",
   "archiving.precheck.date_or_undated.failed": "Indiquez la date de la page avec sa précision, ou choisissez « Non datée ».",

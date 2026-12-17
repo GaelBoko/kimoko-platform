@@ -105,10 +105,22 @@ def test_idempotency_keys_are_purged_daily():
     )
 
 
-def test_the_journal_chains_are_verified_daily_at_two():
+def _admin_periodic(name: str):
     from kimoko.modules.admin import tasks as admin_tasks
 
-    [periodic] = admin_tasks.blueprint.periodic_registry.periodic_tasks.values()
+    registry = admin_tasks.blueprint.periodic_registry.periodic_tasks
+    [periodic] = [p for p in registry.values() if p.task.name == name]
+    return periodic
+
+
+def test_the_orphans_of_the_archive_are_swept_daily_at_four():
+    periodic = _admin_periodic("storage.orphan_sweep")
+    assert (periodic.cron, periodic.task.queue) == ("0 4 * * *", "fixity")
+    assert periodic.task.lock == "storage.orphan_sweep"
+
+
+def test_the_journal_chains_are_verified_daily_at_two():
+    periodic = _admin_periodic("audit.verify_chain")
     assert (periodic.task.name, periodic.cron, periodic.task.queue) == (
         "audit.verify_chain",
         "0 2 * * *",

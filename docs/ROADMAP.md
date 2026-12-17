@@ -313,6 +313,7 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 | E6.2 | `page_text` (un texte courant par bloc) + configuration FTS `french_unaccent` + index | DB-14 ; `DATABASE_DESIGN.md` (FTS) |
 | E6.3 | Dérivés : miniatures, versions légères, audio Opus (bucket `derivatives`) | `DOMAIN_MODEL.md` (représentations) |
 | E6.4 | `rerun_ocr` (nouveau moteur sans toucher au scellé), événement `PageTextUpdated` | ARCH-06 |
+| E6.5 | Lecture du texte reconnu et des dérivés d'une page archivée : `GET /pages/{id}/text` et liens de téléchargement des dérivés | API-08 ; ADR 0046 |
 
 🎬 Archiver un scan en français et un audio de 2 min ; montrer le texte reconnu, surligner un mot dans la visionneuse, écouter l'audio à partir d'un mot.
 

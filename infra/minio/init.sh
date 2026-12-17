@@ -50,8 +50,8 @@ account() { # account POLICY_NAME ACCESS_KEY_SECRET SECRET_KEY_SECRET
 account svc-private s3_private_access_key s3_private_secret_key
 account svc-public-writer s3_public_writer_access_key s3_public_writer_secret_key
 account svc-public-reader s3_public_reader_access_key s3_public_reader_secret_key
-# svc-orphan-sweeper (the only account allowed to bypass retention, DEPLOYMENT.md §11.1) is
-# created in E3 together with storage.orphan_sweep and its tests (ADR 0006).
+# The only account allowed to bypass the retention, for storage.orphan_sweep (ADR 0028).
+account svc-orphan-sweeper s3_orphan_sweeper_access_key s3_orphan_sweeper_secret_key
 
 # --- Check: a locked archive object cannot be deleted by svc-private --------
 # The probe is written once and stays locked (no bypass anywhere); each run re-checks it.

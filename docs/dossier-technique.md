@@ -1271,6 +1271,8 @@ Fichier JSON canonique (RFC 8785) déposé dans le bucket `archive` ; son SHA-25
 }
 ```
 
+Champs ajoutés à l'exemple (ADR 0035) : `caption` de chaque bloc, `locator` de chaque source, `block_position` et `proof_sha256` de chaque consentement (valide au scellement) ; `content_sha256` et `file` sont exclusifs.
+
 Le contenu des blocs texte est haché via leur rendu canonique (`text_plain` normalisé NFC + JSON ProseMirror canonique). Le statut et le niveau de validation ne sont **pas** dans le manifeste (ils évoluent, cf. trigger `trg_block_immutable`).
 
 ### 6.7 Paramètres d'organisation (`organization.settings`)

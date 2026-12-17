@@ -527,12 +527,15 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | `ingestion.scan_upload` | ingest | `UploadVerified` | Antivirus ClamAV (`INSTREAM`, texte clair déchiffré en flux) → `file_object.scan_state` et `upload.scan_state` : `clean` ou `infected` (objet supprimé) ; clamd en panne = échec rejoué, jamais un succès (E3.4, INV-11) |
 | `ingestion.convert_import` | ingest | `ImportUploaded` | Conversion, découpe en pages, PDF/A, aperçus → `ImportConverted` |
 | `ingestion.recognize_page` | ingest | `PageArchived` | OCR / transcription / texte natif → `page_text` → `PageTextUpdated` |
-| `ingestion.derivatives` | ingest | `PageArchived` | Miniatures, versions légères |
-| `ingestion.rerun_ocr` | ingest | Commande d'administration | Nouvelle version de `page_text`, page scellée intacte |
+
+Réalisation (E6.1a) : `ingestion.recognize_page` ne traite que le **texte natif des blocs `text`** (moteur `native-text`, version `1`, qualité 1) : lecture du contenu scellé par `documents.read_sealed_content`, une ligne `page_text` courante par bloc, `PAGE_TEXT_RECORDED` (identifiants et moteur, jamais le texte) et `PageTextUpdated` dans la même transaction, acteur système `system:recognition`. Texte de PDF (E6.1b, ADR 0040) : la couche texte des blocs `pdf` est lue dans `archive` (clé de la page par `storage.PageKeys`, objet comparé à son empreinte, `pypdf` dans un processus séparé), moteur `pdf-text-layer`, `quality_score` inconnu, texte plafonné à 500 000 caractères (`truncated` au journal) ; un PDF scanné, chiffré ou abîmé ne donne aucun texte. OCR (E6.1c, ADR 0041) : les blocs `image` et les blocs `pdf` sans couche texte sont lus par Tesseract (`OcrEngine`, moteur `tesseract:fra`, version `<version de Tesseract>/1`) ; les PDF scannés sont rendus en images par `pypdfium2` (50 pages au plus, `truncated` au journal au-delà), les images ont au plus 50 millions de pixels, décodage et rendu dans un processus séparé à durée bornée ; `quality_score` est la moyenne des confiances du moteur ; les positions des mots vont dans un fichier `word_positions` (JSON, bucket `derivatives`, chiffré avec la clé de l'organisation) lié par `page_text.layout_file_id`. Transcription (E6.1d, ADR 0042) : les blocs `audio` sont décodés par ffmpeg (16 kHz mono, une heure au plus, `truncated` au journal au-delà) puis transcrits par faster-whisper dans un processus séparé (`TranscriptionEngine`, moteur `faster-whisper-<modèle>`, version `<version de faster-whisper>/1`) ; `quality_score` est la probabilité moyenne des mots ; les horodatages des mots (secondes) vont dans un fichier `word_positions`, comme pour l'OCR. Le handler s'abonne à `PageArchived` **par son nom** (`core.events.event_class`), car `archiving` et `ingestion` sont deux couches sœurs ; le worker importe d'abord les `events` de tous les modules (`worker.module_blueprints`). Relancer un moteur, ou en changer la version, ajoute une ligne et déplace `is_current` sans toucher à la page.
+| `ingestion.make_derivatives` | ingest | `PageArchived` | Miniatures et versions légères des images, miniature de la première page des PDF → `block_derivative` (E6.3a, ADR 0043) ; copie légère Opus 48 kbps des enregistrements, jamais plus lourde que l'original (E6.3b, ADR 0044) |
+| `ingestion.rerun_ocr` | ingest | `PageRecognitionRequested` (commande `kimoko ingestion rerun`, E6.4, ADR 0045) | Nouvelle version de `page_text` pour un moteur ou une version nouveaux, page scellée intacte |
 | `search.index_page` | default | `PageTextUpdated` | Mise à jour de l'index privé |
 | `publication.run_checks` | publication | `PublicationAuthorized`, recontrôle | Campagne de contrôles |
 | `publication.generate_public_copy` | publication | Campagne `ready` | Copie publique + écriture `pub` + bucket `public` → `PublicationPublished` |
 | `publication.on_page_archived` | publication | `PageArchived` | Pages futures (H-03) |
+| `archiving.on_seal_verification_requested` | fixity | `SealVerificationRequested` | Recalcule les empreintes d'une page et les compare à son manifeste → `fixity_check` |
 | `publication.on_document_sealed` | publication | `DocumentSealed` | Désactive l'inclusion des pages futures |
 | `publication.on_page_withdrawn` | publication | `PageWithdrawn` | Remplace la page publique par la mention de retrait |
 | `publication.on_consent_revoked` | publication | `ConsentRevoked` | Retire les pages concernées |
@@ -541,6 +544,7 @@ Handlers idempotents (`core.handlers`, E2.4) :
 | `storage.on_page_withdrawn` | default | `PageWithdrawn` avec effacement cryptographique | Destruction de la clé de page |
 | `storage.fixity_sweep` | fixity | Quotidienne (E13.2 ; la vérification ciblée d'un objet, `kimoko storage verify-file`, existe dès E3.6) | Vérifie une fraction des objets `archive` sur chaque copie (100 % en 30 jours) |
 | `storage.orphan_sweep` | fixity | Quotidienne | Purge les objets `archive` jamais référencés depuis 24 h |
+| `storage.working_purge` | fixity | Quotidienne | Supprime les fichiers de `working` que plus rien n'utilise (ADR 0038) ; désactivée par défaut |
 | `storage.replication_monitor` | fixity | Horaire | Retard de réplication, âge de la dernière sauvegarde |
 | `audit.verify_chain` | default | Quotidienne (plateforme) | Recalcule chaque chaîne, alerte en cas de rupture |
 | `identity.cleanup_invitations` | default | Quotidienne, 01:00 | Supprime les invitations en attente dont l'échéance est passée, organisation par organisation (E2.4b) ; les acceptées restent |
@@ -562,6 +566,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `ImportConverted` | `ingestion` | `archiving` (passage en `awaiting_review`) | 1 |
 | `PageArchived` | `archiving` | `ingestion`, `documents`, `publication` ; `knowledge`, `watch` (ph. 2–3) | 1 |
 | `PageTextUpdated` | `ingestion` | `search` | 1 |
+| `PageRecognitionRequested` | commande `kimoko ingestion rerun` | `ingestion` | 1 |
 | `DocumentSealed` | `archiving` | `publication` | 1 |
 | `PageWithdrawn` | `archiving` | `publication`, `storage`, `search` | 1 |
 | `ConsentRevoked` | `provenance` | `publication` | 1 |
@@ -570,6 +575,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` | `publication` | `publication` (publisher) | 1 |
 | `FixityFailed` | `storage` | `admin` (alerte) | 1 |
 | `AuditVerificationRequested` | `admin` (`POST /audit:verify`, `/platform/audit:verify`) | `admin` (`admin.on_audit_verification_requested` : vérifie la chaîne et termine le rapport, E2.2b) | 1 |
+| `SealVerificationRequested` | `archiving` (`POST /pages/{id}/seal:verify`) | `archiving` (`archiving.on_seal_verification_requested`, E5.8) | 1 |
 | `ActiveAccountInvited` | `identity` (`POST /organizations/{id}/invitations`, compte déjà actif) | `identity` (`identity.on_active_account_invited` : e-mail « une invitation vous attend », E2.6c) | 1 |
 | `NotificationCreated` | `core.notifications` (`Notifier.notify`, pour le module producteur) | `identity` (`identity.on_notification_created` : copie par e-mail si le type et l'organisation la demandent, H-31, E2.6b) | 1 |
 
@@ -762,6 +768,10 @@ KEK par organisation dans OpenBao ; DEK par page archivée (AES-256-GCM par segm
 
 Les écritures S3 de l'archivage précèdent le COMMIT. Si la transaction échoue, les objets écrits deviennent orphelins. `storage.orphan_sweep` supprime les objets du bucket `archive` **jamais référencés** par un `file_object` depuis plus de 24 h. C'est la **seule** suppression permise dans `archive`, exécutée par un compte de service dédié, jamais par l'API.
 
+Garde-fous (E5.7a, ADR 0037) : la tâche est désactivée par défaut (`ORPHAN_SWEEP_ENABLED`) ; au-delà de 100 orphelins, un passage échoue sans rien supprimer ; seules les clés de la forme écrite par l'archivage, sous le préfixe d'une organisation connue, sont examinées ; la suppression vise une version précise et chaque purge est journalisée (`ORPHAN_PURGED`).
+
+Dans `working`, `storage.working_purge` (E5.7b, ADR 0038) supprime les aperçus d'archivage après 24 h, et les fichiers de bloc ou preuves de consentement non référencés après 7 jours ; la ligne `file_object` reste, marquée `purged_at`.
+
 ### 13.5 Intégrité et copies
 
 Trois copies ✅ : MinIO principal, réplique de site (MinIO), copie hors site chiffrée (restic). `storage.fixity_sweep` vérifie chaque copie ; un échec déclenche une alerte, une entrée de journal et la restauration depuis une copie saine (runbook).
@@ -859,8 +869,8 @@ Chaque technologie susceptible de changer est cachée derrière une interface (P
 |---|---|---|---|---|
 | `ObjectStore` | `storage` | `S3ObjectStore` (MinIO) | MinIO Testcontainers | Tout stockage compatible S3 avec Object Lock |
 | `KeyProvider` | `storage` | `OpenBaoKeyProvider` ; `LocalKeyProvider` (dev, pilote) | `LocalKeyProvider` | HSM |
-| `OcrEngine` | `ingestion` | Tesseract via OCRmyPDF | moteur factice déterministe | PaddleOCR |
-| `TranscriptionEngine` | `ingestion` | faster-whisper | moteur factice | autres modèles Whisper |
+| `OcrEngine` | `ingestion` | Tesseract 5 (français), appelé directement, hOCR (ADR 0041) | moteur factice déterministe | PaddleOCR |
+| `TranscriptionEngine` | `ingestion` | faster-whisper, ffmpeg (ADR 0042) | moteur factice déterministe | autres modèles Whisper |
 | `DocumentConverter` | `ingestion` | LibreOffice headless | fichiers pré-convertis | — |
 | `PdfaRenderer` / `PdfaValidator` | `archiving` | WeasyPrint / veraPDF | réels (rapides) | — |
 | `VirusScanner` | `ingestion`, `publication` | ClamAV (`clamd`) | faux scanner (EICAR reconnu) | — |

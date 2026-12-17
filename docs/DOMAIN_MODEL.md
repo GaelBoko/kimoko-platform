@@ -399,7 +399,7 @@ Invariants :
 
 ### 5.6 Sceau et manifeste
 
-Le **manifeste** est un document canonique (JSON RFC 8785) qui décrit la page scellée : organisation, document, métadonnées de page (numéro, titre, date, auteur, section, page corrigée, acceptation de « Non sourcé »), pour chaque bloc son type, sa langue, sa sensibilité, l'empreinte de son contenu ou de son fichier et ses sources, l'empreinte de la représentation archivable, l'original importé éventuel, les consentements, la date et l'auteur du scellement, les versions logicielles.
+Le **manifeste** est un document canonique (JSON RFC 8785) qui décrit la page scellée : organisation, document, métadonnées de page (numéro, titre, date, auteur, section, page corrigée, acceptation de « Non sourcé »), pour chaque bloc son type, sa langue, sa sensibilité, l'empreinte de son contenu ou de son fichier et ses sources, l'empreinte de la représentation archivable, l'original importé éventuel, les consentements (avec l'empreinte de leur preuve), la date et l'auteur du scellement, les versions logicielles (ADR 0035).
 
 Ce qui est **dans** le manifeste ne peut plus changer. Ce qui en est **exclu** par conception : le statut et le niveau de validation des blocs, le texte reconnu (dérivé, H-20), les publications.
 
@@ -908,6 +908,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `ImportConverted` | La conversion d'un import a réussi | `imported_file_id`, `page_count` | Archivage (revue) |
 | `PageArchived` | Une page est scellée | `page_id`, `document_id`, `number`, `sealed_hash`, `is_erratum` | Traitements, Documents, Publication ; Connaissances, Veille (ph. 2–3) |
 | `PageTextUpdated` | Une nouvelle version courante du texte reconnu existe | `page_id`, `block_id`, `engine`, `engine_version` | Recherche |
+| `PageRecognitionRequested` | Une commande demande de refaire le texte reconnu d'une page archivée (E6.4) | `page_id` | Traitements (`ingestion.rerun_ocr`) |
 | `DocumentSealed` | Un document est scellé | `document_id` | Publication |
 | `PageWithdrawn` | Un retrait exceptionnel est exécuté | `page_id`, `document_id`, `reason_code`, `crypto_shred` | Publication, Stockage, Recherche |
 | `ConsentRevoked` | Un consentement est révoqué | `consent_id`, `page_id?`, `block_id?` | Publication |
@@ -917,6 +918,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `PublicationExpired` | Une publication a expiré | `publication_id` | Publication (publisher) |
 | `PublicationSuspended` / `PublicationResumed` | Modération | `publication_id` | Publication (publisher) |
 | `FixityFailed` | Une vérification d'intégrité échoue | `file_object_id`, `copy_location` | Administration |
+| `SealVerificationRequested` | Un lecteur demande la vérification du sceau d'une page | `page_id` | Archivage |
 
 Un nouvel événement est ajouté ici **et** dans `ARCHITECTURE.md` §11, dans la même PR.
 
@@ -930,12 +932,12 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 |---|---|
 | Identité | `USER_INVITED`, `USER_PROVISIONED`, `USER_PROFILE_UPDATED`, `ROLE_GRANTED`, `ROLE_REVOKED`, `MEMBERSHIP_REVOKED`, `INVITATION_ACCEPTED`, `GUEST_INVITED`, `GUEST_REVOKED` |
 | Documents | `DOCUMENT_CREATED`, `DOCUMENT_UPDATED`, `DOCUMENT_SEALED` |
-| Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED` |
+| Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED`, `PAGE_TEXT_RECORDED`, `PAGE_DERIVATIVE_RECORDED`, `PAGE_RECOGNITION_REQUESTED` |
 | Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
 | Import | `IMPORT_UPLOADED`, `IMPORT_ACCEPTED`, `IMPORT_REJECTED` |
 | Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |
 | Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORT_HANDLED` |
-| Accès et intégrité | `FILE_ACCESSED`, `FIXITY_CHECKED`, `FIXITY_FAILED`, `EXPORT_CREATED`, `AUDIT_CHAIN_VERIFIED` |
+| Accès et intégrité | `FILE_ACCESSED`, `FIXITY_CHECKED`, `FIXITY_FAILED`, `ORPHAN_PURGED`, `WORKING_FILE_PURGED`, `EXPORT_CREATED`, `AUDIT_CHAIN_VERIFIED` |
 | Paramètres | `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` |
 | IA (phase 2) | `AI_CALL` (modèle, version, identifiants des passages envoyés) |
 

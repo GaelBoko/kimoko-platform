@@ -43,6 +43,8 @@ audit_app = typer.Typer(name="audit", no_args_is_help=True, help="Business journ
 app.add_typer(audit_app)
 storage_app = typer.Typer(name="storage", no_args_is_help=True, help="Stored files.")
 app.add_typer(storage_app)
+ingestion_app = typer.Typer(name="ingestion", no_args_is_help=True, help="Recognised text.")
+app.add_typer(ingestion_app)
 
 _log = structlog.get_logger("kimoko.cli")
 
@@ -378,6 +380,53 @@ def storage_verify_file(
 
     if not asyncio.run(run()):
         raise typer.Exit(CHAIN_BROKEN_EXIT_CODE)
+
+
+@ingestion_app.command("rerun")
+def ingestion_rerun(
+    org: Annotated[str, typer.Option(help="Slug of the organisation.")],
+    document: Annotated[UUID | None, typer.Option(help="Only the pages of this document.")] = None,
+    page: Annotated[UUID | None, typer.Option(help="Only this page.")] = None,
+    limit: Annotated[int | None, typer.Option(min=1, help="At most this many pages.")] = None,
+    dry_run: Annotated[bool, typer.Option(help="Count the pages, ask for nothing.")] = False,
+) -> None:
+    """Ask for the recognised text of archived pages to be made again (E6.4, `ingestion.rerun_ocr`).
+
+    Queues one task per archived page of the organisation (all, one document or one page); a task
+    adds a text only for an engine or a version that has not read the block yet, and never touches
+    the page, its seal or the archive. The command reads no content. Exit code 0 when queued
+    (or counted), 2 for a configuration error or an unknown slug.
+    """
+    from kimoko.modules.identity.api import OrganizationDirectory
+    from kimoko.modules.ingestion.api import RecognitionRequests
+
+    try:
+        settings = load(WorkerSettings)
+    except ConfigurationError as exc:
+        raise _configuration_error("ingestion-rerun", exc) from None
+    _start("ingestion-rerun", settings)
+
+    async def run() -> int:
+        engine = db.create_engine(
+            settings.private_database_url,
+            settings.private_database_password_file,
+            application_name="kimoko-ingestion-rerun",
+        )
+        try:
+            sessions = db.session_factory(engine)
+            found = await OrganizationDirectory(sessions).by_slug(org)
+            if found is None:
+                _log.error("ingestion_rerun_unknown_organization", slug=org)
+                raise typer.Exit(CONFIGURATION_EXIT_CODE)
+            report = await RecognitionRequests(sessions).request(
+                found.id, document_id=document, page_id=page, limit=limit, dry_run=dry_run
+            )
+            return report.pages
+        finally:
+            await engine.dispose()
+
+    pages = asyncio.run(run())
+    _log.info("recognition_requested", pages=pages, dry_run=dry_run)
 
 
 CONTRACT_FILES: Final = {
