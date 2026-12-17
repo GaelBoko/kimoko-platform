@@ -266,7 +266,7 @@ CREATE TYPE app.storage_bucket            AS ENUM ('working', 'archive', 'deriva
 CREATE TYPE app.scan_state                AS ENUM ('pending', 'scanning', 'clean', 'infected',
                                                    'hash_mismatch', 'rejected_type');   -- DB-07
 CREATE TYPE app.import_state              AS ENUM ('uploaded', 'scanning', 'converting', 'awaiting_review',
-                                                   'accepted', 'rejected', 'failed');
+                                                   'accepting', 'accepted', 'rejected', 'failed');  -- E7.1, ADR 0047
 CREATE TYPE app.withdrawal_reason         AS ENUM ('legal_obligation', 'personal_data', 'sacred_knowledge');
 CREATE TYPE app.publication_request_state AS ENUM ('draft', 'awaiting_authorization', 'authorized', 'checking',
                                                    'needs_correction', 'rejected', 'ready', 'published',
@@ -779,7 +779,7 @@ CREATE TABLE app.imported_file (
   created_at             timestamptz NOT NULL DEFAULT now(),
   created_by             uuid NOT NULL REFERENCES app.app_user(id),
   CONSTRAINT ck_imported_file_accepted CHECK ((state = 'accepted') = (accepted_at IS NOT NULL)),
-  CONSTRAINT uq_imported_file_document UNIQUE (document_id)
+  -- E7.1 (ADR 0047) : pas de UNIQUE (document_id), voir l'index partiel ci-dessous (R13)
 );
 
 CREATE TABLE app.import_page_preview (
@@ -800,6 +800,8 @@ CREATE TABLE app.import_page_preview (
 ```
 
 RLS : les deux tables.
+
+Implémentation (E7.1, migration `e7_1_private_import`, ADR 0047) : écarts au DDL ci-dessus. (1) `import_state` compte `accepting` (acceptation asynchrone, API-15) : `awaiting_review → accepting → accepted | failed`. (2) `UNIQUE (document_id)` est remplacé par l'index unique partiel `uq_imported_file_active_document` (un import *en cours* par document : `uploaded`, `scanning`, `converting`, `awaiting_review`, `accepting`), parce que R13 permet d'ajouter d'autres fichiers à un document importé non scellé. (3) Clés composites `(document_id, organization_id)`, `(imported_file_id, organization_id)` et `(created_page_id, organization_id)` ; `uq_imported_file_id_org`. (4) Contraintes ajoutées : `ck_imported_file_failed` (un échec dit pourquoi), `ck_imported_file_converted` (représentation, moteur et nombre de pages connus dès `awaiting_review`), `ck_imported_file_accepted_by`, `uq_import_page_preview_created_page` (une page naît d'un seul aperçu), contrôles de dates et de précision comme pour une page. (5) Triggers : `trg_imported_file_insert` (AFTER : `uploaded`, document non scellé, original de rôle `import_original`, de l'organisation), `trg_a_imported_file_transition` (BEFORE UPDATE : transitions du diagramme, états terminaux figés, représentation de rôle `import_rendition`), `trg_import_page_preview_consistency` (AFTER INSERT OR UPDATE : aperçu créé pendant `converting`, fichiers `import_rendition` et `thumbnail`, métadonnées modifiables en `awaiting_review` seulement, `created_page_id` écrit une fois pendant `accepting`). (6) Droits : `SELECT`, `INSERT` ; `UPDATE` par colonne (`state`, `rendition_file_id`, `conversion_engine`, `page_count`, `unsourced_accepted`, `error_code`, `accepted_by`, `accepted_at` ; `title`, dates, `date_precision`, `sensitivity`, `reviewed`, `created_page_id`) ; aucun `DELETE`.
 
 ---
 

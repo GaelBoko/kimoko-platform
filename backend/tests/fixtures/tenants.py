@@ -382,6 +382,55 @@ async def _block_derivative(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _imported_file(conn: asyncpg.Connection, org: UUID) -> None:
+    # An import that has just been uploaded, on the document of the organisation.
+    await conn.execute(
+        "INSERT INTO app.file_object (id, organization_id, bucket, object_key, role, media_type,"
+        " size_bytes, sha256, scan_state) VALUES ($1, $2, 'working', $3, 'import_original',"
+        " 'application/pdf', 3, repeat('1', 64), 'clean')",
+        row_id("import_original", org),
+        org,
+        f"{org}/rls-import-original",
+    )
+    await conn.execute(
+        "INSERT INTO app.imported_file (id, organization_id, document_id, original_file_id,"
+        " original_format, created_by) VALUES ($1, $2, $3, $4, 'application/pdf', $5)",
+        row_id("imported_file", org),
+        org,
+        row_id("document", org),
+        row_id("import_original", org),
+        USERS[org],
+    )
+
+
+async def _import_page_preview(conn: asyncpg.Connection, org: UUID) -> None:
+    # A preview is made while the import is converting: the seeded import goes that far.
+    for state in ("scanning", "converting"):
+        await conn.execute(
+            "UPDATE app.imported_file SET state = $2 WHERE id = $1",
+            row_id("imported_file", org),
+            state,
+        )
+    for name, role in (("import_rendition", "import_rendition"), ("import_preview", "thumbnail")):
+        await conn.execute(
+            "INSERT INTO app.file_object (id, organization_id, bucket, object_key, role,"
+            " media_type, size_bytes, sha256, scan_state) VALUES ($1, $2, 'derivatives', $3, $4,"
+            " 'application/pdf', 3, repeat('2', 64), 'clean')",
+            row_id(name, org),
+            org,
+            f"{org}/rls-{name}",
+            role,
+        )
+    await conn.execute(
+        "INSERT INTO app.import_page_preview (imported_file_id, organization_id, page_index,"
+        " rendition_file_id, preview_file_id) VALUES ($1, $2, 1, $3, $4)",
+        row_id("imported_file", org),
+        org,
+        row_id("import_rendition", org),
+        row_id("import_preview", org),
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
@@ -406,6 +455,8 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "page_key": _page_key,
     "page_text": _page_text,
     "block_derivative": _block_derivative,
+    "imported_file": _imported_file,
+    "import_page_preview": _import_page_preview,
 }
 
 

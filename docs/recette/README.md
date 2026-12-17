@@ -83,6 +83,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E6-06](RCT-E6-06-copie-legere-opus.md) | Copie légère Opus d'un enregistrement archivé : sans étiquettes, jamais plus lourde, sceau intact | E6.3b | E6.3b | jouable (non jouée) |
 | [RCT-E6-07](RCT-E6-07-relancer-la-reconnaissance.md) | Relancer la reconnaissance du texte après un changement de moteur : texte ajouté, ancien conservé, sceau intact | E6.4 | E6.4 | jouable (non jouée) |
 | [RCT-E6-08](RCT-E6-08-lire-le-texte-reconnu.md) | Lire le texte reconnu et les dérivés d'une page archivée par l'API : ordre, texte courant, liens de 60 s, droits | E6.5 | E6.5 | jouable (non jouée) |
+| [RCT-E7-01](RCT-E7-01-tables-d-import.md) | Tables d'import : états, un import actif par document, aperçus de pages, gardes de la base | E7.1 | E7.1 | jouable (non jouée) |
 
 ## Écrire une fiche
 

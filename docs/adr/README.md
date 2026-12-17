@@ -60,6 +60,7 @@
 | 0044 | Copie légère audio : Opus 48 kbps par ffmpeg, même table `block_derivative`, jamais plus lourde que l'original | proposé | E6.3b | [0044-copie-legere-audio-opus.md](0044-copie-legere-audio-opus.md) |
 | 0045 | Relancer la reconnaissance du texte sur demande : commande `kimoko ingestion rerun`, événement `PageRecognitionRequested`, le plus récent gagne | proposé | E6.4 | [0045-relancer-la-reconnaissance-du-texte.md](0045-relancer-la-reconnaissance-du-texte.md) |
 | 0046 | Lire le texte reconnu et les dérivés : `GET /pages/{id}/text`, liens à la demande, page retirée en 404 | proposé | E6.5 | [0046-lire-le-texte-reconnu-et-les-derives.md](0046-lire-le-texte-reconnu-et-les-derives.md) |
+| 0047 | Import : l'état `accepting` (acceptation asynchrone) et un seul import actif par document (R13) | proposé | E7.1 | [0047-import-etats-et-un-import-actif-par-document.md](0047-import-etats-et-un-import-actif-par-document.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
