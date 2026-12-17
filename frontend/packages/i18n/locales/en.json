@@ -1,7 +1,8 @@
 {
   "app": {
     "name": "Kimoko",
-    "screenTitle": "{{screen}} · {{name}}"
+    "screenTitle": "{{screen}} · {{name}}",
+    "working": "Sending…"
   },
   "auth": {
     "loading": "Loading…",
@@ -89,7 +90,7 @@
   "documents": {
     "title": "My documents",
     "back": "Back to my documents",
-    "empty": "No document to show.",
+    "empty": "No document you may read in this organisation.",
     "more": "Show more documents",
     "youAreAuthor": "You are the author",
     "institutional": "Institutional holding",
@@ -104,13 +105,13 @@
       "restricted": "Restricted access"
     },
     "sort": {
-      "updated": "Last change",
-      "created": "Creation date",
-      "title": "Title"
+      "updated": "Recently changed",
+      "created": "Recently created",
+      "title": "Title (A to Z)"
     },
     "filters": {
       "scope": "Show",
-      "mine": "Those I authored",
+      "mine": "My documents",
       "all": "All I may read",
       "state": "State",
       "anyState": "All states",
@@ -120,9 +121,9 @@
     },
     "fields": {
       "title": "Title",
-      "description": "Description",
-      "category": "Category",
-      "doc_type": "Document type",
+      "description": "Description (optional)",
+      "category": "Category (optional)",
+      "doc_type": "Document type (optional)",
       "language": "Language (code, for instance fr or ln)",
       "internal_visibility": "Internal visibility",
       "is_institutional": "Institutional holding",
@@ -130,8 +131,10 @@
     },
     "create": {
       "open": "New document",
-      "title": "Create a document",
-      "submit": "Create the document"
+      "title": "New document",
+      "submit": "Create the document",
+      "close": "Close",
+      "titleNeeded": "Type a title to create the document."
     },
     "edit": {
       "open": "Edit the document",
@@ -164,10 +167,19 @@
       "TOO_MANY": "This block has reached the maximum number of sources."
     },
     "fallbackTitle": "Document",
-    "noMatch": "No document matches these filters. Change the search or the state."
+    "noMatch": "No document matches these filters.",
+    "emptyMine": "You have no document yet. Choose “New document”.",
+    "clearFilters": "Clear the filters",
+    "loading": "Loading the documents…",
+    "loadFailed": "The documents could not be loaded. Check the connection, then try again.",
+    "moreFailed": "The rest could not be loaded.",
+    "moreLoading": "Loading…",
+    "forbidden": "You have no access to these documents. Ask your organisation's administrator for access.",
+    "created": "Created on {{date}}",
+    "sealedWorkshop": "Sealed document: no page can be added any more."
   },
   "pages": {
-    "workshop": "Workshop: pages in construction",
+    "workshop": "Workshop",
     "empty": "No visible page in construction.",
     "untitled": "Untitled page",
     "newTitle": "Title of the new page",
@@ -177,9 +189,7 @@
     "moved": "“{{title}}” is now at position {{position}}.",
     "delete": "Delete “{{title}}”",
     "deleteShort": "Delete",
-    "confirmDelete": "Permanently delete the page in construction “{{title}}”?",
     "edit": "Edit “{{title}}”",
-    "editShort": "Edit",
     "back": "Back to the workshop",
     "readOnly": "You can read this page, not change it.",
     "fields": {
@@ -206,7 +216,15 @@
         "decade": "First year of the decade, for instance 1950."
       }
     },
-    "fallbackTitle": "Page"
+    "fallbackTitle": "Page",
+    "workshopIntro": "Pages in construction: their number is given when they are archived.",
+    "loading": "Loading pages…",
+    "rank": "Rank",
+    "deleteTitle": "Delete “{{title}}”?",
+    "deleteText": "The page in construction and its blocks are deleted for good.",
+    "deleteConfirm": "Delete the page",
+    "sheet": "Page sheet",
+    "sheetClose": "Close"
   },
   "blocks": {
     "title": "Blocks of the page",
@@ -225,9 +243,11 @@
     "save": "Save block {{number}}",
     "formatted": "This text has formatting the editor cannot change yet. You can move or delete it.",
     "moveUp": "Move block {{number}} up",
+    "added": "Block {{number}} added.",
+    "moved": "The block is now in position {{number}}.",
+    "saved": "Block {{number}} saved.",
     "moveDown": "Move block {{number}} down",
     "delete": "Delete block {{number}}",
-    "confirmDelete": "Permanently delete block {{number}} of this page in construction?",
     "reorderMismatch": "The blocks changed meanwhile. Reload the current version, then move again.",
     "files": {
       "add": "Add a file",
@@ -256,7 +276,12 @@
       "fingerprint": "Fingerprint {{value}}",
       "open": "Get a link to file {{number}}",
       "link": "Open file {{number}} (link valid for 60 seconds)"
-    }
+    },
+    "intro": "Their number is their place on the page.",
+    "rank": "Rank",
+    "deleteTitle": "Delete block {{number}}?",
+    "deleteText": "The block and its sources are deleted for good from this page in construction.",
+    "deleteConfirm": "Delete the block"
   },
   "notFound": {
     "title": "Address not found",
@@ -290,7 +315,8 @@
     "unsourced": "Unsourced",
     "cite": "Cite",
     "copied": "Reference copied.",
-    "copyFailed": "Copy failed: select the reference."
+    "copyFailed": "Copy failed: select the reference.",
+    "sealed": "Sealed"
   },
   "sources": {
     "list": "Sources of block {{number}}",
@@ -298,6 +324,8 @@
     "addTo": "Add a source to block {{number}}",
     "remove": "Remove",
     "removeFrom": "Remove source {{index}} from block {{number}}",
+    "cited": "Source added.",
+    "removed": "Source removed.",
     "unconfirmed": "type to be confirmed by an archivist",
     "archivedPage": "Page {{number}} of an archived document",
     "hiddenPage": "Refers to a page you cannot read",
@@ -337,6 +365,140 @@
       "personal_document": "Personal document"
     }
   },
+  "qualify": {
+    "action": "Qualify",
+    "open": "Qualify block {{number}}",
+    "form": "Qualify block {{number}}",
+    "title": "Qualify block {{number}}",
+    "status": "Status of the content",
+    "reason": "Reason (required)",
+    "reasonHint": "Why this status, or why this examination?",
+    "reasonKept": "It is kept in the history of the block.",
+    "reasonMissing": "Write the reason for the change.",
+    "submit": "Save the qualification",
+    "exam": "Request an examination",
+    "close": "Close",
+    "saved": "Qualification saved.",
+    "locked": "This block is “{{level}}”: its status no longer changes, except through an archivist. Editing its text or removing a source puts it back to “Proposed”.",
+    "examTitle": "Request the examination of block {{number}}?",
+    "examText": "Once the block is under review, you can no longer change its status: only an archivist can. Editing its text or removing a source puts it back to “Proposed”.",
+    "examConfirm": "Request the examination",
+    "historyTitle": "Qualification history",
+    "ofBlock": "of block {{number}}",
+    "historyOf": "History of block {{number}}",
+    "changes_one": "{{count}} change",
+    "changes_other": "{{count}} changes",
+    "loading": "Loading the history…",
+    "historyFailed": "The history could not be read.",
+    "noChange": "No change recorded.",
+    "change": "{{field}}: {{from}} → {{to}}",
+    "by": "{{date}} · by {{who}}",
+    "reasons": {
+      "content_changed": "The content was changed after the examination.",
+      "source_removed": "A source was removed after the examination."
+    },
+    "errors": {
+      "forbidden": "Only an archivist can validate this content. Your request was not saved.",
+      "ai": "An AI cannot validate content.",
+      "locked": "This block is under review or already examined: only an archivist can change its status. Nothing was changed.",
+      "noRight": "You are not allowed to qualify this block.",
+      "needsArchived": "A documented fact needs a source that points to an archived page.",
+      "unchanged": "Choose a status other than the current one, or request an examination."
+    }
+  },
+  "rights": {
+    "title": "Sensitivity and consents",
+    "close": "Close",
+    "panel": "Sensitivity and consents of block {{number}}",
+    "noConsent": "no consent",
+    "valid_one": "{{count}} valid consent",
+    "valid_other": "{{count}} valid consents",
+    "sensitivity": "Sensitivity",
+    "sensitivityForm": "Sensitivity of block {{number}}",
+    "saveSensitivity": "Save the sensitivity",
+    "sensitivitySaved": "Sensitivity saved.",
+    "sensitivities": {
+      "none": "None",
+      "personal_data": "Personal data",
+      "identifiable_person": "Identifiable person",
+      "community_knowledge": "Community knowledge",
+      "restricted": "Restricted",
+      "sacred": "Sacred"
+    },
+    "help": {
+      "none": "No particular constraint.",
+      "personal_data": "A privacy check applies to publication.",
+      "identifiable_person": "A consent is required before archiving.",
+      "community_knowledge": "A consent with a supporting document is required before archiving.",
+      "restricted": "This content will never be publishable.",
+      "sacred": "This content will never be publishable."
+    },
+    "sacredRequested": "Archiving requested by the community",
+    "sacredNote": "Sacred content is archived only at the request of the community, with a community consent limited to archiving. It is never published.",
+    "consents": "Consents",
+    "loading": "Loading the consents…",
+    "namesHidden": "You cannot read the names of the people concerned.",
+    "none": "No consent recorded for this block.",
+    "list": "Consents of block {{number}}",
+    "proof": "Document attached",
+    "givenOn": "given on {{date}}",
+    "revokedOn": "revoked on {{date}}",
+    "validNow": "Valid",
+    "invalid": "Not valid",
+    "revoke": "Revoke",
+    "revokeOf": "Revoke the consent of {{who}}",
+    "revokeTitle": "Revoke the consent of {{who}}?",
+    "revokeText": "The publications that depend on it will be withdrawn. The page is not modified. This cannot be undone.",
+    "revokeConfirm": "Revoke the consent",
+    "consentSaved": "Consent recorded.",
+    "consentRevoked": "Consent revoked.",
+    "pageTitle": "Consents of the page",
+    "pageIntro": "For the whole page: what applies to all its blocks. Consents of a single block are set under that block.",
+    "pageList": "Consents of the page",
+    "pageNone": "No consent recorded for the whole page.",
+    "pageForm": "Record a consent on the page",
+    "add": "Record a consent",
+    "form": "Record a consent on block {{number}}",
+    "subject": "Person or group concerned",
+    "kinds": {
+      "person": "A person",
+      "community": "A community"
+    },
+    "name": "Name (protected, visible to you only)",
+    "nameMissing": "Write the name.",
+    "type": "Type of consent",
+    "scope": "Scope",
+    "types": {
+      "image_rights": "Image rights",
+      "personal_data": "Personal data",
+      "community_fpic": "Community consent",
+      "author_rights": "Author rights",
+      "other": "Other"
+    },
+    "scopes": {
+      "archive_and_publish": "Archiving and publication",
+      "archive_only": "Archiving only",
+      "educational_use": "Educational use"
+    },
+    "proofRequired": "Supporting document (required)",
+    "proofOptional": "Supporting document (optional)",
+    "proofHint": "PDF, JPEG or PNG.",
+    "proofMissing": "Attach the document of the community consent.",
+    "given": "Given on (optional)",
+    "expires": "Valid until (optional)",
+    "label": "Local Contexts label (optional)",
+    "labelHint": "TK, BC…",
+    "sending": "Sending the document: {{percent}} %",
+    "submit": "Record the consent",
+    "cancel": "Cancel",
+    "errors": {
+      "CONSENT_PROOF_REQUIRED": "A community consent requires a supporting document.",
+      "CONSENT_ALREADY_REVOKED": "This consent is already revoked.",
+      "FILE_NOT_CLEAN": "The supporting document was not accepted: it is not clean.",
+      "UNKNOWN_FILE": "The supporting document is not recognised: send it again.",
+      "noRight": "You are not allowed to manage the consents of this block."
+    }
+  },
   "guests": {
     "title": "Invited contributors",
     "intro": "A guest prepares pages in construction. Only the author archives and seals.",
@@ -344,7 +506,6 @@
     "since": "Invited on {{date}}",
     "remove": "Remove",
     "removeOf": "Remove {{name}}",
-    "confirm": "Remove the invitation of {{name}}? This person will no longer see the pages in construction of this document.",
     "address": "Address of a member of the organization",
     "addressMissing": "Write an e-mail address.",
     "invite": "Invite",
@@ -354,6 +515,165 @@
       "UNKNOWN_MEMBER": "No member of the organization has this address. An administrator must first invite them into the organization.",
       "CANNOT_INVITE": "You cannot invite yourself, nor the author of the document.",
       "ALREADY_INVITED": "This person is already invited."
+    },
+    "removeTitle": "Remove {{name}}?",
+    "removeText": "This person will no longer see the pages in construction of this document.",
+    "removeConfirm": "Remove the invitation"
+  },
+  "dialog": {
+    "cancel": "Cancel"
+  },
+  "archiveDialog": {
+    "title": "Archive the page",
+    "intro": "An archived page is sealed: it can no longer be changed or deleted.",
+    "open": "Archive…",
+    "willBe": "will get number {{number}}",
+    "preparing": "Preparing the preview…",
+    "archiving": "Archiving…",
+    "preview": "Preview",
+    "openPreview_one": "Open the preview ({{count}} page, new tab)",
+    "openPreview_other": "Open the preview ({{count}} pages, new tab)",
+    "exact": "This is exactly what will be sealed.",
+    "checksTitle": "Checks",
+    "allPassed": "All {{count}} checks passed",
+    "showDetail": "Show details",
+    "hideDetail": "Hide details",
+    "blocked_one": "The page cannot be archived yet: {{count}} thing to fix.",
+    "blocked_other": "The page cannot be archived yet: {{count}} things to fix.",
+    "goToBlock": "Go to block {{number}}",
+    "acceptUnsourced": "Archive anyway, marked “Unsourced”",
+    "reviewed": "I have read the preview.",
+    "reviewFirst": "Read the preview and tick the box before archiving.",
+    "validUntil": "Preview valid until {{time}}.",
+    "confirm": "Archive permanently",
+    "close": "Close",
+    "recheck": "Check again",
+    "redo": "Redo the preview",
+    "done": "Page {{number}} archived",
+    "sealed": "The page can no longer be changed.",
+    "seal": "Seal",
+    "archivedAt": "Archived on",
+    "archivedBy": "By",
+    "fingerprint": "Fingerprint",
+    "showHash": "Show in full",
+    "hideHash": "Shorten",
+    "cite": "Cite this page",
+    "toWorkshop": "Back to the workshop",
+    "checks": {
+      "title_present": "Title present",
+      "date_or_undated": "Date given or “undated”",
+      "author_present": "Author given",
+      "source_or_unsourced_accepted": "Sources",
+      "rights_and_consents": "Rights and consents",
+      "files_clean": "Files checked",
+      "at_least_one_block": "At least one block",
+      "pdfa_valid": "Archive format (PDF/A)"
+    },
+    "outcomes": {
+      "passed": "passed",
+      "failed": "to fix",
+      "uncertain": "to confirm",
+      "error": "could not be checked",
+      "skipped": "not checked"
+    },
+    "errors": {
+      "ARCHIVE_TOKEN_STALE": "The page changed since the preview. Nothing was archived.",
+      "ARCHIVE_TOKEN_INVALID": "The preview has expired. Nothing was archived.",
+      "ARCHIVE_PRECHECK_FAILED": "A check no longer passes. Nothing was archived.",
+      "DOCUMENT_SEALED": "The document is sealed: no page can be archived in it any more.",
+      "FORBIDDEN_ACTION": "Only the author of the document can archive this page.",
+      "NOT_FOUND": "This page cannot be found.",
+      "PAGE_SEALED": "This page is already archived.",
+      "PAGE_TOO_LARGE": "The files of this page are too large to be archived. Spread them over several pages.",
+      "PREVIEW_TIMEOUT": "The preview took too long. Try again in a moment.",
+      "VERSION_CONFLICT": "Another change happened. Close this window and reload the page.",
+      "generic": "The request failed. Check the connection and try again."
     }
+  },
+  "bulkArchive": {
+    "open": "Archive several pages…",
+    "choose": "Choose the pages to archive. They will be numbered in this order.",
+    "chosen_one": "{{count}} page chosen ({{max}} at most)",
+    "chosen_other": "{{count}} pages chosen ({{max}} at most)",
+    "leave": "Leave selection",
+    "check_one": "Check the page",
+    "check_other": "Check the {{count}} pages",
+    "title_one": "Archive {{count}} page",
+    "title_other": "Archive {{count}} pages",
+    "order": "Pages are numbered in the order of the list.",
+    "numbers_one": "It will be number {{first}}",
+    "numbers_other": "They will be numbers {{first}} to {{last}}",
+    "number": "Page {{number}}:",
+    "preparing": "Preparing preview {{current}} of {{total}}…",
+    "waiting": "Waiting for its preview",
+    "ready": "Ready",
+    "readyUnsourced": "Ready · marked “Unsourced”",
+    "openPreview": "Open the preview (new tab)",
+    "openPreviewOf": "Open the preview (new tab): {{title}}",
+    "unready_one": "{{count}} page is not ready. Fix it or remove it from the batch.",
+    "unready_other": "{{count}} pages are not ready. Fix them or remove them from the batch.",
+    "openPage": "Open the page",
+    "openPageOf": "Open the page “{{title}}”",
+    "remove": "Remove from the batch",
+    "removeOf": "Remove from the batch: {{title}}",
+    "warning_one": "This page will become final: it can no longer be changed or deleted.",
+    "warning_other": "These {{count}} pages will become final: they can no longer be changed or deleted.",
+    "reviewed_one": "I have read the preview.",
+    "reviewed_other": "I have read the {{count}} previews.",
+    "reviewFirst": "Read the previews, then tick the box before archiving.",
+    "validUntil": "Previews valid until {{time}}.",
+    "confirm_one": "Archive the page for good",
+    "confirm_other": "Archive {{count}} pages for good",
+    "done_one": "{{count}} page archived",
+    "done_other": "{{count}} pages archived",
+    "partial_one": "{{count}} page archived out of {{total}}",
+    "partial_other": "{{count}} pages archived out of {{total}}",
+    "allSealed_one": "The page is sealed.",
+    "allSealed_other": "The {{count}} pages are sealed.",
+    "stopped": "Archiving stopped before the end. Pages archived, now final: {{archived}}. Pages still in construction: {{left}}.",
+    "archived": "Archived",
+    "notAttempted": "Not processed yet",
+    "seal": "Seal and citation",
+    "sealOf": "Seal and citation of “{{title}}”",
+    "resume_one": "Resume with the remaining page",
+    "resume_other": "Resume with the {{count}} remaining pages",
+    "errors": {
+      "ARCHIVE_PRECHECK_FAILED": "A check no longer passes. The page was not archived.",
+      "ARCHIVE_TOKEN_INVALID": "The preview has expired. The page was not archived.",
+      "ARCHIVE_TOKEN_STALE": "Changed since its preview. The page was not archived.",
+      "BULK_ORDER_INVALID": "The order of the pages has changed. Nothing was archived: close and choose again.",
+      "DOCUMENT_SEALED": "The document is sealed: no page can be archived in it any more.",
+      "FORBIDDEN_ACTION": "You cannot archive several pages at once in this document. Archiving page by page remains possible if you are its author.",
+      "NOT_FOUND": "Page not found.",
+      "PAGE_SEALED": "This page is already archived.",
+      "PAGE_TOO_LARGE": "Files too large to be archived. Spread them over several pages.",
+      "PREVIEW_TIMEOUT": "The preview took too long."
+    }
+  },
+  "recognizedText": {
+    "heading": "Recognised text",
+    "loading": "Reading the recognised text…",
+    "notArchived": "The recognised text can only be read once the page is archived.",
+    "notice": "Automatic proposal from the machine: the sealed content of this page remains the original, not this text.",
+    "block": "Block {{number}}",
+    "none": "No recognised text for this block.",
+    "engine": "Engine: {{engine}} {{version}}",
+    "quality": "Estimated quality: {{percent}}%",
+    "qualityUnknown": "Quality not assessed",
+    "shown": "{{shown}} characters shown out of {{total}}",
+    "more": "Show more",
+    "derivatives": "Derived files",
+    "kinds": {
+      "thumbnail": "Thumbnail",
+      "light_copy": "Light copy",
+      "layout": "Text positions"
+    },
+    "fileFacts": "{{type}} · {{size}} · {{engine}} {{version}}",
+    "openFile": "Open: {{kind}} (block {{number}})",
+    "fileLink": "{{kind}} (block {{number}}), open in a new tab",
+    "showThumbnail": "Show: {{kind}} (block {{number}})",
+    "thumbnailAlt": "Thumbnail of block {{number}}",
+    "expired": "The link has expired.",
+    "retryFile": "Ask for a new link"
   }
 }

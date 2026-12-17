@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { DOC, document as DOCUMENT, documentsApi, openDocuments, ME } from "./documentsFixtures";
 import {
@@ -99,17 +99,24 @@ describe("invited contributors (E4.7g)", () => {
   });
 
   it("removes a guest after confirmation only", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const fetch = await openWorkshop([GUEST], (request) =>
       request.method === "DELETE" ? new Response(null, { status: 204 }) : null,
     );
     await screen.findByText("Awa Fictive");
-    press("Retirer Awa Fictive");
+    const opener = screen.getByRole("button", { name: "Retirer Awa Fictive" });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(screen.getByRole("alertdialog", { name: "Retirer Awa Fictive ?" })).toBeTruthy();
+    await expectAccessible();
+    press("Annuler");
+    await waitFor(() => expect(document.activeElement).toBe(opener));
     expect(writes(fetch)).toHaveLength(0);
-    confirm.mockReturnValue(true);
-    press("Retirer Awa Fictive");
+
+    fireEvent.click(opener);
+    press("Retirer l'invitation");
     await waitFor(() => expect(screen.queryByText("Awa Fictive")).toBeNull());
     expect(new URL(writes(fetch)[0]?.url ?? "").pathname).toBe(`${MEMBERS}/${GUEST.user_id}`);
+    expect(document.activeElement?.textContent).toBe("Contributeurs invités");
   });
 
   it("takes no invitation on a sealed document, but still removes", async () => {

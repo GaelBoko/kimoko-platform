@@ -14,7 +14,7 @@ Complète le `CLAUDE.md` de la racine, qui reste prioritaire.
 - Direction « Le Registre » : skill `front-design-system` ; mouvement : `front-motion` ; seuils : `front-quality-gate` ; états obligatoires : `ajouter-ecran-front`.
 - Une refonte ne change que la présentation : ni API, ni ETag/`If-Match`, ni droits.
 - Rôles : `front-designer` (avis), `front-builder` (seul à modifier le code), `front-perf` (mesures), `front-qa` (contrôles).
-- Dépendances acceptées pour le socle visuel : `tailwindcss`, `@tailwindcss/vite`, `@radix-ui/react-alert-dialog`, `@radix-ui/react-slot`, `class-variance-authority`, `clsx`, polices hébergées dans le dépôt. Aussi acceptées : `@playwright/test`, `@noble/hashes` (pas encore installée). TipTap : pas maintenant. Toute autre se demande, comme tout ADR.
+- Dépendances acceptées pour le socle visuel : `tailwindcss`, `@tailwindcss/vite`, `@radix-ui/react-alert-dialog`, `@radix-ui/react-slot`, `class-variance-authority`, `clsx`, polices hébergées dans le dépôt. Aussi acceptées : `@playwright/test`, `@noble/hashes`. TipTap : pas maintenant. Toute autre se demande, comme tout ADR.
 
 ## Pièges
 

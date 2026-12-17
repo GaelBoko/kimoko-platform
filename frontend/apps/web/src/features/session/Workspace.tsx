@@ -55,7 +55,7 @@ function Header({ me }: { me: Me }) {
   const navigate = useNavigate();
   const { activeOrganizationId, selectOrganization } = useSession();
   return (
-    <header>
+    <header className="app-bar">
       <span className="brand">{t("app.name")}</span>
       <nav aria-label={t("navigation.label")}>
         <Link to="/" activeOptions={{ exact: true }}>
@@ -63,29 +63,31 @@ function Header({ me }: { me: Me }) {
         </Link>
         {me.memberships.length > 0 && <Link to="/documents">{t("navigation.documents")}</Link>}
       </nav>
-      {me.memberships.length > 0 && (
-        <label>
-          {t("session.activeOrganization")}{" "}
-          <select
-            value={activeOrganizationId ?? ""}
-            onChange={(event) => {
-              selectOrganization(event.target.value);
-              // A document or a page of the previous organization would answer 404.
-              void navigate({ to: "/" });
-            }}
-          >
-            {me.memberships.map(({ organization }) => (
-              <option key={organization.id} value={organization.id}>
-                {organization.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <span className="account">{me.email}</span>
-      <button type="button" onClick={() => void auth.logout()}>
-        {t("auth.logout")}
-      </button>
+      <div className="account-row">
+        {me.memberships.length > 0 && (
+          <label>
+            <span className="sr-only">{t("session.activeOrganization")}</span>
+            <select
+              value={activeOrganizationId ?? ""}
+              onChange={(event) => {
+                selectOrganization(event.target.value);
+                // A document or a page of the previous organization would answer 404.
+                void navigate({ to: "/" });
+              }}
+            >
+              {me.memberships.map(({ organization }) => (
+                <option key={organization.id} value={organization.id}>
+                  {organization.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <span className="account">{me.email}</span>
+        <button type="button" onClick={() => void auth.logout()}>
+          {t("auth.logout")}
+        </button>
+      </div>
     </header>
   );
 }

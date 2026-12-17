@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { DOC, documentsApi, openDocuments, page } from "./documentsFixtures";
+import { DOC, document as DOCUMENT, documentsApi, openDocuments, page } from "./documentsFixtures";
 import {
   expectAccessible,
   fakeClient,
@@ -89,7 +89,6 @@ describe("workshop (E4.7b)", () => {
   });
 
   it("deletes a page with the ETag just read, after confirmation", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const fetch = workshopApi((request, path) => {
       if (path !== `/api/v1/pages/${A.id}`) return null;
       return request.method === "DELETE"
@@ -98,12 +97,12 @@ describe("workshop (E4.7b)", () => {
     });
     await openWorkshop();
     fireEvent.click(screen.getByRole("button", { name: "Supprimer « Page A »" }));
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer la page" }));
     await waitFor(() => expect(sent(fetch, "DELETE")).toHaveLength(1));
     expect(sent(fetch, "DELETE")[0]?.headers.get("If-Match")).toBe('"a1"');
   });
 
   it("does not delete a page changed since it was shown", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const fetch = workshopApi((_, path) =>
       path === `/api/v1/pages/${A.id}`
         ? json({ ...A, updated_at: "2026-12-05T09:00:00Z", can: {} }, 200, { ETag: '"a2"' })
@@ -111,6 +110,7 @@ describe("workshop (E4.7b)", () => {
     );
     await openWorkshop();
     fireEvent.click(screen.getByRole("button", { name: "Supprimer « Page A »" }));
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer la page" }));
     expect((await screen.findByRole("alert")).textContent).toContain("entre-temps");
     expect(sent(fetch, "DELETE")).toHaveLength(0);
   });
@@ -124,5 +124,38 @@ describe("workshop (E4.7b)", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Vous n'avez pas le droit de faire cette action.",
     );
+  });
+
+  it("deletes nothing when the dialog is cancelled", async () => {
+    const fetch = workshopApi();
+    await openWorkshop();
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer « Page A »" }));
+    expect(screen.getByRole("alertdialog", { name: "Supprimer « Page A » ?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(sent(fetch, "DELETE")).toHaveLength(0);
+  });
+
+  it("leaves one primary action when the document form is open", async () => {
+    workshopApi();
+    await openWorkshop();
+    const add = screen.getByRole("button", { name: "Ajouter la page" });
+    expect(add.className).toContain("bg-late");
+    fireEvent.click(screen.getByRole("button", { name: "Modifier le document" }));
+    expect(add.className).not.toContain("bg-late");
+  });
+
+  it("says a sealed document takes no page, with its seal", async () => {
+    workshopApi((_, path) =>
+      path === `/api/v1/documents/${DOC}` ? json({ ...DOCUMENT, state: "sealed", can: {} }) : null,
+    );
+    renderApp(fakeClient(signedIn()));
+    await openDocuments();
+    fireEvent.click(await screen.findByRole("link", { name: "Mouyondzi" }));
+    expect(
+      await screen.findByText("Document scellé : plus aucune page ne peut y être ajoutée."),
+    ).toBeTruthy();
+    expect(screen.getByText("Scellé")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ajouter la page" })).toBeNull();
   });
 });

@@ -10,6 +10,16 @@ Parcours P1 et P2 (`CLAUDE.md` §1.4). Ils ne démarrent rien : une pile doit to
 
 Les parcours créent des documents fictifs et les laissent en place : à lancer sur une pile de développement seulement.
 
+## Préparer une pile neuve
+
+Sur une pile fraîche (`make dev`, `make migrate`, `make bootstrap`), les deux comptes n'ont pas encore de compte applicatif ni d'adhésion. Le script `scripts/prepare-members.mjs` les connecte une fois, puis les rattache à l'organisation principale (`author` avec le rôle `author`) par SQL, dans le conteneur `kimoko-database` :
+
+```bash
+corepack pnpm --filter @kimoko/e2e exec node scripts/prepare-members.mjs
+```
+
+Variables : `E2E_DB_CONTAINER` (défaut `kimoko-database`), `E2E_ORG_SLUG` (défaut `plateforme`), et celles du tableau ci-dessous. C'est ce que fait le workflow `.github/workflows/e2e.yml`.
+
 ## Lancer
 
 ```bash

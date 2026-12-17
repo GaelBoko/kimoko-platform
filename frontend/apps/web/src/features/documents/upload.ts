@@ -1,6 +1,8 @@
 // Upload of the file of a block (API_SPECIFICATION.md §8.5 and §9.9, E4.7e): announce, send the
 // parts to the storage with presigned URLs, complete, then wait for the verification.
 import type { components, PrivateApiClient } from "@kimoko/api-private";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 
 import { ApiError, codeOf } from "../../api/client";
 import { IDEMPOTENCY_HEADER, newIdempotencyKey } from "../../api/idempotency";
@@ -34,6 +36,8 @@ export interface UploadOptions {
   mediaType: string;
   /** SHA-256 of the whole file, lowercase hexadecimal. */
   hash: (file: File, onRead: (bytes: number) => void, signal: AbortSignal) => Promise<string>;
+  /** What the file is for; the server checks its type against it. Default: the file of a block. */
+  purpose?: "block_file" | "consent_proof";
   /** Pause between two questions on the verification. */
   wait?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
 }
@@ -59,6 +63,9 @@ export const ACCEPTED_FILES = Object.keys(EXTENSIONS)
   .map((extension) => `.${extension}`)
   .join(",");
 
+// Proof of a consent (ingestion `UploadPurpose.CONSENT_PROOF`).
+export const PROOF_FILES = ".pdf,.jpg,.jpeg,.png";
+
 /**
  * Type to announce. The extension comes first because browsers name audio types differently
  * from one system to another; the server decides on the real content anyway.
@@ -73,26 +80,35 @@ export function blockTypeOf(mediaType: string): "image" | "audio" | "pdf" {
   return mediaType.startsWith("audio/") ? "audio" : "pdf";
 }
 
+// Small enough for the screen to stay responsive between two slices on a slow phone.
+const READ_SLICE = 512 * 1024;
+
+const bytesOf = (blob: Blob) =>
+  new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error as Error);
+    reader.readAsArrayBuffer(blob);
+  });
+
 /**
- * SHA-256 with WebCrypto, which needs the whole file in memory: very large files can exceed
- * what a phone holds. An incremental implementation would be a new dependency.
+ * SHA-256 computed slice by slice: WebCrypto would need the whole file in memory, and a file
+ * can weigh 500 MiB (API_SPECIFICATION.md §9.9), more than many phones can hold.
  */
 export async function sha256Of(
   file: File,
   onRead: (bytes: number) => void,
   signal: AbortSignal,
 ): Promise<string> {
-  const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onprogress = (event) => onRead(event.loaded);
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(reader.error as Error);
-    signal.addEventListener("abort", () => reader.abort(), { once: true });
-    reader.onabort = () => reject(signal.reason as Error);
-    reader.readAsArrayBuffer(file);
-  });
-  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const hash = sha256.create();
+  for (let start = 0; start < file.size; start += READ_SLICE) {
+    signal.throwIfAborted();
+    const slice = await bytesOf(file.slice(start, start + READ_SLICE));
+    hash.update(new Uint8Array(slice));
+    onRead(Math.min(start + READ_SLICE, file.size));
+  }
+  signal.throwIfAborted();
+  return bytesToHex(hash.digest());
 }
 
 const SEND_ROUNDS = 3;
@@ -115,7 +131,14 @@ const pause = (milliseconds: number, signal: AbortSignal) =>
  * One file to upload. The returned `run` remembers how far it went: calling it again after a
  * failure resumes instead of starting over (H-24), under the same `Idempotency-Key`.
  */
-export function fileUpload({ api, file, mediaType, hash, wait = pause }: UploadOptions) {
+export function fileUpload({
+  api,
+  file,
+  mediaType,
+  hash,
+  purpose = "block_file",
+  wait = pause,
+}: UploadOptions) {
   const key = newIdempotencyKey();
   let digest: string | null = null;
   let plan: Plan | null = null;
@@ -134,7 +157,7 @@ export function fileUpload({ api, file, mediaType, hash, wait = pause }: UploadO
         media_type: mediaType,
         size_bytes: file.size,
         sha256: digest ?? "",
-        purpose: "block_file",
+        purpose,
       },
       signal,
     });

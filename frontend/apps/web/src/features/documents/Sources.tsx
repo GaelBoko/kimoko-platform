@@ -1,7 +1,7 @@
 // Trust of a block and its sources (E4.5a, R18): badges, citations, "Non sourcé". Linking and
 // unlinking are writes of the page: `Blocks` sends them with the shared `If-Match`.
 import type { components } from "@kimoko/api-private";
-import { Button, ContentBadges, Unsourced } from "@kimoko/ui";
+import { Button, Unsourced } from "@kimoko/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
@@ -10,6 +10,9 @@ import { useTranslation } from "react-i18next";
 import { ApiError, codeOf } from "../../api/client";
 import { useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
+import type { Confirmation } from "./ConfirmDialog";
+import { Qualify, type TrustChange } from "./Qualify";
+import { Rights, type SensitivityChange } from "./Rights";
 
 type Block = components["schemas"]["BlockOut"];
 type Cited = components["schemas"]["BlockSourceOut"];
@@ -31,29 +34,42 @@ export function Sources({
   number,
   editable,
   busy,
+  confirm,
   onCite,
   onRemove,
+  onQualify,
+  onSensitivity,
+  onChanged,
 }: {
   block: Block;
   number: number;
   editable: boolean;
   busy: boolean;
   onCite: (body: Citing, key: string, done: () => void) => void;
-  onRemove: (sourceId: string) => void;
+  onRemove: (sourceId: string, done: () => void) => void;
+  confirm: (request: Confirmation) => void;
+  onQualify: (body: TrustChange, key: string) => Promise<void>;
+  onSensitivity: (change: SensitivityChange, done: () => void) => void;
+  onChanged: () => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  // A live region that stays in the page: what it says is read when its text changes.
+  const [notice, setNotice] = useState<string | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const close = () => {
     setOpen(false);
     opener.current?.focus();
   };
   return (
-    <div className="border-0 border-t border-solid border-rule pt-2">
-      <ContentBadges
-        status={block.trust.status}
-        origin={block.trust.origin}
-        validation={block.trust.validation_level}
+    <div className="mt-3 border-0 border-t border-solid border-rule pt-2">
+      <Qualify
+        block={block}
+        number={number}
+        editable={editable}
+        busy={busy}
+        confirm={confirm}
+        onQualify={onQualify}
       />
       {block.sources.length > 0 && (
         <ul aria-label={t("sources.list", { number })} className="my-2 list-none p-0">
@@ -67,11 +83,17 @@ export function Sources({
               </div>
               {editable && (
                 <Button
-                  variant="quiet"
+                  variant="link"
                   aria-disabled={busy}
                   aria-label={t("sources.removeFrom", { index: index + 1, number })}
                   onClick={() => {
-                    if (!busy) onRemove(source.id);
+                    if (busy) return;
+                    setNotice(null);
+                    // The button of the removed source is gone: the focus goes to the opener.
+                    onRemove(source.id, () => {
+                      setNotice("sources.removed");
+                      opener.current?.focus();
+                    });
                   }}
                 >
                   {t("sources.remove")}
@@ -88,13 +110,40 @@ export function Sources({
             ref={opener}
             aria-expanded={open}
             aria-label={t("sources.addTo", { number })}
-            onClick={() => setOpen(!open)}
+            onClick={() => {
+              setNotice(null);
+              setOpen(!open);
+            }}
           >
             {t("sources.add")}
           </Button>
         )}
       </p>
-      {editable && open && <CiteForm number={number} busy={busy} onCite={onCite} onClose={close} />}
+      <p role="status" className="register-ok m-0 empty:hidden">
+        {notice === null ? null : t(notice)}
+      </p>
+      {editable && open && (
+        <CiteForm
+          number={number}
+          busy={busy}
+          onCite={(body, key, done) =>
+            onCite(body, key, () => {
+              setNotice("sources.cited");
+              done();
+            })
+          }
+          onClose={close}
+        />
+      )}
+      <Rights
+        block={block}
+        number={number}
+        editable={editable}
+        busy={busy}
+        confirm={confirm}
+        onSensitivity={onSensitivity}
+        onChanged={onChanged}
+      />
     </div>
   );
 }

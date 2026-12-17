@@ -19,6 +19,7 @@ export const buttonVariants = cva(
           "border-late bg-late font-semibold text-on-late hover:border-late-d hover:bg-late-d",
         outline: "border-field bg-transparent font-semibold text-ink hover:bg-ink/5",
         quiet: "border-transparent bg-transparent font-normal text-ink hover:bg-ink/5",
+        link: "border-transparent bg-transparent font-normal text-late underline hover:bg-ink/5",
       },
     },
     defaultVariants: { variant: "outline" },

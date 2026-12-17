@@ -57,6 +57,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-05](RCT-E4-05-qualifier-et-valider-un-bloc.md) | Qualifier un bloc, demander un examen, historique (R19) | E4.5b | E4.5b | jouable (non jouée) |
 | [RCT-E4-06](RCT-E4-06-enregistrer-un-consentement.md) | Consentement avec preuve, nom protégé, révocation, suppression du brouillon | E4.5c | E4.5c | jouable (non jouée) |
 | [RCT-E4-07](RCT-E4-07-inviter-un-contributeur.md) | Inviter un membre sur un document, puis le retirer (H-08) | E4.6 | E4.6 | jouable (non jouée) |
+| RCT-E4-08, RCT-E4-09 | Numéros non attribués : la ROADMAP n'a pas de tâche E4.8 ; ne pas les réutiliser | — | — | vides (décision du 13/12/2026) |
 | [RCT-E4-10](RCT-E4-10-mes-documents.md) | « Mes documents » dans l'application : lister, créer, modifier, conflit | E4.7a | E4.7a | jouable (non jouée) |
 | [RCT-E4-11](RCT-E4-11-atelier.md) | « Atelier » : ajouter, déplacer et supprimer des pages en construction | E4.7b | E4.7b | jouable (non jouée) |
 | [RCT-E4-12](RCT-E4-12-editeur-de-page.md) | « Éditeur de page » : titre, date, section, auteur, conflit de version | E4.7c | E4.7c | jouable (non jouée) |
@@ -68,11 +69,22 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E4-18](RCT-E4-18-apparence-le-registre.md) | Apparence « Le Registre » : couleurs, polices, français et lingala | F2 | F2 | jouable (non jouée) |
 | [RCT-E4-19](RCT-E4-19-citer-des-sources-dans-l-editeur.md) | « Éditeur de page » : statut d'un bloc, citer et retirer une source (R18) | E4.7f | E4.7f | jouable (non jouée) |
 | [RCT-E4-20](RCT-E4-20-inviter-un-contributeur-dans-l-atelier.md) | « Atelier » : inviter un contributeur par son adresse puis le retirer (H-08) | E4.7g | E4.7g | jouable (non jouée) |
-| [RCT-E4-21](RCT-E4-21-preparer-les-comptes-et-lancer-p1-p2.md) | Préparer les comptes et lancer les parcours P1 et P2 (clôture d'E4) | E4 | E4 | reportée (étapes 2 à 5) |
+| [RCT-E4-21](RCT-E4-21-ajouter-un-gros-fichier.md) | « Éditeur de page » : ajouter un très gros fichier sans figer ni fermer l'application | E4.7e | E4.7e | jouable (non jouée) |
+| [RCT-E4-22](RCT-E4-22-mes-documents-en-registre.md) | « Mes documents » en registre : marge de dates, filtres, vide, panne, mobile et sombre | F3 | F3 | jouable (non jouée) |
+| [RCT-E4-23](RCT-E4-23-atelier-en-registre.md) | « Atelier » en registre : rangs, une action principale, dialogues de retrait, mobile et sombre | F4 | F4 | jouable (non jouée) |
+| [RCT-E4-24](RCT-E4-24-editeur-en-registre.md) | « Éditeur de page » en registre : fiche repliée, blocs, dialogue de suppression, fichiers, mobile et sombre | F5 | F5 | jouable (non jouée) |
+| [RCT-E4-25](RCT-E4-25-qualifier-un-bloc-dans-l-editeur.md) | « Qualifier un bloc » : statut avec raison, demande d'examen, historique, verrou H-35, mobile et sombre | F6 | F6 | jouable (non jouée) |
+| [RCT-E4-26](RCT-E4-26-sensibilite-et-consentements-dans-l-editeur.md) | « Sensibilité et consentements » d'un bloc : sensibilité, consentement avec pièce, révocation, mobile et sombre | F7 | F7 | jouable (non jouée) |
+| [RCT-E4-27](RCT-E4-27-parcours-clavier-de-l-editeur.md) | Éditeur de page au clavier et au lecteur d'écran : qualifier, consentements, sources, blocs, focus et annonces | F9 | F9 | jouable (non jouée) |
+| [RCT-E4-28](RCT-E4-28-consentements-d-une-page-entiere.md) | Consentements d'une page entière : enregistrer, lister, révoquer, ETag relu | F11 | F11 | jouable (non jouée) |
+| [RCT-E4-29](RCT-E4-29-boutons-aria-disabled-et-focus.md) | Boutons occupés ou inactifs : focus conservé au clavier, annonce « Envoi en cours… » | F13 | F13 | jouable (non jouée) |
+| [RCT-E4-30](RCT-E4-30-preparer-les-comptes-et-lancer-p1-p2.md) | Préparer les comptes et lancer les parcours P1 et P2 (clôture d'E4) | E4 | E4 | reportée (étapes 2 à 5) |
 | [RCT-E5-01](RCT-E5-01-apercu-d-archivage.md) | Aperçu d'archivage d'une page : contrôles, PDF/A, jeton (P3) | E5.3 | E5.3 | jouable (non jouée) |
 | [RCT-E5-02](RCT-E5-02-archiver-une-page.md) | Archiver et sceller une page : numéro, sceau, idempotence, jeton (P3) | E5.4c | E5.4c | jouable (non jouée) |
 | [RCT-E5-03](RCT-E5-03-archiver-plusieurs-pages.md) | Archiver plusieurs pages d'un coup : ordre, arrêt au premier échec, reprise (P3) | E5.6 | E5.6 | jouable (non jouée) |
+| [RCT-E5-04](RCT-E5-04-archiver-depuis-l-editeur.md) | « Archiver la page » dans l'éditeur : contrôles, aperçu, confirmation, sceau et citation (P3) | E5.9 | E5.9 | jouée par script le 13/12/2026 |
 | [RCT-E5-05](RCT-E5-05-purger-les-orphelins.md) | Purger les objets orphelins de l'archive : compte dédié, désactivation par défaut | E5.7a | E5.7a | jouable (non jouée) |
+| [RCT-E5-06](RCT-E5-06-archiver-plusieurs-pages-depuis-l-atelier.md) | Archiver plusieurs pages depuis l'atelier : sélection, aperçus, confirmation unique, arrêt et reprise (P3) | E5.9 | E5.9 | jouée par script le 13/12/2026 |
 | [RCT-E5-07](RCT-E5-07-purger-working.md) | Purger les fichiers inutilisés de `working` : désactivation par défaut, brouillons intacts | E5.7b | E5.7b | jouable (non jouée) |
 | [RCT-E5-08](RCT-E5-08-verifier-le-sceau-d-une-page.md) | Vérifier le sceau d'une page archivée : manifeste, recalcul des empreintes, résultat | E5.8 | E5.8 | jouable (non jouée) |
 | [RCT-E6-01](RCT-E6-01-texte-natif-d-une-page.md) | Texte reconnu d'une page archivée : texte natif des blocs de texte, une ligne courante, sceau intact | E6.1a | E6.1a | jouable (non jouée) |
@@ -83,6 +95,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E6-06](RCT-E6-06-copie-legere-opus.md) | Copie légère Opus d'un enregistrement archivé : sans étiquettes, jamais plus lourde, sceau intact | E6.3b | E6.3b | jouable (non jouée) |
 | [RCT-E6-07](RCT-E6-07-relancer-la-reconnaissance.md) | Relancer la reconnaissance du texte après un changement de moteur : texte ajouté, ancien conservé, sceau intact | E6.4 | E6.4 | jouable (non jouée) |
 | [RCT-E6-08](RCT-E6-08-lire-le-texte-reconnu.md) | Lire le texte reconnu et les dérivés d'une page archivée par l'API : ordre, texte courant, liens de 60 s, droits | E6.5 | E6.5 | jouable (non jouée) |
+| [RCT-E6-09](RCT-E6-09-lire-le-texte-reconnu-a-l-ecran.md) | Lire à l'écran le texte reconnu d'une page archivée : moteur et qualité, tranches, liens de 60 s | E6.5 (front) | E6.5 | jouable (non jouée) |
 | [RCT-E7-01](RCT-E7-01-tables-d-import.md) | Tables d'import : états, un import actif par document, aperçus de pages, gardes de la base | E7.1 | E7.1 | jouable (non jouée) |
 
 ## Écrire une fiche

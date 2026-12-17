@@ -5,6 +5,7 @@ export {
   ContentBadges,
   type ContentOrigin,
   type ContentStatus,
+  SealBadge,
   Unsourced,
   type ValidationLevel,
 } from "./trust";

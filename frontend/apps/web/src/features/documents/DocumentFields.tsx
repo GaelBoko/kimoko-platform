@@ -47,7 +47,7 @@ export function DocumentFields({ values, onChange, sealed = false }: DocumentFie
   const id = useId();
   const set = (change: Partial<DocumentValues>) => onChange({ ...values, ...change });
   const text = (name: "title" | "category" | "doc_type" | "language", maxLength: number) => (
-    <p className="field">
+    <p className={name === "title" ? "field field-wide" : "field"}>
       <label htmlFor={`${id}-${name}`}>{t(`documents.fields.${name}`)}</label>
       <input
         id={`${id}-${name}`}
@@ -62,7 +62,7 @@ export function DocumentFields({ values, onChange, sealed = false }: DocumentFie
   return (
     <>
       {text("title", 500)}
-      <p className="field">
+      <p className="field field-wide">
         <label htmlFor={`${id}-description`}>{t("documents.fields.description")}</label>
         <textarea
           id={`${id}-description`}
@@ -76,17 +76,20 @@ export function DocumentFields({ values, onChange, sealed = false }: DocumentFie
       {text("category", 4000)}
       {text("doc_type", 4000)}
       {text("language", 35)}
-      <p className="field">
-        <label htmlFor={`${id}-visibility`}>{t("documents.fields.internal_visibility")}</label>
-        <select
-          id={`${id}-visibility`}
-          value={values.internal_visibility}
-          onChange={(event) => set({ internal_visibility: event.target.value as Visibility })}
-        >
-          <option value="org">{t("documents.visibility.org")}</option>
-          <option value="restricted">{t("documents.visibility.restricted")}</option>
-        </select>
-      </p>
+      <fieldset>
+        <legend>{t("documents.fields.internal_visibility")}</legend>
+        {(["org", "restricted"] as const).map((visibility) => (
+          <label key={visibility}>
+            <input
+              type="radio"
+              name={`${id}-visibility`}
+              checked={values.internal_visibility === visibility}
+              onChange={() => set({ internal_visibility: visibility })}
+            />
+            {t(`documents.visibility.${visibility}`)}
+          </label>
+        ))}
+      </fieldset>
     </>
   );
 }

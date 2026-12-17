@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, codeOf } from "../../api/client";
 import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
+import { dateFormat } from "../../dateFormat";
 
 const KNOWN_ERRORS = ["MEMBER_ALREADY_EXISTS", "VALIDATION_ERROR", "FORBIDDEN_ACTION"];
 
@@ -61,6 +62,8 @@ export function InviteForm({ organizationId, roles }: { organizationId: string; 
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    // aria-disabled, not disabled: the focus stays on the button while sending.
+    if (invite.isPending || email.trim() === "") return;
     invite.mutate({ email, roles: [...selected].sort(), key: intent.key });
   };
   const message = invite.isError ? inviteErrorKey(invite.error) : null;
@@ -91,18 +94,19 @@ export function InviteForm({ organizationId, roles }: { organizationId: string; 
           </label>
         ))}
       </fieldset>
+      {invite.isPending && <p role="status">{t("app.working")}</p>}
       {message !== null && <p role="alert">{t(message)}</p>}
       {invite.isSuccess && sent !== undefined && (
         <p role="status">
           {t("invitations.invite.sent", {
             email: sent.email,
-            date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
+            date: dateFormat(i18n.language, { dateStyle: "medium" }).format(
               new Date(sent.expires_at),
             ),
           })}
         </p>
       )}
-      <button type="submit" disabled={invite.isPending || email.trim() === ""}>
+      <button type="submit" aria-disabled={invite.isPending || email.trim() === ""}>
         {t("invitations.invite.submit")}
       </button>
     </form>

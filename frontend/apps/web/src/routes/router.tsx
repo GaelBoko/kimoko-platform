@@ -1,12 +1,14 @@
 // One route per screen (ARCHITECTURE.md §16.2). Code-based route tree: the frame (Workspace)
 // is the root, each screen renders in its outlet.
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+} from "@tanstack/react-router";
 
-import { DocumentScreen } from "../features/documents/DocumentScreen";
 import { DocumentsScreen } from "../features/documents/DocumentsScreen";
-import { PageEditor } from "../features/documents/PageEditor";
 import { HomeScreen } from "../features/session/HomeScreen";
-import { MembersRoute } from "../features/session/MembersRoute";
 import { NotFoundScreen } from "../features/session/NotFoundScreen";
 import { Workspace } from "../features/session/Workspace";
 
@@ -23,13 +25,23 @@ const homeRoute = createRoute({
 const membersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/members",
-  component: MembersRoute,
+  // Screens other than "Mes documents" (the entry point) load on demand: a smaller first bundle.
+  component: lazyRouteComponent(() => import("../features/session/MembersRoute"), "MembersRoute"),
 });
 const documentsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/documents",
   component: DocumentsScreen,
 });
+const DocumentScreen = lazyRouteComponent(
+  () => import("../features/documents/DocumentScreen"),
+  "DocumentScreen",
+);
+const PageEditor = lazyRouteComponent(
+  () => import("../features/documents/PageEditor"),
+  "PageEditor",
+);
+
 const documentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/documents/$documentId",

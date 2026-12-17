@@ -29,7 +29,7 @@ Envoyer un fichier depuis l'application, suivre sa vérification et le voir deve
 ## Limites connues
 
 - Le nom du fichier n'est pas affiché après l'ajout : l'API ne le renvoie pas.
-- L'empreinte est calculée avec le fichier entier en mémoire : un très gros fichier peut échouer sur un téléphone.
+- Les très gros fichiers font l'objet d'une fiche à part : [RCT-E4-21](RCT-E4-21-ajouter-un-gros-fichier.md).
 - Quitter la page abandonne l'envoi en cours.
 
 ## Remise en état

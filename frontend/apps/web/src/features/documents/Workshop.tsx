@@ -1,15 +1,18 @@
 // "Atelier": the pages in construction of a document (P2, H-07): add at the end, move, delete.
 // The API shows the drafts the caller may see (R1) and decides every write.
 import type { components, PrivateApiClient } from "@kimoko/api-private";
+import { Button } from "@kimoko/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
 import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "../../api/idempotency";
 import { LoadError } from "../session/LoadError";
 import { useSession } from "../session/SessionProvider";
+import { type Confirmation, ConfirmDialog } from "./ConfirmDialog";
+import { BULK_LIMIT, BulkArchive } from "./BulkArchive";
 import { documentErrorKey } from "./errors";
 import { formatPageDate } from "./pageDate";
 
@@ -36,11 +39,25 @@ async function readDrafts(api: PrivateApiClient, documentId: string): Promise<Pa
   return items;
 }
 
-export function Workshop({ documentId }: { documentId: string }) {
+export function Workshop({
+  documentId,
+  primary,
+  canArchive,
+}: {
+  documentId: string;
+  primary: boolean;
+  canArchive: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const { api, activeOrganizationId } = useSession();
   const queryClient = useQueryClient();
   const queryKey = ["pages", activeOrganizationId, documentId];
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const checkButton = useRef<HTMLButtonElement>(null);
+  // `null` outside the selection mode of a bulk archiving.
+  const [selection, setSelection] = useState<string[] | null>(null);
+  const [batch, setBatch] = useState<Page[] | null>(null);
   const drafts = useQuery({
     queryKey,
     enabled: activeOrganizationId !== null,
@@ -82,6 +99,8 @@ export function Workshop({ documentId }: { documentId: string }) {
       });
       if (!response.ok) throw new ApiError(response.status, codeOf(error));
     },
+    // The button of the deleted page is gone: the focus goes to the title of the list.
+    onSuccess: () => heading.current?.focus(),
     onSettled: refresh,
   });
 
@@ -100,6 +119,20 @@ export function Workshop({ documentId }: { documentId: string }) {
       .filter(Boolean)
       .join(" · ");
 
+  const selecting = selection !== null;
+  // In the order of the screen, whatever the order of the clicks (`BULK_ORDER_INVALID`).
+  const chosen = items.filter((page) => selection?.includes(page.id));
+  const toggle = (id: string) =>
+    setSelection((current) => {
+      if (current === null) return null;
+      if (current.includes(id)) return current.filter((other) => other !== id);
+      return current.length >= BULK_LIMIT ? current : [...current, id];
+    });
+  const leaveSelection = () => {
+    setSelection(null);
+    heading.current?.focus();
+  };
+
   const move = (index: number, offset: -1 | 1) => {
     const target = index + offset;
     const page = items[index];
@@ -111,15 +144,40 @@ export function Workshop({ documentId }: { documentId: string }) {
     reorder.mutate({ order, moved: page, position: target + 1 });
   };
   const confirmRemove = (page: Page) => {
-    if (busy || !window.confirm(t("pages.confirmDelete", { title: nameOf(page) }))) return;
-    reorder.reset();
-    remove.mutate(page);
+    if (busy) return;
+    setConfirmation({
+      title: t("pages.deleteTitle", { title: nameOf(page) }),
+      text: t("pages.deleteText"),
+      action: t("pages.deleteConfirm"),
+      onConfirm: () => {
+        reorder.reset();
+        remove.mutate(page);
+      },
+    });
   };
 
   return (
-    <section aria-labelledby="workshop-title">
-      <h2 id="workshop-title">{t("pages.workshop")}</h2>
-      {drafts.isLoading && <p role="status">{t("auth.loading")}</p>}
+    <section className="register-part" aria-labelledby="workshop-title">
+      <div className="register-part-head">
+        <h2 id="workshop-title" ref={heading} tabIndex={-1}>
+          {t("pages.workshop")}
+        </h2>
+        <p>{t(selecting ? "bulkArchive.choose" : "pages.workshopIntro")}</p>
+        {canArchive && !selecting && items.length > 1 && (
+          <Button
+            className="ml-auto"
+            onClick={() => {
+              reorder.reset();
+              remove.reset();
+              setSelection([]);
+              heading.current?.focus();
+            }}
+          >
+            {t("bulkArchive.open")}
+          </Button>
+        )}
+      </div>
+      {drafts.isLoading && <Loading />}
       {loadError !== null && (
         <LoadError
           error={drafts.error}
@@ -129,65 +187,156 @@ export function Workshop({ documentId }: { documentId: string }) {
       )}
       {message !== null && <p role="alert">{t(message)}</p>}
       {reorder.isSuccess && (
-        <p role="status">
+        <p className="register-ok" role="status">
           {t("pages.moved", {
             title: nameOf(reorder.variables.moved),
             position: reorder.variables.position,
           })}
         </p>
       )}
-      {drafts.data?.length === 0 && <p>{t("pages.empty")}</p>}
-      <ol className="members">
-        {items.map((page, index) => (
-          <li key={page.id}>
-            <p>
-              <strong>{nameOf(page)}</strong> <span className="muted">{detailsOf(page)}</span>
-            </p>
-            <Link
-              to="/pages/$pageId"
-              params={{ pageId: page.id }}
-              aria-label={t("pages.edit", { title: nameOf(page) })}
-            >
-              {t("pages.editShort")}
-            </Link>{" "}
-            {/* aria-disabled rather than disabled: a keyboard user keeps the focus. */}
-            <button
-              type="button"
-              aria-disabled={busy || index === 0}
-              aria-label={t("pages.moveUp", { title: nameOf(page) })}
-              onClick={() => move(index, -1)}
-            >
-              ↑
-            </button>{" "}
-            <button
-              type="button"
-              aria-disabled={busy || index === items.length - 1}
-              aria-label={t("pages.moveDown", { title: nameOf(page) })}
-              onClick={() => move(index, 1)}
-            >
-              ↓
-            </button>{" "}
-            <button
-              type="button"
-              aria-disabled={busy}
-              aria-label={t("pages.delete", { title: nameOf(page) })}
-              onClick={() => confirmRemove(page)}
-            >
-              {t("pages.deleteShort")}
-            </button>
+      {drafts.data?.length === 0 && <p className="register-empty">{t("pages.empty")}</p>}
+      {items.length > 0 && (
+        <ol className="register">
+          {items.map((page, index) => (
+            <li key={page.id}>
+              {/* Dashed: a rank, not a number, which only archiving gives (H-07, INV-2). */}
+              <div className="register-folio">
+                <b className="register-rank">
+                  <span className="sr-only">{t("pages.rank")} </span>
+                  {index + 1}
+                </b>
+              </div>
+              {selecting ? (
+                <label className="register-entry bulk-choice" htmlFor={`choose-${page.id}`}>
+                  <input
+                    id={`choose-${page.id}`}
+                    type="checkbox"
+                    checked={selection.includes(page.id)}
+                    disabled={!selection.includes(page.id) && selection.length >= BULK_LIMIT}
+                    onChange={() => toggle(page.id)}
+                  />
+                  <b>{nameOf(page)}</b>
+                  <small>{detailsOf(page)}</small>
+                </label>
+              ) : (
+                <div className="register-entry workshop-entry">
+                  <div>
+                    <Link
+                      to="/pages/$pageId"
+                      params={{ pageId: page.id }}
+                      aria-label={t("pages.edit", { title: nameOf(page) })}
+                    >
+                      {nameOf(page)}
+                    </Link>
+                    <p>{detailsOf(page)}</p>
+                  </div>
+                  <div className="workshop-actions">
+                    {/* aria-disabled rather than disabled: a keyboard user keeps the focus. */}
+                    <Button
+                      aria-disabled={busy || index === 0}
+                      aria-label={t("pages.moveUp", { title: nameOf(page) })}
+                      onClick={() => move(index, -1)}
+                    >
+                      ↑
+                    </Button>
+                    <Button
+                      aria-disabled={busy || index === items.length - 1}
+                      aria-label={t("pages.moveDown", { title: nameOf(page) })}
+                      onClick={() => move(index, 1)}
+                    >
+                      ↓
+                    </Button>
+                    <Button
+                      variant="link"
+                      aria-disabled={busy}
+                      aria-label={t("pages.delete", { title: nameOf(page) })}
+                      onClick={() => confirmRemove(page)}
+                    >
+                      {t("pages.deleteShort")}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {selecting && (
+        <div className="bulk-bar">
+          <p role="status">{t("bulkArchive.chosen", { count: chosen.length, max: BULK_LIMIT })}</p>
+          <Button onClick={leaveSelection}>{t("bulkArchive.leave")}</Button>
+          <Button
+            ref={checkButton}
+            variant={primary ? "primary" : "outline"}
+            aria-disabled={chosen.length === 0}
+            onClick={() => chosen.length > 0 && setBatch(chosen)}
+          >
+            {t("bulkArchive.check", { count: chosen.length })}
+          </Button>
+        </div>
+      )}
+      {batch !== null && (
+        <BulkArchive
+          documentId={documentId}
+          pages={batch}
+          onClose={(done) => {
+            setBatch(null);
+            if (done) leaveSelection();
+          }}
+          // Back on the button that opened it, or on the heading once the selection is over.
+          onRestoreFocus={(done) => (done ? heading : checkButton).current?.focus()}
+        />
+      )}
+      {drafts.data !== undefined && !selecting && (
+        <AddPageForm
+          documentId={documentId}
+          rank={items.length + 1}
+          primary={primary}
+          onAdded={refresh}
+        />
+      )}
+      <ConfirmDialog
+        request={confirmation}
+        onClose={() => setConfirmation(null)}
+        returnFocus={heading}
+      />
+    </section>
+  );
+}
+
+function Loading() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p className="sr-only" role="status">
+        {t("pages.loading")}
+      </p>
+      <ul className="register register-ghost" aria-hidden="true">
+        {[0, 1, 2].map((line) => (
+          <li key={line}>
+            <div className="register-folio">
+              <span />
+            </div>
+            <div className="register-entry">
+              <span />
+              <span />
+            </div>
           </li>
         ))}
-      </ol>
-      <AddPageForm documentId={documentId} onAdded={refresh} />
-    </section>
+      </ul>
+    </>
   );
 }
 
 function AddPageForm({
   documentId,
+  rank,
+  primary,
   onAdded,
 }: {
   documentId: string;
+  rank: number;
+  primary: boolean;
   onAdded: () => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -213,26 +362,40 @@ function AddPageForm({
   const message = add.error === null ? null : documentErrorKey(add.error);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    add.mutate(intent.key);
+    // aria-disabled, not disabled: the focus stays on the button while sending.
+    if (!add.isPending) add.mutate(intent.key);
   };
   return (
-    <form onSubmit={submit}>
-      <p className="field">
-        <label htmlFor={id}>{t("pages.newTitle")}</label>
-        <input
-          id={id}
-          value={title}
-          maxLength={500}
-          onChange={(event) => {
-            setTitle(event.target.value);
-            intent.renew();
-          }}
-        />
-      </p>
-      {message !== null && <p role="alert">{t(message)}</p>}
-      <button type="submit" disabled={add.isPending}>
-        {t("pages.add")}
-      </button>
-    </form>
+    <div className="workshop-add">
+      <div className="register-folio" aria-hidden="true">
+        <b className="register-rank register-rank-next">{rank}</b>
+      </div>
+      <form onSubmit={submit}>
+        <p className="field">
+          <label htmlFor={id}>{t("pages.newTitle")}</label>
+          <input
+            id={id}
+            value={title}
+            maxLength={500}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              intent.renew();
+            }}
+          />
+        </p>
+        <Button
+          type="submit"
+          variant={primary ? "primary" : "outline"}
+          className="disabled:cursor-default disabled:opacity-50"
+          aria-disabled={add.isPending}
+        >
+          {t("pages.add")}
+        </Button>
+        <p role="status" className="sr-only">
+          {add.isPending ? t("app.working") : ""}
+        </p>
+        {message !== null && <p role="alert">{t(message)}</p>}
+      </form>
+    </div>
   );
 }

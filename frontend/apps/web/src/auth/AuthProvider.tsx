@@ -39,6 +39,7 @@ export interface AuthClient {
 export function createAuthClient(config: OidcConfig): AuthClient {
   return new UserManager({
     authority: config.authority,
+    metadata: config.metadata,
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     post_logout_redirect_uri: config.postLogoutRedirectUri,

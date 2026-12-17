@@ -66,7 +66,7 @@ export async function expectSound(page: Page) {
 export async function createDocument(page: Page, title: string) {
   await page.getByRole("link", { name: "Mes documents", exact: true }).click();
   await page.getByRole("button", { name: "Nouveau document" }).click();
-  const form = page.getByRole("form", { name: "Créer un document" });
+  const form = page.getByRole("form", { name: "Nouveau document" });
   await form.getByLabel("Titre", { exact: true }).fill(title);
   await form.getByRole("button", { name: "Créer le document" }).click();
   // The new document opens.

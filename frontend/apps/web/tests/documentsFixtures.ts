@@ -38,7 +38,7 @@ export const document = {
   created_at: "2026-12-01T08:00:00Z",
   updated_at: "2026-12-01T08:00:00Z",
   pages: { archived: 0, drafts: 0 },
-  can: { update: true },
+  can: { update: true, archive_pages: true },
 };
 
 export function page(suffix: string, title: string) {
@@ -54,6 +54,8 @@ export function page(suffix: string, title: string) {
     author_label: null,
     unsourced_accepted: false,
     corrects_page_id: null,
+    seal: null,
+    citation: null,
     created_at: "2026-12-01T08:00:00Z",
     updated_at: "2026-12-01T08:00:00Z",
   };

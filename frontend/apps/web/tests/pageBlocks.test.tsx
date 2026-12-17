@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { editableText, textToDoc } from "../src/features/documents/richText";
 import { DOC, documentsApi, openDocuments, page } from "./documentsFixtures";
@@ -95,6 +95,7 @@ describe("blocks of a page (E4.7d)", () => {
     expect(await added?.json()).toMatchObject({ type: "text", text_content: ONE.text_content });
     expect(screen.getByLabelText<HTMLTextAreaElement>("Nouveau bloc de texte").value).toBe("");
 
+    fireEvent.click(screen.getByRole("button", { name: /^Fiche de la page/ }));
     type("Titre", "Neuf");
     press("Enregistrer");
     await waitFor(() => expect(writes(fetch)).toHaveLength(2));
@@ -102,7 +103,6 @@ describe("blocks of a page (E4.7d)", () => {
   });
 
   it("moves, edits and deletes, each write with the ETag of the previous one", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const fetch = await openEditor([ONE, TWO], (request) => {
       if (request.method === "POST") return json({ items: [TWO, ONE] }, 200, { ETag: '"v2"' });
       if (request.method === "PATCH") {
@@ -128,9 +128,57 @@ describe("blocks of a page (E4.7d)", () => {
         "false",
       ),
     );
+    // A click focuses its button; the dialog gives the focus back to it, or to the title once gone.
+    screen.getByRole("button", { name: "Supprimer le bloc 2" }).focus();
     press("Supprimer le bloc 2");
+    expect(screen.getByRole("alertdialog", { name: "Supprimer le bloc 2 ?" })).toBeTruthy();
+    press("Supprimer le bloc");
     await waitFor(() => expect(screen.queryByLabelText("Texte du bloc 2")).toBeNull());
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Blocs de la page"));
     expect(writes(fetch).map((r) => r.headers.get("If-Match"))).toEqual(['"v1"', '"v2"', '"v3"']);
+  });
+
+  it("keeps the focus and says what happened after an add, a move and a save (F9)", async () => {
+    const fetch = await openEditor([ONE], (request) => {
+      if (request.method === "POST" && request.url.endsWith(":reorder")) {
+        return json({ items: [ONE] }, 200, { ETag: '"v3"' });
+      }
+      if (request.method === "POST") return json(TWO, 201, { ETag: '"v2"' });
+      if (request.method === "PATCH") return json(block("b1", "Le port"), 200, { ETag: '"v4"' });
+      return null;
+    });
+    const status = () => screen.getAllByRole("status").map((node) => node.textContent);
+    // A: the add button turns off with the empty field; the focus goes back to the field.
+    type("Nouveau bloc de texte", "Les pirogues");
+    screen.getByRole("button", { name: "Ajouter le bloc" }).focus();
+    press("Ajouter le bloc");
+    await waitFor(() => expect(status()).toContain("Bloc 2 ajouté."));
+    expect(document.activeElement).toBe(screen.getByLabelText("Nouveau bloc de texte"));
+    // The button is not natively disabled while it is off: a keyboard user keeps the focus.
+    expect(screen.getByRole("button", { name: "Ajouter le bloc" }).hasAttribute("disabled")).toBe(
+      false,
+    );
+    // B: a move says where the block is now.
+    press("Descendre le bloc 1");
+    await waitFor(() => expect(status()).toContain("Le bloc est maintenant en position 2."));
+    // C: the save button keeps the focus while it turns off.
+    type("Texte du bloc 1", "Le port");
+    const save = screen.getByRole("button", { name: "Enregistrer le bloc 1" });
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(status()).toContain("Bloc 1 enregistré."));
+    expect(document.activeElement).toBe(save);
+    expect(save.hasAttribute("disabled")).toBe(false);
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(writes(fetch)).toHaveLength(3);
+  });
+
+  it("deletes nothing when the dialog is cancelled", async () => {
+    const fetch = await openEditor([ONE, TWO]);
+    press("Supprimer le bloc 1");
+    press("Annuler");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(writes(fetch)).toHaveLength(0);
   });
 
   it("keeps what I typed on a 412 and offers to reload", async () => {
@@ -160,7 +208,12 @@ describe("blocks of a page (E4.7d)", () => {
   it("offers no write when I may not edit", async () => {
     await openEditor([ONE], () => null, { edit: false });
     expect(screen.getByText("Le marché")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /bloc/ })).toBeNull();
+    // The history of a block is a read: it stays. Every write is gone.
+    expect(
+      screen.queryByRole("button", {
+        name: /(Monter|Descendre|Supprimer|Qualifier|Ajouter).*bloc/,
+      }),
+    ).toBeNull();
   });
 });
 
