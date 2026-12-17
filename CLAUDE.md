@@ -283,7 +283,7 @@ Contraintes ✅ : open source uniquement, hébergeable sur site, PostgreSQL, sto
 | Stockage objet | MinIO (S3) + Object Lock | Client `aioboto3` ; buckets privés et bucket `public` |
 | Identité | Keycloak (OIDC, Authorization Code + PKCE) | Identité dans Keycloak, rôles par organisation dans l'application |
 | Clés | OpenBao (moteur *transit*) | `LocalKeyProvider` accepté en pilote, derrière la même interface |
-| Traitements documentaires | LibreOffice headless, OCRmyPDF/Tesseract, veraPDF, WeasyPrint (PDF/A-3b), Pillow/pyvips, ffmpeg, faster-whisper | Uniquement dans le conteneur `worker-ingest`, sans réseau sortant ; exception : WeasyPrint et veraPDF de l'aperçu d'archivage, dans l'API (ADR 0029) |
+| Traitements documentaires | LibreOffice headless, Tesseract, veraPDF, WeasyPrint (PDF/A-3b), Pillow/pyvips, ffmpeg, faster-whisper | Uniquement dans le conteneur `worker-ingest`, sans réseau sortant ; exception : WeasyPrint et veraPDF de l'aperçu d'archivage, dans l'API (ADR 0029) |
 | Sécurité des fichiers | ClamAV, exiftool, qpdf, mat2, `python-magic` | Type MIME vérifié par *magic bytes* |
 | Données personnelles | Presidio + spaCy `fr_core_news_lg` + reconnaisseurs locaux | Contrôle « Confidentialité » |
 | Front privé | React 18 + TypeScript + Vite, TanStack Router/Query, vite-plugin-pwa (Workbox), Dexie | `frontend/apps/web` |

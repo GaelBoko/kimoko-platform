@@ -97,6 +97,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E6-08](RCT-E6-08-lire-le-texte-reconnu.md) | Lire le texte reconnu et les dérivés d'une page archivée par l'API : ordre, texte courant, liens de 60 s, droits | E6.5 | E6.5 | jouable (non jouée) |
 | [RCT-E6-09](RCT-E6-09-lire-le-texte-reconnu-a-l-ecran.md) | Lire à l'écran le texte reconnu d'une page archivée : moteur et qualité, tranches, liens de 60 s | E6.5 (front) | E6.5 | jouable (non jouée) |
 | [RCT-E7-01](RCT-E7-01-tables-d-import.md) | Tables d'import : états, un import actif par document, aperçus de pages, gardes de la base | E7.1 | E7.1 | jouable (non jouée) |
+| [RCT-E7-02](RCT-E7-02-image-de-conversion.md) | Image de conversion `worker-ingest` : LibreOffice sans réseau ni droits, outils écartés absents, mesures | E7.2a | E7.2a | jouable (non jouée) |
 
 ## Écrire une fiche
 

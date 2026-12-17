@@ -6,10 +6,11 @@
 # local kimoko-backend tag would rest on a mutable reference (tests/security, pinned images).
 # Keep the two files aligned (base images, uv, user, environment).
 #
-# E0 skeleton: no document tool yet. LibreOffice headless, OCRmyPDF/Tesseract, Ghostscript, qpdf,
-# exiftool and mat2 join the runtime stage with
-# the ingestion tasks (E6; Tesseract is there since E6.1c, ffmpeg and faster-whisper with its model since E6.1d), downloaded at build time from verified sources (digest), never at
-# run time. The container runs without outbound network (CLAUDE.md §10.3).
+# Document tools (ADR 0048): Tesseract and its French data (E6.1c), ffmpeg and faster-whisper with its
+# model (E6.1d), LibreOffice headless for the import of office files (E7.2a). Downloaded at build
+# time from verified sources (digest or pinned revision), never at run time. OCRmyPDF, Ghostscript,
+# qpdf, exiftool and mat2 are NOT here: the PDF/A is made at archiving (ADR 0029) and the text is
+# read after it (H-20). The container runs without outbound network (CLAUDE.md §10.3).
 
 ARG PYTHON_IMAGE=python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f
@@ -41,9 +42,13 @@ ARG VERSION=dev
 LABEL org.opencontainers.image.title="kimoko-backend-ingest" \
       org.opencontainers.image.version="${VERSION}"
 # libmagic: real file type by magic bytes (SEC-07, E3.3c). Tesseract and its French data: OCR
-# (ADR 0041). ffmpeg: decoding of the recordings before transcription (ADR 0042).
+# (ADR 0041). ffmpeg: decoding of the recordings before transcription (ADR 0042). LibreOffice
+# (MPL 2.0, Debian package) converts office files to PDF (ADR 0048); Liberation (metric-compatible
+# with the fonts of Word) and Noto (no CJK, as in the API, ADR 0029) draw the pages.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libmagic1 ffmpeg tesseract-ocr tesseract-ocr-fra \
+       libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress \
+       fonts-liberation fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 kimoko \
     && useradd --system --uid 10001 --gid kimoko --no-create-home --home-dir /nonexistent \
@@ -55,7 +60,12 @@ ENV PATH=/app/.venv/bin:$PATH \
     WHISPER_MODEL_DIR=/app/models
 WORKDIR /app
 COPY --from=build --chown=root:root /app /app
+# Profile of LibreOffice without macros, read-only; each conversion works on a copy (ADR 0048).
+COPY --chown=root:root docker/libreoffice/ /opt/kimoko/libreoffice-profile/
 USER 10001:10001
+# Build-time check, as non-root and with a copy of the profile: LibreOffice must turn a small
+# document into a PDF, or the image is refused.
+RUN set -e; d=$(mktemp -d); cp -r /opt/kimoko/libreoffice-profile "$d/profile";     printf '%s' '<?xml version="1.0" encoding="UTF-8"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>Kimoko</text:p></office:text></office:body></office:document>' > "$d/sample.fodt";     HOME="$d" soffice --headless --norestore "-env:UserInstallation=file://$d/profile" --convert-to pdf --outdir "$d" "$d/sample.fodt";     head -c 4 "$d/sample.pdf" | grep -q '%PDF';     rm -rf "$d"
 # A worker serves no HTTP: the API probe does not apply. The worker liveness probe arrives with
 # the worker-ingest service in Compose (E6).
 HEALTHCHECK NONE

@@ -333,7 +333,7 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 | Tâche | Contenu | Références |
 |---|---|---|
 | E7.1 | `imported_file`, `import_page_preview`, machine à états de l'import (état `accepting`, un import actif par document ; le dépôt naît en E7.3) | `DATABASE_DESIGN.md` §11 ; `DOMAIN_MODEL.md` §6.3 ; ADR 0047 |
-| E7.2 | Conversions (LibreOffice, OCRmyPDF, images, ZIP d'images), découpe par page, versions d'outils enregistrées (`conversion_engine`) | SEC-09 ; `DEPLOYMENT.md` (image `backend-ingest`) |
+| E7.2 | Conversions (LibreOffice, images, ZIP d'images), découpe par page, versions d'outils enregistrées (`conversion_engine`). Découpée en E7.2a (image `worker-ingest` avec LibreOffice, mesures), E7.2b (règles pures et fournisseurs), E7.2c (tâche `ingestion.convert_import`, événements, journal) ; ni OCRmyPDF ni Ghostscript | SEC-09 ; `DEPLOYMENT.md` (image `backend-ingest`) ; ADR 0048 |
 | E7.3 | Revue page par page avec saisie des métadonnées ; valeurs par défaut des contrôles R5 ; acceptation asynchrone → pages archivées dans l'ordre ; ajout à un document importé non scellé | DOM-10 ; API-10 ; API-15 ; R12, R13 |
 | E7.4 | Front : écran d'import (envoi, progression, revue, acceptation) | — |
 
