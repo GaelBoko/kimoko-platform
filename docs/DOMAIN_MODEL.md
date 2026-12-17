@@ -906,8 +906,9 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | Événement | Émis quand | Champs spécifiques | Consommateurs (cf. `ARCHITECTURE.md` §11) |
 |---|---|---|---|
 | `UploadCompleted` | Un téléversement est terminé | `file_id`, `purpose` | Traitements (vérification) |
-| `ImportUploaded` | Le fichier d'un import est vérifié sain | `imported_file_id`, `document_id` | Traitements (conversion) |
-| `ImportConverted` | La conversion d'un import a réussi | `imported_file_id`, `page_count` | Archivage (revue) |
+| `ImportUploaded` | Le fichier d'un import est vérifié sain et l'import passe `converting` (E7.3, même transaction) | `imported_file_id`, `document_id`, `original_file_id`, `original_format` | Traitements (conversion) |
+| `ImportConverted` | La conversion d'un import a réussi (E7.2c, ADR 0049) | `imported_file_id`, `page_count`, `conversion_engine`, `rendition_file_id`, `page_rendition_file_ids`, `page_preview_file_ids` | Archivage (revue) |
+| `ImportConversionFailed` | La conversion d'un import a échoué (E7.2c) | `imported_file_id`, `error_code` | Archivage (état `failed`) |
 | `PageArchived` | Une page est scellée | `page_id`, `document_id`, `number`, `sealed_hash`, `is_erratum` | Traitements, Documents, Publication ; Connaissances, Veille (ph. 2–3) |
 | `PageTextUpdated` | Une nouvelle version courante du texte reconnu existe | `page_id`, `block_id`, `engine`, `engine_version` | Recherche |
 | `PageRecognitionRequested` | Une commande demande de refaire le texte reconnu d'une page archivée (E6.4) | `page_id` | Traitements (`ingestion.rerun_ocr`) |
@@ -936,7 +937,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 | Documents | `DOCUMENT_CREATED`, `DOCUMENT_UPDATED`, `DOCUMENT_SEALED` |
 | Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED`, `PAGE_TEXT_RECORDED`, `PAGE_DERIVATIVE_RECORDED`, `PAGE_RECOGNITION_REQUESTED` |
 | Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
-| Import | `IMPORT_UPLOADED`, `IMPORT_ACCEPTED`, `IMPORT_REJECTED` |
+| Import | `IMPORT_UPLOADED`, `IMPORT_CONVERTED`, `IMPORT_CONVERSION_FAILED`, `IMPORT_ACCEPTED`, `IMPORT_REJECTED` |
 | Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |
 | Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORT_HANDLED` |
 | Accès et intégrité | `FILE_ACCESSED`, `FIXITY_CHECKED`, `FIXITY_FAILED`, `ORPHAN_PURGED`, `WORKING_FILE_PURGED`, `EXPORT_CREATED`, `AUDIT_CHAIN_VERIFIED` |

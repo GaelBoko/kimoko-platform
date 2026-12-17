@@ -99,6 +99,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E7-01](RCT-E7-01-tables-d-import.md) | Tables d'import : états, un import actif par document, aperçus de pages, gardes de la base | E7.1 | E7.1 | jouable (non jouée) |
 | [RCT-E7-02](RCT-E7-02-image-de-conversion.md) | Image de conversion `worker-ingest` : LibreOffice sans réseau ni droits, outils écartés absents, mesures | E7.2a | E7.2a | jouable (non jouée) |
 | [RCT-E7-03](RCT-E7-03-fournisseurs-de-conversion.md) | Fournisseurs de conversion d'un import : règles, PDF, images, ZIP, LibreOffice | E7.2b | E7.2b | jouable (non jouée) |
+| [RCT-E7-04](RCT-E7-04-conversion-d-un-import.md) | Conversion d'un import : aperçus par page, échecs avec code, garde contre les macros | E7.2c | E7.2c | jouable (non jouée) |
 
 ## Écrire une fiche
 

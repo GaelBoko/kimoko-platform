@@ -32,3 +32,19 @@ class SealVerificationRequested(DomainEvent):
     aggregate_field: ClassVar[str] = "page_id"
 
     page_id: UUID
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ImportUploaded(DomainEvent):
+    """The file of an import is clean and the import is `converting` (E7.2c, emitted by E7.3 in
+    the transaction of the transition `scanning → converting`): `ingestion.convert_import` reacts.
+    `original_format` is the verified media type of the original."""
+
+    event_type: ClassVar[str] = "ImportUploaded"
+    aggregate_type: ClassVar[str] = "imported_file"
+    aggregate_field: ClassVar[str] = "imported_file_id"
+
+    imported_file_id: UUID
+    document_id: UUID
+    original_file_id: UUID
+    original_format: str

@@ -30,10 +30,10 @@ __all__ = [
     "ConversionKind",
     "ConversionLimits",
     "ImageFile",
+    "ImageImporter",
     "OfficeConverter",
     "PdfSplitter",
     "ZipEntry",
-    "ZipImageReader",
     "check_zip_entries",
     "natural_key",
     "office_extension",
@@ -128,6 +128,7 @@ class ImageFile:
 
     name: str
     data: bytes
+    media_type: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,14 +158,30 @@ class PdfSplitter(Protocol):
     @property
     def library_version(self) -> str: ...
 
-    async def split(self, pdf: bytes, *, max_pages: int) -> tuple[bytes, ...]:
+    async def split(
+        self, pdf: bytes, *, max_pages: int, timeout_seconds: float | None = None
+    ) -> tuple[bytes, ...]:
         """One single-page PDF per page. Raises `ConversionError` (`encrypted`, `unreadable`,
         `too_many_pages`, `timeout`)."""
         ...
 
 
-class ZipImageReader(Protocol):
-    async def read(self, archive: bytes, *, max_pages: int) -> tuple[ImageFile, ...]:
+class ImageImporter(Protocol):
+    """Images, ZIPs of images and the macro gate, each in a process of its own."""
+
+    async def check(self, image: bytes, *, timeout_seconds: float | None = None) -> str:
+        """The real media type of an image that is a single page. Raises `ConversionError`."""
+        ...
+
+    async def check_no_macros(
+        self, office_file: bytes, *, timeout_seconds: float | None = None
+    ) -> None:
+        """Raises `ConversionError("macros_present")` if the file carries a macro (ADR 0049)."""
+        ...
+
+    async def read(
+        self, archive: bytes, *, max_pages: int, timeout_seconds: float | None = None
+    ) -> tuple[ImageFile, ...]:
         """The images in natural order. Raises `ConversionError` (`zip_*`, `unreadable`)."""
         ...
 

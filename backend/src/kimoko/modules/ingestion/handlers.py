@@ -5,17 +5,21 @@ re-writes it encrypted (E3.3c; `services.verification`), then announces `UploadV
 `ingestion.scan_upload` runs the antivirus on it (E3.4; `services.scan`).
 `ingestion.make_derivatives` makes the thumbnails and light copies of a page once it is archived
 (E6.3a; `services.derivatives`).
+`ingestion.convert_import` converts the file of an import into pages once it is clean (E7.2c;
+`services.import_conversion`) and announces `ImportConverted` or `ImportConversionFailed`.
 `ingestion.rerun_ocr` does it again on request, for a new engine (E6.4; `services.rerun`).
 `ingestion.recognize_page` records the recognised text of a page once it is archived (E6.1;
 `services.recognition`): native text, text layer of a PDF, OCR of images and scans, and the
 transcription of recordings.
 
-`PageArchived` belongs to `archiving`, a sibling layer: it is looked up by name in the event
-registry (`core.events.event_class`), which the worker fills with every module's `events` before
-loading the handlers, so that `ingestion` never imports `archiving`.
+`PageArchived` and `ImportUploaded` belong to `archiving`, a sibling layer: they are looked up by
+name in the event registry (`core.events.event_class`), which the worker fills with every
+module's `events` before loading the handlers, so that `ingestion` never imports `archiving`.
 """
 
 from __future__ import annotations
+
+from uuid import UUID
 
 import procrastinate
 
@@ -23,18 +27,25 @@ from kimoko.core.config import WorkerSettings
 from kimoko.core.db import UnitOfWork
 from kimoko.core.events import DomainEvent, Outbox, event_class
 from kimoko.core.handlers import ReceivedEvent, event_handler
+from kimoko.modules.ingestion.domain.conversion import ConversionError
 from kimoko.modules.ingestion.events import (
+    ImportConversionFailed,
+    ImportConverted,
     PageRecognitionRequested,
     UploadCompleted,
     UploadVerified,
 )
 from kimoko.modules.ingestion.providers.clamd import ClamdScanner
 from kimoko.modules.ingestion.providers.faster_whisper_transcriber import FasterWhisperTranscriber
+from kimoko.modules.ingestion.providers.image_import import ImageImport
+from kimoko.modules.ingestion.providers.libreoffice_converter import LibreOfficeConverter
 from kimoko.modules.ingestion.providers.opus_derivatives import OpusDerivatives
 from kimoko.modules.ingestion.providers.pypdf_extractor import PypdfExtractor
+from kimoko.modules.ingestion.providers.pypdf_splitter import PypdfSplitter
 from kimoko.modules.ingestion.providers.tesseract_ocr import TesseractOcr
 from kimoko.modules.ingestion.providers.webp_derivatives import WebpDerivatives
 from kimoko.modules.ingestion.services.derivatives import PageDerivatives
+from kimoko.modules.ingestion.services.import_conversion import ImportConversion
 from kimoko.modules.ingestion.services.recognition import PageRecognition
 from kimoko.modules.ingestion.services.scan import UploadScanner
 from kimoko.modules.ingestion.services.verification import UploadVerifier
@@ -51,6 +62,9 @@ _ocr_engine: TesseractOcr | None = None
 _transcriber_engine: FasterWhisperTranscriber | None = None
 _derivative_maker: WebpDerivatives | None = None
 _opus_reducer: OpusDerivatives | None = None
+_office_converter: LibreOfficeConverter | None = None
+_pdf_splitter: PypdfSplitter | None = None
+_image_import: ImageImport | None = None
 
 
 def _extractor() -> PypdfExtractor:
@@ -83,6 +97,18 @@ def _opus() -> OpusDerivatives:
     if _opus_reducer is None:
         _opus_reducer = OpusDerivatives()
     return _opus_reducer
+
+
+def _import_providers() -> tuple[LibreOfficeConverter, PypdfSplitter, ImageImport]:
+    """One of each per worker; their processes start on first use (E7.2c)."""
+    global _office_converter, _pdf_splitter, _image_import
+    if _office_converter is None:
+        _office_converter = LibreOfficeConverter()
+    if _pdf_splitter is None:
+        _pdf_splitter = PypdfSplitter()
+    if _image_import is None:
+        _image_import = ImageImport()
+    return _office_converter, _pdf_splitter, _image_import
 
 
 def _transcriber(settings: WorkerSettings) -> FasterWhisperTranscriber:
@@ -173,3 +199,52 @@ async def make_derivatives(uow: UnitOfWork, received: ReceivedEvent[DomainEvent]
         audio=_opus(),
     )
     await derivatives.make(uow, received.organization_id, received.event.aggregate_id)
+
+
+@event_handler(
+    blueprint, event_class("ImportUploaded"), name="ingestion.convert_import", queue="ingest"
+)
+async def convert_import(uow: UnitOfWork, received: ReceivedEvent[DomainEvent]) -> None:
+    """Convert the file of an import into pages (E7.2c). A file that cannot be converted is a
+    result (`ImportConversionFailed`), not a failure of the job; a store or key service that cannot
+    be reached fails the job, which is retried."""
+    assert received.organization_id is not None  # an import belongs to an organisation
+    settings = _settings(received)
+    payload = received.event.payload()
+    imported_file_id = received.event.aggregate_id
+    office, splitter, images = _import_providers()
+    conversion = ImportConversion(
+        office=office,
+        splitter=splitter,
+        images=images,
+        maker=_maker(),
+        store=object_store(settings),
+        provider=key_provider(settings),
+    )
+    try:
+        converted = await conversion.convert(
+            uow,
+            received.organization_id,
+            imported_file_id=imported_file_id,
+            original_file_id=UUID(str(payload["original_file_id"])),
+            original_format=str(payload["original_format"]),
+        )
+    except ConversionError as error:
+        await Outbox().add(
+            uow,
+            received.actor,
+            ImportConversionFailed(imported_file_id=imported_file_id, error_code=error.code),
+        )
+        return
+    await Outbox().add(
+        uow,
+        received.actor,
+        ImportConverted(
+            imported_file_id=imported_file_id,
+            page_count=len(converted.page_rendition_file_ids),
+            conversion_engine=converted.conversion_engine,
+            rendition_file_id=converted.rendition_file_id,
+            page_rendition_file_ids=converted.page_rendition_file_ids,
+            page_preview_file_ids=converted.page_preview_file_ids,
+        ),
+    )

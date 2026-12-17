@@ -26,9 +26,14 @@ class PypdfSplitter:
     def library_version(self) -> str:
         return pypdf.__version__
 
-    async def split(self, pdf: bytes, *, max_pages: int) -> tuple[bytes, ...]:
+    async def split(
+        self, pdf: bytes, *, max_pages: int, timeout_seconds: float | None = None
+    ) -> tuple[bytes, ...]:
         pages = await self._pool.run(
-            _conversion_worker.split_pdf, pdf, max_pages, limit=self._timeout
+            _conversion_worker.split_pdf,
+            pdf,
+            max_pages,
+            limit=timeout_seconds or self._timeout,
         )
         return tuple(pages)
 
