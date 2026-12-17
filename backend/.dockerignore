@@ -6,5 +6,6 @@
 !alembic.ini
 !src/
 !migrations/
+!docker/
 **/__pycache__
 **/*.pyc

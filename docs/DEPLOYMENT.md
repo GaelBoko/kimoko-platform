@@ -138,7 +138,7 @@ Estimation du volume archivé : 10 000 pages × ~25 Mo en moyenne (originaux hau
 | Image | Construite depuis | Contenu | Utilisée par |
 |---|---|---|---|
 | `kimoko-backend:<version>` | `backend/Dockerfile` | Python 3.12, code `kimoko`, dépendances verrouillées (`uv`), WeasyPrint et ses polices libres, veraPDF, `python-magic` | `api`, `worker-default`, `worker-publisher`, `public-api`, `migrate` |
-| `kimoko-backend-ingest:<version>` | `backend/Dockerfile.ingest` | Image backend + LibreOffice headless, OCRmyPDF, Tesseract (`fra`, `eng` + langues locales disponibles), Ghostscript, qpdf, ffmpeg, faster-whisper et ses modèles **embarqués**, exiftool, mat2 | `worker-ingest` |
+| `kimoko-backend-ingest:<version>` | `backend/Dockerfile.ingest` | Image backend + LibreOffice headless (profil sans macros, ADR 0048), Tesseract (`fra`, `eng` + langues locales disponibles), ffmpeg, faster-whisper et ses modèles **embarqués** (révision épinglée). Ni OCRmyPDF, ni Ghostscript, ni qpdf, ni exiftool, ni mat2 (ADR 0048) | `worker-ingest` |
 | `kimoko-web:<version>` | `frontend/apps/web` | PWA construite, servie par Nginx statique (sans module dynamique) | `web` |
 | `kimoko-portal:<version>` | `frontend/apps/portal` | Next.js en mode `standalone` | `portal` |
 
