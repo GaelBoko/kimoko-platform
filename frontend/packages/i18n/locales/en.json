@@ -650,6 +650,68 @@
       "PREVIEW_TIMEOUT": "The preview took too long."
     }
   },
+  "imports": {
+    "title": "Import a file",
+    "retryHint": "To try again, create a new import.",
+    "offline": "You are offline. Accepting or rejecting an import cannot be undone: reconnect first.",
+    "progress": {
+      "uploaded": "File received, waiting for checks.",
+      "scanning": "Checking the file…",
+      "converting": "Converting. This can take several minutes.",
+      "accepting": "Archiving the pages…",
+      "accepting_counted": "Archiving the pages: {{done}} of {{total}}.",
+      "accepted": "Import accepted: the pages are archived.",
+      "rejected": "Import rejected: no page was archived.",
+      "failed": "The import failed."
+    },
+    "review": {
+      "heading": "Page review",
+      "summary_one": "{{count}} page reviewed out of {{total}}",
+      "summary_other": "{{count}} pages reviewed out of {{total}}",
+      "empty": "No page to review.",
+      "grid": "Pages to review",
+      "page": "Page {{index}}",
+      "done": "Reviewed",
+      "todo": "To review",
+      "title": "Page title",
+      "reviewed": "I have reviewed this page",
+      "save": "Save the page",
+      "saved": "Page saved."
+    },
+    "accept": {
+      "open": "Accept the import…",
+      "title": "Accept the import",
+      "text": "The pages will be archived one by one, then sealed: they can no longer be changed. This cannot be undone.",
+      "confirm": "Accept and archive"
+    },
+    "reject": {
+      "open": "Reject the import…",
+      "title": "Reject the import",
+      "text": "No page will be archived and this import will be dropped. This cannot be undone.",
+      "confirm": "Reject the import"
+    },
+    "errors": {
+      "generic": "The file could not be imported.",
+      "macros_present": "The file contains macros: it is refused for security.",
+      "encrypted": "The file is password-protected: it is refused.",
+      "unreadable": "The file is unreadable or damaged.",
+      "unsupported": "This file type is not accepted for an import.",
+      "timeout": "The conversion took too long.",
+      "too_many_pages": "The file has too many pages (1,000 by default, adjustable by the organisation).",
+      "too_large": "The file or an image is too large.",
+      "multipage_tiff": "Multi-page TIFF files are not accepted.",
+      "conversion_failed": "The conversion did not succeed.",
+      "original_unavailable": "The original file can no longer be read.",
+      "zip_empty": "The archive contains no image.",
+      "zip_unsupported_entry": "The archive contains something other than allowed images.",
+      "zip_nested": "Nested archives are refused.",
+      "zip_too_many_entries": "The archive contains too many files (1,000 at most).",
+      "zip_too_large": "The archive is too large once unpacked.",
+      "zip_ratio": "The archive has an abnormal compression ratio: it is refused.",
+      "zip_unsafe_path": "The archive contains unsafe paths: it is refused.",
+      "zip_symlink": "The archive contains a symbolic link: it is refused."
+    }
+  },
   "recognizedText": {
     "heading": "Recognised text",
     "loading": "Reading the recognised text…",

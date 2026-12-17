@@ -650,6 +650,68 @@
       "PREVIEW_TIMEOUT": "L’aperçu a pris trop de temps."
     }
   },
+  "imports": {
+    "title": "Importer un fichier",
+    "retryHint": "Pour réessayer, créez un nouvel import.",
+    "offline": "Vous êtes hors connexion. Accepter ou rejeter un import est irréversible : reconnectez-vous d’abord.",
+    "progress": {
+      "uploaded": "Fichier reçu, en attente de contrôle.",
+      "scanning": "Contrôle du fichier en cours…",
+      "converting": "Conversion en cours. Cela peut durer plusieurs minutes.",
+      "accepting": "Archivage des pages en cours…",
+      "accepting_counted": "Archivage des pages en cours : {{done}} sur {{total}}.",
+      "accepted": "Import accepté : les pages sont archivées.",
+      "rejected": "Import rejeté : aucune page n’a été archivée.",
+      "failed": "L’import a échoué."
+    },
+    "review": {
+      "heading": "Revue des pages",
+      "summary_one": "{{count}} page relue sur {{total}}",
+      "summary_other": "{{count}} pages relues sur {{total}}",
+      "empty": "Aucune page à relire.",
+      "grid": "Pages à relire",
+      "page": "Page {{index}}",
+      "done": "Relue",
+      "todo": "À relire",
+      "title": "Titre de la page",
+      "reviewed": "J’ai relu cette page",
+      "save": "Enregistrer la page",
+      "saved": "Page enregistrée."
+    },
+    "accept": {
+      "open": "Accepter l’import…",
+      "title": "Accepter l’import",
+      "text": "Les pages seront archivées une à une, puis scellées : elles ne pourront plus être modifiées. Cette action est irréversible.",
+      "confirm": "Accepter et archiver"
+    },
+    "reject": {
+      "open": "Rejeter l’import…",
+      "title": "Rejeter l’import",
+      "text": "Aucune page ne sera archivée et cet import sera abandonné. Cette action est irréversible.",
+      "confirm": "Rejeter l’import"
+    },
+    "errors": {
+      "generic": "Le fichier n’a pas pu être importé.",
+      "macros_present": "Le fichier contient des macros : il est refusé par sécurité.",
+      "encrypted": "Le fichier est protégé par un mot de passe : il est refusé.",
+      "unreadable": "Le fichier est illisible ou abîmé.",
+      "unsupported": "Ce type de fichier n’est pas accepté pour un import.",
+      "timeout": "La conversion a pris trop de temps.",
+      "too_many_pages": "Le fichier compte trop de pages (1 000 par défaut, réglable par l’organisation).",
+      "too_large": "Le fichier ou une image est trop volumineux.",
+      "multipage_tiff": "Les fichiers TIFF de plusieurs pages ne sont pas acceptés.",
+      "conversion_failed": "La conversion n’a pas abouti.",
+      "original_unavailable": "Le fichier d’origine n’est plus lisible.",
+      "zip_empty": "L’archive ne contient aucune image.",
+      "zip_unsupported_entry": "L’archive contient autre chose que des images autorisées.",
+      "zip_nested": "Les archives imbriquées sont refusées.",
+      "zip_too_many_entries": "L’archive contient trop de fichiers (1 000 au plus).",
+      "zip_too_large": "L’archive est trop volumineuse une fois décompressée.",
+      "zip_ratio": "Le taux de compression de l’archive est anormal : elle est refusée.",
+      "zip_unsafe_path": "L’archive contient des chemins non sûrs : elle est refusée.",
+      "zip_symlink": "L’archive contient un lien symbolique : elle est refusée."
+    }
+  },
   "recognizedText": {
     "heading": "Texte reconnu",
     "loading": "Lecture du texte reconnu…",
