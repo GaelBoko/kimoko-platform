@@ -505,11 +505,13 @@ stateDiagram-v2
   scanning --> converting
   converting --> awaiting_review : conversion réussie (représentations + aperçus)
   converting --> failed : erreur de conversion
-  awaiting_review --> accepted : toutes les pages revues + acceptation
+  awaiting_review --> accepting : toutes les pages revues + acceptation
   awaiting_review --> rejected : abandon
+  accepting --> accepted : toutes les pages archivées
+  accepting --> failed : échec de l'archivage d'une page (les pages déjà archivées le restent)
 ```
 
-`failed`, `accepted` et `rejected` sont terminaux. Un import en échec peut être relancé en créant un nouvel import.
+`failed`, `accepted` et `rejected` sont terminaux. Un import en échec peut être relancé en créant un nouvel import. L'état `accepting` (E7.1, ADR 0047) est celui de l'acceptation asynchrone (API-15) ; il ne figurait pas dans la première version de ce diagramme. Un document n'a qu'un import *en cours* à la fois ; les imports terminés peuvent se succéder (R13).
 
 ### 6.4 Demande de publication
 
@@ -908,6 +910,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `ImportConverted` | La conversion d'un import a réussi | `imported_file_id`, `page_count` | Archivage (revue) |
 | `PageArchived` | Une page est scellée | `page_id`, `document_id`, `number`, `sealed_hash`, `is_erratum` | Traitements, Documents, Publication ; Connaissances, Veille (ph. 2–3) |
 | `PageTextUpdated` | Une nouvelle version courante du texte reconnu existe | `page_id`, `block_id`, `engine`, `engine_version` | Recherche |
+| `PageRecognitionRequested` | Une commande demande de refaire le texte reconnu d'une page archivée (E6.4) | `page_id` | Traitements (`ingestion.rerun_ocr`) |
 | `DocumentSealed` | Un document est scellé | `document_id` | Publication |
 | `PageWithdrawn` | Un retrait exceptionnel est exécuté | `page_id`, `document_id`, `reason_code`, `crypto_shred` | Publication, Stockage, Recherche |
 | `ConsentRevoked` | Un consentement est révoqué | `consent_id`, `page_id?`, `block_id?` | Publication |
@@ -917,6 +920,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `PublicationExpired` | Une publication a expiré | `publication_id` | Publication (publisher) |
 | `PublicationSuspended` / `PublicationResumed` | Modération | `publication_id` | Publication (publisher) |
 | `FixityFailed` | Une vérification d'intégrité échoue | `file_object_id`, `copy_location` | Administration |
+| `SealVerificationRequested` | Un lecteur demande la vérification du sceau d'une page | `page_id` | Archivage |
 
 Un nouvel événement est ajouté ici **et** dans `ARCHITECTURE.md` §11, dans la même PR.
 
@@ -930,7 +934,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 |---|---|
 | Identité | `USER_INVITED`, `USER_PROVISIONED`, `USER_PROFILE_UPDATED`, `ROLE_GRANTED`, `ROLE_REVOKED`, `MEMBERSHIP_REVOKED`, `INVITATION_ACCEPTED`, `GUEST_INVITED`, `GUEST_REVOKED` |
 | Documents | `DOCUMENT_CREATED`, `DOCUMENT_UPDATED`, `DOCUMENT_SEALED` |
-| Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED` |
+| Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED`, `PAGE_TEXT_RECORDED`, `PAGE_DERIVATIVE_RECORDED`, `PAGE_RECOGNITION_REQUESTED` |
 | Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
 | Import | `IMPORT_UPLOADED`, `IMPORT_ACCEPTED`, `IMPORT_REJECTED` |
 | Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |

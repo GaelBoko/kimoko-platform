@@ -31,6 +31,7 @@ from kimoko.modules.documents.repositories.tables import document, page
 
 __all__ = [
     "PageRecord",
+    "archived_ids",
     "delete",
     "draft_positions",
     "insert",
@@ -199,6 +200,36 @@ async def seal_columns(
         )
     ).one_or_none()
     return None if row is None else (row.number, row.sealed_hash, row.archival_file_id)
+
+
+async def archived_ids(
+    session: AsyncSession,
+    organization_id: UUID,
+    *,
+    document_id: UUID | None,
+    page_id: UUID | None,
+    after: UUID | None,
+    limit: int,
+) -> list[UUID]:
+    """Identifiers of the archived pages of an organisation, in order, after `after`. For a task
+    that acts for the platform on every page (no right of its own: the caller is a command)."""
+    rows = await session.execute(
+        text(
+            "SELECT id FROM app.page WHERE organization_id = :org AND state = 'archived'"
+            " AND (CAST(:document AS uuid) IS NULL OR document_id = :document)"
+            " AND (CAST(:page AS uuid) IS NULL OR id = :page)"
+            " AND (CAST(:after AS uuid) IS NULL OR id > :after)"
+            " ORDER BY id LIMIT :limit"
+        ),
+        {
+            "org": organization_id,
+            "document": document_id,
+            "page": page_id,
+            "after": after,
+            "limit": limit,
+        },
+    )
+    return [row.id for row in rows]
 
 
 async def draft_positions(

@@ -69,7 +69,7 @@ async def test_up_down_up_on_both_trees(kimoko_postgres: KimokoPostgres):
         "private": (
             "kimoko_private",
             {"app", "procrastinate"},
-            "e5_7b_private_working_purge",
+            "e7_1_private_import",
         ),
         "public": ("kimoko_public", {"pub"}, "e0_6_public_foundation"),
     }

@@ -86,7 +86,17 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E5-05](RCT-E5-05-purger-les-orphelins.md) | Purger les objets orphelins de l'archive : compte dédié, désactivation par défaut | E5.7a | E5.7a | jouable (non jouée) |
 | [RCT-E5-06](RCT-E5-06-archiver-plusieurs-pages-depuis-l-atelier.md) | Archiver plusieurs pages depuis l'atelier : sélection, aperçus, confirmation unique, arrêt et reprise (P3) | E5.9 | E5.9 | jouée par script le 13/12/2026 |
 | [RCT-E5-07](RCT-E5-07-purger-working.md) | Purger les fichiers inutilisés de `working` : désactivation par défaut, brouillons intacts | E5.7b | E5.7b | jouable (non jouée) |
+| [RCT-E5-08](RCT-E5-08-verifier-le-sceau-d-une-page.md) | Vérifier le sceau d'une page archivée : manifeste, recalcul des empreintes, résultat | E5.8 | E5.8 | jouable (non jouée) |
+| [RCT-E6-01](RCT-E6-01-texte-natif-d-une-page.md) | Texte reconnu d'une page archivée : texte natif des blocs de texte, une ligne courante, sceau intact | E6.1a | E6.1a | jouable (non jouée) |
+| [RCT-E6-02](RCT-E6-02-texte-d-un-pdf.md) | Texte d'un PDF archivé : couche texte lue dans l'archive, PDF scanné sans texte, sceau intact | E6.1b | E6.1b | jouable (non jouée) |
+| [RCT-E6-03](RCT-E6-03-ocr-d-une-image-et-d-un-scan.md) | OCR d'une image et d'un PDF scanné : texte et positions des mots, PDF à texte non relu, sceau intact | E6.1c | E6.1c | jouable (non jouée) |
+| [RCT-E6-04](RCT-E6-04-transcription-d-un-enregistrement.md) | Transcription d'un enregistrement audio : texte et horodatage des mots, sceau intact | E6.1d | E6.1d | jouable (non jouée) |
+| [RCT-E6-05](RCT-E6-05-miniatures-et-versions-legeres.md) | Miniatures et versions légères d'une page archivée : WebP sans métadonnées, PDF, sceau intact | E6.3a | E6.3a | jouable (non jouée) |
+| [RCT-E6-06](RCT-E6-06-copie-legere-opus.md) | Copie légère Opus d'un enregistrement archivé : sans étiquettes, jamais plus lourde, sceau intact | E6.3b | E6.3b | jouable (non jouée) |
+| [RCT-E6-07](RCT-E6-07-relancer-la-reconnaissance.md) | Relancer la reconnaissance du texte après un changement de moteur : texte ajouté, ancien conservé, sceau intact | E6.4 | E6.4 | jouable (non jouée) |
+| [RCT-E6-08](RCT-E6-08-lire-le-texte-reconnu.md) | Lire le texte reconnu et les dérivés d'une page archivée par l'API : ordre, texte courant, liens de 60 s, droits | E6.5 | E6.5 | jouable (non jouée) |
 | [RCT-E6-09](RCT-E6-09-lire-le-texte-reconnu-a-l-ecran.md) | Lire à l'écran le texte reconnu d'une page archivée : moteur et qualité, tranches, liens de 60 s | E6.5 (front) | E6.5 | jouable (non jouée) |
+| [RCT-E7-01](RCT-E7-01-tables-d-import.md) | Tables d'import : états, un import actif par document, aperçus de pages, gardes de la base | E7.1 | E7.1 | jouable (non jouée) |
 
 ## Écrire une fiche
 

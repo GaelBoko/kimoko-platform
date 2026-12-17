@@ -459,6 +459,7 @@ uv run kimoko api | worker | public-api       # lancer un processus seul
 uv run kimoko bootstrap --main-org-slug plateforme --admin-email admin@example.org --hosting-country CG
 uv run kimoko audit verify --org <slug>       # vérifier la chaîne du journal (--platform, --all ; code 1 si rompue)
 uv run kimoko publisher rebuild --org <slug>  # reconstruire la copie publique d'une organisation
+uv run kimoko ingestion rerun --org <slug> [--document <id> | --page <id>] [--limit N] [--dry-run]  # refaire le texte reconnu après un changement de moteur
 ```
 
 ### 8.3 Front-end (depuis `frontend/`)

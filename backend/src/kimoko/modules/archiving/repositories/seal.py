@@ -10,7 +10,15 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-__all__ = ["SealRecord", "insert_page_key", "insert_page_seal", "read_page_seal", "sealed_by"]
+__all__ = [
+    "SealRecord",
+    "insert_page_key",
+    "insert_page_seal",
+    "lock_verification",
+    "read_page_key",
+    "read_page_seal",
+    "sealed_by",
+]
 
 _INSERT_KEY = text(
     "INSERT INTO app.page_key (page_id, organization_id, kek_ref, wrapped_dek)"
@@ -34,9 +42,15 @@ async def sealed_by(session: AsyncSession, organization_id: UUID, page_id: UUID)
 
 
 _READ_SEAL = text(
-    "SELECT manifest_sha256, manifest_version, sealed_at, sealed_by FROM app.page_seal"
-    " WHERE page_id = :page AND organization_id = :org"
+    "SELECT manifest_sha256, manifest_version, sealed_at, sealed_by, manifest_file_id"
+    " FROM app.page_seal WHERE page_id = :page AND organization_id = :org"
 )
+_READ_KEY = text(
+    "SELECT kek_ref, wrapped_dek FROM app.page_key"
+    " WHERE page_id = :page AND organization_id = :org AND wrapped_dek IS NOT NULL"
+)
+# `page_seal` is append-only (no UPDATE right, so no row lock): an advisory lock instead.
+_LOCK_VERIFICATION = text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +59,7 @@ class SealRecord:
     manifest_version: int
     sealed_at: datetime
     sealed_by: UUID
+    manifest_file_id: UUID
 
 
 async def read_page_seal(
@@ -54,7 +69,28 @@ async def read_page_seal(
     row = found.one_or_none()
     if row is None:
         return None
-    return SealRecord(row.manifest_sha256, row.manifest_version, row.sealed_at, row.sealed_by)
+    return SealRecord(
+        row.manifest_sha256,
+        row.manifest_version,
+        row.sealed_at,
+        row.sealed_by,
+        row.manifest_file_id,
+    )
+
+
+async def read_page_key(
+    session: AsyncSession, organization_id: UUID, page_id: UUID
+) -> tuple[str, bytes] | None:
+    """(kek_ref, wrapped key) of the page; `None` if it has none left (erased, H-02)."""
+    row = (
+        await session.execute(_READ_KEY, {"page": page_id, "org": organization_id})
+    ).one_or_none()
+    return None if row is None else (row.kek_ref, bytes(row.wrapped_dek))
+
+
+async def lock_verification(session: AsyncSession, page_id: UUID) -> None:
+    """One verification of a page at a time, until the end of the transaction."""
+    await session.execute(_LOCK_VERIFICATION, {"key": f"seal-verification:{page_id}"})
 
 
 async def insert_page_key(

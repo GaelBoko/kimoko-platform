@@ -119,6 +119,7 @@ Par défaut **aucun** droit ; chaque migration qui crée une table accorde expli
 | `page_seal` | ✔ | ✔ | — | — | Ajout seul |
 | `page_key` | ✔ | ✔ | colonnes `wrapped_dek`, `shredded_at`, `shredded_by` | — | Effacement cryptographique |
 | `page_text` | ✔ | ✔ | colonne `is_current` | — | |
+| `block_derivative` | ✔ | ✔ | — | — | Ajout seul (E6.3a, ADR 0043) |
 | `page_withdrawal` | ✔ | ✔ | colonnes d'approbation, d'exécution et `cancelled_at` | — | |
 | `imported_file`, `import_page_preview` | ✔ | ✔ | ✔ | — | |
 | `publication_*`, `publication`, `public_representation` | ✔ | ✔ | ✔ | — | |
@@ -265,7 +266,7 @@ CREATE TYPE app.storage_bucket            AS ENUM ('working', 'archive', 'deriva
 CREATE TYPE app.scan_state                AS ENUM ('pending', 'scanning', 'clean', 'infected',
                                                    'hash_mismatch', 'rejected_type');   -- DB-07
 CREATE TYPE app.import_state              AS ENUM ('uploaded', 'scanning', 'converting', 'awaiting_review',
-                                                   'accepted', 'rejected', 'failed');
+                                                   'accepting', 'accepted', 'rejected', 'failed');  -- E7.1, ADR 0047
 CREATE TYPE app.withdrawal_reason         AS ENUM ('legal_obligation', 'personal_data', 'sacred_knowledge');
 CREATE TYPE app.publication_request_state AS ENUM ('draft', 'awaiting_authorization', 'authorized', 'checking',
                                                    'needs_correction', 'rejected', 'ready', 'published',
@@ -750,6 +751,12 @@ RLS : toutes les tables de cette section.
 
 Implémentation (E5.4a, migration `e5_4a_private_page_seal_key`) : `page_seal` et `page_key` seulement (`page_text`, `page_withdrawal`… arrivent avec leurs epics). Clés étrangères composites `fk_page_seal_page` et `fk_page_key_page` `(page_id, organization_id)` vers `page` ; `ck_page_seal_sha256`, `ck_page_seal_version`, `ck_page_seal_algorithm`, `ck_page_key_kek_ref`, `ck_page_key_shred`, `ck_page_key_shred_by` ; `audit_entry_id` sans clé étrangère (le journal est chaîné par organisation). Droits d'`app_rw` : `page_seal` SELECT et INSERT ; `page_key` SELECT, INSERT et UPDATE **par colonne** (`wrapped_dek`, `shredded_at`, `shredded_by`). Triggers : `trg_page_seal_consistency` (BEFORE INSERT : page `archived`, `manifest_sha256 = page.sealed_hash`, fichier manifeste de la même organisation, sinon `seal_mismatch`) ; `trg_a_append_only` et `trg_a_append_only_truncate` sur `page_seal` ; `trg_page_key_shred_once` (seule transition `wrapped_dek` non NULL → NULL, `kek_ref`, `page_id` et `organization_id` immuables, sinon `page_key_immutable`) ; **ajout au pack** `trg_a_page_key_no_delete` et `trg_a_page_key_no_delete_truncate` : une clé n'est jamais supprimée, propriétaire compris (un `DELETE` serait un effacement sans trace). Ordre dans la transaction d'archivage : la page est mise à jour (`state`, `sealed_hash`) **avant** l'insertion du sceau ; la ligne `page_key` est insérée dans la transaction d'archivage, pas au brouillon (ADR 0031, 0035) : la clé est générée avant l'écriture des objets d'archive, et n'est enregistrée qu'avec le commit. Les triggers d'immutabilité de `page`, `block` et `block_source` sont livrés en E5.5.
 
+Implémentation (E6.2, migration `e6_2_private_page_text`) : `page_text` seulement. **Écarts au DDL de référence** : `block_id` est `NOT NULL` (un texte courant par bloc, DB-14 ; un bloc nul rendrait `uq_page_text_run` et `uq_page_text_current` sans effet) ; clés étrangères composites `fk_page_text_page` et `fk_page_text_block` `(…, organization_id)` ; `ck_page_text_quality` et `ck_page_text_engine` (moteur et version jamais vides) ; index `ix_page_text_page` et `ix_page_text_layout_file_id`. Trigger `trg_page_text_consistency` (AFTER INSERT) : la page est `archived`, le bloc lui appartient et le fichier de positions est de la même organisation, sinon `page_text_mismatch` (message d'anomalie, jamais une erreur utilisateur). Droits d'`app_rw` : `SELECT`, `INSERT`, et `UPDATE (is_current)` seulement ; **aucun `DELETE`** : une version précédente reste la trace de ce qu'un ancien moteur a lu (l'effacement d'une page retirée est E12). Relance d'un moteur (E6.4) : mettre `is_current` à `false` sur l'ancienne ligne **avant** d'insérer la nouvelle (`uq_page_text_current`). La table n'appartient pas au scellé (H-20) : aucun trigger d'immutabilité.
+
+Implémentation (E6.3a, migration `e6_3a_private_block_derivative`, ADR 0043) : `block_derivative` **hors du DDL de référence**, qui ne reliait aucun dérivé à son bloc. Colonnes : `id`, `organization_id`, `page_id`, `block_id`, `kind` (`thumbnail` ou `light_copy`), `file_id` (fichier du bucket `derivatives`, de rôle égal à `kind`), `source_sha256` (empreinte du fichier scellé réduit), `engine` (`pillow`, `pypdfium2`), `engine_version`, `created_at` ; clés composites `(page_id, organization_id)` et `(block_id, organization_id)` ; `uq_block_derivative_run` sur `(block_id, kind, engine, engine_version)` ; trigger `trg_block_derivative_consistency` (page `archived`, bloc de la page, fichier de l'organisation, du bucket `derivatives`, du rôle du type). Droits `SELECT`, `INSERT` : aucun `UPDATE`, aucun `DELETE`. Un moteur plus récent ajoute une ligne, le lecteur prend la plus récente d'un type (`created_at`). E6.3b (ADR 0044) : la copie Opus d'un enregistrement est un `light_copy` de moteur `ffmpeg-libopus` (type de média `audio/ogg`), sans changement de schéma.
+
+Usage (E6.1c, ADR 0041) : `layout_file_id` désigne un `file_object` de rôle `word_positions`, dans le bucket `derivatives`, `encryption = 'org_dek'`, `scan_state = 'clean'`, clé `{org}/{page}/word_positions/{sha256}.json` ; `quality_score` y est la moyenne des confiances de l'OCR, `NULL` pour une couche texte (E6.1b) ; pour une transcription (E6.1d, ADR 0042), la probabilité moyenne des mots, et `layout_file_id` désigne le même type de fichier (`word_positions`, `unit: "second"`, mots `{i,t,s,e,p,o}`). Aucune migration.
+
 ---
 
 ## 11. Base privée — import
@@ -772,7 +779,7 @@ CREATE TABLE app.imported_file (
   created_at             timestamptz NOT NULL DEFAULT now(),
   created_by             uuid NOT NULL REFERENCES app.app_user(id),
   CONSTRAINT ck_imported_file_accepted CHECK ((state = 'accepted') = (accepted_at IS NOT NULL)),
-  CONSTRAINT uq_imported_file_document UNIQUE (document_id)
+  -- E7.1 (ADR 0047) : pas de UNIQUE (document_id), voir l'index partiel ci-dessous (R13)
 );
 
 CREATE TABLE app.import_page_preview (
@@ -793,6 +800,8 @@ CREATE TABLE app.import_page_preview (
 ```
 
 RLS : les deux tables.
+
+Implémentation (E7.1, migration `e7_1_private_import`, ADR 0047) : écarts au DDL ci-dessus. (1) `import_state` compte `accepting` (acceptation asynchrone, API-15) : `awaiting_review → accepting → accepted | failed`. (2) `UNIQUE (document_id)` est remplacé par l'index unique partiel `uq_imported_file_active_document` (un import *en cours* par document : `uploaded`, `scanning`, `converting`, `awaiting_review`, `accepting`), parce que R13 permet d'ajouter d'autres fichiers à un document importé non scellé. (3) Clés composites `(document_id, organization_id)`, `(imported_file_id, organization_id)` et `(created_page_id, organization_id)` ; `uq_imported_file_id_org`. (4) Contraintes ajoutées : `ck_imported_file_failed` (un échec dit pourquoi), `ck_imported_file_converted` (représentation, moteur et nombre de pages connus dès `awaiting_review`), `ck_imported_file_accepted_by`, `uq_import_page_preview_created_page` (une page naît d'un seul aperçu), contrôles de dates et de précision comme pour une page. (5) Triggers : `trg_imported_file_insert` (AFTER : `uploaded`, document non scellé, original de rôle `import_original`, de l'organisation), `trg_a_imported_file_transition` (BEFORE UPDATE : transitions du diagramme, états terminaux figés, représentation de rôle `import_rendition`), `trg_import_page_preview_consistency` (AFTER INSERT OR UPDATE : aperçu créé pendant `converting`, fichiers `import_rendition` et `thumbnail`, métadonnées modifiables en `awaiting_review` seulement, `created_page_id` écrit une fois pendant `accepting`). (6) Droits : `SELECT`, `INSERT` ; `UPDATE` par colonne (`state`, `rendition_file_id`, `conversion_engine`, `page_count`, `unsourced_accepted`, `error_code`, `accepted_by`, `accepted_at` ; `title`, dates, `date_precision`, `sensitivity`, `reviewed`, `created_page_id`) ; aucun `DELETE`.
 
 ---
 
@@ -1505,7 +1514,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | E3 | Types fichiers, `file_object`, `upload`, `fixity_check` |
 | E4 | `document`, `document_member`, `page`, `block`, `source_type` (+ données), `source`, `block_source`, `status_change`, `validation_transition_rule` (+ données), `consent`, triggers de documents et de brouillons |
 | E5 | `page_seal`, `page_key` (E5.4a, faite) ; triggers d'immutabilité complets, `trg_document_state`, `trg_documented_fact_requires_source` (E5.5, faite) |
-| E6 | `page_text`, index FTS privés |
+| E6 | `page_text`, index FTS privés, `block_derivative` |
 | E7 | `imported_file`, `import_page_preview` |
 | E8 | Triggers de scellement du document, `v_page_errata` |
 | E10 | `publication_request`, `publication_scope_item`, `publication_authorization`, `publication_policy` (+ règles globales), `publication_check_run`, `publication_check_result`, `v_publication_run_ready` |

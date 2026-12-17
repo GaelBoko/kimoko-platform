@@ -58,6 +58,7 @@ from kimoko.modules.storage.services.fixity import (
 )
 from kimoko.modules.storage.services.organization_keys import OrganizationKeys
 from kimoko.modules.storage.services.orphan_sweep import OrphanSweep
+from kimoko.modules.storage.services.page_keys import PageKeys
 from kimoko.modules.storage.services.working_purge import FileUse, WorkingPurge
 
 __all__ = [
@@ -84,6 +85,7 @@ __all__ = [
     "OpenedFile",
     "OrganizationKeys",
     "OrphanSweep",
+    "PageKeys",
     "S3ArchiveSweeper",
     "S3ObjectStore",
     "ScanState",

@@ -52,6 +52,15 @@
 | 0036 | Archivage groupé : reprise, ordre et paramètre | proposé | E5.6 | [0036-archivage-groupe-reprise-ordre-parametre.md](0036-archivage-groupe-reprise-ordre-parametre.md) |
 | 0037 | Garde-fous de la purge des orphelins : désactivée par défaut, limite par passage | proposé | E5.7a | [0037-garde-fous-de-la-purge-des-orphelins.md](0037-garde-fous-de-la-purge-des-orphelins.md) |
 | 0038 | Purge des fichiers inutilisés de `working` : délais, `purged_at`, désactivation par défaut | proposé | E5.7b | [0038-purge-de-working.md](0038-purge-de-working.md) |
+| 0039 | Vérification du sceau d'une page : lecture du résultat, écarts de texte, demandes en rafale | proposé | E5.8 | [0039-verification-du-sceau-d-une-page.md](0039-verification-du-sceau-d-une-page.md) |
+| 0040 | Texte des PDF d'une page archivée et lecture de l'archive : pypdf en processus séparé, plafond du texte, objets altérés jamais indexés | proposé | E6.1b | [0040-texte-des-pdf-et-lecture-de-l-archive.md](0040-texte-des-pdf-et-lecture-de-l-archive.md) |
+| 0041 | OCR Tesseract des images et des PDF scannés : Tesseract par apt, positions chiffrées avec la clé d'organisation, rendu pypdfium2, plafonds | proposé | E6.1c | [0041-ocr-tesseract-des-images-et-des-pdf-scannes.md](0041-ocr-tesseract-des-images-et-des-pdf-scannes.md) |
+| 0042 | Transcription des enregistrements : faster-whisper `small` int8 en processus séparé, ffmpeg, une heure au plus, modèle embarqué | proposé | E6.1d | [0042-transcription-faster-whisper.md](0042-transcription-faster-whisper.md) |
+| 0043 | Dérivés d'une page : miniatures et versions légères en WebP, table `block_derivative`, aucune métadonnée de l'original | proposé | E6.3a | [0043-derives-miniatures-et-versions-legeres.md](0043-derives-miniatures-et-versions-legeres.md) |
+| 0044 | Copie légère audio : Opus 48 kbps par ffmpeg, même table `block_derivative`, jamais plus lourde que l'original | proposé | E6.3b | [0044-copie-legere-audio-opus.md](0044-copie-legere-audio-opus.md) |
+| 0045 | Relancer la reconnaissance du texte sur demande : commande `kimoko ingestion rerun`, événement `PageRecognitionRequested`, le plus récent gagne | proposé | E6.4 | [0045-relancer-la-reconnaissance-du-texte.md](0045-relancer-la-reconnaissance-du-texte.md) |
+| 0046 | Lire le texte reconnu et les dérivés : `GET /pages/{id}/text`, liens à la demande, page retirée en 404 | proposé | E6.5 | [0046-lire-le-texte-reconnu-et-les-derives.md](0046-lire-le-texte-reconnu-et-les-derives.md) |
+| 0047 | Import : l'état `accepting` (acceptation asynchrone) et un seul import actif par document (R13) | proposé | E7.1 | [0047-import-etats-et-un-import-actif-par-document.md](0047-import-etats-et-un-import-actif-par-document.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
