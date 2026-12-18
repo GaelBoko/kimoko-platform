@@ -48,3 +48,17 @@ class ImportUploaded(DomainEvent):
     document_id: UUID
     original_file_id: UUID
     original_format: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ImportAccepted(DomainEvent):
+    """The author accepted the review and the import is `accepting` (E7.3c, API-15): the pages are
+    archived one by one by `archiving.on_import_accepted`, each in its own transaction (R12)."""
+
+    event_type: ClassVar[str] = "ImportAccepted"
+    aggregate_type: ClassVar[str] = "imported_file"
+    aggregate_field: ClassVar[str] = "imported_file_id"
+
+    imported_file_id: UUID
+    document_id: UUID
+    page_count: int

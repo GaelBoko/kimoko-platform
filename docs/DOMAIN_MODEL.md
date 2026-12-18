@@ -763,7 +763,7 @@ La page affiche : cadenas, numéro, date d'archivage, empreinte courte (`<SealBa
 - **Préconditions de l'acceptation** : toutes les pages marquées revues ; conversion réussie.
 - **Effets de l'acceptation** : document `origin=import` (créé au dépôt) ; pour chaque page convertie, dans l'ordre : création d'une page portant un bloc `pdf` ou `image` (la représentation de la page) puis **archivage** par la même règle que §9.6, la revue page par page tenant lieu d'aperçu ; l'original est conservé dans l'archive avec son empreinte et le moteur de conversion.
 - **Ensuite** : le document peut recevoir de nouvelles pages à la fin tant qu'il n'est pas scellé (R13).
-- **Journal** : `IMPORT_UPLOADED`, `IMPORT_PAGE_EDITED`, `IMPORT_PAGE_REVIEWED`, `IMPORT_ACCEPTED`, `IMPORT_REJECTED`, puis `PAGE_ARCHIVED` par page. **Événements** : `ImportUploaded`, `ImportConverted`, `PageArchived`.
+- **Journal** : `IMPORT_UPLOADED`, `IMPORT_PAGE_EDITED`, `IMPORT_PAGE_REVIEWED`, `IMPORT_ACCEPTED`, `IMPORT_ACCEPT_FAILED`, `IMPORT_REJECTED`, puis `PAGE_CREATED` et `PAGE_ARCHIVED` par page. **Événements** : `ImportUploaded`, `ImportConverted`, `ImportAccepted`, `PageArchived`.
 - **Erreurs** : `UNSUPPORTED_MEDIA_TYPE`, `UPLOAD_HASH_MISMATCH`.
 
 🔷 **DOM-10** — Les contrôles préalables de R5 (titre, date, auteur, sources, consentements) s'appliquent aussi aux pages importées : titre par défaut « {titre du document} — page {n} » modifiable pendant la revue, date « non datée » par défaut, auteur = auteur du document par défaut, « Non sourcé » accepté explicitement **pour l'ensemble de l'import** à l'acceptation, sensibilité `none` par défaut avec possibilité de la changer par page pendant la revue. L'acceptation est refusée si une page déclarée sensible n'a pas son consentement.
@@ -937,7 +937,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 | Documents | `DOCUMENT_CREATED`, `DOCUMENT_UPDATED`, `DOCUMENT_SEALED` |
 | Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED`, `PAGE_TEXT_RECORDED`, `PAGE_DERIVATIVE_RECORDED`, `PAGE_RECOGNITION_REQUESTED` |
 | Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
-| Import | `IMPORT_UPLOADED`, `IMPORT_CONVERTED`, `IMPORT_CONVERSION_FAILED`, `IMPORT_PAGE_EDITED`, `IMPORT_PAGE_REVIEWED`, `IMPORT_ACCEPTED`, `IMPORT_REJECTED` |
+| Import | `IMPORT_UPLOADED`, `IMPORT_CONVERTED`, `IMPORT_CONVERSION_FAILED`, `IMPORT_PAGE_EDITED`, `IMPORT_PAGE_REVIEWED`, `IMPORT_ACCEPTED`, `IMPORT_ACCEPT_FAILED`, `IMPORT_REJECTED` |
 | Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |
 | Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORT_HANDLED` |
 | Accès et intégrité | `FILE_ACCESSED`, `FIXITY_CHECKED`, `FIXITY_FAILED`, `ORPHAN_PURGED`, `WORKING_FILE_PURGED`, `EXPORT_CREATED`, `AUDIT_CHAIN_VERIFIED` |

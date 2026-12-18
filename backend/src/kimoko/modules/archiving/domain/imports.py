@@ -19,7 +19,7 @@ carries the same table (a test compares them).
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
 from enum import StrEnum
 from types import MappingProxyType
@@ -35,11 +35,13 @@ __all__ = [
     "ImportState",
     "InvalidImportTransitionError",
     "can_transition",
+    "consent_blocked",
     "is_reviewable",
     "is_terminal",
     "page_etag",
     "refuse_sacred",
     "require_transition",
+    "unreviewed",
 ]
 
 
@@ -128,3 +130,19 @@ def refuse_sacred(sensitivity: str) -> None:
             ErrorCode.VALIDATION_ERROR,
             field_errors=[FieldError("sensitivity", "SACRED_NOT_ALLOWED", "invalid")],
         )
+
+
+# The sensitivities whose archiving needs a consent recorded on the page (rights_and_consents,
+# R5). A page of an import does not exist before the acceptance, so no consent can be given to it:
+# such a page is kept out of the import and written by hand (ADR 0051).
+CONSENT_SENSITIVITIES: Final = frozenset({"identifiable_person", "community_knowledge"})
+
+
+def unreviewed(reviewed: Iterable[tuple[int, bool]]) -> list[int]:
+    """Indices of the pages the author has not marked reviewed (R11, API-15)."""
+    return [index for index, done in reviewed if not done]
+
+
+def consent_blocked(sensitivities: Iterable[tuple[int, str]]) -> list[int]:
+    """Indices of the pages declared with a sensitivity that needs a consent (DOM-10)."""
+    return [index for index, level in sensitivities if level in CONSENT_SENSITIVITIES]

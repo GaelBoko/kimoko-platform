@@ -11,6 +11,7 @@ which holds the private store and the key service.
 
 from __future__ import annotations
 
+from importlib import metadata
 from uuid import UUID
 
 import procrastinate
@@ -18,12 +19,65 @@ import procrastinate
 from kimoko.core.db import UnitOfWork
 from kimoko.core.events import DomainEvent, event_class
 from kimoko.core.handlers import ReceivedEvent, event_handler
-from kimoko.modules.archiving.events import SealVerificationRequested
+from kimoko.core.jobs import JobResources
+from kimoko.core.security.access import PolicyRegistry
+from kimoko.modules.archiving.events import ImportAccepted, SealVerificationRequested
+from kimoko.modules.archiving.providers.verapdf_validator import VeraPdfValidator
+from kimoko.modules.archiving.providers.weasyprint_renderer import WeasyPrintRenderer
+from kimoko.modules.archiving.services.import_acceptance import ImportAcceptance
 from kimoko.modules.archiving.services.import_results import ImportConversionResults
+from kimoko.modules.archiving.services.preview import PageArchiveService
+from kimoko.modules.archiving.services.sealing import PageSealer
 from kimoko.modules.archiving.services.verification import SealVerification
-from kimoko.modules.storage.api import key_provider, object_store
+from kimoko.modules.documents.api import register_policies as register_documents_policies
+from kimoko.modules.storage.api import (
+    FileDownloads,
+    OrganizationKeys,
+    key_provider,
+    object_store,
+)
 
 blueprint = procrastinate.Blueprint()
+
+# What archiving a page needs (WeasyPrint pool, veraPDF): built on first use and kept for the life
+# of the worker, like the pool of the API.
+_PAGE_WORKERS = 1
+_PAGE_TIMEOUT_SECONDS = 60  # the API answers within 10 s; a job can wait longer
+_PAGE_MAX_BYTES = 50 * 1024 * 1024  # as `archive_max_page_bytes` of the API
+_acceptance: ImportAcceptance | None = None
+
+
+def _import_acceptance(job_resources: JobResources) -> ImportAcceptance:
+    global _acceptance
+    settings = job_resources.settings
+    if settings is None:
+        raise RuntimeError("pages are archived by a worker with storage and key access")
+    if _acceptance is None:
+        store = object_store(settings)
+        provider = key_provider(settings)
+        registry = PolicyRegistry()
+        register_documents_policies(registry)
+        pages = PageArchiveService(
+            job_resources.sessions,
+            store=store,
+            keys=OrganizationKeys(provider),
+            downloads=FileDownloads(store, OrganizationKeys(provider)),
+            renderer=WeasyPrintRenderer(
+                workers=_PAGE_WORKERS, timeout_seconds=_PAGE_TIMEOUT_SECONDS
+            ),
+            validator=VeraPdfValidator(concurrency=_PAGE_WORKERS),
+            tokens=None,
+            sealer=PageSealer(
+                store=store,
+                provider=provider,
+                software_version=metadata.version("kimoko"),
+                renderer=f"weasyprint-{metadata.version('weasyprint')}",
+            ),
+            max_page_bytes=_PAGE_MAX_BYTES,
+            timeout_seconds=_PAGE_TIMEOUT_SECONDS,
+        )
+        _acceptance = ImportAcceptance(job_resources.sessions, pages, registry)
+    return _acceptance
 
 
 @event_handler(
@@ -86,4 +140,14 @@ async def on_import_conversion_failed(
         received.organization_id,
         received.event.aggregate_id,
         error_code=str(received.event.payload()["error_code"]),
+    )
+
+
+@event_handler(blueprint, ImportAccepted, name="archiving.on_import_accepted", queue="default")
+async def on_import_accepted(uow: UnitOfWork, received: ReceivedEvent[ImportAccepted]) -> None:
+    """Archive the pages of an accepted import, one transaction each (API-15, R12). The claim of
+    the event commits at the end: a job that dies halfway runs again and resumes."""
+    assert received.organization_id is not None  # an import belongs to an organisation
+    await _import_acceptance(received.resources).run(
+        received.organization_id, received.event.imported_file_id
     )

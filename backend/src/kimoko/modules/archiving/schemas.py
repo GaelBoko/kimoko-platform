@@ -121,6 +121,18 @@ ImportStateOut = Literal[
 ]  # fmt: skip
 
 
+class ImportAcceptIn(BaseModel):
+    """`unsourced_accepted`: « Non sourcé » is accepted for every page of the import (DOM-10)."""
+
+    unsourced_accepted: bool = False
+
+
+class ImportAcceptedOut(BaseModel):
+    id: UUID
+    state: ImportStateOut
+    pages_to_archive: int
+
+
 class ImportOut(BaseModel):
     id: UUID
     document_id: UUID

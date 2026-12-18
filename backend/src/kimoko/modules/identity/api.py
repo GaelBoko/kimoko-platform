@@ -194,6 +194,19 @@ async def find_active_member(
     )
 
 
+async def member_policy(
+    uow: UnitOfWork, organization_id: UUID, user_id: UUID, registry: PolicyRegistry
+) -> AccessPolicy | None:
+    """The rights of an active member, read from the database as for a request (never from a
+    token), for a job that acts for that person (E7.3c): `None` once the membership ended. No
+    second factor is attested: an action that needs one stays refused."""
+    roles = await memberships.active_roles(uow.session, organization_id, user_id)
+    if roles is None:
+        return None
+    context = TenantContext.for_member(organization_id, user_id, roles, mfa=False)
+    return AccessPolicy(context, registry, SECOND_FACTOR)
+
+
 async def display_names(
     uow: UnitOfWork, organization_id: UUID, user_ids: Sequence[UUID]
 ) -> dict[UUID, str]:
@@ -232,6 +245,7 @@ __all__ = (
     "display_names",
     "find_active_member",
     "identity_provider",
+    "member_policy",
     "organization_context",
     "organization_settings",
     "platform_access_policy",
