@@ -252,6 +252,9 @@ class DocumentService:
         can = {
             "update": policy.can(Permission.DOCUMENT_UPDATE, target),
             "invite": policy.can(Permission.DOCUMENT_INVITE, target),
+            # R9, DOM-06: a document with an archived page, not sealed yet (drafts are told on
+            # the attempt: the person may not see them all).
+            "seal": record.state == "archived" and policy.can(Permission.DOCUMENT_SEAL, target),
             # The grouped archiving. H-08: never a guest. INV-10: nor anyone once sealed.
             "archive_pages": record.state != "sealed"
             and policy.can(Permission.PAGE_ARCHIVE, target)

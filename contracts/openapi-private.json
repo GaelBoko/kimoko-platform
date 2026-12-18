@@ -3674,6 +3674,95 @@
         }
       }
     },
+    "/api/v1/documents/{document_id}/seal": {
+      "post": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "Sceller un document (P6)",
+        "description": "Droit `document.seal` (l'auteur ; l'administrateur d'un fonds institutionnel), `Idempotency-Key` obligatoire. `confirmation` = « SCELLER » suivi du slug. **Plus aucune page, erratum compris, ne pourra être ajoutée** (INV-10, DOM-09). `422 SEAL_CONFIRMATION_INVALID`, `409 IMPORT_IN_PROGRESS`, `409 DRAFT_PAGES_REMAIN` (`draft_page_ids`), `409 NO_ARCHIVED_PAGE`, `409 DOCUMENT_SEALED`.",
+        "operationId": "seal_document_api_v1_documents__document_id__seal_post",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentSealIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSealOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sources": {
       "get": {
         "tags": [
@@ -6880,6 +6969,55 @@
         "title": "DocumentPatch",
         "description": "Champs envoyés seulement ; `null` efface description, catégorie, type et suite."
       },
+      "DocumentSealIn": {
+        "properties": {
+          "confirmation": {
+            "type": "string",
+            "title": "Confirmation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "confirmation"
+        ],
+        "title": "DocumentSealIn",
+        "description": "The confirmation is typed: « SCELLER » and the slug of the document (R9, DOM-09)."
+      },
+      "DocumentSealOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "state": {
+            "type": "string",
+            "const": "sealed",
+            "title": "State"
+          },
+          "sealed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Sealed At"
+          },
+          "sealed_by": {
+            "$ref": "#/components/schemas/SealedByOut"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "sealed_at",
+          "sealed_by",
+          "page_count"
+        ],
+        "title": "DocumentSealOut"
+      },
       "DownloadLinkOut": {
         "properties": {
           "url": {
@@ -8810,6 +8948,25 @@
           "requested_at"
         ],
         "title": "SealVerificationAcceptedOut"
+      },
+      "SealedByOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "SealedByOut"
       },
       "SignatoryOut": {
         "properties": {

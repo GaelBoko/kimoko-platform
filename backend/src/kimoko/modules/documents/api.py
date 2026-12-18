@@ -1,5 +1,6 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
+E8.1: `lock_for_seal`, `seal_state` and `mark_document_sealed`, the documents side of sealing.
 E7.3c: `add_imported_draft`, the draft of a page an accepted import archives.
 E7.3b: `validate_date`, `validate_labels`, `SENSITIVITIES` and the date and sensitivity schemas, for
 the review of an import page.
@@ -66,6 +67,13 @@ from kimoko.modules.documents.services.sealed import (
     read_sealed_content,
     require_archived_page,
 )
+from kimoko.modules.documents.services.sealing import (
+    SealState,
+    SealTarget,
+    lock_for_seal,
+    mark_document_sealed,
+    seal_state,
+)
 from kimoko.modules.documents.services.snapshot import DraftSnapshot, read_draft_snapshot
 from kimoko.modules.documents.services.sources import SourceService, SourceView
 
@@ -94,6 +102,8 @@ __all__ = [
     "PageService",
     "PageView",
     "SealOut",
+    "SealState",
+    "SealTarget",
     "SealedBlock",
     "SealedContent",
     "SensitivityOut",
@@ -107,7 +117,9 @@ __all__ = [
     "document_brief",
     "has_invitation",
     "list_archived_page_ids",
+    "lock_for_seal",
     "lock_import_document",
+    "mark_document_sealed",
     "mark_page_archived",
     "read_archived_page",
     "read_bulk_selection",
@@ -118,6 +130,7 @@ __all__ = [
     "require_archived_page",
     "reserve_page_number",
     "seal_out",
+    "seal_state",
     "validate_date",
     "validate_labels",
 ]

@@ -355,7 +355,7 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 
 | Tâche | Contenu | Références |
 |---|---|---|
-| E8.1 | `DocumentSealService` + trigger `trg_page_insert_sealed_doc` ; refus sans page archivée ; confirmation qui annonce qu'aucun erratum ne sera plus possible | DOM-06, DOM-09 ; DB-23 |
+| E8.1 | (faite, ADR 0052) `DocumentSealService` + trigger `trg_a_document_sealed` ; refus sans page archivée ; confirmation qui annonce qu'aucun erratum ne sera plus possible | DOM-06, DOM-09 ; DB-23 |
 | E8.2 | Erratum (`corrects_page_id`, même document, renvoi calculé, vue `v_page_errata`) | DOM-03 ; R3 |
 | E8.3 | Vue chronologique (`/timeline`) | `API_SPECIFICATION.md` |
 | E8.4 | Lien « suite » entre documents | H-10 ; DOM-02 |

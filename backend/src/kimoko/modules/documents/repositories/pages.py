@@ -33,6 +33,7 @@ __all__ = [
     "PageRecord",
     "archived_ids",
     "delete",
+    "draft_ids",
     "draft_positions",
     "insert",
     "lock_next_number",
@@ -42,6 +43,7 @@ __all__ = [
     "numbers_of",
     "read",
     "read_many",
+    "seal_counts",
     "set_positions",
     "update",
     "visible_ids",
@@ -230,6 +232,42 @@ async def archived_ids(
         },
     )
     return [row.id for row in rows]
+
+
+async def draft_ids(
+    session: AsyncSession, policy: AccessPolicy, organization_id: UUID, document_id: UUID
+) -> list[UUID]:
+    """The drafts of the document the caller sees, in order (R1): what a refusal may name."""
+    query = policy.filter_query(
+        Permission.DOCUMENT_READ,
+        select(page.c.id)
+        .select_from(page.join(document, page.c.document_id == document.c.id))
+        .where(
+            page.c.organization_id == organization_id,
+            page.c.document_id == document_id,
+            page.c.state == "draft",
+            draft_visibility(policy.context, page),
+        )
+        .order_by(page.c.draft_position),
+    )
+    return [row[0] for row in (await session.execute(query)).all()]
+
+
+async def seal_counts(
+    session: AsyncSession, organization_id: UUID, document_id: UUID
+) -> tuple[int, int]:
+    """`(drafts, pages that were archived)` of a document the caller holds, hidden drafts
+    included: the seal needs the whole truth, and the answer names nothing (INV-9)."""
+    row = await session.execute(
+        text(
+            "SELECT count(*) FILTER (WHERE state = 'draft'),"
+            " count(*) FILTER (WHERE state IN ('archived', 'withdrawn')) FROM app.page"
+            " WHERE organization_id = :org AND document_id = :id"
+        ),
+        {"org": organization_id, "id": document_id},
+    )
+    drafts, archived = row.one()
+    return int(drafts), int(archived)
 
 
 async def draft_positions(

@@ -16,6 +16,7 @@ from kimoko.core.ids import new_id
 from kimoko.main_api import PREFIX
 from tests.fixtures.identity import owner_connection
 from tests.fixtures.postgres import KimokoPostgres
+from tests.fixtures.sealed_documents import seal_document_as_owner
 from tests.integration.identity.test_me_api import ORG_B, ORG_C, _headers
 
 pytestmark = pytest.mark.docker
@@ -73,7 +74,12 @@ async def test_an_author_creates_a_document_in_construction(
     detail = await _get(client, body["id"], "sub-ben")
     assert detail.status_code == 200
     assert detail.json()["pages"] == {"archived": 0, "drafts": 0}
-    assert detail.json()["can"] == {"update": True, "invite": True, "archive_pages": True}
+    assert detail.json()["can"] == {
+        "update": True,
+        "invite": True,
+        "archive_pages": True,
+        "seal": False,
+    }
 
 
 async def test_the_slug_is_explicit_unique_and_well_formed(
@@ -142,7 +148,12 @@ async def test_nobody_but_the_author_and_guests_sees_a_document_in_construction(
     )
     seen = await _get(client, document["id"], "sub-ada")
     assert seen.status_code == 200
-    assert seen.json()["can"] == {"update": False, "invite": False, "archive_pages": False}
+    assert seen.json()["can"] == {
+        "update": False,
+        "invite": False,
+        "archive_pages": False,
+        "seal": False,
+    }
     assert [d["id"] for d in (await _list(client, "sub-ada")).json()["items"]] == [document["id"]]
     patch = await client.patch(
         f"{PREFIX}/documents/{document['id']}",
@@ -265,12 +276,8 @@ async def test_a_sealed_document_only_changes_its_visibility(
     kimoko_postgres_at_head: KimokoPostgres,
 ):
     document = (await _create(client)).json()
-    await _owner_sql(
-        kimoko_postgres_at_head,
-        ORG_B,
-        "UPDATE app.document SET state = 'sealed', sealed_at = now(), sealed_by = $2 WHERE id = $1",
-        UUID(document["id"]),
-        people["sub-ben"],
+    await seal_document_as_owner(
+        kimoko_postgres_at_head, ORG_B, UUID(document["id"]), people["sub-ben"]
     )
     url = f"{PREFIX}/documents/{document['id']}"
     etag = (await _get(client, document["id"], "sub-ben")).headers["etag"]

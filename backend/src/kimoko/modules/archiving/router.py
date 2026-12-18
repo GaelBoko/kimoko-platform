@@ -23,6 +23,8 @@ from kimoko.modules.archiving.schemas import (
     BulkErrorOut,
     BulkResultOut,
     CheckOut,
+    DocumentSealIn,
+    DocumentSealOut,
     ImportAcceptedOut,
     ImportAcceptIn,
     ImportCreateIn,
@@ -34,6 +36,7 @@ from kimoko.modules.archiving.schemas import (
     IntegrityOut,
     PageSealOut,
     PreviewFileOut,
+    SealedByOut,
     SealRecordOut,
     SealVerificationAcceptedOut,
 )
@@ -42,6 +45,7 @@ from kimoko.modules.archiving.services.bulk import (
     BulkItem,
     BulkResult,
 )
+from kimoko.modules.archiving.services.document_seal import DocumentSealService, SealedDocument
 from kimoko.modules.archiving.services.imports import (
     ImportPageView,
     ImportService,
@@ -535,5 +539,46 @@ async def accept_import(
     respond = IdempotentResponse(key, render)
     done = await service.accept(
         policy, import_id, unsourced_accepted=body.unsourced_accepted, on_commit=respond
+    )
+    return respond.response(done)
+
+
+# --- Seal a document (E8.1, P6) -------------------------------------------------------------
+
+
+def document_seal_service(request: Request) -> DocumentSealService:
+    return DocumentSealService(database_sessions(request))
+
+
+@router.post(
+    "/documents/{document_id}/seal",
+    response_model=DocumentSealOut,
+    summary="Sceller un document (P6)",
+    description="Droit `document.seal` (l'auteur ; l'administrateur d'un fonds institutionnel), "
+    "`Idempotency-Key` obligatoire. `confirmation` = « SCELLER » suivi du slug. **Plus aucune "
+    "page, erratum compris, ne pourra être ajoutée** (INV-10, DOM-09). `422 "
+    "SEAL_CONFIRMATION_INVALID`, `409 IMPORT_IN_PROGRESS`, `409 DRAFT_PAGES_REMAIN` "
+    "(`draft_page_ids`), `409 NO_ARCHIVED_PAGE`, `409 DOCUMENT_SEALED`.",
+)
+async def seal_document(
+    document_id: UUID,
+    body: DocumentSealIn,
+    policy: Policy,
+    service: Annotated[DocumentSealService, Depends(document_seal_service)],
+    key: RequiredKey,
+) -> JSONResponse:
+    def render(done: SealedDocument) -> StoredResponse:
+        out = DocumentSealOut(
+            id=done.document_id,
+            state="sealed",
+            sealed_at=done.sealed_at,
+            sealed_by=SealedByOut(id=done.sealed_by_id, display_name=done.sealed_by_name),
+            page_count=done.page_count,
+        )
+        return idempotency.render(200, out, {})
+
+    respond = IdempotentResponse(key, render)
+    done = await service.seal(
+        policy, document_id, confirmation=body.confirmation, on_commit=respond
     )
     return respond.response(done)

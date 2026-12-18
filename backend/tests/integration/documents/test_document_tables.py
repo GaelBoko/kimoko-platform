@@ -16,6 +16,7 @@ import pytest
 from kimoko.core.ids import new_id
 from tests.fixtures.postgres import KimokoPostgres
 from tests.fixtures.tenants import ORG_A, ORG_B, USERS, row_id, seed_two_organizations, set_scope
+from tests.invariants._archived import archive
 
 pytestmark = pytest.mark.docker
 
@@ -102,6 +103,8 @@ async def test_the_page_counter_only_grows_by_one(conn: asyncpg.Connection):
 
 
 async def test_a_sealed_document_takes_no_new_page(conn: asyncpg.Connection):
+    # E8.1: no draft left (the seeded one is archived) and an archived page already there (DOM-06).
+    await archive(conn, PAGE_A)
     await _fails(
         conn,
         "ck_document_sealed",

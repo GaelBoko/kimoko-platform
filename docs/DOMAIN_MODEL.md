@@ -747,7 +747,7 @@ La page affiche : cadenas, numéro, date d'archivage, empreinte courte (`<SealBa
 - **Préconditions** : **aucune page en construction** (sinon la liste est renvoyée) ; au moins une page archivée (DOM-06) ; confirmation forte = saisie de « SCELLER » suivi du slug du document ; l'interface prévient que **plus aucune page, y compris un erratum, ne pourra être ajoutée** (DOM-09).
 - **Effets** : document `sealed`, date et auteur du scellement ; « Ajouter une page » disparaît ; l'inclusion des pages futures des publications du document devient sans objet.
 - **Journal** : `DOCUMENT_SEALED`. **Événement** : `DocumentSealed`.
-- **Erreurs** : `DRAFT_PAGES_REMAIN`, `DOCUMENT_SEALED`.
+- **Erreurs** : `DRAFT_PAGES_REMAIN`, `NO_ARCHIVED_PAGE`, `SEAL_CONFIRMATION_INVALID`, `IMPORT_IN_PROGRESS` (un import du document n'est pas terminé, ADR 0052), `DOCUMENT_SEALED`.
 
 ### 9.9 Corriger une erreur par un erratum (P7, R3, H-06)
 

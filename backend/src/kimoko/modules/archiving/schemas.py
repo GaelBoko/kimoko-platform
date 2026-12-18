@@ -121,6 +121,25 @@ ImportStateOut = Literal[
 ]  # fmt: skip
 
 
+class DocumentSealIn(BaseModel):
+    """The confirmation is typed: « SCELLER » and the slug of the document (R9, DOM-09)."""
+
+    confirmation: str
+
+
+class SealedByOut(BaseModel):
+    id: UUID
+    display_name: str
+
+
+class DocumentSealOut(BaseModel):
+    id: UUID
+    state: Literal["sealed"]
+    sealed_at: datetime
+    sealed_by: SealedByOut
+    page_count: int
+
+
 class ImportAcceptIn(BaseModel):
     """`unsourced_accepted`: « Non sourcé » is accepted for every page of the import (DOM-10)."""
 

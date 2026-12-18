@@ -31,6 +31,7 @@ __all__ = [
     "guest_ids",
     "has_invitation",
     "insert",
+    "mark_sealed",
     "page_counts",
     "read",
     "read_many",
@@ -255,6 +256,20 @@ async def state_of(session: AsyncSession, organization_id: UUID, document_id: UU
         )
     )
     return str(row.scalar_one())
+
+
+async def mark_sealed(
+    session: AsyncSession, organization_id: UUID, document_id: UUID, *, by: UUID, at: datetime
+) -> None:
+    """The document becomes `sealed` (R9, INV-10). The trigger `trg_a_document_sealed` refuses
+    it while a draft remains or when no page was archived."""
+    await session.execute(
+        text(
+            "UPDATE app.document SET state = 'sealed', sealed_at = :at, sealed_by = :by"
+            " WHERE organization_id = :org AND id = :id"
+        ),
+        {"org": organization_id, "id": document_id, "at": at, "by": by},
+    )
 
 
 async def has_invitation(session: AsyncSession, organization_id: UUID, user_id: UUID) -> bool:
