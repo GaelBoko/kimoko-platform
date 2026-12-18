@@ -335,7 +335,7 @@ Précisions (E2.6a, DB-20) :
 | POST | `/documents` | `document.create` | A | | 201 | `SLUG_TAKEN` | Crée un document (P1) |
 | GET | `/documents/{id}` | `document.read` | | | 200 | | Détail + compteurs + `can` |
 | PATCH | `/documents/{id}` | auteur ; `org_admin` (institutionnel) | | ✔ | 200 | `DOCUMENT_SEALED`, `SLUG_FROZEN` | Titre, description, catégorie, type, langue, `internal_visibility`, `continues_document_id`, `slug` (DOM-01) |
-| POST | `/documents/{id}/seal` | `document.seal` | O | | 200 | `DRAFT_PAGES_REMAIN`, `NO_ARCHIVED_PAGE`, `SEAL_CONFIRMATION_INVALID`, `DOCUMENT_SEALED` | Scelle (P6) — §9.5 |
+| POST | `/documents/{id}/seal` | `document.seal` | O | | 200 | `DRAFT_PAGES_REMAIN`, `NO_ARCHIVED_PAGE`, `SEAL_CONFIRMATION_INVALID`, `IMPORT_IN_PROGRESS`, `DOCUMENT_SEALED` | Scelle (P6) — §9.5 |
 | GET | `/documents/{id}/members` | auteur, `org_admin` | | | 200 | | Contributeurs invités |
 | POST | `/documents/{id}/members` | `document.invite` | A | | 201 | `DOCUMENT_SEALED` | `{ "user_id" }` ou `{ "email" }` |
 | DELETE | `/documents/{id}/members/{user_id}` | `document.invite` | | | 204 | | Retire un contributeur |
@@ -649,7 +649,7 @@ Précisions de la réalisation (E5.6, ADR 0036) :
 ```json
 // 409 si des brouillons restent
 { "type": "…/problems/draft-pages-remain", "title": "Des pages sont encore en construction", "status": 409,
-  "code": "DRAFT_PAGES_REMAIN", "detail": "Archivez ou supprimez les 2 pages en construction avant de sceller.",
+  "code": "DRAFT_PAGES_REMAIN", "detail": "Archivez ou supprimez les pages en construction avant de sceller.",
   "draft_page_ids": ["…", "…"] }
 ```
 
@@ -657,10 +657,13 @@ Précisions de la réalisation (E5.6, ADR 0036) :
 |---|---|
 | `SEAL_CONFIRMATION_INVALID` (texte différent de « SCELLER » + slug) | 422 |
 | `DRAFT_PAGES_REMAIN` | 409 |
+| `IMPORT_IN_PROGRESS` (un import du document n'est pas terminé, ADR 0052) | 409 |
 | `NO_ARCHIVED_PAGE` (DOM-06) | 409 |
 | `DOCUMENT_SEALED` | 409 (ou réponse initiale avec la même clé) |
 
 Le texte de confirmation affiché par la PWA rappelle qu'**aucune page, y compris un erratum, ne pourra plus être ajoutée** (DOM-09).
+
+Précisions de la réalisation (E8.1 ; ADR 0052) : réservé à `document.seal` (auteur ; `org_admin` d'un fonds institutionnel), `Idempotency-Key` obligatoire (`428`). Ordre des contrôles, après `404` (document illisible), `403` (`FORBIDDEN_ACTION`) et `409 DOCUMENT_SEALED` : confirmation (`422`, champ `confirmation`), import en cours (`409 IMPORT_IN_PROGRESS`), brouillons (`409 DRAFT_PAGES_REMAIN`, `draft_page_ids` ne nomme que les brouillons que l'appelant peut lire, INV-9), aucune page archivée (`409 NO_ARCHIVED_PAGE`). Une page `withdrawn` compte comme archivée (R8). Le détail du document porte `can.seal` (document `archived` et droit `document.seal`). Journal `DOCUMENT_SEALED` (`page_count`), évènement `DocumentSealed`. La base refuse les mêmes cas (`trg_a_document_sealed`).
 
 ### 9.6 `POST /api/v1/publication-requests`
 

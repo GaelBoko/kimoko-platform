@@ -20,6 +20,7 @@ from kimoko.modules.archiving.domain.imports import (
     is_terminal,
 )
 from tests.fixtures.postgres import KimokoPostgres
+from tests.fixtures.sealed_documents import seal_document_sql
 from tests.fixtures.tenants import ORG_A, ORG_B, USERS, row_id, seed_two_organizations, set_scope
 
 pytestmark = pytest.mark.docker
@@ -81,11 +82,7 @@ async def _document(conn: asyncpg.Connection, *, sealed: bool = False) -> UUID:
         document, ORG_A, f"imp-{document.hex[-12:]}", USER_A,
     )  # fmt: skip
     if sealed:
-        await conn.execute(
-            "UPDATE app.document SET state = 'sealed', sealed_at = now(), sealed_by = $2"
-            " WHERE id = $1",
-            document, USER_A,
-        )  # fmt: skip
+        await seal_document_sql(conn, ORG_A, document, USER_A)
     return document
 
 

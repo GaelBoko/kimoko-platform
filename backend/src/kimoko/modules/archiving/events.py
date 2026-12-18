@@ -62,3 +62,16 @@ class ImportAccepted(DomainEvent):
     imported_file_id: UUID
     document_id: UUID
     page_count: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DocumentSealed(DomainEvent):
+    """A document is closed for good (E8.1, R9, INV-10): publications of the document stop
+    waiting for future pages (E10)."""
+
+    event_type: ClassVar[str] = "DocumentSealed"
+    aggregate_type: ClassVar[str] = "document"
+    aggregate_field: ClassVar[str] = "document_id"
+
+    document_id: UUID
+    page_count: int

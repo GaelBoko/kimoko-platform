@@ -16,6 +16,7 @@ from kimoko.core.ids import new_id
 from kimoko.main_api import PREFIX
 from tests.fixtures.identity import owner_connection
 from tests.fixtures.postgres import KimokoPostgres
+from tests.fixtures.sealed_documents import seal_document_as_owner
 from tests.integration.documents.test_documents_api import _create, _get, _owner_sql
 from tests.integration.identity.test_me_api import ORG_B, ORG_C, _headers
 
@@ -349,12 +350,8 @@ async def test_a_sealed_document_takes_no_new_page(
     kimoko_postgres_at_head: KimokoPostgres,
 ):
     document_id = await _document(client)
-    await _owner_sql(
-        kimoko_postgres_at_head,
-        ORG_B,
-        "UPDATE app.document SET state = 'sealed', sealed_at = now(), sealed_by = $2 WHERE id = $1",
-        UUID(document_id),
-        people["sub-ben"],
+    await seal_document_as_owner(
+        kimoko_postgres_at_head, ORG_B, UUID(document_id), people["sub-ben"]
     )
     refused = await _add(client, document_id)
     assert (refused.status_code, refused.json()["code"]) == (409, "DOCUMENT_SEALED")  # INV-10

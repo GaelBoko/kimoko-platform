@@ -103,6 +103,30 @@ class ArchiveEnv:
             headers=headers,
         )
 
+    async def seal_document(
+        self,
+        document_id: str,
+        *,
+        subject: str = "sub-ben",
+        org: UUID = ORG_B,
+        confirmation: str | None = None,
+        key: str | None = None,
+    ) -> httpx.Response:
+        """`POST /documents/{id}/seal`, typing « SCELLER » and the slug unless told otherwise."""
+        if confirmation is None:
+            shown = await self.client.get(
+                f"{PREFIX}/documents/{document_id}", headers=_headers(subject, org)
+            )
+            confirmation = f"SCELLER {shown.json()['slug']}"
+        return await self.client.post(
+            f"{PREFIX}/documents/{document_id}/seal",
+            json={"confirmation": confirmation},
+            headers=_headers(subject, org) | {"Idempotency-Key": key or str(new_id())},
+        )
+
+    async def add_page(self, document_id: str, **more: Any) -> httpx.Response:
+        return await _add(self.client, document_id, **more)
+
     async def seal_one(self, document_id: str | None = None, **more: Any) -> tuple[str, str]:
         """A page previewed and archived by Ben: (document id, page id)."""
         document, page = await self.complete_page(document_id, **more)

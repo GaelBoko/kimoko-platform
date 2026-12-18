@@ -24,6 +24,7 @@ from kimoko.modules.archiving.services.import_results import ImportConversionRes
 from tests.fixtures.archive_api import ArchiveEnv, archive_env, client, people  # noqa: F401
 from tests.fixtures.identity import owner_connection
 from tests.fixtures.postgres import KimokoPostgres
+from tests.fixtures.sealed_documents import seal_document_as_owner
 from tests.integration.documents.test_documents_api import _owner_sql
 from tests.integration.documents.test_pages_api import _document
 from tests.integration.identity.test_me_api import ORG_B, ORG_C, _headers
@@ -193,13 +194,7 @@ async def test_one_import_at_a_time_per_document(archive_env: ArchiveEnv, people
 async def test_a_sealed_document_takes_no_import(archive_env: ArchiveEnv, people: dict[str, UUID]):
     pg, client = archive_env.pg, archive_env.client
     document = await _document(client)
-    await _owner_sql(
-        pg,
-        ORG_B,
-        "UPDATE app.document SET state = 'sealed', sealed_at = now(), sealed_by = $2 WHERE id = $1",
-        UUID(document),
-        people["sub-ben"],
-    )
+    await seal_document_as_owner(pg, ORG_B, UUID(document), people["sub-ben"])
 
     refused = await _post(
         client, {"file_id": await _file(pg, people["sub-ben"]), "document_id": document}
