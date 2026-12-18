@@ -1,5 +1,8 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
+E7.3b: `validate_date`, `validate_labels`, `SENSITIVITIES` and the date and sensitivity schemas, for
+the review of an import page.
+E7.3a: `create_import_document`, `lock_import_document`, `document_brief` for an import.
 E4.2: documents in construction (create, list, read, update), their rights rule and the
 `DocumentTarget` the other modules of E4 build their own checks on.
 E5.8: `require_archived_page` and `read_sealed_content`, for the verification of a seal.
@@ -18,16 +21,19 @@ file (`ingestion`).
 
 from __future__ import annotations
 
+from kimoko.modules.documents.domain.blocks import SENSITIVITIES
 from kimoko.modules.documents.domain.documents import bulk_archive_allowed
+from kimoko.modules.documents.domain.pages import PageDate, validate_date, validate_labels
 from kimoko.modules.documents.policies import (
     ConsentUploadTarget,
     DocumentTarget,
     DraftUploadTarget,
+    ImportTarget,
     register_policies,
 )
 from kimoko.modules.documents.presentation import citation_out, seal_out
 from kimoko.modules.documents.repositories.documents import has_invitation
-from kimoko.modules.documents.schemas import CitationOut, SealOut
+from kimoko.modules.documents.schemas import CitationOut, PageDateModel, SealOut, SensitivityOut
 from kimoko.modules.documents.services.archived import mark_page_archived, reserve_page_number
 from kimoko.modules.documents.services.blocks import BlockService, BlockView
 from kimoko.modules.documents.services.bulk import (
@@ -44,6 +50,12 @@ from kimoko.modules.documents.services.documents import (
     DocumentView,
 )
 from kimoko.modules.documents.services.file_references import referenced_files
+from kimoko.modules.documents.services.imports import (
+    ImportDocument,
+    create_import_document,
+    document_brief,
+    lock_import_document,
+)
 from kimoko.modules.documents.services.pages import PageListing, PageService, PageView
 from kimoko.modules.documents.services.sealed import (
     SealedBlock,
@@ -56,6 +68,7 @@ from kimoko.modules.documents.services.snapshot import DraftSnapshot, read_draft
 from kimoko.modules.documents.services.sources import SourceService, SourceView
 
 __all__ = [
+    "SENSITIVITIES",
     "ArchivedColumns",
     "BlockService",
     "BlockView",
@@ -69,6 +82,10 @@ __all__ = [
     "DocumentView",
     "DraftSnapshot",
     "DraftUploadTarget",
+    "ImportDocument",
+    "ImportTarget",
+    "PageDate",
+    "PageDateModel",
     "PageListing",
     "PageSeal",
     "PageSeals",
@@ -77,13 +94,17 @@ __all__ = [
     "SealOut",
     "SealedBlock",
     "SealedContent",
+    "SensitivityOut",
     "SourceService",
     "SourceView",
     "UploadedFiles",
     "bulk_archive_allowed",
     "citation_out",
+    "create_import_document",
+    "document_brief",
     "has_invitation",
     "list_archived_page_ids",
+    "lock_import_document",
     "mark_page_archived",
     "read_archived_page",
     "read_bulk_selection",
@@ -94,4 +115,6 @@ __all__ = [
     "require_archived_page",
     "reserve_page_number",
     "seal_out",
+    "validate_date",
+    "validate_labels",
 ]

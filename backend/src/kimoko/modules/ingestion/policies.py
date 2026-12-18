@@ -8,7 +8,8 @@ references is inert.
 
 A permission has one rule: `page.draft.write` and `consent.manage` belong to `documents` (its
 `DraftUploadTarget`, a guest needing an actual invitation, and `ConsentUploadTarget`); this module
-registers `document.import` and refuses `invited`.
+registers `document.import` and refuses `invited`. The import itself (`archiving`, E7.3a) checks
+the same permission with the `ImportTarget` of `documents`: one rule, two callers.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from sqlalchemy import ColumnElement, false
 from kimoko.core.security.access import PolicyRegistry
 from kimoko.core.security.permissions import Grant, Permission
 from kimoko.core.tenancy import ContextKind, TenantContext
+from kimoko.modules.documents.api import ImportTarget
 from kimoko.modules.ingestion.domain.uploads import UploadPurpose
 
 UPLOAD_PERMISSIONS = {
@@ -46,7 +48,7 @@ class UploadRule:
         # `invited` is held by every member as a document role: it proves nothing here.
         return (
             grant is not Grant.INVITED
-            and isinstance(resource, UploadTarget)
+            and isinstance(resource, UploadTarget | ImportTarget)
             and context.kind is ContextKind.ORGANIZATION
             and resource.organization_id == context.organization_id
         )

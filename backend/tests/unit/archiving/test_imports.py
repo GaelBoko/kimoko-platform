@@ -88,3 +88,55 @@ def test_an_accepted_import_went_through_the_review(targets):
             seen.append(state)
     if S.ACCEPTED in seen:
         assert seen.index(S.AWAITING_REVIEW) < seen.index(S.ACCEPTING) < seen.index(S.ACCEPTED)
+
+
+# --- Review of a page (E7.3b; ADR 0050) ------------------------------------------------------
+
+from datetime import date  # noqa: E402
+from uuid import UUID  # noqa: E402
+
+from kimoko.core.errors import ErrorCode, KimokoError  # noqa: E402
+from kimoko.modules.archiving.domain.imports import page_etag, refuse_sacred  # noqa: E402
+
+_IMPORT = UUID("0193a1b2-0000-7000-8000-000000000001")
+_PAGE = {
+    "title": None,
+    "date_start": None,
+    "date_end": None,
+    "date_precision": "undated",
+    "sensitivity": "none",
+    "reviewed": False,
+}
+
+
+def test_the_etag_follows_every_editable_field_and_the_page():
+    base = page_etag(_IMPORT, 1, **_PAGE)
+    assert page_etag(_IMPORT, 1, **_PAGE) == base  # stable
+    assert (base[0], base[-1]) == ('"', '"')
+    changed = [
+        page_etag(_IMPORT, 2, **_PAGE),
+        page_etag(UUID(int=_IMPORT.int + 1), 1, **_PAGE),
+        page_etag(_IMPORT, 1, **(_PAGE | {"title": "t"})),
+        page_etag(
+            _IMPORT, 1, **(_PAGE | {"date_start": date(1958, 1, 1), "date_precision": "year"})
+        ),
+        page_etag(_IMPORT, 1, **(_PAGE | {"date_end": date(1958, 1, 1)})),
+        page_etag(_IMPORT, 1, **(_PAGE | {"sensitivity": "personal_data"})),
+        page_etag(_IMPORT, 1, **(_PAGE | {"reviewed": True})),
+    ]
+    assert len({base, *changed}) == len(changed) + 1  # all different
+
+
+def test_sacred_is_refused_and_the_other_levels_are_not():
+    with pytest.raises(KimokoError) as refused:
+        refuse_sacred("sacred")  # INV-12
+    assert refused.value.code is ErrorCode.VALIDATION_ERROR
+    assert refused.value.field_errors[0].code == "SACRED_NOT_ALLOWED"
+    for level in (
+        "none",
+        "personal_data",
+        "identifiable_person",
+        "community_knowledge",
+        "restricted",
+    ):
+        refuse_sacred(level)

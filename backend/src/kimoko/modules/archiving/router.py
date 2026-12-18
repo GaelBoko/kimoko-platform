@@ -4,10 +4,10 @@ whoever reads the page."""
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse
 
 from kimoko.core import i18n, idempotency
@@ -23,6 +23,12 @@ from kimoko.modules.archiving.schemas import (
     BulkErrorOut,
     BulkResultOut,
     CheckOut,
+    ImportCreateIn,
+    ImportFileLinkOut,
+    ImportOut,
+    ImportPageOut,
+    ImportPagePatch,
+    ImportPagesOut,
     IntegrityOut,
     PageSealOut,
     PreviewFileOut,
@@ -34,6 +40,12 @@ from kimoko.modules.archiving.services.bulk import (
     BulkItem,
     BulkResult,
 )
+from kimoko.modules.archiving.services.imports import (
+    ImportPageView,
+    ImportService,
+    ImportView,
+    NewDocument,
+)
 from kimoko.modules.archiving.services.preview import (
     ArchivedPage,
     PageArchiveService,
@@ -44,14 +56,20 @@ from kimoko.modules.archiving.services.verification import (
     VerificationRequest,
     request_verification,
 )
-from kimoko.modules.documents.api import PageSeal, citation_out, seal_out
+from kimoko.modules.documents.api import (
+    PageDate,
+    PageSeal,
+    UploadedFiles,
+    citation_out,
+    seal_out,
+)
 from kimoko.modules.identity.api import (
     access_policy,
     database_sessions,
     idempotency_key,
     required_idempotency_key,
 )
-from kimoko.modules.storage.api import KeyProvider, ObjectStore
+from kimoko.modules.storage.api import KeyProvider, ObjectStore, file_downloads
 
 router = APIRouter(tags=["archiving"])
 
@@ -274,3 +292,210 @@ async def verify_seal(
         database_sessions(request), policy, page_id, on_commit=respond
     )
     return respond.response(asked)
+
+
+# --- Import (E7.3a, API-10) ---------------------------------------------------------------
+
+
+def import_service(request: Request) -> ImportService:
+    uploads = cast(UploadedFiles, request.app.state.uploaded_files)  # set by `build_app`
+    return ImportService(database_sessions(request), uploads)
+
+
+Imports = Annotated[ImportService, Depends(import_service)]
+
+
+def _import_out(view: ImportView) -> ImportOut:
+    record = view.record
+    return ImportOut(
+        id=record.id,
+        document_id=record.document_id,
+        state=record.state.value,
+        original_format=record.original_format,
+        page_count=record.page_count,
+        archived_pages=view.archived_pages,
+        error_code=record.error_code,
+        conversion_engine=record.conversion_engine,
+        rendition_file_id=record.rendition_file_id,
+        unsourced_accepted=record.unsourced_accepted,
+        created_at=record.created_at,
+    )
+
+
+@router.post(
+    "/imports",
+    status_code=202,
+    response_model=ImportOut,
+    summary="Importer un fichier : nouveau document ou ajout à un document (P4)",
+    description="Droit `document.import`, `Idempotency-Key` acceptée. Exactement un de `document` "
+    "(nouveau document d'origine `import`) ou `document_id` (ajout à la fin d'un document non "
+    "scellé, R13). Le fichier doit être un original d'import téléversé par l'appelant. La "
+    "conversion est asynchrone : relire `GET /imports/{id}` (en-tête `Location`) jusqu'à "
+    "`awaiting_review` ou `failed`. `404` (document), `409 DOCUMENT_SEALED`, "
+    "`409 IMPORT_IN_PROGRESS`, `422 FILE_NOT_CLEAN`, `422 VALIDATION_ERROR` (`file_id` : "
+    "`UNKNOWN_FILE`).",
+)
+async def create_import(
+    body: ImportCreateIn, request: Request, policy: Policy, service: Imports, key: AcceptedKey
+) -> JSONResponse:
+    def render(done: ImportView) -> StoredResponse:
+        location = str(request.app.url_path_for("read_import", import_id=str(done.record.id)))
+        return idempotency.render(202, _import_out(done), {"Location": location})
+
+    respond = IdempotentResponse(key, render)
+    done = await service.create(
+        policy,
+        file_id=body.file_id,
+        new_document=(
+            None
+            if body.document is None
+            else NewDocument(body.document.title, body.document.description)
+        ),
+        document_id=body.document_id,
+        on_commit=respond,
+    )
+    return respond.response(done)
+
+
+@router.get(
+    "/imports/{import_id}",
+    response_model=ImportOut,
+    summary="État d'un import",
+    description="Visible de son créateur et des archivistes ; `404` sinon (INV-5). "
+    "`archived_pages` / `page_count` donnent l'avancement de l'acceptation.",
+)
+async def read_import(import_id: UUID, policy: Policy, service: Imports) -> ImportOut:
+    return _import_out(await service.read(policy, import_id))
+
+
+def _page_out(page: ImportPageView) -> ImportPageOut:
+    return ImportPageOut(
+        index=page.index,
+        title=page.title,
+        title_is_default=page.title_is_default,
+        date_start=page.date_start,
+        date_end=page.date_end,
+        date_precision=page.date_precision,
+        sensitivity=page.sensitivity,
+        author_id=page.author_id,
+        reviewed=page.reviewed,
+        rendition_file_id=page.rendition_file_id,
+        preview_file_id=page.preview_file_id,
+        created_page_id=page.created_page_id,
+        etag=page.etag,
+    )
+
+
+@router.get(
+    "/imports/{import_id}/pages",
+    response_model=ImportPagesOut,
+    summary="Aperçus page par page d'un import (miniature, représentation, métadonnées DOM-10)",
+    description="Même visibilité que `GET /imports/{id}`. Liste vide tant que la conversion n'est "
+    "pas finie. Titre par défaut « {titre du document} — page {n} » (`title_is_default`), "
+    "« non datée », auteur du document. Les fichiers se demandent un à un par "
+    "`GET /imports/{id}/files/{file_id}/download-url`.",
+)
+async def read_import_pages(
+    import_id: UUID, request: Request, policy: Policy, service: Imports
+) -> ImportPagesOut:
+    locale = i18n.negotiate_locale(request.headers.get("accept-language"))
+    found = await service.pages(policy, import_id, locale=locale)
+    return ImportPagesOut(items=[_page_out(page) for page in found])
+
+
+@router.get(
+    "/imports/{import_id}/files/{file_id}/download-url",
+    response_model=ImportFileLinkOut,
+    summary="Lien signé de 60 s vers une miniature ou une représentation d'un import",
+    description="Même visibilité que l'import ; `404` pour un fichier qui n'est pas l'un de ses "
+    "fichiers convertis.",
+)
+async def import_file_url(
+    import_id: UUID, file_id: UUID, request: Request, policy: Policy, service: Imports
+) -> ImportFileLinkOut:
+    link = await service.download_link(
+        policy, import_id, file_id, file_downloads(request.app.state)
+    )
+    return ImportFileLinkOut(
+        url=str(request.app.url_path_for("read_file", token=link.token)),
+        expires_at=link.expires_at,
+    )
+
+
+# --- Review of an import (E7.3b, API-10) --------------------------------------------------
+
+IfMatch = Annotated[str | None, Header(alias="If-Match")]
+
+
+@router.patch(
+    "/imports/{import_id}/pages/{index}",
+    response_model=ImportPageOut,
+    summary="Modifier les métadonnées d'une page pendant la revue (If-Match obligatoire)",
+    description="Réservé au créateur de l'import, tant qu'il est `awaiting_review` "
+    "(`409 IMPORT_NOT_REVIEWABLE`). Champs envoyés seulement : `title` (`null` : titre par "
+    "défaut), `date` (`null` : non datée), `sensitivity` (`sacred` refusé, `422` code "
+    "`SACRED_NOT_ALLOWED`, INV-12). Toute modification remet la page à « non vérifiée » "
+    "(H-39). `ETag` : celui de la liste des pages ; `428` sans `If-Match`, "
+    "`412 VERSION_CONFLICT` si la page a changé ; `403` pour un archiviste (lecture seule), "
+    "`404` pour tout autre membre.",
+)
+async def update_import_page(
+    import_id: UUID,
+    index: int,
+    body: ImportPagePatch,
+    request: Request,
+    response: Response,
+    policy: Policy,
+    service: Imports,
+    if_match: IfMatch = None,
+) -> ImportPageOut:
+    changes = body.model_dump(exclude_unset=True)
+    if "date" in changes:
+        sent = body.date
+        changes["date"] = None if sent is None else PageDate(sent.start, sent.end, sent.precision)
+    locale = i18n.negotiate_locale(request.headers.get("accept-language"))
+    page = await service.update_page(
+        policy, import_id, index, if_match=if_match, changes=changes, locale=locale
+    )
+    response.headers["ETag"] = page.etag
+    return _page_out(page)
+
+
+@router.post(
+    "/imports/{import_id}/pages/{index}:review",
+    response_model=ImportPageOut,
+    summary="Marquer une page de l'import comme vérifiée",
+    description="Réservé au créateur, tant que l'import est `awaiting_review`. Rejouée, sans "
+    "effet.",
+)
+async def review_import_page(
+    import_id: UUID,
+    index: int,
+    request: Request,
+    response: Response,
+    policy: Policy,
+    service: Imports,
+) -> ImportPageOut:
+    locale = i18n.negotiate_locale(request.headers.get("accept-language"))
+    page = await service.review_page(policy, import_id, index, locale=locale)
+    response.headers["ETag"] = page.etag
+    return _page_out(page)
+
+
+@router.post(
+    "/imports/{import_id}/reject",
+    response_model=ImportOut,
+    summary="Abandonner un import en revue",
+    description="Réservé au créateur ; `Idempotency-Key` acceptée. `awaiting_review → rejected` : "
+    "aucune page n'est créée, le document reste en construction et peut recevoir un autre import "
+    "(R13). L'original est purgé de `working` après 30 jours. `409 IMPORT_NOT_REVIEWABLE` sinon.",
+)
+async def reject_import(
+    import_id: UUID, policy: Policy, service: Imports, key: AcceptedKey
+) -> JSONResponse:
+    def render(done: ImportView) -> StoredResponse:
+        return idempotency.render(200, _import_out(done), {})
+
+    respond = IdempotentResponse(key, render)
+    done = await service.reject(policy, import_id, on_commit=respond)
+    return respond.response(done)

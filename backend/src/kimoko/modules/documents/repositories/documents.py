@@ -16,6 +16,7 @@ from sqlalchemy import Select, and_, func, or_, select, text
 from sqlalchemy import update as sql_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.security.access import AccessPolicy
 from kimoko.core.security.permissions import Permission
 from kimoko.core.tenancy import TenantContext
@@ -25,6 +26,8 @@ from kimoko.modules.documents.repositories.tables import document, page
 __all__ = [
     "DocumentRecord",
     "PageCounts",
+    "brief",
+    "free_slug",
     "guest_ids",
     "has_invitation",
     "insert",
@@ -100,13 +103,14 @@ async def insert(
     category: str | None,
     doc_type: str | None,
     continues_document_id: UUID | None,
+    origin: str = "direct",
 ) -> None:
     await session.execute(
         text(
             "INSERT INTO app.document (id, organization_id, slug, title, description, author_id,"
             " is_institutional, origin, internal_visibility, language, category, doc_type,"
             " continues_document_id, created_by) VALUES (:id, :org, :slug, :title, :description,"
-            " :author, :institutional, 'direct', :visibility, :language, :category, :doc_type,"
+            " :author, :institutional, :origin, :visibility, :language, :category, :doc_type,"
             " :continues, :author)"
         ),
         {
@@ -122,8 +126,36 @@ async def insert(
             "category": category,
             "doc_type": doc_type,
             "continues": continues_document_id,
+            "origin": origin,
         },
     )
+
+
+async def free_slug(session: AsyncSession, organization_id: UUID, candidates: Sequence[str]) -> str:
+    """The first of `candidates` no document of the organisation holds. A concurrent creation can
+    still take it before the commit: the unique constraint then answers `SLUG_TAKEN`."""
+    found = await session.execute(
+        text("SELECT slug FROM app.document WHERE organization_id = :org AND slug = ANY(:slugs)"),
+        {"org": organization_id, "slugs": list(candidates)},
+    )
+    taken = {row[0] for row in found}
+    for candidate in candidates:
+        if candidate not in taken:
+            return candidate
+    raise KimokoError(ErrorCode.SLUG_TAKEN)
+
+
+async def brief(
+    session: AsyncSession, organization_id: UUID, document_id: UUID
+) -> tuple[str, UUID] | None:
+    """Title and author of a document, for the caller who already holds a right on something
+    that points at it (an import): no rights rule of its own."""
+    found = await session.execute(
+        text("SELECT title, author_id FROM app.document WHERE id = :id AND organization_id = :org"),
+        {"id": document_id, "org": organization_id},
+    )
+    row = found.one_or_none()
+    return None if row is None else (row[0], row[1])
 
 
 async def read(

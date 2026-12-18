@@ -58,3 +58,34 @@ class PageRecognitionRequested(DomainEvent):
     aggregate_field = "page_id"
 
     page_id: UUID
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class ImportConverted(DomainEvent):
+    """An import is converted into pages (E7.2c; ADR 0049): `archiving` records the previews and
+    moves the import to `awaiting_review`. Identifiers, counts and tool versions, never content.
+    `page_rendition_file_ids[i]` and `page_preview_file_ids[i]` are the files of page `i + 1`."""
+
+    event_type = "ImportConverted"
+    aggregate_type = "imported_file"
+    aggregate_field = "imported_file_id"
+
+    imported_file_id: UUID
+    page_count: int
+    conversion_engine: str
+    rendition_file_id: UUID
+    page_rendition_file_ids: tuple[UUID, ...]
+    page_preview_file_ids: tuple[UUID, ...]
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class ImportConversionFailed(DomainEvent):
+    """An import cannot be converted (E7.2c): `archiving` moves it to `failed`. `error_code` is one
+    of `ConversionError`'s stable codes (or `original_unavailable`), never a text of the file."""
+
+    event_type = "ImportConversionFailed"
+    aggregate_type = "imported_file"
+    aggregate_field = "imported_file_id"
+
+    imported_file_id: UUID
+    error_code: str

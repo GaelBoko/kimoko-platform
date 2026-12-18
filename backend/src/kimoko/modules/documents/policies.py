@@ -72,6 +72,14 @@ class ConsentUploadTarget:
     organization_id: UUID
 
 
+@dataclass(frozen=True, slots=True)
+class ImportTarget:
+    """A file imported to become pages, checked at the level of the organisation
+    (`document.import`); an import into an existing document adds the document-level check."""
+
+    organization_id: UUID
+
+
 def _active_guest(user: UUID) -> ColumnElement[bool]:
     return (
         exists()

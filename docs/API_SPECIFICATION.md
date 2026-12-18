@@ -408,13 +408,16 @@ Précisions de la réalisation (E5.8, sceau, ADR 0039) : `GET /pages/{id}/seal` 
 
 | Méthode | Chemin | Permission | Idem. | Succès | Erreurs | Description |
 |---|---|---|---|---|---|---|
-| POST | `/imports` | `document.import` | A | 202 | `FILE_NOT_CLEAN`, `DOCUMENT_SEALED` | `{ "file_id", "document": { "title", "description" } }` → nouveau document `origin=import` ; ou `{ "file_id", "document_id" }` → ajout à la fin d'un document non scellé (R13) |
-| GET | `/imports/{id}` | créateur, `archivist` | | 200 | | État, nombre de pages, `error_code` |
-| GET | `/imports/{id}/pages` | créateur, `archivist` | | 200 | | Aperçus page par page (miniature, représentation, métadonnées DOM-10, `reviewed`) |
+| POST | `/imports` | `document.import` | A | 202 | `FILE_NOT_CLEAN`, `DOCUMENT_SEALED`, `IMPORT_IN_PROGRESS`, `VALIDATION_ERROR` (`file_id` : `UNKNOWN_FILE`) | `{ "file_id", "document": { "title", "description" } }` → nouveau document `origin=import` ; ou `{ "file_id", "document_id" }` → ajout à la fin d'un document non scellé (R13) |
+| GET | `/imports/{id}` | créateur, `archivist` | | 200 | | État, `page_count`, `archived_pages`, `error_code`, `conversion_engine` ; `404` pour tout autre membre, y compris l'administrateur (INV-5) |
+| GET | `/imports/{id}/pages` | créateur, `archivist` | | 200 | | Aperçus page par page (`preview_file_id`, `rendition_file_id`, métadonnées DOM-10 avec leurs valeurs par défaut — `title_is_default`, « non datée », auteur du document —, `reviewed`) ; liste vide avant la fin de la conversion |
+| GET | `/imports/{id}/files/{file_id}/download-url` | créateur, `archivist` | | 200 | | Lien signé de 60 s vers une miniature ou une représentation de cet import (`404` pour tout autre fichier, l'original compris) ; contenu par `GET /files/content/{token}` |
 | PATCH | `/imports/{id}/pages/{index}` | créateur | | 200 | `IMPORT_NOT_REVIEWABLE` | Métadonnées de la page pendant la revue : `title`, `date`, `sensitivity` (DOM-10) 🔷 API-10 |
 | POST | `/imports/{id}/pages/{index}:review` | créateur | | 200 | `IMPORT_NOT_REVIEWABLE` | Marque la page comme vérifiée |
 | POST | `/imports/{id}/accept` | créateur | **O** | 202 | `IMPORT_PAGES_NOT_REVIEWED`, `CONSENT_REQUIRED`, `IMPORT_NOT_REVIEWABLE` | `{ "unsourced_accepted": true }` → archive les pages dans l'ordre (R12) — §9.8 |
 | POST | `/imports/{id}/reject` | créateur | A | 200 | | Abandon (l'original reste dans `working`, purgé après 30 jours) |
+
+Précisions de la réalisation (E7.3b, revue ; ADR 0050, H-39) : `PATCH`, `:review` et `reject` sont réservés au **créateur** de l'import (l'archiviste lit : `403 FORBIDDEN_ACTION` sur une écriture ; un autre auteur : `404` ; l'administrateur : `403`). Tous les trois exigent `awaiting_review`, sinon `409 IMPORT_NOT_REVIEWABLE`. `PATCH` : `{ "title"?, "date"?, "sensitivity"? }`, champs envoyés seulement (`title: null` rend le titre par défaut, `date: null` la page non datée) ; `sacred` est refusé (`422`, champ `sensitivity`, code `SACRED_NOT_ALLOWED`, INV-12) ; `If-Match` obligatoire (`428`, `412 VERSION_CONFLICT` avec `server_version`) ; toute modification remet `reviewed` à `false`, une requête sans effet ne change rien. L'`ETag` d'une page est le champ `etag` de chaque élément de `GET /imports/{id}/pages` et l'en-tête des réponses du `PATCH` et de `:review` (condensé des champs modifiables et de `reviewed`). `:review` renvoie la page (rejouée, sans effet ni journal). `reject` répond `200` avec l'import (`state = rejected`) ; aucune page n'est créée. Journal : `IMPORT_PAGE_EDITED` (noms des champs), `IMPORT_PAGE_REVIEWED`, `IMPORT_REJECTED`.
 
 ### 8.7 Sources et consentements
 
@@ -1026,6 +1029,7 @@ Constantes dans `backend/src/kimoko/core/errors.py` ; libellés dans les catalog
 | `UPLOAD_HASH_MISMATCH` | 422 | Empreinte différente de l'annonce |
 | `UPLOAD_INCOMPLETE` | 422 | Parts manquantes |
 | `UPLOAD_EXPIRED` | 409 | Téléversement expiré |
+| `IMPORT_IN_PROGRESS` | 409 | Un import du document n'est pas terminé (R13) |
 | `IMPORT_NOT_REVIEWABLE` | 409 | Import hors de l'état `awaiting_review` |
 | `IMPORT_PAGES_NOT_REVIEWED` | 422 | Pages non revues (liste) |
 | `SOURCE_PAGE_NOT_ARCHIVED` | 422 | Source renvoyant à une page non archivée |

@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from kimoko.modules.archiving.domain.bulk import MAX_PAGES
-from kimoko.modules.documents.api import CitationOut, SealOut
+from kimoko.modules.documents.api import CitationOut, PageDateModel, SealOut, SensitivityOut
 
 CheckOutcomeOut = Literal["passed", "failed", "uncertain", "error", "skipped"]
 
@@ -96,3 +96,76 @@ class SealRecordOut(BaseModel):
     manifest_version: int
     manifest: dict[str, Any] | None  # `null` when the stored object is not the sealed one
     integrity: IntegrityOut
+
+
+# --- Import (E7.3a, API-10; API_SPECIFICATION.md §9.8) ---------------------------------------
+
+
+class NewDocumentIn(BaseModel):
+    title: str = Field(min_length=1, max_length=500)
+    description: str | None = Field(default=None, max_length=5000)
+
+
+class ImportCreateIn(BaseModel):
+    """Either `document` (a new document of origin `import`) or `document_id` (added to the end of
+    a document that is not sealed, R13): exactly one."""
+
+    file_id: UUID
+    document: NewDocumentIn | None = None
+    document_id: UUID | None = None
+
+
+ImportStateOut = Literal[
+    "uploaded", "scanning", "converting", "awaiting_review", "accepting", "accepted",
+    "rejected", "failed",
+]  # fmt: skip
+
+
+class ImportOut(BaseModel):
+    id: UUID
+    document_id: UUID
+    state: ImportStateOut
+    original_format: str
+    page_count: int | None
+    archived_pages: int
+    error_code: str | None
+    conversion_engine: str | None
+    rendition_file_id: UUID | None
+    unsourced_accepted: bool
+    created_at: datetime
+
+
+class ImportPageOut(BaseModel):
+    index: int
+    title: str
+    title_is_default: bool
+    date_start: date | None
+    date_end: date | None
+    date_precision: str
+    sensitivity: str
+    author_id: UUID
+    reviewed: bool
+    rendition_file_id: UUID
+    preview_file_id: UUID
+    created_page_id: UUID | None
+    etag: str = Field(description="À renvoyer en `If-Match` du `PATCH` de cette page.")
+
+
+class ImportPagePatch(BaseModel):
+    """Champs envoyés seulement (E7.3b, API-10). `title: null` rend le titre par défaut, `date:
+    null` rend la page non datée ; `sacred` est refusé (INV-12)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=500)
+    date: PageDateModel | None = None
+    sensitivity: SensitivityOut | None = None
+
+
+class ImportPagesOut(BaseModel):
+    items: list[ImportPageOut]
+
+
+class ImportFileLinkOut(BaseModel):
+    url: str
+    expires_at: datetime

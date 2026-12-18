@@ -6,6 +6,7 @@ it. A ZIP is never extracted to disk: its members are read in memory, counted as
 
 from __future__ import annotations
 
+import zipfile
 from io import BytesIO
 
 from kimoko.modules.ingestion.domain.conversion import (
@@ -16,8 +17,15 @@ from kimoko.modules.ingestion.domain.conversion import (
     check_zip_entries,
 )
 from kimoko.modules.ingestion.domain.derivatives import MAX_PIXELS
+from kimoko.modules.ingestion.domain.macros import (
+    MACRO_ERROR,
+    binding_overlap,
+    has_macro_part,
+    has_script_binding,
+    ole_has_macro_entry,
+)
 
-__all__ = ["check_image", "read_zip_images", "split_pdf"]
+__all__ = ["check_image", "check_no_macros", "read_zip_images", "split_pdf"]
 
 _MEDIA_TYPES = {
     "JPEG": "image/jpeg",
@@ -79,8 +87,6 @@ def check_image(data: bytes) -> str:
 
 
 def read_zip_images(archive: bytes, max_pages: int) -> list[ImageFile]:
-    import zipfile
-
     try:
         with zipfile.ZipFile(BytesIO(archive)) as zipped:
             infos = zipped.infolist()
@@ -114,14 +120,59 @@ def read_zip_images(archive: bytes, max_pages: int) -> list[ImageFile]:
                 if data[:2] == b"PK":  # an archive in disguise
                     raise ConversionError("zip_nested")
                 try:
-                    check_image(data)
+                    media_type = check_image(data)
                 except ConversionError as error:
                     if error.code == "unreadable":
                         raise ConversionError("zip_unsupported_entry") from None
                     raise
-                images.append(ImageFile(name, data))
+                images.append(ImageFile(name, data, media_type))
             return images
     except ConversionError:
         raise
     except (zipfile.BadZipFile, zipfile.LargeZipFile, ValueError, RuntimeError, OSError, EOFError):
         raise ConversionError("unreadable") from None
+
+
+_EVENT_PARTS = ("content.xml", "styles.xml", "settings.xml")
+_MAX_OFFICE_ENTRIES = 20_000
+_MAX_XML_PART = 256 * 1024 * 1024  # an XML part of an office file larger than this is refused
+
+
+def check_no_macros(data: bytes) -> None:
+    """Raises `ConversionError("macros_present")` if an office file carries a macro (ADR 0049),
+    `unreadable` if it is neither a ZIP-based nor a legacy compound file. Nothing is executed."""
+    if data.startswith(b"PK"):
+        try:
+            with zipfile.ZipFile(BytesIO(data)) as archive:
+                infos = archive.infolist()
+                if len(infos) > _MAX_OFFICE_ENTRIES:
+                    raise ConversionError("unreadable")
+                if has_macro_part(info.filename for info in infos):
+                    raise ConversionError(MACRO_ERROR)
+                for info in infos:
+                    if info.filename in _EVENT_PARTS and _part_binds_script(archive, info):
+                        raise ConversionError(MACRO_ERROR)
+        except ConversionError:
+            raise
+        except (zipfile.BadZipFile, zipfile.LargeZipFile, ValueError, RuntimeError, OSError):
+            raise ConversionError("unreadable") from None
+        return
+    if ole_has_macro_entry(data):
+        raise ConversionError(MACRO_ERROR)
+    if not data.startswith(bytes.fromhex("d0cf11e0a1b11ae1")):
+        raise ConversionError("unreadable")
+
+
+def _part_binds_script(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> bool:
+    overlap = binding_overlap()
+    carried = b""
+    total = 0
+    with archive.open(info) as part:
+        while chunk := part.read(_CHUNK):
+            total += len(chunk)
+            if total > _MAX_XML_PART:
+                raise ConversionError("too_large")
+            if has_script_binding(carried + chunk):
+                return True
+            carried = chunk[-overlap:]
+    return False

@@ -1,6 +1,7 @@
 {
   "app.name": "Kimoko",
   "archiving.citation": "{title}, page {number}, archivée le {date}",
+  "archiving.import.default_page_title": "{title} — page {number}",
   "archiving.precheck.at_least_one_block.failed": "La page ne contient aucun contenu : ajoutez un texte ou un fichier.",
   "archiving.precheck.author_present.failed": "Indiquez l'auteur du contenu de la page.",
   "archiving.precheck.date_or_undated.failed": "Indiquez la date de la page avec sa précision, ou choisissez « Non datée ».",
@@ -41,6 +42,7 @@
   "errors.FORBIDDEN_ACTION.title": "Cette action ne vous est pas permise",
   "errors.IDEMPOTENCY_KEY_REQUIRED.title": "L'en-tête Idempotency-Key est requis",
   "errors.IDEMPOTENCY_KEY_REUSED.title": "Cette clé d'idempotence a déjà servi pour une autre requête",
+  "errors.IMPORT_IN_PROGRESS.title": "Un import est déjà en cours pour ce document",
   "errors.IMPORT_NOT_REVIEWABLE.title": "Cet import ne peut pas être revu dans son état actuel",
   "errors.IMPORT_PAGES_NOT_REVIEWED.title": "Certaines pages de l'import n'ont pas été revues",
   "errors.INTERNAL_ERROR.title": "Erreur interne",
