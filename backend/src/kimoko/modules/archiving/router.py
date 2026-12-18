@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Annotated, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse
 
 from kimoko.core import i18n, idempotency
@@ -27,6 +27,7 @@ from kimoko.modules.archiving.schemas import (
     ImportFileLinkOut,
     ImportOut,
     ImportPageOut,
+    ImportPagePatch,
     ImportPagesOut,
     IntegrityOut,
     PageSealOut,
@@ -56,6 +57,7 @@ from kimoko.modules.archiving.services.verification import (
     request_verification,
 )
 from kimoko.modules.documents.api import (
+    PageDate,
     PageSeal,
     UploadedFiles,
     citation_out,
@@ -380,6 +382,7 @@ def _page_out(page: ImportPageView) -> ImportPageOut:
         rendition_file_id=page.rendition_file_id,
         preview_file_id=page.preview_file_id,
         created_page_id=page.created_page_id,
+        etag=page.etag,
     )
 
 
@@ -417,3 +420,82 @@ async def import_file_url(
         url=str(request.app.url_path_for("read_file", token=link.token)),
         expires_at=link.expires_at,
     )
+
+
+# --- Review of an import (E7.3b, API-10) --------------------------------------------------
+
+IfMatch = Annotated[str | None, Header(alias="If-Match")]
+
+
+@router.patch(
+    "/imports/{import_id}/pages/{index}",
+    response_model=ImportPageOut,
+    summary="Modifier les métadonnées d'une page pendant la revue (If-Match obligatoire)",
+    description="Réservé au créateur de l'import, tant qu'il est `awaiting_review` "
+    "(`409 IMPORT_NOT_REVIEWABLE`). Champs envoyés seulement : `title` (`null` : titre par "
+    "défaut), `date` (`null` : non datée), `sensitivity` (`sacred` refusé, `422` code "
+    "`SACRED_NOT_ALLOWED`, INV-12). Toute modification remet la page à « non vérifiée » "
+    "(H-39). `ETag` : celui de la liste des pages ; `428` sans `If-Match`, "
+    "`412 VERSION_CONFLICT` si la page a changé ; `403` pour un archiviste (lecture seule), "
+    "`404` pour tout autre membre.",
+)
+async def update_import_page(
+    import_id: UUID,
+    index: int,
+    body: ImportPagePatch,
+    request: Request,
+    response: Response,
+    policy: Policy,
+    service: Imports,
+    if_match: IfMatch = None,
+) -> ImportPageOut:
+    changes = body.model_dump(exclude_unset=True)
+    if "date" in changes:
+        sent = body.date
+        changes["date"] = None if sent is None else PageDate(sent.start, sent.end, sent.precision)
+    locale = i18n.negotiate_locale(request.headers.get("accept-language"))
+    page = await service.update_page(
+        policy, import_id, index, if_match=if_match, changes=changes, locale=locale
+    )
+    response.headers["ETag"] = page.etag
+    return _page_out(page)
+
+
+@router.post(
+    "/imports/{import_id}/pages/{index}:review",
+    response_model=ImportPageOut,
+    summary="Marquer une page de l'import comme vérifiée",
+    description="Réservé au créateur, tant que l'import est `awaiting_review`. Rejouée, sans "
+    "effet.",
+)
+async def review_import_page(
+    import_id: UUID,
+    index: int,
+    request: Request,
+    response: Response,
+    policy: Policy,
+    service: Imports,
+) -> ImportPageOut:
+    locale = i18n.negotiate_locale(request.headers.get("accept-language"))
+    page = await service.review_page(policy, import_id, index, locale=locale)
+    response.headers["ETag"] = page.etag
+    return _page_out(page)
+
+
+@router.post(
+    "/imports/{import_id}/reject",
+    response_model=ImportOut,
+    summary="Abandonner un import en revue",
+    description="Réservé au créateur ; `Idempotency-Key` acceptée. `awaiting_review → rejected` : "
+    "aucune page n'est créée, le document reste en construction et peut recevoir un autre import "
+    "(R13). L'original est purgé de `working` après 30 jours. `409 IMPORT_NOT_REVIEWABLE` sinon.",
+)
+async def reject_import(
+    import_id: UUID, policy: Policy, service: Imports, key: AcceptedKey
+) -> JSONResponse:
+    def render(done: ImportView) -> StoredResponse:
+        return idempotency.render(200, _import_out(done), {})
+
+    respond = IdempotentResponse(key, render)
+    done = await service.reject(policy, import_id, on_commit=respond)
+    return respond.response(done)

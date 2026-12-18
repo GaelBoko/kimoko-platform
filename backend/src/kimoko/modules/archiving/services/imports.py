@@ -1,4 +1,5 @@
-"""Create and read an import (E7.3a, API-10; R13, INV-5, INV-10, INV-11; ADR 0047).
+"""Create, read and review an import (E7.3a, E7.3b, API-10; R13, INV-5, INV-10, INV-11, INV-12;
+ADR 0047, ADR 0050).
 
 `create` is one transaction: the file is checked (clean, an import original, brought in by the
 caller), the document is created or locked (a sealed one takes no import), the import is inserted
@@ -9,12 +10,19 @@ A refusal leaves nothing behind, a new document included.
 Reads carry the rule of who sees an import (its creator or an archivist) in the statement: another
 member's import is as absent as an unknown one (`404`). No page is created or changed here: pages
 are archived only when the import is accepted (INV-1).
+
+The review (E7.3b) is the creator's alone: an archivist reads (`403` on a write), another member
+does not see the import (`404`). It happens in `awaiting_review` only (`409 IMPORT_NOT_REVIEWABLE`).
+Editing a page's metadata takes the import row then the preview row (`FOR UPDATE`), checks
+`If-Match` against the digest of the editable fields and puts `reviewed` back to false (H-39).
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -23,21 +31,31 @@ from kimoko.core import i18n, ids
 from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, FieldError, KimokoError, NotFoundError
+from kimoko.core.etag import check_if_match
 from kimoko.core.events import Outbox
 from kimoko.core.idempotency import CommitHook
 from kimoko.core.security.access import AccessPolicy
 from kimoko.core.security.permissions import Permission
-from kimoko.modules.archiving.domain.imports import ImportState
+from kimoko.modules.archiving.domain.imports import (
+    ImportState,
+    is_reviewable,
+    page_etag,
+    refuse_sacred,
+)
 from kimoko.modules.archiving.events import ImportUploaded
 from kimoko.modules.archiving.repositories import imports
 from kimoko.modules.archiving.repositories.imports import ImportPreviewRecord, ImportRecord
 from kimoko.modules.documents.api import (
+    SENSITIVITIES,
     ImportDocument,
     ImportTarget,
+    PageDate,
     UploadedFiles,
     create_import_document,
     document_brief,
     lock_import_document,
+    validate_date,
+    validate_labels,
 )
 from kimoko.modules.storage.api import (
     DownloadLink,
@@ -81,6 +99,7 @@ class ImportPageView:
     rendition_file_id: UUID
     preview_file_id: UUID
     created_page_id: UUID | None
+    etag: str
 
 
 class ImportService:
@@ -189,7 +208,105 @@ class ImportService:
             if brief is None:  # the foreign key forbids it
                 raise NotFoundError()
             previews = await imports.list_previews(uow.session, organization_id, import_id)
-        return [_page(preview, brief, locale) for preview in previews]
+        return [_page(import_id, preview, brief, locale) for preview in previews]
+
+    # --- Review (E7.3b) --------------------------------------------------------------------
+
+    async def update_page(
+        self,
+        policy: AccessPolicy,
+        import_id: UUID,
+        index: int,
+        *,
+        if_match: str | None,
+        changes: Mapping[str, Any],
+        locale: str,
+    ) -> ImportPageView:
+        """`title` (`None`: the default of DOM-10), `date` (`None`: undated) and `sensitivity`,
+        only those sent. A change puts the page back to not reviewed (H-39); no change, no write."""
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            organization_id, record, preview = await self._reviewable(uow, policy, import_id, index)
+            check_if_match(if_match, _etag(import_id, preview))
+            title, page_date, sensitivity = _validated(preview, changes)
+            fields = sorted(_changed(preview, title, page_date, sensitivity))
+            if fields:
+                await imports.update_preview(
+                    uow.session,
+                    organization_id,
+                    import_id,
+                    index,
+                    title=title,
+                    date_start=page_date.start,
+                    date_end=page_date.end,
+                    date_precision=page_date.precision,
+                    sensitivity=sensitivity,
+                    reviewed=False,
+                )
+                await self._audit.append(
+                    uow,
+                    AuditActor.of(policy.context),
+                    AuditOperation.IMPORT_PAGE_EDITED,
+                    "imported_file",
+                    import_id,
+                    {"page_index": index, "fields": fields},  # names only, never the content
+                )
+            return await self._page_view(uow, record, organization_id, index, locale)
+
+    async def review_page(
+        self, policy: AccessPolicy, import_id: UUID, index: int, *, locale: str
+    ) -> ImportPageView:
+        """Marks the page as checked. Replayed, it changes and journals nothing."""
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            organization_id, record, preview = await self._reviewable(uow, policy, import_id, index)
+            if not preview.reviewed:
+                await imports.update_preview(
+                    uow.session,
+                    organization_id,
+                    import_id,
+                    index,
+                    title=preview.title,
+                    date_start=preview.date_start,
+                    date_end=preview.date_end,
+                    date_precision=preview.date_precision,
+                    sensitivity=preview.sensitivity,
+                    reviewed=True,
+                )
+                await self._audit.append(
+                    uow,
+                    AuditActor.of(policy.context),
+                    AuditOperation.IMPORT_PAGE_REVIEWED,
+                    "imported_file",
+                    import_id,
+                    {"page_index": index},
+                )
+            return await self._page_view(uow, record, organization_id, index, locale)
+
+    async def reject(
+        self,
+        policy: AccessPolicy,
+        import_id: UUID,
+        *,
+        on_commit: CommitHook[ImportView] | None = None,
+    ) -> ImportView:
+        """`awaiting_review → rejected`. No page was created (INV-1); the document stays in
+        construction and may receive another import (R13). The original is purged from `working`
+        after 30 days (ADR 0038)."""
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            organization_id, _ = await self._own_import(uow, policy, import_id)
+            await self._require_reviewable(uow, organization_id, import_id)
+            await imports.set_state(uow.session, organization_id, import_id, ImportState.REJECTED)
+            await self._audit.append(
+                uow,
+                AuditActor.of(policy.context),
+                AuditOperation.IMPORT_REJECTED,
+                "imported_file",
+                import_id,
+                {},
+            )
+            view = await self._view(uow, policy, import_id)
+            if on_commit is not None:
+                await on_commit(uow, view)
+        return view
 
     async def download_link(
         self, policy: AccessPolicy, import_id: UUID, file_id: UUID, downloads: FileDownloads
@@ -205,6 +322,56 @@ class ImportService:
             )
 
     # --- Internals -------------------------------------------------------------------------
+
+    async def _own_import(
+        self, uow: UnitOfWork, policy: AccessPolicy, import_id: UUID
+    ) -> tuple[UUID, ImportRecord]:
+        """The import for a write: the right first (`403`), then the creator alone. An archivist
+        who reads it is refused (`403`); whoever may not read it does not see it (`404`)."""
+        organization_id, user_id = _member(policy)
+        policy.require(Permission.DOCUMENT_IMPORT, ImportTarget(organization_id))
+        record = await imports.read(
+            uow.session,
+            organization_id,
+            import_id,
+            user_id=user_id,
+            archivist=policy.holds_role(("archivist",)),
+        )
+        if record is None:
+            raise NotFoundError()
+        if record.created_by != user_id:
+            raise KimokoError(ErrorCode.FORBIDDEN_ACTION)
+        return organization_id, record
+
+    async def _require_reviewable(
+        self, uow: UnitOfWork, organization_id: UUID, import_id: UUID
+    ) -> None:
+        """Locks the import row (API-03); the state decides, after the lock."""
+        state = await imports.lock_state(uow.session, organization_id, import_id)
+        if state is None:
+            raise NotFoundError()
+        if not is_reviewable(state):
+            raise KimokoError(ErrorCode.IMPORT_NOT_REVIEWABLE)
+
+    async def _reviewable(
+        self, uow: UnitOfWork, policy: AccessPolicy, import_id: UUID, index: int
+    ) -> tuple[UUID, ImportRecord, ImportPreviewRecord]:
+        organization_id, record = await self._own_import(uow, policy, import_id)
+        await self._require_reviewable(uow, organization_id, import_id)
+        preview = await imports.lock_preview(uow.session, organization_id, import_id, index)
+        if preview is None:
+            raise NotFoundError()
+        return organization_id, record, preview
+
+    async def _page_view(
+        self, uow: UnitOfWork, record: ImportRecord, organization_id: UUID, index: int, locale: str
+    ) -> ImportPageView:
+        """The page as it stands now, after a possible write."""
+        preview = await imports.lock_preview(uow.session, organization_id, record.id, index)
+        brief = await document_brief(uow, organization_id, record.document_id)
+        if preview is None or brief is None:  # the locks above forbid it
+            raise NotFoundError()
+        return _page(record.id, preview, brief, locale)
 
     async def _view(self, uow: UnitOfWork, policy: AccessPolicy, import_id: UUID) -> ImportView:
         organization_id, user_id = _member(policy)
@@ -248,7 +415,63 @@ def _member(policy: AccessPolicy) -> tuple[UUID, UUID]:
     return context.organization_id, context.user_id
 
 
-def _page(preview: ImportPreviewRecord, document: ImportDocument, locale: str) -> ImportPageView:
+def _etag(import_id: UUID, preview: ImportPreviewRecord) -> str:
+    return page_etag(
+        import_id,
+        preview.page_index,
+        title=preview.title,
+        date_start=preview.date_start,
+        date_end=preview.date_end,
+        date_precision=preview.date_precision,
+        sensitivity=preview.sensitivity,
+        reviewed=preview.reviewed,
+    )
+
+
+def _validated(
+    preview: ImportPreviewRecord, changes: Mapping[str, Any]
+) -> tuple[str | None, PageDate, str]:
+    """The metadata after the change, each field validated as in a page in construction."""
+    title: str | None = preview.title
+    if "title" in changes:
+        title = changes["title"]
+        validate_labels(title=title)
+    page_date = PageDate(preview.date_start, preview.date_end, preview.date_precision)
+    if "date" in changes:
+        sent: PageDate | None = changes["date"]
+        page_date = (
+            validate_date(None, None, "undated")
+            if sent is None
+            else validate_date(sent.start, sent.end, sent.precision)
+        )
+    sensitivity = preview.sensitivity
+    if "sensitivity" in changes:
+        sensitivity = changes["sensitivity"]
+        if sensitivity not in SENSITIVITIES:
+            raise KimokoError(
+                ErrorCode.VALIDATION_ERROR,
+                field_errors=[FieldError("sensitivity", "INVALID", "invalid")],
+            )
+        refuse_sacred(sensitivity)  # INV-12
+    return title, page_date, sensitivity
+
+
+def _changed(
+    preview: ImportPreviewRecord, title: str | None, page_date: PageDate, sensitivity: str
+) -> list[str]:
+    changed: list[str] = []
+    if title != preview.title:
+        changed.append("title")
+    if page_date != PageDate(preview.date_start, preview.date_end, preview.date_precision):
+        changed.append("date")
+    if sensitivity != preview.sensitivity:
+        changed.append("sensitivity")
+    return changed
+
+
+def _page(
+    import_id: UUID, preview: ImportPreviewRecord, document: ImportDocument, locale: str
+) -> ImportPageView:
     """DOM-10: «title — page n», undated, the author of the document, until the author edits."""
     is_default = preview.title is None
     title = (
@@ -274,4 +497,5 @@ def _page(preview: ImportPreviewRecord, document: ImportDocument, locale: str) -
         rendition_file_id=preview.rendition_file_id,
         preview_file_id=preview.preview_file_id,
         created_page_id=preview.created_page_id,
+        etag=_etag(import_id, preview),
     )

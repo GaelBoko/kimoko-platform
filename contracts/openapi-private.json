@@ -3340,6 +3340,251 @@
         }
       }
     },
+    "/api/v1/imports/{import_id}/pages/{index}": {
+      "patch": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "Modifier les métadonnées d'une page pendant la revue (If-Match obligatoire)",
+        "description": "Réservé au créateur de l'import, tant qu'il est `awaiting_review` (`409 IMPORT_NOT_REVIEWABLE`). Champs envoyés seulement : `title` (`null` : titre par défaut), `date` (`null` : non datée), `sensitivity` (`sacred` refusé, `422` code `SACRED_NOT_ALLOWED`, INV-12). Toute modification remet la page à « non vérifiée » (H-39). `ETag` : celui de la liste des pages ; `428` sans `If-Match`, `412 VERSION_CONFLICT` si la page a changé ; `403` pour un archiviste (lecture seule), `404` pour tout autre membre.",
+        "operationId": "update_import_page_api_v1_imports__import_id__pages__index__patch",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Index"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportPagePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{import_id}/pages/{index}:review": {
+      "post": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "Marquer une page de l'import comme vérifiée",
+        "description": "Réservé au créateur, tant que l'import est `awaiting_review`. Rejouée, sans effet.",
+        "operationId": "review_import_page_api_v1_imports__import_id__pages__index__review_post",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Index"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{import_id}/reject": {
+      "post": {
+        "tags": [
+          "archiving"
+        ],
+        "summary": "Abandonner un import en revue",
+        "description": "Réservé au créateur ; `Idempotency-Key` acceptée. `awaiting_review → rejected` : aucune page n'est créée, le document reste en construction et peut recevoir un autre import (R13). L'original est purgé de `working` après 30 jours. `409 IMPORT_NOT_REVIEWABLE` sinon.",
+        "operationId": "reject_import_api_v1_imports__import_id__reject_post",
+        "parameters": [
+          {
+            "name": "import_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Import Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sources": {
       "get": {
         "tags": [
@@ -6965,6 +7210,11 @@
               }
             ],
             "title": "Created Page Id"
+          },
+          "etag": {
+            "type": "string",
+            "title": "Etag",
+            "description": "À renvoyer en `If-Match` du `PATCH` de cette page."
           }
         },
         "type": "object",
@@ -6980,9 +7230,59 @@
           "reviewed",
           "rendition_file_id",
           "preview_file_id",
-          "created_page_id"
+          "created_page_id",
+          "etag"
         ],
         "title": "ImportPageOut"
+      },
+      "ImportPagePatch": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageDateModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sensitivity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "personal_data",
+                  "identifiable_person",
+                  "community_knowledge",
+                  "restricted",
+                  "sacred"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitivity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ImportPagePatch",
+        "description": "Champs envoyés seulement (E7.3b, API-10). `title: null` rend le titre par défaut, `date:\nnull` rend la page non datée ; `sacred` est refusé (INV-12)."
       },
       "ImportPagesOut": {
         "properties": {

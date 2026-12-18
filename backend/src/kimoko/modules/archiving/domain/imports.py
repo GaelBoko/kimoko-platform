@@ -18,10 +18,15 @@ carries the same table (a test compares them).
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping
+from datetime import date
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Final
+from uuid import UUID
+
+from kimoko.core.errors import ErrorCode, FieldError, KimokoError
 
 __all__ = [
     "ACTIVE_STATES",
@@ -32,6 +37,8 @@ __all__ = [
     "can_transition",
     "is_reviewable",
     "is_terminal",
+    "page_etag",
+    "refuse_sacred",
     "require_transition",
 ]
 
@@ -93,3 +100,31 @@ def is_terminal(state: ImportState) -> bool:
 def is_reviewable(state: ImportState) -> bool:
     """Only here may the author edit the metadata of a page or mark it reviewed (API-10)."""
     return state is ImportState.AWAITING_REVIEW
+
+
+def page_etag(
+    import_id: UUID,
+    index: int,
+    *,
+    title: str | None,
+    date_start: date | None,
+    date_end: date | None,
+    date_precision: str,
+    sensitivity: str,
+    reviewed: bool,
+) -> str:
+    """Strong ETag of a page of the review (API-03, ADR 0050): a digest of what the author may
+    change, `reviewed` included, so an edit and a review that cross are noticed. The preview has
+    no `updated_at`; the digest keeps this task free of a migration."""
+    parts = (import_id, index, title, date_start, date_end, date_precision, sensitivity, reviewed)
+    return f'"{hashlib.sha256(repr(parts).encode()).hexdigest()[:32]}"'
+
+
+def refuse_sacred(sensitivity: str) -> None:
+    """INV-12: a sacred knowledge is never published, so no page of an import is declared such
+    during the review; the author keeps it out of the import and archives it by hand."""
+    if sensitivity == "sacred":
+        raise KimokoError(
+            ErrorCode.VALIDATION_ERROR,
+            field_errors=[FieldError("sensitivity", "SACRED_NOT_ALLOWED", "invalid")],
+        )

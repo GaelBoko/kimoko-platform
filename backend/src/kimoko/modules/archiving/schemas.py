@@ -6,10 +6,10 @@ from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from kimoko.modules.archiving.domain.bulk import MAX_PAGES
-from kimoko.modules.documents.api import CitationOut, SealOut
+from kimoko.modules.documents.api import CitationOut, PageDateModel, SealOut, SensitivityOut
 
 CheckOutcomeOut = Literal["passed", "failed", "uncertain", "error", "skipped"]
 
@@ -148,6 +148,18 @@ class ImportPageOut(BaseModel):
     rendition_file_id: UUID
     preview_file_id: UUID
     created_page_id: UUID | None
+    etag: str = Field(description="À renvoyer en `If-Match` du `PATCH` de cette page.")
+
+
+class ImportPagePatch(BaseModel):
+    """Champs envoyés seulement (E7.3b, API-10). `title: null` rend le titre par défaut, `date:
+    null` rend la page non datée ; `sacred` est refusé (INV-12)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=500)
+    date: PageDateModel | None = None
+    sensitivity: SensitivityOut | None = None
 
 
 class ImportPagesOut(BaseModel):

@@ -417,6 +417,8 @@ Précisions de la réalisation (E5.8, sceau, ADR 0039) : `GET /pages/{id}/seal` 
 | POST | `/imports/{id}/accept` | créateur | **O** | 202 | `IMPORT_PAGES_NOT_REVIEWED`, `CONSENT_REQUIRED`, `IMPORT_NOT_REVIEWABLE` | `{ "unsourced_accepted": true }` → archive les pages dans l'ordre (R12) — §9.8 |
 | POST | `/imports/{id}/reject` | créateur | A | 200 | | Abandon (l'original reste dans `working`, purgé après 30 jours) |
 
+Précisions de la réalisation (E7.3b, revue ; ADR 0050, H-39) : `PATCH`, `:review` et `reject` sont réservés au **créateur** de l'import (l'archiviste lit : `403 FORBIDDEN_ACTION` sur une écriture ; un autre auteur : `404` ; l'administrateur : `403`). Tous les trois exigent `awaiting_review`, sinon `409 IMPORT_NOT_REVIEWABLE`. `PATCH` : `{ "title"?, "date"?, "sensitivity"? }`, champs envoyés seulement (`title: null` rend le titre par défaut, `date: null` la page non datée) ; `sacred` est refusé (`422`, champ `sensitivity`, code `SACRED_NOT_ALLOWED`, INV-12) ; `If-Match` obligatoire (`428`, `412 VERSION_CONFLICT` avec `server_version`) ; toute modification remet `reviewed` à `false`, une requête sans effet ne change rien. L'`ETag` d'une page est le champ `etag` de chaque élément de `GET /imports/{id}/pages` et l'en-tête des réponses du `PATCH` et de `:review` (condensé des champs modifiables et de `reviewed`). `:review` renvoie la page (rejouée, sans effet ni journal). `reject` répond `200` avec l'import (`state = rejected`) ; aucune page n'est créée. Journal : `IMPORT_PAGE_EDITED` (noms des champs), `IMPORT_PAGE_REVIEWED`, `IMPORT_REJECTED`.
+
 ### 8.7 Sources et consentements
 
 | Méthode | Chemin | Permission | Idem. | Succès | Erreurs | Description |
