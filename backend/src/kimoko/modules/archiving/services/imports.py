@@ -38,11 +38,13 @@ from kimoko.core.security.access import AccessPolicy
 from kimoko.core.security.permissions import Permission
 from kimoko.modules.archiving.domain.imports import (
     ImportState,
+    consent_blocked,
     is_reviewable,
     page_etag,
     refuse_sacred,
+    unreviewed,
 )
-from kimoko.modules.archiving.events import ImportUploaded
+from kimoko.modules.archiving.events import ImportAccepted, ImportUploaded
 from kimoko.modules.archiving.repositories import imports
 from kimoko.modules.archiving.repositories.imports import ImportPreviewRecord, ImportRecord
 from kimoko.modules.documents.api import (
@@ -302,6 +304,48 @@ class ImportService:
                 "imported_file",
                 import_id,
                 {},
+            )
+            view = await self._view(uow, policy, import_id)
+            if on_commit is not None:
+                await on_commit(uow, view)
+        return view
+
+    async def accept(
+        self,
+        policy: AccessPolicy,
+        import_id: UUID,
+        *,
+        unsourced_accepted: bool,
+        on_commit: CommitHook[ImportView] | None = None,
+    ) -> ImportView:
+        """`awaiting_review → accepting` and `ImportAccepted` (API-15, R12). Every page must be
+        reviewed (`422 IMPORT_PAGES_NOT_REVIEWED`, `pages`) and none may need a consent that no
+        page can hold yet (`422 CONSENT_REQUIRED`, `pages`, DOM-10). The pages are archived by
+        `archiving.on_import_accepted`; the author's one answer about « Non sourcé » covers the
+        whole import (DOM-10). `IMPORT_ACCEPTED` is journalled after the last page."""
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            organization_id, record = await self._own_import(uow, policy, import_id)
+            await self._require_reviewable(uow, organization_id, import_id)
+            previews = await imports.list_previews(uow.session, organization_id, import_id)
+            missing = unreviewed((p.page_index, p.reviewed) for p in previews)
+            if missing or not previews:
+                raise KimokoError(
+                    ErrorCode.IMPORT_PAGES_NOT_REVIEWED, extensions={"pages": missing}
+                )
+            blocked = consent_blocked((p.page_index, p.sensitivity) for p in previews)
+            if blocked:
+                raise KimokoError(ErrorCode.CONSENT_REQUIRED, extensions={"pages": blocked})
+            await imports.mark_accepting(
+                uow.session, organization_id, import_id, unsourced_accepted=unsourced_accepted
+            )
+            await Outbox().add(
+                uow,
+                AuditActor.of(policy.context),
+                ImportAccepted(
+                    imported_file_id=import_id,
+                    document_id=record.document_id,
+                    page_count=len(previews),
+                ),
             )
             view = await self._view(uow, policy, import_id)
             if on_commit is not None:

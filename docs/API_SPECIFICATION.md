@@ -419,6 +419,8 @@ Précisions de la réalisation (E5.8, sceau, ADR 0039) : `GET /pages/{id}/seal` 
 
 Précisions de la réalisation (E7.3b, revue ; ADR 0050, H-39) : `PATCH`, `:review` et `reject` sont réservés au **créateur** de l'import (l'archiviste lit : `403 FORBIDDEN_ACTION` sur une écriture ; un autre auteur : `404` ; l'administrateur : `403`). Tous les trois exigent `awaiting_review`, sinon `409 IMPORT_NOT_REVIEWABLE`. `PATCH` : `{ "title"?, "date"?, "sensitivity"? }`, champs envoyés seulement (`title: null` rend le titre par défaut, `date: null` la page non datée) ; `sacred` est refusé (`422`, champ `sensitivity`, code `SACRED_NOT_ALLOWED`, INV-12) ; `If-Match` obligatoire (`428`, `412 VERSION_CONFLICT` avec `server_version`) ; toute modification remet `reviewed` à `false`, une requête sans effet ne change rien. L'`ETag` d'une page est le champ `etag` de chaque élément de `GET /imports/{id}/pages` et l'en-tête des réponses du `PATCH` et de `:review` (condensé des champs modifiables et de `reviewed`). `:review` renvoie la page (rejouée, sans effet ni journal). `reject` répond `200` avec l'import (`state = rejected`) ; aucune page n'est créée. Journal : `IMPORT_PAGE_EDITED` (noms des champs), `IMPORT_PAGE_REVIEWED`, `IMPORT_REJECTED`.
 
+Précisions de la réalisation (E7.3c, acceptation ; ADR 0051) : `POST /imports/{id}/accept` est réservé au créateur (même règle que la revue), exige `Idempotency-Key` (`428`) et `awaiting_review` (`409 IMPORT_NOT_REVIEWABLE`). Corps `{ "unsourced_accepted": bool }` (faux par défaut), valable pour toutes les pages. Refus `422` avec les index dans `pages` : `IMPORT_PAGES_NOT_REVIEWED` (page non vérifiée) puis `CONSENT_REQUIRED` (page `identifiable_person` ou `community_knowledge` : aucun consentement ne peut être saisi sur une page qui n'existe pas encore, l'auteur la rédige à la main). Réponse `202` `{ id, state: "accepting", pages_to_archive }` et `Location`. Le traitement `archiving.on_import_accepted` (file `default`) crée puis archive chaque page dans l'ordre, chacune dans ses transactions, avec les droits du créateur relus en base ; `GET /imports/{id}` donne `archived_pages` (pages créées) / `page_count`, puis `accepted` ou `failed` + `error_code`. Journal : `IMPORT_ACCEPTED` (`page_count`) après la dernière page, ou `IMPORT_ACCEPT_FAILED` (`error_code`, `created_pages`) ; `PAGE_CREATED` et `PAGE_ARCHIVED` par page.
+
 ### 8.7 Sources et consentements
 
 | Méthode | Chemin | Permission | Idem. | Succès | Erreurs | Description |
@@ -751,10 +753,10 @@ Résultat des contrôles (dans `GET /publication-requests/{id}`) :
 // Requête — Idempotency-Key obligatoire
 { "unsourced_accepted": true }
 // Réponse 202 — Location: /api/v1/imports/{id}
-{ "id": "…", "state": "accepted", "pages_to_archive": 48 }
+{ "id": "…", "state": "accepting", "pages_to_archive": 48 }
 ```
 
-L'archivage des pages se poursuit de façon asynchrone, page par page, dans l'ordre ; `GET /imports/{id}` expose `archived_pages` / `page_count`. Erreurs : `IMPORT_PAGES_NOT_REVIEWED` (422, avec la liste des index), `CONSENT_REQUIRED` (422), `IMPORT_NOT_REVIEWABLE` (409).
+L'état de la réponse est `accepting` : `accepted` n'est atteint qu'après la dernière page (ADR 0047, 0051). L'archivage des pages se poursuit de façon asynchrone, page par page, dans l'ordre ; `GET /imports/{id}` expose `archived_pages` / `page_count`. Erreurs : `IMPORT_PAGES_NOT_REVIEWED` (422, avec la liste des index dans `pages`), `CONSENT_REQUIRED` (422, index dans `pages`), `IMPORT_NOT_REVIEWABLE` (409).
 
 🔷 **API-15** — L'acceptation est asynchrone (`202`) parce qu'un import peut compter des centaines de pages ; chaque page reste archivée dans sa propre transaction, et un échec arrête la suite (l'import passe en `failed` avec `error_code`, les pages déjà archivées le restent).
 

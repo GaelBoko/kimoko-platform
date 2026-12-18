@@ -156,7 +156,7 @@ class PageArchiveService:
         downloads: FileDownloads,
         renderer: PdfaRenderer,
         validator: PdfaValidator,
-        tokens: ActionTokens,
+        tokens: ActionTokens | None,
         sealer: PageSealer,
         max_page_bytes: int,
         timeout_seconds: float,
@@ -169,7 +169,7 @@ class PageArchiveService:
         self._files = FileService(store)
         self._renderer = renderer
         self._validator = validator
-        self._tokens = tokens
+        self._tokens = tokens  # None in a worker: it archives reviewed imports, with no token
         self._sealer = sealer
         self._outbox = outbox or Outbox()
         self._max_bytes = max_page_bytes
@@ -186,31 +186,8 @@ class PageArchiveService:
         if loaded.rendition is None:
             checks.append(_skipped())
         else:
-            try:
-                async with asyncio.timeout(self._timeout):
-                    rendered = await self._renderer.render_counted(
-                        loaded.rendition, page_labels(locale)
-                    )
-                    report = await self._validator.validate(rendered.pdf)
-            except (TimeoutError, RenditionError) as exc:
-                if isinstance(exc, TimeoutError) or exc.code == "timeout":
-                    raise KimokoError(
-                        ErrorCode.PREVIEW_TIMEOUT, extensions={"retry_after": _RETRY_AFTER_SECONDS}
-                    ) from None
-                outcome = CheckOutcome.FAILED if exc.code in _USER_FAULTS else CheckOutcome.ERROR
-                checks.append(_pdfa(outcome))
-            else:
-                if report.is_valid:
-                    checks.append(PrecheckResult(PDFA_CHECK, CheckOutcome.PASSED))
-                    pdf, page_count = rendered.pdf, rendered.page_count
-                else:
-                    checks.append(
-                        _pdfa(
-                            CheckOutcome.FAILED
-                            if report.outcome == "failed"
-                            else CheckOutcome.ERROR
-                        )
-                    )
+            check, pdf, page_count = await self._render(loaded.rendition, locale)
+            checks.append(check)
         results = tuple(checks)
         ready = can_archive(results)
         shown: PreviewFile | None = None
@@ -224,6 +201,7 @@ class PageArchiveService:
                 )
             shown = PreviewFile(link[0], link[1], sha256, page_count)
             if ready:
+                assert self._tokens is not None  # an API process, which previews, holds them
                 token, expires = self._tokens.issue(
                     ActionPurpose.ARCHIVE,
                     organization_id=organization_id,
@@ -258,7 +236,6 @@ class PageArchiveService:
         if not confirm:
             raise KimokoError(ErrorCode.ARCHIVE_CONFIRMATION_REQUIRED)
         organization_id, user_id = _member(policy)
-        actor = AuditActor.of(policy.context)
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
             read = await self._read(uow, policy, page_id, lock=True)  # 404, 403, *_SEALED
             snapshot = read.snapshot
@@ -266,29 +243,96 @@ class PageArchiveService:
             if claims.data.get("draft_hash") != read.draft_hash:
                 raise KimokoError(ErrorCode.ARCHIVE_TOKEN_STALE)
             preview = await self._preview_file(uow, snapshot, claims)
-            # The token proves the PDF/A was produced and validated for this very draft.
-            settled = (*read.prechecks, PrecheckResult(PDFA_CHECK, CheckOutcome.PASSED))
-            if not can_archive(settled):
-                refused = [r.code for r in settled if r.outcome is not CheckOutcome.PASSED]
-                raise KimokoError(ErrorCode.ARCHIVE_PRECHECK_FAILED, extensions={"checks": refused})
-            sealed = await self._sealer.seal(uow, actor, snapshot, preview, sealed_by=user_id)
-            await self._outbox.add(
-                uow,
-                actor,
-                PageArchived(
-                    page_id=page_id,
-                    document_id=snapshot.document.id,
-                    number=sealed.number,
-                    sealed_hash=sealed.sealed_hash,
-                ),
-            )
-            who = await signatory(uow, organization_id, user_id)
-            done = ArchivedPage(
-                sealed, snapshot.document.title, user_id, who.display_name, who.orcid
-            )
-            if on_commit is not None:  # the replayable response commits with the seal
-                await on_commit(uow, done)
+            done = await self._seal(uow, policy, read, preview, on_commit)
         return done
+
+    async def archive_reviewed(
+        self, policy: AccessPolicy, page_id: UUID, *, locale: str
+    ) -> ArchivedPage:
+        """Archive a draft nobody previews because its author reviewed it page by page (E7.3c,
+        R12, §9.10): the same checks, the same PDF/A and the same seal as `preview` then `archive`,
+        with no token. The draft is read, rendered outside any transaction, then read again under
+        the lock: a draft that changed in between is refused (`ARCHIVE_TOKEN_STALE`)."""
+        organization_id, user_id = _member(policy)
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            loaded = await self._load(uow, policy, page_id)
+        if loaded.rendition is None:
+            refused = [r.code for r in loaded.prechecks if r.outcome is not CheckOutcome.PASSED]
+            raise KimokoError(ErrorCode.ARCHIVE_PRECHECK_FAILED, extensions={"checks": refused})
+        check, pdf, _ = await self._render(loaded.rendition, locale)
+        if pdf is None:
+            raise KimokoError(
+                ErrorCode.ARCHIVE_PRECHECK_FAILED, extensions={"checks": [check.code]}
+            )
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            record = await self._store_pdf(
+                uow, loaded.snapshot, pdf, hashlib.sha256(pdf).hexdigest(), user_id
+            )
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            read = await self._read(uow, policy, page_id, lock=True)  # 404, 403, *_SEALED
+            if read.draft_hash != loaded.draft_hash:
+                raise KimokoError(ErrorCode.ARCHIVE_TOKEN_STALE)
+            assert read.snapshot.document.organization_id == organization_id
+            return await self._seal(uow, policy, read, record, None)
+
+    async def _seal(
+        self,
+        uow: UnitOfWork,
+        policy: AccessPolicy,
+        read: _Read,
+        preview: FileRecord,
+        on_commit: CommitHook[ArchivedPage] | None,
+    ) -> ArchivedPage:
+        """Checks again (INV-11), seal, `PageArchived`: the end of both ways of archiving."""
+        organization_id, user_id = _member(policy)
+        actor = AuditActor.of(policy.context)
+        snapshot = read.snapshot
+        # The PDF/A was produced and validated for this very draft.
+        settled = (*read.prechecks, PrecheckResult(PDFA_CHECK, CheckOutcome.PASSED))
+        if not can_archive(settled):
+            refused = [r.code for r in settled if r.outcome is not CheckOutcome.PASSED]
+            raise KimokoError(ErrorCode.ARCHIVE_PRECHECK_FAILED, extensions={"checks": refused})
+        sealed = await self._sealer.seal(uow, actor, snapshot, preview, sealed_by=user_id)
+        await self._outbox.add(
+            uow,
+            actor,
+            PageArchived(
+                page_id=snapshot.page.id,
+                document_id=snapshot.document.id,
+                number=sealed.number,
+                sealed_hash=sealed.sealed_hash,
+            ),
+        )
+        who = await signatory(uow, organization_id, user_id)
+        done = ArchivedPage(sealed, snapshot.document.title, user_id, who.display_name, who.orcid)
+        if on_commit is not None:  # the replayable response commits with the seal
+            await on_commit(uow, done)
+        return done
+
+    async def _render(
+        self, rendition: RenditionPage, locale: str
+    ) -> tuple[PrecheckResult, bytes | None, int]:
+        """The PDF/A of the page and the verdict of the validator: `pdfa_valid`, the PDF (only if
+        valid) and its page count."""
+        try:
+            async with asyncio.timeout(self._timeout):
+                rendered = await self._renderer.render_counted(rendition, page_labels(locale))
+                report = await self._validator.validate(rendered.pdf)
+        except (TimeoutError, RenditionError) as exc:
+            if isinstance(exc, TimeoutError) or exc.code == "timeout":
+                raise KimokoError(
+                    ErrorCode.PREVIEW_TIMEOUT, extensions={"retry_after": _RETRY_AFTER_SECONDS}
+                ) from None
+            outcome = CheckOutcome.FAILED if exc.code in _USER_FAULTS else CheckOutcome.ERROR
+            return _pdfa(outcome), None, 0
+        if report.is_valid:
+            return (
+                PrecheckResult(PDFA_CHECK, CheckOutcome.PASSED),
+                rendered.pdf,
+                rendered.page_count,
+            )
+        outcome = CheckOutcome.FAILED if report.outcome == "failed" else CheckOutcome.ERROR
+        return _pdfa(outcome), None, 0
 
     def previewed_digest(
         self, token: str, page_id: UUID, organization_id: UUID, user_id: UUID
@@ -304,6 +348,8 @@ class PageArchiveService:
     def _verify(
         self, token: str, page_id: UUID, organization_id: UUID, user_id: UUID
     ) -> ActionClaims:
+        if self._tokens is None:
+            raise KimokoError(ErrorCode.ARCHIVE_TOKEN_INVALID)
         try:
             claims = self._tokens.verify(
                 token, ActionPurpose.ARCHIVE, organization_id=organization_id, user_id=user_id
@@ -416,7 +462,22 @@ class PageArchiveService:
         sha256: str,
         user_id: UUID,
     ) -> tuple[UUID, tuple[str, datetime]]:
-        """Encrypt the PDF under its content-addressed key in `working`, record it, link it."""
+        """Store the PDF (`_store_pdf`) and link it for the person to download."""
+        record = await self._store_pdf(uow, snapshot, pdf, sha256, user_id)
+        link = await self._downloads.issue(
+            uow,
+            AuditActor.of(policy.context),
+            snapshot.document.organization_id,
+            record.id,
+            filename="apercu-page.pdf",
+            ttl=LINK_TTL,
+        )
+        return record.id, (link.token, link.expires_at)
+
+    async def _store_pdf(
+        self, uow: UnitOfWork, snapshot: DraftSnapshot, pdf: bytes, sha256: str, user_id: UUID
+    ) -> FileRecord:
+        """Encrypt the PDF under its content-addressed key in `working` and record it."""
         organization_id = snapshot.document.organization_id
         key = content_key(
             organization_id,
@@ -450,15 +511,7 @@ class PageArchiveService:
         # Produced and validated by Kimoko itself: no antivirus pass needed (ADR 0029).
         if record.scan_state is not ScanState.CLEAN:
             await self._files.set_scan_state(uow, organization_id, record.id, ScanState.CLEAN)
-        link = await self._downloads.issue(
-            uow,
-            AuditActor.of(policy.context),
-            organization_id,
-            record.id,
-            filename="apercu-page.pdf",
-            ttl=LINK_TTL,
-        )
-        return record.id, (link.token, link.expires_at)
+        return record
 
 
 def _pdfa(outcome: CheckOutcome) -> PrecheckResult:

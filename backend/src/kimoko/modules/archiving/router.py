@@ -23,6 +23,8 @@ from kimoko.modules.archiving.schemas import (
     BulkErrorOut,
     BulkResultOut,
     CheckOut,
+    ImportAcceptedOut,
+    ImportAcceptIn,
     ImportCreateIn,
     ImportFileLinkOut,
     ImportOut,
@@ -498,4 +500,40 @@ async def reject_import(
 
     respond = IdempotentResponse(key, render)
     done = await service.reject(policy, import_id, on_commit=respond)
+    return respond.response(done)
+
+
+@router.post(
+    "/imports/{import_id}/accept",
+    status_code=202,
+    response_model=ImportAcceptedOut,
+    summary="Accepter un import : archiver ses pages dans l'ordre (R12)",
+    description="Réservé au créateur ; `Idempotency-Key` obligatoire. `awaiting_review → "
+    "accepting` : chaque page est ensuite créée puis archivée, dans l'ordre et dans sa propre "
+    "transaction, par un traitement asynchrone (API-15) ; relire `GET /imports/{id}` "
+    "(`archived_pages` / `page_count`) jusqu'à `accepted` ou `failed` (`error_code`). "
+    "`unsourced_accepted` vaut pour toutes les pages. `409 IMPORT_NOT_REVIEWABLE`, "
+    "`422 IMPORT_PAGES_NOT_REVIEWED` (`pages`), `422 CONSENT_REQUIRED` (`pages`).",
+)
+async def accept_import(
+    import_id: UUID,
+    body: ImportAcceptIn,
+    request: Request,
+    policy: Policy,
+    service: Imports,
+    key: RequiredKey,
+) -> JSONResponse:
+    def render(done: ImportView) -> StoredResponse:
+        location = str(request.app.url_path_for("read_import", import_id=str(done.record.id)))
+        out = ImportAcceptedOut(
+            id=done.record.id,
+            state=done.record.state.value,
+            pages_to_archive=done.record.page_count or 0,
+        )
+        return idempotency.render(202, out, {"Location": location})
+
+    respond = IdempotentResponse(key, render)
+    done = await service.accept(
+        policy, import_id, unsourced_accepted=body.unsourced_accepted, on_commit=respond
+    )
     return respond.response(done)

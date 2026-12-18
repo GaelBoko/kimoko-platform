@@ -96,7 +96,12 @@ from datetime import date  # noqa: E402
 from uuid import UUID  # noqa: E402
 
 from kimoko.core.errors import ErrorCode, KimokoError  # noqa: E402
-from kimoko.modules.archiving.domain.imports import page_etag, refuse_sacred  # noqa: E402
+from kimoko.modules.archiving.domain.imports import (  # noqa: E402
+    consent_blocked,
+    page_etag,
+    refuse_sacred,
+    unreviewed,
+)
 
 _IMPORT = UUID("0193a1b2-0000-7000-8000-000000000001")
 _PAGE = {
@@ -140,3 +145,19 @@ def test_sacred_is_refused_and_the_other_levels_are_not():
         "restricted",
     ):
         refuse_sacred(level)
+
+
+def test_the_pages_not_reviewed_are_listed_in_order():
+    assert unreviewed([(1, True), (2, False), (3, True), (4, False)]) == [2, 4]
+    assert unreviewed([(1, True)]) == []
+
+
+def test_only_the_sensitivities_that_need_a_consent_block_the_acceptance():
+    levels = [
+        (1, "none"),
+        (2, "identifiable_person"),
+        (3, "personal_data"),
+        (4, "community_knowledge"),
+        (5, "restricted"),
+    ]
+    assert consent_blocked(levels) == [2, 4]

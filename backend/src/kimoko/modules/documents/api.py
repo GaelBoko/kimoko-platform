@@ -1,5 +1,6 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
+E7.3c: `add_imported_draft`, the draft of a page an accepted import archives.
 E7.3b: `validate_date`, `validate_labels`, `SENSITIVITIES` and the date and sensitivity schemas, for
 the review of an import page.
 E7.3a: `create_import_document`, `lock_import_document`, `document_brief` for an import.
@@ -52,6 +53,7 @@ from kimoko.modules.documents.services.documents import (
 from kimoko.modules.documents.services.file_references import referenced_files
 from kimoko.modules.documents.services.imports import (
     ImportDocument,
+    add_imported_draft,
     create_import_document,
     document_brief,
     lock_import_document,
@@ -98,6 +100,7 @@ __all__ = [
     "SourceService",
     "SourceView",
     "UploadedFiles",
+    "add_imported_draft",
     "bulk_archive_allowed",
     "citation_out",
     "create_import_document",

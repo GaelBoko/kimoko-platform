@@ -26,9 +26,12 @@ __all__ = [
     "list_previews",
     "lock_preview",
     "lock_state",
+    "mark_accepted",
+    "mark_accepting",
     "mark_converted",
     "mark_failed",
     "read",
+    "set_created_page",
     "set_state",
     "update_preview",
 ]
@@ -312,4 +315,45 @@ async def update_preview(
             "sensitivity": sensitivity,
             "reviewed": reviewed,
         },
+    )
+
+
+_ACCEPTING = text(
+    "UPDATE app.imported_file SET state = 'accepting', unsourced_accepted = :unsourced"
+    " WHERE id = :id AND organization_id = :org"
+)
+_ACCEPTED = text(
+    "UPDATE app.imported_file SET state = 'accepted', accepted_by = :user, accepted_at = :at"
+    " WHERE id = :id AND organization_id = :org"
+)
+_CREATED_PAGE = text(
+    "UPDATE app.import_page_preview SET created_page_id = :page"
+    " WHERE imported_file_id = :id AND organization_id = :org AND page_index = :index"
+)
+
+
+async def mark_accepting(
+    session: AsyncSession, organization_id: UUID, import_id: UUID, *, unsourced_accepted: bool
+) -> None:
+    """`awaiting_review → accepting` (API-15); the trigger refuses any other starting state."""
+    await session.execute(
+        _ACCEPTING, {"id": import_id, "org": organization_id, "unsourced": unsourced_accepted}
+    )
+
+
+async def mark_accepted(
+    session: AsyncSession, organization_id: UUID, import_id: UUID, *, user_id: UUID, at: datetime
+) -> None:
+    """`accepting → accepted`: the creator accepted, now that every page is archived."""
+    await session.execute(
+        _ACCEPTED, {"id": import_id, "org": organization_id, "user": user_id, "at": at}
+    )
+
+
+async def set_created_page(
+    session: AsyncSession, organization_id: UUID, import_id: UUID, index: int, page_id: UUID
+) -> None:
+    """Written once, only while `accepting` (trigger): the resumption finds the page again."""
+    await session.execute(
+        _CREATED_PAGE, {"id": import_id, "org": organization_id, "index": index, "page": page_id}
     )

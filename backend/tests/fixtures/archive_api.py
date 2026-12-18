@@ -16,10 +16,12 @@ from uuid import UUID
 import httpx
 import pytest
 from pydantic import SecretStr
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core.db import create_engine, session_factory
 from kimoko.core.ids import new_id
 from kimoko.core.pagination import CursorCodec
+from kimoko.core.security.access import PolicyRegistry
 from kimoko.core.security.action_tokens import ActionTokens
 from kimoko.main_api import PREFIX, build_app
 from kimoko.modules.archiving.api import PageArchiveService, PageSealer
@@ -56,6 +58,12 @@ class ArchiveEnv:
     client: httpx.AsyncClient
     pg: KimokoPostgres
     tokens: ActionTokens
+    store: S3ObjectStore
+    provider: LocalKeyProvider
+    sessions: async_sessionmaker[AsyncSession]
+    policies: PolicyRegistry
+    renderer: Renderer
+    validator: Validator
 
     async def complete_page(self, document_id: str | None = None, **more: Any) -> tuple[str, str]:
         """(document id, page id) of a draft of Ben that passes the seven checks."""
@@ -139,13 +147,14 @@ async def archive_env(
     provider = LocalKeyProvider(secrets.token_bytes(48))
     keys = OrganizationKeys(provider)
     tokens = ActionTokens([KEY])
+    renderer, validator = Renderer(), Validator()
     service = PageArchiveService(
         session_factory(engine),
         store=store,
         keys=keys,
         downloads=FileDownloads(store, keys),
-        renderer=Renderer(),  # type: ignore[arg-type]
-        validator=Validator(),  # type: ignore[arg-type]
+        renderer=renderer,  # type: ignore[arg-type]
+        validator=validator,  # type: ignore[arg-type]
         tokens=tokens,
         sealer=PageSealer(
             store=store, provider=provider, software_version="0.1.0", renderer="weasyprint-63"
@@ -166,7 +175,17 @@ async def archive_env(
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as http:
-            yield ArchiveEnv(http, pg, tokens)
+            yield ArchiveEnv(
+                http,
+                pg,
+                tokens,
+                store,
+                provider,
+                session_factory(engine),
+                app.state.policies,
+                renderer,
+                validator,
+            )
     finally:
         await engine.dispose()
 
