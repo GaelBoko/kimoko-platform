@@ -24,11 +24,13 @@ __all__ = [
     "insert",
     "insert_preview",
     "list_previews",
+    "lock_preview",
     "lock_state",
     "mark_converted",
     "mark_failed",
     "read",
     "set_state",
+    "update_preview",
 ]
 
 _INSERT = text(
@@ -256,3 +258,58 @@ async def mark_failed(
     session: AsyncSession, organization_id: UUID, import_id: UUID, *, code: str
 ) -> None:
     await session.execute(_FAILED, {"id": import_id, "org": organization_id, "code": code})
+
+
+_LOCK_PREVIEW = text(
+    "SELECT page_index, rendition_file_id, preview_file_id, title, page_date_start,"
+    " page_date_end, date_precision::text, sensitivity::text, reviewed, created_page_id"
+    " FROM app.import_page_preview WHERE imported_file_id = :id AND organization_id = :org"
+    " AND page_index = :index FOR UPDATE"
+)
+_UPDATE_PREVIEW = text(
+    "UPDATE app.import_page_preview SET title = :title, page_date_start = :start,"
+    " page_date_end = :end, date_precision = CAST(:precision AS app.date_precision),"
+    " sensitivity = CAST(:sensitivity AS app.sensitivity_level), reviewed = :reviewed"
+    " WHERE imported_file_id = :id AND organization_id = :org AND page_index = :index"
+)
+
+
+async def lock_preview(
+    session: AsyncSession, organization_id: UUID, import_id: UUID, index: int
+) -> ImportPreviewRecord | None:
+    """One preview, its row locked until the end of the transaction (API-03)."""
+    found = await session.execute(
+        _LOCK_PREVIEW, {"id": import_id, "org": organization_id, "index": index}
+    )
+    row = found.one_or_none()
+    return None if row is None else ImportPreviewRecord(*row)
+
+
+async def update_preview(
+    session: AsyncSession,
+    organization_id: UUID,
+    import_id: UUID,
+    index: int,
+    *,
+    title: str | None,
+    date_start: date | None,
+    date_end: date | None,
+    date_precision: str,
+    sensitivity: str,
+    reviewed: bool,
+) -> None:
+    """The trigger of the table refuses it outside `awaiting_review` (API-10)."""
+    await session.execute(
+        _UPDATE_PREVIEW,
+        {
+            "id": import_id,
+            "org": organization_id,
+            "index": index,
+            "title": title,
+            "start": date_start,
+            "end": date_end,
+            "precision": date_precision,
+            "sensitivity": sensitivity,
+            "reviewed": reviewed,
+        },
+    )

@@ -63,6 +63,7 @@
 | 0047 | Import : l'état `accepting` (acceptation asynchrone) et un seul import actif par document (R13) | proposé | E7.1 | [0047-import-etats-et-un-import-actif-par-document.md](0047-import-etats-et-un-import-actif-par-document.md) |
 | 0048 | Conversion des imports : LibreOffice seul dans `worker-ingest`, pages en `working`, échanges par événements, limites par défaut (H-38) | proposé | E7.2a, E7.2b |
 | 0049 | Import : garde contre les macros avant LibreOffice, évènements de conversion, représentation de l'import | proposé | E7.2c | [0049-import-garde-macros-et-evenements-de-conversion.md](0049-import-garde-macros-et-evenements-de-conversion.md) | [0048-conversion-des-imports-libreoffice-seul.md](0048-conversion-des-imports-libreoffice-seul.md) |
+| 0050 | Revue d'un import et rejet : créateur seul, `sacred` refusé, ETag sans migration, revue remise à zéro par une modification (H-39) | proposé | E7.3b | [0050-revue-d-un-import-et-rejet.md](0050-revue-d-un-import-et-rejet.md) | [0049-import-garde-macros-et-evenements-de-conversion.md](0049-import-garde-macros-et-evenements-de-conversion.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
