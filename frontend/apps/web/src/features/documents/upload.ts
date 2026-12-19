@@ -37,7 +37,7 @@ export interface UploadOptions {
   /** SHA-256 of the whole file, lowercase hexadecimal. */
   hash: (file: File, onRead: (bytes: number) => void, signal: AbortSignal) => Promise<string>;
   /** What the file is for; the server checks its type against it. Default: the file of a block. */
-  purpose?: "block_file" | "consent_proof";
+  purpose?: "block_file" | "import" | "consent_proof";
   /** Pause between two questions on the verification. */
   wait?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
 }

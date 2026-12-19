@@ -676,13 +676,16 @@
       "title": "Page title",
       "reviewed": "I have reviewed this page",
       "save": "Save the page",
-      "saved": "Page saved."
+      "saved": "Page saved.",
+      "titleDefault": "Title proposed by Kimoko: change it if needed.",
+      "conflict": "The page changed in the meantime: it was reviewed, check it then save again."
     },
     "accept": {
       "open": "Accept the import…",
       "title": "Accept the import",
       "text": "The pages will be archived one by one, then sealed: they can no longer be changed. This cannot be undone.",
-      "confirm": "Accept and archive"
+      "confirm": "Accept and archive",
+      "unsourced": "I accept that these pages are archived “Unsourced”"
     },
     "reject": {
       "open": "Reject the import…",
@@ -699,7 +702,13 @@
       "FORBIDDEN_ACTION": "You are not allowed to import files in this organization.",
       "MFA_REQUIRED": "A second authentication factor is required to view this import.",
       "NOT_FOUND": "This import or document cannot be found.",
-      "generic": "The import could not be started. Try again in a moment."
+      "generic": "The import could not be started. Try again in a moment.",
+      "pages": "Pages concerned: {{pages}}",
+      "IMPORT_NOT_REVIEWABLE": "This import is no longer in review: it was already accepted or rejected, or is not converted yet.",
+      "IMPORT_PAGES_NOT_REVIEWED": "Every page must be reviewed before acceptance.",
+      "CONSENT_REQUIRED": "A page declared sensitive cannot be imported without consent: set it back to “none” or write it by hand.",
+      "SACRED_NOT_ALLOWED": "Sacred knowledge cannot be imported.",
+      "VERSION_CONFLICT": "The page changed in the meantime. It is reloaded: check it then save again."
     },
     "errors": {
       "generic": "The file could not be imported.",
@@ -721,6 +730,20 @@
       "zip_ratio": "The archive has an abnormal compression ratio: it is refused.",
       "zip_unsafe_path": "The archive contains unsafe paths: it is refused.",
       "zip_symlink": "The archive contains a symbolic link: it is refused."
+    },
+    "open": "Import a file",
+    "openHere": "Import a file into this document",
+    "toDocument": "View the document",
+    "start": {
+      "intentNew": "The file will be converted into pages that you review before archiving them. A new document in construction is created.",
+      "intentAppend": "The file will be converted into pages that you review before archiving them. They are added to the end of this document.",
+      "documentTitle": "Title of the new document",
+      "description": "Description (optional)",
+      "file": "File to import",
+      "accepted": "Office document (DOCX, ODT, PDF…), image or ZIP archive of images. The content is checked before any conversion.",
+      "submit": "Send and convert",
+      "offline": "You are offline. An import starts a job on the server: reconnect first.",
+      "retryHint": "You can try again: what is already sent is kept."
     }
   },
   "recognizedText": {

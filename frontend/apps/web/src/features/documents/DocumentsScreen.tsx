@@ -1,7 +1,7 @@
 // "Mes documents" (P1): my documents, or every document I may read. Rights, filters and sort
 // are applied by the API, in the query (INV-4): nothing is filtered here.
 import type { components } from "@kimoko/api-private";
-import { Button, SealBadge } from "@kimoko/ui";
+import { Button, buttonVariants, SealBadge } from "@kimoko/ui";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
@@ -130,6 +130,9 @@ export function DocumentsScreen() {
         >
           {t(creating ? "documents.create.close" : "documents.create.open")}
         </Button>
+        <Link to="/imports/new" className={buttonVariants({ variant: "outline" })}>
+          {t("imports.open")}
+        </Link>
       </div>
       {opened && (
         <div id={panelId} ref={panel} hidden={!creating}>

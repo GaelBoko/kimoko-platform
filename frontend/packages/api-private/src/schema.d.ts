@@ -704,6 +704,186 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importer un fichier : nouveau document ou ajout à un document (P4)
+         * @description Droit `document.import`, `Idempotency-Key` acceptée. Exactement un de `document` (nouveau document d'origine `import`) ou `document_id` (ajout à la fin d'un document non scellé, R13). Le fichier doit être un original d'import téléversé par l'appelant. La conversion est asynchrone : relire `GET /imports/{id}` (en-tête `Location`) jusqu'à `awaiting_review` ou `failed`. `404` (document), `409 DOCUMENT_SEALED`, `409 IMPORT_IN_PROGRESS`, `422 FILE_NOT_CLEAN`, `422 VALIDATION_ERROR` (`file_id` : `UNKNOWN_FILE`).
+         */
+        post: operations["create_import_api_v1_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{import_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * État d'un import
+         * @description Visible de son créateur et des archivistes ; `404` sinon (INV-5). `archived_pages` / `page_count` donnent l'avancement de l'acceptation.
+         */
+        get: operations["read_import_api_v1_imports__import_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{import_id}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aperçus page par page d'un import (miniature, représentation, métadonnées DOM-10)
+         * @description Même visibilité que `GET /imports/{id}`. Liste vide tant que la conversion n'est pas finie. Titre par défaut « {titre du document} — page {n} » (`title_is_default`), « non datée », auteur du document. Les fichiers se demandent un à un par `GET /imports/{id}/files/{file_id}/download-url`.
+         */
+        get: operations["read_import_pages_api_v1_imports__import_id__pages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{import_id}/files/{file_id}/download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lien signé de 60 s vers une miniature ou une représentation d'un import
+         * @description Même visibilité que l'import ; `404` pour un fichier qui n'est pas l'un de ses fichiers convertis.
+         */
+        get: operations["import_file_url_api_v1_imports__import_id__files__file_id__download_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{import_id}/pages/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Modifier les métadonnées d'une page pendant la revue (If-Match obligatoire)
+         * @description Réservé au créateur de l'import, tant qu'il est `awaiting_review` (`409 IMPORT_NOT_REVIEWABLE`). Champs envoyés seulement : `title` (`null` : titre par défaut), `date` (`null` : non datée), `sensitivity` (`sacred` refusé, `422` code `SACRED_NOT_ALLOWED`, INV-12). Toute modification remet la page à « non vérifiée » (H-39). `ETag` : celui de la liste des pages ; `428` sans `If-Match`, `412 VERSION_CONFLICT` si la page a changé ; `403` pour un archiviste (lecture seule), `404` pour tout autre membre.
+         */
+        patch: operations["update_import_page_api_v1_imports__import_id__pages__index__patch"];
+        trace?: never;
+    };
+    "/api/v1/imports/{import_id}/pages/{index}:review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marquer une page de l'import comme vérifiée
+         * @description Réservé au créateur, tant que l'import est `awaiting_review`. Rejouée, sans effet.
+         */
+        post: operations["review_import_page_api_v1_imports__import_id__pages__index__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{import_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abandonner un import en revue
+         * @description Réservé au créateur ; `Idempotency-Key` acceptée. `awaiting_review → rejected` : aucune page n'est créée, le document reste en construction et peut recevoir un autre import (R13). L'original est purgé de `working` après 30 jours. `409 IMPORT_NOT_REVIEWABLE` sinon.
+         */
+        post: operations["reject_import_api_v1_imports__import_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{import_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accepter un import : archiver ses pages dans l'ordre (R12)
+         * @description Réservé au créateur ; `Idempotency-Key` obligatoire. `awaiting_review → accepting` : chaque page est ensuite créée puis archivée, dans l'ordre et dans sa propre transaction, par un traitement asynchrone (API-15) ; relire `GET /imports/{id}` (`archived_pages` / `page_count`) jusqu'à `accepted` ou `failed` (`error_code`). `unsourced_accepted` vaut pour toutes les pages. `409 IMPORT_NOT_REVIEWABLE`, `422 IMPORT_PAGES_NOT_REVIEWED` (`pages`), `422 CONSENT_REQUIRED` (`pages`).
+         */
+        post: operations["accept_import_api_v1_imports__import_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{document_id}/seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sceller un document (P6)
+         * @description Droit `document.seal` (l'auteur ; l'administrateur d'un fonds institutionnel), `Idempotency-Key` obligatoire. `confirmation` = « SCELLER » suivi du slug. **Plus aucune page, erratum compris, ne pourra être ajoutée** (INV-10, DOM-09). `422 SEAL_CONFIRMATION_INVALID`, `409 IMPORT_IN_PROGRESS`, `409 DRAFT_PAGES_REMAIN` (`draft_page_ids`), `409 NO_ARCHIVED_PAGE`, `409 DOCUMENT_SEALED`.
+         */
+        post: operations["seal_document_api_v1_documents__document_id__seal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources": {
         parameters: {
             query?: never;
@@ -1687,6 +1867,35 @@ export interface components {
             /** Continues Document Id */
             continues_document_id?: string | null;
         };
+        /**
+         * DocumentSealIn
+         * @description The confirmation is typed: « SCELLER » and the slug of the document (R9, DOM-09).
+         */
+        DocumentSealIn: {
+            /** Confirmation */
+            confirmation: string;
+        };
+        /** DocumentSealOut */
+        DocumentSealOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * State
+             * @constant
+             */
+            state: "sealed";
+            /**
+             * Sealed At
+             * Format: date-time
+             */
+            sealed_at: string;
+            sealed_by: components["schemas"]["SealedByOut"];
+            /** Page Count */
+            page_count: number;
+        };
         /** DownloadLinkOut */
         DownloadLinkOut: {
             /**
@@ -1770,6 +1979,152 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /**
+         * ImportAcceptIn
+         * @description `unsourced_accepted`: « Non sourcé » is accepted for every page of the import (DOM-10).
+         */
+        ImportAcceptIn: {
+            /**
+             * Unsourced Accepted
+             * @default false
+             */
+            unsourced_accepted: boolean;
+        };
+        /** ImportAcceptedOut */
+        ImportAcceptedOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "uploaded" | "scanning" | "converting" | "awaiting_review" | "accepting" | "accepted" | "rejected" | "failed";
+            /** Pages To Archive */
+            pages_to_archive: number;
+        };
+        /**
+         * ImportCreateIn
+         * @description Either `document` (a new document of origin `import`) or `document_id` (added to the end of
+         *     a document that is not sealed, R13): exactly one.
+         */
+        ImportCreateIn: {
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            document?: components["schemas"]["NewDocumentIn"] | null;
+            /** Document Id */
+            document_id?: string | null;
+        };
+        /** ImportFileLinkOut */
+        ImportFileLinkOut: {
+            /** Url */
+            url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** ImportOut */
+        ImportOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "uploaded" | "scanning" | "converting" | "awaiting_review" | "accepting" | "accepted" | "rejected" | "failed";
+            /** Original Format */
+            original_format: string;
+            /** Page Count */
+            page_count: number | null;
+            /** Archived Pages */
+            archived_pages: number;
+            /** Error Code */
+            error_code: string | null;
+            /** Conversion Engine */
+            conversion_engine: string | null;
+            /** Rendition File Id */
+            rendition_file_id: string | null;
+            /** Unsourced Accepted */
+            unsourced_accepted: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ImportPageOut */
+        ImportPageOut: {
+            /** Index */
+            index: number;
+            /** Title */
+            title: string;
+            /** Title Is Default */
+            title_is_default: boolean;
+            /** Date Start */
+            date_start: string | null;
+            /** Date End */
+            date_end: string | null;
+            /** Date Precision */
+            date_precision: string;
+            /** Sensitivity */
+            sensitivity: string;
+            /**
+             * Author Id
+             * Format: uuid
+             */
+            author_id: string;
+            /** Reviewed */
+            reviewed: boolean;
+            /**
+             * Rendition File Id
+             * Format: uuid
+             */
+            rendition_file_id: string;
+            /**
+             * Preview File Id
+             * Format: uuid
+             */
+            preview_file_id: string;
+            /** Created Page Id */
+            created_page_id: string | null;
+            /**
+             * Etag
+             * @description À renvoyer en `If-Match` du `PATCH` de cette page.
+             */
+            etag: string;
+        };
+        /**
+         * ImportPagePatch
+         * @description Champs envoyés seulement (E7.3b, API-10). `title: null` rend le titre par défaut, `date:
+         *     null` rend la page non datée ; `sacred` est refusé (INV-12).
+         */
+        ImportPagePatch: {
+            /** Title */
+            title?: string | null;
+            date?: components["schemas"]["PageDateModel"] | null;
+            /** Sensitivity */
+            sensitivity?: ("none" | "personal_data" | "identifiable_person" | "community_knowledge" | "restricted" | "sacred") | null;
+        };
+        /** ImportPagesOut */
+        ImportPagesOut: {
+            /** Items */
+            items: components["schemas"]["ImportPageOut"][];
         };
         /** IntegrityOut */
         IntegrityOut: {
@@ -1911,6 +2266,13 @@ export interface components {
              * @description Rôles dans cette organisation (codes techniques).
              */
             roles: string[];
+        };
+        /** NewDocumentIn */
+        NewDocumentIn: {
+            /** Title */
+            title: string;
+            /** Description */
+            description?: string | null;
         };
         /**
          * NotificationOut
@@ -2340,6 +2702,16 @@ export interface components {
              * Format: date-time
              */
             requested_at: string;
+        };
+        /** SealedByOut */
+        SealedByOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
         };
         /** SignatoryOut */
         SignatoryOut: {
@@ -4077,6 +4449,329 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SealVerificationAcceptedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_import_api_v1_imports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_import_api_v1_imports__import_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_import_pages_api_v1_imports__import_id__pages_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPagesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_file_url_api_v1_imports__import_id__files__file_id__download_url_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                import_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportFileLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_import_page_api_v1_imports__import_id__pages__index__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                import_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportPagePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_import_page_api_v1_imports__import_id__pages__index__review_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                import_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_import_api_v1_imports__import_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_import_api_v1_imports__import_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportAcceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportAcceptedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    seal_document_api_v1_documents__document_id__seal_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentSealIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSealOut"];
                 };
             };
             /** @description Validation Error */
