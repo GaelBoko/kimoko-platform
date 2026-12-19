@@ -481,6 +481,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{document_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vue chronologique : pages archivées datées, puis non datées
+         * @description Pages archivées seulement, jamais un brouillon (les pages retirées viendront avec E12). Les pages datées par date de début puis numéro, ensuite les non datées par numéro, dans le même flux paginé. `from` et `to` (AAAA-MM-JJ) gardent les pages datées dont la période chevauche l'intervalle et écartent les non datées ; `from` postérieur à `to` : 422.
+         */
+        get: operations["document_timeline_api_v1_documents__document_id__timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{document_id}/pages:reorder": {
         parameters: {
             query?: never;
@@ -4001,6 +4021,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    document_timeline_api_v1_documents__document_id__timeline_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageListOut"];
                 };
             };
             /** @description Validation Error */

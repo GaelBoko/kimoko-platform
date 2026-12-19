@@ -37,6 +37,10 @@ const DocumentScreen = lazyRouteComponent(
   () => import("../features/documents/DocumentScreen"),
   "DocumentScreen",
 );
+const TimelineScreen = lazyRouteComponent(
+  () => import("../features/documents/TimelineScreen"),
+  "TimelineScreen",
+);
 const PageEditor = lazyRouteComponent(
   () => import("../features/documents/PageEditor"),
   "PageEditor",
@@ -48,6 +52,15 @@ const documentRoute = createRoute({
   component: function DocumentRoute() {
     const { documentId } = documentRoute.useParams();
     return <DocumentScreen key={documentId} documentId={documentId} />;
+  },
+});
+
+const timelineRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/documents/$documentId/timeline",
+  component: function TimelineRoute() {
+    const { documentId } = timelineRoute.useParams();
+    return <TimelineScreen key={documentId} documentId={documentId} />;
   },
 });
 
@@ -97,6 +110,7 @@ const routeTree = rootRoute.addChildren([
   membersRoute,
   documentsRoute,
   documentRoute,
+  timelineRoute,
   pageRoute,
   importStartRoute,
   importRoute,

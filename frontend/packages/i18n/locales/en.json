@@ -176,7 +176,37 @@
     "moreLoading": "Loading…",
     "forbidden": "You have no access to these documents. Ask your organisation's administrator for access.",
     "created": "Created on {{date}}",
-    "sealedWorkshop": "Sealed document: no page can be added any more."
+    "sealedWorkshop": "Sealed document: no page can be added any more.",
+    "readInTime": "Read through time"
+  },
+  "timeline": {
+    "title": "Read through time",
+    "back": "Back to the document",
+    "intro": "The archived pages of this document, from the oldest to the most recent.",
+    "from": "From",
+    "to": "To",
+    "periodHint": "Optional, in YYYY-MM-DD format. Undated pages are then hidden.",
+    "apply": "Apply the period",
+    "clear": "Clear the period",
+    "loading": "Loading pages…",
+    "empty": "No archived page in this document yet.",
+    "noMatch": "No archived page matches this period.",
+    "datedHeading": "Dated pages",
+    "undatedHeading": "Undated pages",
+    "undatedHint": "Sorted by number.",
+    "erratum": "Erratum",
+    "page": "Page",
+    "count_one": "{{count}} page loaded.",
+    "count_other": "{{count}} pages loaded.",
+    "more": "Show more",
+    "moreLoading": "Loading…",
+    "cursorReset": "The list changed period. We start again from the beginning.",
+    "offline": "You are offline: reading through time is not available. Reconnect, then try again.",
+    "loadFailed": "The pages could not be loaded. Check the connection, then try again.",
+    "moreFailed": "More pages could not be loaded.",
+    "errors": {
+      "VALIDATION_ERROR": "The start date must come before the end date."
+    }
   },
   "pages": {
     "workshop": "Workshop",

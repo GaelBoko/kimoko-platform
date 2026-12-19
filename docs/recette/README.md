@@ -107,7 +107,9 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E8-01](RCT-E8-01-sceller-un-document.md) | Sceller un document : confirmation typée, refus (brouillons, aucune page, import en cours, droits), plus aucune page ensuite | E8.1 | E8.1 | jouable (non jouée) |
 | [RCT-E8-02](RCT-E8-02-sceller-un-document-a-l-ecran.md) | Sceller un document depuis l'application : avertissement, phrase de confirmation, brouillons qui bloquent, plus aucune page ensuite, hors connexion | E8.1 (front) | E8.1 | jouable (non jouée) |
 | [RCT-E8-03](RCT-E8-03-corriger-par-un-erratum.md) | Corriger une page archivée par un erratum : brouillon en fin de document, refus (cible non archivée, document scellé, droits), renvoi visible après archivage seulement | E8.2 | E8.2 | jouable (non jouée) |
-| [RCT-E8-04](RCT-E8-04-corriger-par-un-erratum-a-l-ecran.md) | Corriger une page archivée par un erratum depuis l'application : préparer, ouvrir l'éditeur, renvois dans les deux sens, invitée, hors connexion, document scellé | E8.2 (front) | E8.2 | jouable (non jouée) |
+| [RCT-E8-04](RCT-E8-04-lire-un-document-dans-le-temps.md) | Lire un document dans le temps : pages archivées datées puis non datées, intervalle `from`/`to` par chevauchement, pagination, refus (422, curseur, 404) | E8.3 | E8.3 | jouable (non jouée) |
+| [RCT-E8-05](RCT-E8-05-lire-un-document-dans-le-temps-a-l-ecran.md) | Lire un document dans le temps depuis l'application : pages datées puis non datées, période, période à l'envers, suite, hors connexion, document introuvable | E8.3 (front) | E8.3 | jouable (non jouée) |
+| [RCT-E8-06](RCT-E8-06-corriger-par-un-erratum-a-l-ecran.md) | Corriger une page archivée par un erratum depuis l'application : préparer, ouvrir l'éditeur, renvois dans les deux sens, invitée, hors connexion, document scellé | E8.2 (front) | E8.2 | jouable (non jouée) |
 
 ## Écrire une fiche
 

@@ -1,4 +1,4 @@
-# RCT-E8-04 — Corriger une page archivée par un erratum depuis l'application
+# RCT-E8-06 — Corriger une page archivée par un erratum depuis l'application
 
 | | |
 |---|---|

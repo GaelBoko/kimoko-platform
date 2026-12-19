@@ -176,7 +176,37 @@
     "moreLoading": "Chargement…",
     "forbidden": "Vous n'avez pas accès à ces documents. Demandez l'accès à l'administrateur de votre organisation.",
     "created": "Créé le {{date}}",
-    "sealedWorkshop": "Document scellé : plus aucune page ne peut y être ajoutée."
+    "sealedWorkshop": "Document scellé : plus aucune page ne peut y être ajoutée.",
+    "readInTime": "Lire dans le temps"
+  },
+  "timeline": {
+    "title": "Lire dans le temps",
+    "back": "Retour au document",
+    "intro": "Les pages archivées de ce document, de la plus ancienne à la plus récente.",
+    "from": "Du",
+    "to": "Au",
+    "periodHint": "Facultatif, au format AAAA-MM-JJ. Les pages non datées sont alors masquées.",
+    "apply": "Appliquer la période",
+    "clear": "Effacer la période",
+    "loading": "Chargement des pages…",
+    "empty": "Aucune page archivée dans ce document pour l'instant.",
+    "noMatch": "Aucune page archivée ne correspond à cette période.",
+    "datedHeading": "Pages datées",
+    "undatedHeading": "Pages non datées",
+    "undatedHint": "Classées par numéro.",
+    "erratum": "Erratum",
+    "page": "Page",
+    "count_one": "{{count}} page chargée.",
+    "count_other": "{{count}} pages chargées.",
+    "more": "Afficher la suite",
+    "moreLoading": "Chargement…",
+    "cursorReset": "La liste a changé de période. Nous repartons du début.",
+    "offline": "Vous êtes hors connexion : la lecture dans le temps n'est pas disponible. Reconnectez-vous, puis réessayez.",
+    "loadFailed": "Les pages n'ont pas pu être chargées. Vérifiez la connexion, puis réessayez.",
+    "moreFailed": "La suite n'a pas pu être chargée.",
+    "errors": {
+      "VALIDATION_ERROR": "La date de début doit précéder la date de fin."
+    }
   },
   "pages": {
     "workshop": "Atelier",
