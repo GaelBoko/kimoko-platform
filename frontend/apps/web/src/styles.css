@@ -300,6 +300,45 @@
       color: var(--k-ink);
     }
   }
+  /* "Lire dans le temps": two dates side by side, then the hint and the actions. */
+  .timeline-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    margin-top: 1rem;
+
+    & .timeline-field {
+      min-width: 0;
+    }
+    & .timeline-hint,
+    & .timeline-actions {
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+    & .timeline-hint {
+      font-size: 0.875rem;
+      color: var(--k-muted);
+    }
+    & .timeline-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    & .timeline-error {
+      margin: 0.25rem 0 0;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--k-late);
+    }
+  }
+  .timeline-group {
+    margin: 1.5rem 0 0.25rem;
+    font-size: 1.25rem;
+  }
+  .timeline-hint-line {
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+    color: var(--k-muted);
+  }
   .register-search {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

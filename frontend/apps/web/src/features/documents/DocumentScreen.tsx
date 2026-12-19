@@ -85,6 +85,15 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
               </Button>
             )}
           </div>
+          <p>
+            <Link
+              to="/documents/$documentId/timeline"
+              params={{ documentId }}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("documents.readInTime")}
+            </Link>
+          </p>
           {record.can.seal === true && !sealed && (
             <p>
               <SealDocument documentId={documentId} slug={record.slug} />
