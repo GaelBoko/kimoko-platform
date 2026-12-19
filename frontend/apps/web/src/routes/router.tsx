@@ -60,12 +60,46 @@ const pageRoute = createRoute({
   },
 });
 
+const ImportScreen = lazyRouteComponent(
+  () => import("../features/imports/ImportScreen"),
+  "ImportScreen",
+);
+const ImportStart = lazyRouteComponent(
+  () => import("../features/imports/ImportStart"),
+  "ImportStart",
+);
+
+// `/imports/new` (a new document) or `/imports/new?document=<id>` (added to the end of one).
+const importStartRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/imports/new",
+  validateSearch: (search: Record<string, unknown>): { document?: string } =>
+    typeof search.document === "string" && search.document !== ""
+      ? { document: search.document }
+      : {},
+  component: function ImportStartRoute() {
+    const { document } = importStartRoute.useSearch();
+    return <ImportStart key={document ?? "new"} documentId={document} />;
+  },
+});
+
+const importRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/imports/$importId",
+  component: function ImportRoute() {
+    const { importId } = importRoute.useParams();
+    return <ImportScreen key={importId} importId={importId} />;
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   homeRoute,
   membersRoute,
   documentsRoute,
   documentRoute,
   pageRoute,
+  importStartRoute,
+  importRoute,
 ]);
 
 export const createAppRouter = () => createRouter({ routeTree });

@@ -1234,6 +1234,12 @@
     background: var(--k-late-w);
     border-radius: 3px;
   }
+  .import-refusal {
+    color: var(--k-late);
+  }
+  .import-default {
+    font-style: italic;
+  }
   .import-actions {
     display: flex;
     flex-wrap: wrap;

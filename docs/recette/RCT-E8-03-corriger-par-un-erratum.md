@@ -1,4 +1,4 @@
-# RCT-E8-02 — Corriger une page archivée par un erratum
+# RCT-E8-03 — Corriger une page archivée par un erratum
 
 | | |
 |---|---|

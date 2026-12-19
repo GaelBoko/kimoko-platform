@@ -1,5 +1,5 @@
 // A document: its description and what the caller may do with it (`can`, API-04).
-import { Button, SealBadge } from "@kimoko/ui";
+import { Button, buttonVariants, SealBadge } from "@kimoko/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -12,6 +12,7 @@ import { useSession } from "../session/SessionProvider";
 import { EditDocumentForm } from "./EditDocumentForm";
 import { readErrorKey } from "./errors";
 import { Guests } from "./Guests";
+import { SealDocument } from "./SealDocument";
 import { Workshop } from "./Workshop";
 
 export function DocumentScreen({ documentId }: { documentId: string }) {
@@ -84,6 +85,22 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
               </Button>
             )}
           </div>
+          {record.can.seal === true && !sealed && (
+            <p>
+              <SealDocument documentId={documentId} slug={record.slug} />
+            </p>
+          )}
+          {record.can.update === true && !sealed && (
+            <p>
+              <Link
+                to="/imports/new"
+                search={{ document: documentId }}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {t("imports.openHere")}
+              </Link>
+            </p>
+          )}
           {editing && <EditDocumentForm documentId={documentId} />}
           {/* A sealed document accepts no page any more (INV-10). */}
           {sealed ? (

@@ -676,19 +676,39 @@
       "title": "Titre de la page",
       "reviewed": "J’ai relu cette page",
       "save": "Enregistrer la page",
-      "saved": "Page enregistrée."
+      "saved": "Page enregistrée.",
+      "titleDefault": "Titre proposé par Kimoko : modifiez-le si besoin.",
+      "conflict": "La page a changé entre-temps : elle a été relue, vérifiez puis enregistrez de nouveau."
     },
     "accept": {
       "open": "Accepter l’import…",
       "title": "Accepter l’import",
       "text": "Les pages seront archivées une à une, puis scellées : elles ne pourront plus être modifiées. Cette action est irréversible.",
-      "confirm": "Accepter et archiver"
+      "confirm": "Accepter et archiver",
+      "unsourced": "J’accepte que ces pages soient archivées « Non sourcé »"
     },
     "reject": {
       "open": "Rejeter l’import…",
       "title": "Rejeter l’import",
       "text": "Aucune page ne sera archivée et cet import sera abandonné. Cette action est irréversible.",
       "confirm": "Rejeter l’import"
+    },
+    "requestErrors": {
+      "FILE_NOT_CLEAN": "Ce fichier n’a pas encore passé la vérification, ou il a été refusé : il ne peut pas être importé.",
+      "UNKNOWN_FILE": "Ce fichier est introuvable. Téléversez-le de nouveau.",
+      "VALIDATION_ERROR": "Vérifiez le fichier et le document choisis : l’import demande l’un ou l’autre, pas les deux.",
+      "DOCUMENT_SEALED": "Le document est scellé : aucune page ne peut plus y être ajoutée.",
+      "IMPORT_IN_PROGRESS": "Un import est déjà en cours pour ce document",
+      "FORBIDDEN_ACTION": "Vous n’avez pas le droit d’importer des fichiers dans cette organisation.",
+      "MFA_REQUIRED": "Un second facteur d’authentification est requis pour consulter cet import.",
+      "NOT_FOUND": "Cet import ou ce document est introuvable.",
+      "generic": "L’import n’a pas pu être lancé. Réessayez dans un instant.",
+      "pages": "Pages concernées : {{pages}}",
+      "IMPORT_NOT_REVIEWABLE": "Cet import n’est plus en revue : il a déjà été accepté, rejeté ou n’est pas encore converti.",
+      "IMPORT_PAGES_NOT_REVIEWED": "Toutes les pages doivent être relues avant l’acceptation.",
+      "CONSENT_REQUIRED": "Une page déclarée sensible ne peut pas être importée sans consentement : remettez-la en « aucune » ou rédigez-la à la main.",
+      "SACRED_NOT_ALLOWED": "Un savoir sacré ne peut pas être importé.",
+      "VERSION_CONFLICT": "La page a changé entre-temps. Elle est rechargée : vérifiez-la puis enregistrez de nouveau."
     },
     "errors": {
       "generic": "Le fichier n’a pas pu être importé.",
@@ -710,6 +730,20 @@
       "zip_ratio": "Le taux de compression de l’archive est anormal : elle est refusée.",
       "zip_unsafe_path": "L’archive contient des chemins non sûrs : elle est refusée.",
       "zip_symlink": "L’archive contient un lien symbolique : elle est refusée."
+    },
+    "open": "Importer un fichier",
+    "openHere": "Importer un fichier dans ce document",
+    "toDocument": "Voir le document",
+    "start": {
+      "intentNew": "Le fichier sera converti en pages, que vous relirez avant de les archiver. Un nouveau document en construction est créé.",
+      "intentAppend": "Le fichier sera converti en pages, que vous relirez avant de les archiver. Elles s’ajouteront à la fin de ce document.",
+      "documentTitle": "Titre du nouveau document",
+      "description": "Description (facultative)",
+      "file": "Fichier à importer",
+      "accepted": "Document de bureau (DOCX, ODT, PDF…), image ou archive ZIP d’images. Le contenu est vérifié avant toute conversion.",
+      "submit": "Envoyer et convertir",
+      "offline": "Vous êtes hors connexion. Un import lance un traitement sur le serveur : reconnectez-vous d’abord.",
+      "retryHint": "Vous pouvez réessayer : ce qui est déjà envoyé est conservé."
     }
   },
   "recognizedText": {
@@ -737,5 +771,25 @@
     "thumbnailAlt": "Miniature du bloc {{number}}",
     "expired": "Le lien a expiré.",
     "retryFile": "Demander un nouveau lien"
+  },
+  "sealDocument": {
+    "open": "Sceller le document…",
+    "title": "Sceller le document",
+    "warning": "Sceller est définitif : plus aucune page ne pourra être ajoutée à ce document, pas même un erratum. Les pages déjà archivées restent inchangées. Cette action est irréversible.",
+    "type": "Pour confirmer, saisissez « {{phrase}} »",
+    "confirm": "Sceller définitivement",
+    "offline": "Vous êtes hors connexion : sceller est irréversible, reconnectez-vous d’abord.",
+    "drafts": "Pages en construction",
+    "draft": "Page en construction {{number}}",
+    "errors": {
+      "SEAL_CONFIRMATION_INVALID": "La confirmation saisie ne correspond pas : écrivez exactement le mot et l’identifiant du document.",
+      "DRAFT_PAGES_REMAIN": "Archivez ou supprimez les pages en construction avant de sceller.",
+      "NO_ARCHIVED_PAGE": "Ce document n’a aucune page archivée : il n’y a rien à sceller.",
+      "IMPORT_IN_PROGRESS": "Un import est en cours pour ce document : terminez-le ou rejetez-le avant de sceller.",
+      "DOCUMENT_SEALED": "Ce document est déjà scellé.",
+      "FORBIDDEN_ACTION": "Vous n’avez pas le droit de sceller ce document.",
+      "NOT_FOUND": "Ce document est introuvable.",
+      "generic": "Le document n’a pas pu être scellé. Réessayez dans un instant."
+    }
   }
 }
