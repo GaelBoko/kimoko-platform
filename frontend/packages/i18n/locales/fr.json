@@ -690,6 +690,17 @@
       "text": "Aucune page ne sera archivée et cet import sera abandonné. Cette action est irréversible.",
       "confirm": "Rejeter l’import"
     },
+    "requestErrors": {
+      "FILE_NOT_CLEAN": "Ce fichier n’a pas encore passé la vérification, ou il a été refusé : il ne peut pas être importé.",
+      "UNKNOWN_FILE": "Ce fichier est introuvable. Téléversez-le de nouveau.",
+      "VALIDATION_ERROR": "Vérifiez le fichier et le document choisis : l’import demande l’un ou l’autre, pas les deux.",
+      "DOCUMENT_SEALED": "Le document est scellé : aucune page ne peut plus y être ajoutée.",
+      "IMPORT_IN_PROGRESS": "Un import est déjà en cours pour ce document",
+      "FORBIDDEN_ACTION": "Vous n’avez pas le droit d’importer des fichiers dans cette organisation.",
+      "MFA_REQUIRED": "Un second facteur d’authentification est requis pour consulter cet import.",
+      "NOT_FOUND": "Cet import ou ce document est introuvable.",
+      "generic": "L’import n’a pas pu être lancé. Réessayez dans un instant."
+    },
     "errors": {
       "generic": "Le fichier n’a pas pu être importé.",
       "macros_present": "Le fichier contient des macros : il est refusé par sécurité.",

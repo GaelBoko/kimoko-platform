@@ -690,6 +690,17 @@
       "text": "No page will be archived and this import will be dropped. This cannot be undone.",
       "confirm": "Reject the import"
     },
+    "requestErrors": {
+      "FILE_NOT_CLEAN": "This file has not passed the check yet, or it was refused: it cannot be imported.",
+      "UNKNOWN_FILE": "This file cannot be found. Upload it again.",
+      "VALIDATION_ERROR": "Check the file and the document chosen: an import needs one or the other, not both.",
+      "DOCUMENT_SEALED": "The document is sealed: no page can be added to it any more.",
+      "IMPORT_IN_PROGRESS": "An import is already in progress for this document",
+      "FORBIDDEN_ACTION": "You are not allowed to import files in this organization.",
+      "MFA_REQUIRED": "A second authentication factor is required to view this import.",
+      "NOT_FOUND": "This import or document cannot be found.",
+      "generic": "The import could not be started. Try again in a moment."
+    },
     "errors": {
       "generic": "The file could not be imported.",
       "macros_present": "The file contains macros: it is refused for security.",
