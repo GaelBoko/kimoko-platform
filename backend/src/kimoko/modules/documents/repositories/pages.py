@@ -26,6 +26,7 @@ from kimoko.core.security.access import AccessPolicy
 from kimoko.core.security.permissions import Permission
 from kimoko.core.tenancy import TenantContext
 from kimoko.modules.documents.domain.pages import PageDate
+from kimoko.modules.documents.domain.timeline import Period, TimelinePosition
 from kimoko.modules.documents.policies import draft_visibility
 from kimoko.modules.documents.repositories.tables import document, page, page_errata
 
@@ -44,6 +45,7 @@ __all__ = [
     "numbers_of",
     "read",
     "read_many",
+    "read_timeline",
     "seal_counts",
     "set_positions",
     "update",
@@ -186,6 +188,45 @@ async def read_many(
     query = query.order_by(group, key)
     if limit is not None:
         query = query.limit(limit)
+    return [PageRecord(*row) for row in (await session.execute(query)).all()]
+
+
+async def read_timeline(
+    session: AsyncSession,
+    policy: AccessPolicy,
+    organization_id: UUID,
+    document_id: UUID,
+    *,
+    period: Period,
+    after: TimelinePosition | None,
+    limit: int,
+) -> list[PageRecord]:
+    """The archived pages of a document, dated by start then number, then undated by number
+    (E8.3). A bounded `period` keeps the dated pages whose period overlaps it.
+
+    Rights apply in the statement (`_visible`, INV-4); withdrawn pages stay out until E12 (H-02).
+    """
+    start, number = page.c.page_date_start, page.c.number
+    query = _visible(policy, organization_id, _rank(policy.context)).where(
+        page.c.document_id == document_id, page.c.state == "archived"
+    )
+    if period.bounded:
+        query = query.where(start.is_not(None))
+    if period.start is not None:
+        query = query.where(func.coalesce(page.c.page_date_end, start) >= period.start)
+    if period.end is not None:
+        query = query.where(start <= period.end)
+    if after is not None and after.start is not None:
+        query = query.where(
+            or_(
+                start > after.start,
+                and_(start == after.start, number > after.number),
+                start.is_(None),
+            )
+        )
+    elif after is not None:
+        query = query.where(start.is_(None), number > after.number)
+    query = query.order_by(start.asc().nulls_last(), number).limit(limit)
     return [PageRecord(*row) for row in (await session.execute(query)).all()]
 
 
