@@ -12,6 +12,7 @@ import { useSession } from "../session/SessionProvider";
 import { EditDocumentForm } from "./EditDocumentForm";
 import { readErrorKey } from "./errors";
 import { Guests } from "./Guests";
+import { SealDocument } from "./SealDocument";
 import { Workshop } from "./Workshop";
 
 export function DocumentScreen({ documentId }: { documentId: string }) {
@@ -84,6 +85,11 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
               </Button>
             )}
           </div>
+          {record.can.seal === true && !sealed && (
+            <p>
+              <SealDocument documentId={documentId} slug={record.slug} />
+            </p>
+          )}
           {record.can.update === true && !sealed && (
             <p>
               <Link
