@@ -771,5 +771,25 @@
     "thumbnailAlt": "Miniature du bloc {{number}}",
     "expired": "Le lien a expiré.",
     "retryFile": "Demander un nouveau lien"
+  },
+  "sealDocument": {
+    "open": "Sceller le document…",
+    "title": "Sceller le document",
+    "warning": "Sceller est définitif : plus aucune page ne pourra être ajoutée à ce document, pas même un erratum. Les pages déjà archivées restent inchangées. Cette action est irréversible.",
+    "type": "Pour confirmer, saisissez « {{phrase}} »",
+    "confirm": "Sceller définitivement",
+    "offline": "Vous êtes hors connexion : sceller est irréversible, reconnectez-vous d’abord.",
+    "drafts": "Pages en construction",
+    "draft": "Page en construction {{number}}",
+    "errors": {
+      "SEAL_CONFIRMATION_INVALID": "La confirmation saisie ne correspond pas : écrivez exactement le mot et l’identifiant du document.",
+      "DRAFT_PAGES_REMAIN": "Archivez ou supprimez les pages en construction avant de sceller.",
+      "NO_ARCHIVED_PAGE": "Ce document n’a aucune page archivée : il n’y a rien à sceller.",
+      "IMPORT_IN_PROGRESS": "Un import est en cours pour ce document : terminez-le ou rejetez-le avant de sceller.",
+      "DOCUMENT_SEALED": "Ce document est déjà scellé.",
+      "FORBIDDEN_ACTION": "Vous n’avez pas le droit de sceller ce document.",
+      "NOT_FOUND": "Ce document est introuvable.",
+      "generic": "Le document n’a pas pu être scellé. Réessayez dans un instant."
+    }
   }
 }
