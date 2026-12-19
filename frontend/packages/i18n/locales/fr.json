@@ -821,5 +821,23 @@
       "NOT_FOUND": "Ce document est introuvable.",
       "generic": "Le document n’a pas pu être scellé. Réessayez dans un instant."
     }
+  },
+  "erratum": {
+    "title": "Corriger cette page",
+    "intro": "Une page archivée ne se modifie pas. Préparez un erratum : une nouvelle page en construction, ajoutée à la fin du document, qui renvoie à celle-ci.",
+    "create": "Préparer un erratum",
+    "offline": "Vous êtes hors connexion : reconnectez-vous pour préparer un erratum.",
+    "corrects": "Corrige la",
+    "exists_one": "Un erratum existe : voir",
+    "exists_other": "{{count}} errata existent : voir",
+    "page": "page {{number}}",
+    "tag": "Erratum",
+    "errors": {
+      "ERRATUM_TARGET_INVALID": "Seule une page archivée peut être corrigée par un erratum.",
+      "DOCUMENT_SEALED": "Le document est scellé : plus aucune page ne peut y être ajoutée, pas même un erratum.",
+      "FORBIDDEN_ACTION": "Vous n’avez pas le droit de préparer un erratum pour cette page.",
+      "NOT_FOUND": "Cette page est introuvable.",
+      "generic": "L’erratum n’a pas pu être préparé. Réessayez dans un instant."
+    }
   }
 }

@@ -16,6 +16,7 @@ import { ArchivePage } from "./ArchivePage";
 import { Blocks } from "./Blocks";
 import { documentErrorKey, readErrorKey } from "./errors";
 import { DateFields } from "./DateFields";
+import { CreateErratum, ErratumLinks } from "./Erratum";
 import { dateValues, formatPageDate, pageDate } from "./pageDate";
 import { RecognizedText } from "./RecognizedText";
 import { SealRecord } from "./SealRecord";
@@ -105,6 +106,8 @@ function Editor({ version, onReload }: { version: Version; onReload: () => Promi
         onReload={onReload}
       />
       {base.record.can.archive === true && <ArchivePage base={base} onSaved={setBase} />}
+      {/* A guest may prepare an erratum, not archive it (H-08): two separate rights. */}
+      {base.record.can.create_erratum === true && <CreateErratum record={base.record} />}
     </>
   );
 }
@@ -218,6 +221,7 @@ function Form({
           </p>
         </div>
       </div>
+      <ErratumLinks record={base.record} />
       {base.record.seal !== null && base.record.citation !== null ? (
         <section className="page-seal">
           <SealRecord seal={base.record.seal} citation={base.record.citation} heading="h2" />

@@ -112,6 +112,8 @@ export function Workshop({
   const nameOf = (page: Page) => page.title || t("pages.untitled");
   const detailsOf = (page: Page) =>
     [
+      // R3: an erratum in construction says so in the list.
+      page.corrects_page_id !== null && t("erratum.tag"),
       page.section_label,
       formatPageDate(page.date, i18n.language, (year) => t("pages.date.decadeValue", { year })),
       page.author_label,

@@ -821,5 +821,23 @@
       "NOT_FOUND": "This document cannot be found.",
       "generic": "The document could not be sealed. Try again in a moment."
     }
+  },
+  "erratum": {
+    "title": "Correct this page",
+    "intro": "An archived page is never changed. Prepare an erratum: a new page in construction, added at the end of the document, that points to this one.",
+    "create": "Prepare an erratum",
+    "offline": "You are offline: reconnect to prepare an erratum.",
+    "corrects": "Corrects",
+    "exists_one": "An erratum exists: see",
+    "exists_other": "{{count}} errata exist: see",
+    "page": "page {{number}}",
+    "tag": "Erratum",
+    "errors": {
+      "ERRATUM_TARGET_INVALID": "Only an archived page can be corrected by an erratum.",
+      "DOCUMENT_SEALED": "The document is sealed: no page can be added to it any more, not even an erratum.",
+      "FORBIDDEN_ACTION": "You are not allowed to prepare an erratum for this page.",
+      "NOT_FOUND": "This page cannot be found.",
+      "generic": "The erratum could not be prepared. Try again in a moment."
+    }
   }
 }
