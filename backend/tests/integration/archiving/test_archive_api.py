@@ -84,13 +84,13 @@ async def test_a_later_read_of_the_page_shows_the_same_seal_and_citation(
     _, page = await env.complete_page()
     before = (await _page(env.client, page)).json()
     assert (before["seal"], before["citation"]) == (None, None)
-    assert before["can"] == {"edit": True, "archive": True}
+    assert before["can"] == {"edit": True, "archive": True, "create_erratum": False}
     done = (await env.archive(page, (await env.preview(page))["archive_token"])).json()
 
     after = (await _page(env.client, page)).json()
     assert after["seal"] == done["seal"]
     assert after["citation"] == done["citation"]
-    assert after["can"] == {"edit": False, "archive": False}
+    assert after["can"] == {"edit": False, "archive": False, "create_erratum": True}
     english = await env.client.get(
         f"{PREFIX}/pages/{page}",
         headers=_headers("sub-ben", ORG_B) | {"Accept-Language": "en"},
@@ -112,7 +112,7 @@ async def test_a_guest_edits_the_draft_but_is_not_offered_to_archive_it(
     invited = await _invite(env.client, document, user_id=str(people["sub-eve"]))
     assert invited.status_code == 201, invited.text
     seen = (await _page(env.client, page, "sub-eve")).json()
-    assert seen["can"] == {"edit": True, "archive": False}  # H-08
+    assert seen["can"] == {"edit": True, "archive": False, "create_erratum": False}  # H-08
 
 
 async def test_the_same_key_replays_the_answer_and_another_key_finds_it_sealed(

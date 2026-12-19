@@ -249,7 +249,7 @@ Schémas réutilisés (noms des composants OpenAPI entre parenthèses). Les exem
   "title": "Le marché de 1958", "section_label": null,
   "date": { "start": "1958-01-01", "end": "1958-12-31", "precision": "year" },
   "author_label": "Collecte communautaire", "unsourced_accepted": false,
-  "corrects_page": null,
+  "corrects_page_id": null, "corrects_page": null,
   "errata": [ { "page_id": "…", "number": 57 } ],
   "seal": { "sealed_hash": "…", "sealed_hash_short": "…", "archived_at": "…", "archived_by": { }, "manifest_version": 1 },
   "withdrawal": null,
@@ -633,6 +633,18 @@ Précisions de la réalisation (E5.6, ADR 0036) :
 { "title": "Erratum — page 12" }
 // Réponse 201 : la page brouillon créée (§7.2), avec "corrects_page": { "id": "…", "number": 12 }
 ```
+
+Précisions de la réalisation (E8.2) :
+- Droit : `page.draft.write` sur le document. Cela couvre l'auteur et l'invité, qui prépare (H-08) ; seul l'auteur archive.
+- `Idempotency-Key` est acceptée.
+- Le corps peut être `{}`. Un titre absent ou vide prend « Erratum — page n » dans la langue de la requête (clé `documents.erratum.default_title`).
+- Ordre des contrôles : `404` (page illisible, d'une autre organisation ou brouillon d'autrui), `403` (`FORBIDDEN_ACTION`), `409 DOCUMENT_SEALED` (DOM-09), puis `422 ERRATUM_TARGET_INVALID` si la page n'est pas `archived` (brouillon, erratum en construction, page retirée).
+- L'erratum est créé en construction à la fin du document. Il est journalisé `PAGE_CREATED`, avec `corrects_page_id` ; `PAGE_ERRATUM_ADDED` est écrit à son archivage (§9.2).
+- Le détail d'une page porte :
+  - `corrects_page` (`id`, `number`) pour un erratum ;
+  - `errata`, les errata **archivés** seulement, par numéro, lus dans `v_page_errata`. Ils sont visibles de tout lecteur de la page corrigée ; un erratum en construction n'y apparaît jamais, pour personne (INV-4, INV-9). La liste est toujours vide pour un brouillon.
+- `can.create_erratum` est vrai pour une page `archived` d'un document non scellé, si la personne a `page.draft.write`.
+- `corrects_page_id` reste dans la représentation d'une page (§7.2, listes comprises).
 
 ### 9.5 `POST /api/v1/documents/{id}/seal`
 

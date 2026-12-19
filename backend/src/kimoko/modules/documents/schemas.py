@@ -431,7 +431,31 @@ class CitationOut(BaseModel):
     public_identifier: str | None  # none until the page is published (H-18)
 
 
+class ErratumIn(BaseModel):
+    """Titre absent ou vide : « Erratum — page n », dans la langue de la requête."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, max_length=500)
+
+
+class CorrectedPageOut(BaseModel):
+    id: UUID
+    number: int
+
+
+class ErratumRefOut(BaseModel):
+    page_id: UUID
+    number: int
+
+
 class PageDetailOut(PageOut):
+    corrects_page: CorrectedPageOut | None = Field(
+        description="Page corrigée si la page est un erratum (R3)."
+    )
+    errata: list[ErratumRefOut] = Field(
+        description="Errata archivés de la page, par numéro ; jamais un erratum en construction."
+    )
     seal: SealOut | None = Field(description="`null` pour un brouillon.")
     citation: CitationOut | None = Field(description="`null` pour un brouillon.")
     can: dict[str, bool]

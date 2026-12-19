@@ -1239,6 +1239,8 @@ FROM app.page corrected
 JOIN app.page erratum ON erratum.corrects_page_id = corrected.id AND erratum.state = 'archived';
 ```
 
+Réalisation (E8.2, migration `e8_2_private_page_errata`) : vue créée `WITH (security_invoker = true)`, pour que la RLS de `page` s'applique au lecteur ; `app_rw` n'a que `SELECT`. Un erratum en construction n'y figure jamais (INV-9). La lecture passe d'abord par la page corrigée, lue sous `document.read` ; l'erratum est du même document (DOM-03).
+
 ### 15.3 Supervision de plateforme (sans contenu)
 
 Fonctions `SECURITY DEFINER` appartenant à `app_owner`, avec `search_path` figé, qui ne renvoient **que des agrégats** par organisation (nombre de contrôles `failed`/`uncertain` sur 30 jours, signalements ouverts, échecs d'intégrité, pages archivées, utilisateurs actifs) — jamais d'identifiant de document, de titre ni de texte :

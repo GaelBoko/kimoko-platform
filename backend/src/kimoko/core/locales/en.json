@@ -21,6 +21,7 @@
   "archiving.rendition.sha256": "SHA-256 fingerprint",
   "archiving.rendition.size": "Size in bytes",
   "archiving.rendition.undated": "Undated",
+  "documents.erratum.default_title": "Erratum — page {number}",
   "errors.AI_CANNOT_VALIDATE.title": "AI cannot validate content",
   "errors.ARCHIVE_CONFIRMATION_REQUIRED.title": "Archiving must be confirmed",
   "errors.ARCHIVE_PRECHECK_FAILED.title": "The pre-archiving checks are not satisfied",

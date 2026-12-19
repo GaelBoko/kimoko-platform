@@ -3,6 +3,10 @@
 The order of the checks and the locks are those of `common.py`. Each write is journalled in the
 same transaction with identifiers and field names only (INV-6). Blocks given with a new page are
 added in the same transaction (E4.4); those of a withdrawn page are not given (H-02).
+
+An erratum (E8.2; R3, DOM-03, DOM-09) is a draft added at the end of the document of the archived
+page it corrects. A page shows the page it corrects and its **archived** errata only: an erratum in
+construction never shows on the page it corrects (INV-4, INV-9).
 """
 
 from __future__ import annotations
@@ -15,7 +19,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from kimoko.core import ids
+from kimoko.core import i18n, ids
 from kimoko.core.audit import AuditOperation
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, FieldError, KimokoError
@@ -53,10 +57,19 @@ from kimoko.modules.documents.services.consents import (
     page_consents,
 )
 
-__all__ = ["PageListing", "PageService", "PageView"]
+__all__ = ["PageListing", "PageReference", "PageService", "PageView"]
 
 _ENDPOINT = "GET /documents/{id}/pages"
 _STATES = (None, "draft", "archived", "withdrawn")
+_ERRATUM_TITLE = "documents.erratum.default_title"
+
+
+@dataclass(frozen=True, slots=True)
+class PageReference:
+    """A page named by its identifier and its number (an erratum and the page it corrects)."""
+
+    page_id: UUID
+    number: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +81,8 @@ class PageView:
     consents: list[ConsentView] = field(default_factory=list)  # of the page itself
     seal: PageSeal | None = None  # read by `get` only: the other views are drafts
     document_title: str = ""
+    corrects_page: PageReference | None = None  # the page this erratum corrects
+    errata: list[PageReference] = field(default_factory=list)  # archived errata only
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,6 +217,59 @@ class PageService:
                 await on_commit(uow, view)
         return view
 
+    async def create_erratum(
+        self,
+        policy: AccessPolicy,
+        corrected_page_id: UUID,
+        *,
+        title: str | None = None,
+        locale: str = i18n.DEFAULT_LOCALE,
+        on_commit: CommitHook[PageView] | None = None,
+    ) -> PageView:
+        """A draft at the end of the document that corrects an archived page (P7, R3).
+
+        Checks, in order: the page is readable (else 404), `page.draft.write` on its document,
+        the document is not sealed (`DOCUMENT_SEALED`, DOM-09, INV-10), the page is archived
+        (`ERRATUM_TARGET_INVALID`, DOM-03). A missing or blank title takes « Erratum — page n »
+        in the language of the request. `PAGE_ERRATUM_ADDED` is journalled at its archiving."""
+        organization_id, user_id = member(policy)
+        validate_labels(title=title)
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            found = await read_page(uow, policy, corrected_page_id)
+            document = await read_document(uow, policy, found.document_id, lock=True)
+            target = await load_target(uow, document)
+            policy.require(Permission.PAGE_DRAFT_WRITE, target)
+            if document.state == "sealed":
+                raise KimokoError(ErrorCode.DOCUMENT_SEALED)  # DOM-09, INV-10
+            corrected = await read_page(uow, policy, corrected_page_id)  # under the lock
+            if corrected.state != "archived" or corrected.number is None:
+                raise KimokoError(ErrorCode.ERRATUM_TARGET_INVALID)  # DOM-03
+            if title is None or not title.strip():
+                title = i18n.translate(_ERRATUM_TITLE, locale, number=corrected.number)
+            page_id = ids.new_id()
+            await pages.insert(
+                uow.session,
+                page_id=page_id,
+                organization_id=organization_id,
+                document_id=document.id,
+                created_by=user_id,
+                title=title,
+                section_label=None,
+                page_date=UNDATED,
+                author_label=None,
+                unsourced_accepted=False,
+                corrects_page_id=corrected.id,
+            )
+            await journal(
+                uow, policy, AuditOperation.PAGE_CREATED, "page", page_id,
+                {"document_id": str(document.id), "blocks": 0,
+                 "corrects_page_id": str(corrected.id)},
+            )  # fmt: skip
+            view = await _view(uow, policy, await read_page(uow, policy, page_id), target)
+            if on_commit is not None:
+                await on_commit(uow, view)
+        return view
+
     async def update(
         self,
         policy: AccessPolicy,
@@ -297,12 +365,43 @@ async def _view(
         "archive": draft
         and target.state != "sealed"
         and policy.can(Permission.PAGE_ARCHIVE, target),
+        # DOM-03: an archived page only; DOM-09: never once sealed. A guest may prepare one.
+        "create_erratum": record.state == "archived"
+        and target.state != "sealed"
+        and policy.can(Permission.PAGE_DRAFT_WRITE, target),
     }
     # Blocks of a withdrawn page stay in quarantine until approvers get their own access (H-02).
     content = [] if record.state == "withdrawn" else await read_blocks(uow, policy, record.id)
     agreed = [] if record.state == "withdrawn" else await page_consents(uow, policy, record.id)
     own = [c for c in agreed if c.record.block_id is None]
-    return PageView(record, etag_of(record.id, record.updated_at), can, content, own)
+    corrects = await _corrected(uow, policy, record)
+    # A draft is never corrected; the view keeps archived errata only (INV-4, INV-9).
+    errata = (
+        []
+        if record.state == "draft"
+        else [PageReference(i, n) for i, n in await pages.errata_of(uow.session, record.id)]
+    )
+    return PageView(
+        record,
+        etag_of(record.id, record.updated_at),
+        can,
+        content,
+        own,
+        corrects_page=corrects,
+        errata=errata,
+    )
+
+
+async def _corrected(
+    uow: UnitOfWork, policy: AccessPolicy, record: PageRecord
+) -> PageReference | None:
+    """The page an erratum corrects: archived or withdrawn, in the same document (DOM-03), so
+    readable by whoever reads the erratum."""
+    if record.corrects_page_id is None:
+        return None
+    organization_id, _ = member(policy)
+    number = await pages.number_of(uow.session, organization_id, record.corrects_page_id)
+    return None if number is None else PageReference(record.corrects_page_id, number)
 
 
 def _after(position: CursorPosition) -> tuple[int, int]:
