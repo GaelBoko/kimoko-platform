@@ -104,6 +104,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E7-06](RCT-E7-06-revue-et-rejet-d-un-import.md) | Revue d'un import : modifier titre, date et sensibilité d'une page, la marquer vérifiée, rejeter l'import | E7.3b | E7.3b | jouable (non jouée) |
 | [RCT-E7-07](RCT-E7-07-acceptation-d-un-import.md) | Accepter un import : pages archivées dans l'ordre, refus (pages non vérifiées, consentement), échec qui garde les pages archivées | E7.3c | E7.3c | jouable (non jouée) |
 | [RCT-E8-01](RCT-E8-01-sceller-un-document.md) | Sceller un document : confirmation typée, refus (brouillons, aucune page, import en cours, droits), plus aucune page ensuite | E8.1 | E8.1 | jouable (non jouée) |
+| [RCT-E8-02](RCT-E8-02-corriger-par-un-erratum.md) | Corriger une page archivée par un erratum : brouillon en fin de document, refus (cible non archivée, document scellé, droits), renvoi visible après archivage seulement | E8.2 | E8.2 | jouable (non jouée) |
 
 ## Écrire une fiche
 

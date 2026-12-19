@@ -88,3 +88,12 @@ page = table(
     column("updated_at", DateTime(timezone=True)),
     schema="app",
 )
+
+# DATABASE_DESIGN.md §15.2 (E8.2): the archived errata of a page, under the RLS of `page`.
+page_errata = table(
+    "v_page_errata",
+    column("page_id", Uuid),
+    column("erratum_page_id", Uuid),
+    column("erratum_number", Integer),
+    schema="app",
+)

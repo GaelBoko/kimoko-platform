@@ -27,6 +27,7 @@ from kimoko.modules.documents.schemas import (
     BlockOut,
     BlockPatch,
     ConsentSummaryOut,
+    CorrectedPageOut,
     DocumentDetailOut,
     DocumentIn,
     DocumentOut,
@@ -35,6 +36,8 @@ from kimoko.modules.documents.schemas import (
     DownloadUrlOut,
     DraftOrderIn,
     DraftOrderOut,
+    ErratumIn,
+    ErratumRefOut,
     PageCountsOut,
     PageDateModel,
     PageDetailOut,
@@ -266,6 +269,37 @@ async def get_page(
     return _page_detail(view, i18n.negotiate_locale(request.headers.get("accept-language")))
 
 
+@router.post(
+    "/pages/{page_id}/errata",
+    status_code=201,
+    response_model=PageDetailOut,
+    summary="Préparer un erratum d'une page archivée (P7)",
+    description="`Idempotency-Key` acceptée. Crée une page en construction à la fin du document, "
+    "liée à la page corrigée (`corrects_page`). `422 ERRATUM_TARGET_INVALID` si la page n'est "
+    "pas archivée, `409 DOCUMENT_SEALED` sur un document scellé (DOM-09). Le renvoi n'apparaît "
+    "sur la page corrigée (`errata`) qu'une fois l'erratum archivé.",
+)
+async def create_erratum(
+    page_id: UUID,
+    body: ErratumIn,
+    request: Request,
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    key: OptionalKey,
+) -> JSONResponse:
+    locale = i18n.negotiate_locale(request.headers.get("accept-language"))
+
+    def render(view: PageView) -> StoredResponse:
+        return idempotency.render(201, _page_detail(view, locale), {"ETag": view.etag})
+
+    respond = IdempotentResponse(key, render)
+    view = await PageService(sessions, cursors).create_erratum(
+        policy, page_id, title=body.title, locale=locale, on_commit=respond
+    )
+    return respond.response(view)
+
+
 @router.patch(
     "/pages/{page_id}",
     response_model=PageDetailOut,
@@ -488,8 +522,13 @@ def _page_detail(view: PageView, locale: str = "fr") -> PageDetailOut:
         citation = citation_out(
             seal, title=view.document_title, number=view.record.number, locale=locale
         )
+    corrects = view.corrects_page
     return PageDetailOut(
         **_page_out(view.record).model_dump(),
+        corrects_page=None
+        if corrects is None
+        else CorrectedPageOut(id=corrects.page_id, number=corrects.number),
+        errata=[ErratumRefOut(page_id=e.page_id, number=e.number) for e in view.errata],
         seal=None if seal is None else seal_out(seal),
         citation=citation,
         can=view.can,

@@ -2,7 +2,7 @@
 
 Direct SQL, with `app_rw` and with the owner (E8.1, DB-23, DOM-06): the seal needs no draft and one
 archived page; once sealed, no page is inserted (an erratum is a page) and nothing but the internal
-visibility changes. Twin through the API: end of the file.
+visibility changes. Twin through the API (a page, an erratum): end of the file.
 """
 
 from __future__ import annotations
@@ -14,9 +14,11 @@ import asyncpg
 import pytest
 
 from kimoko.core.ids import new_id
+from kimoko.main_api import PREFIX
 from tests.fixtures.archive_api import ArchiveEnv
 from tests.fixtures.postgres import KimokoPostgres
 from tests.fixtures.tenants import row_id
+from tests.integration.identity.test_me_api import ORG_B, _headers
 from tests.invariants._archived import (
     DOCUMENT_A,
     ORG_A,
@@ -104,6 +106,12 @@ async def test_through_the_api_a_sealed_document_takes_no_page(
     assert sealed.status_code == 200, sealed.text
     refused = await env.add_page(document)
     assert (refused.status_code, refused.json()["code"]) == (409, "DOCUMENT_SEALED")
+    erratum = await env.client.post(
+        f"{PREFIX}/pages/{page}/errata",
+        json={},
+        headers=_headers("sub-ben", ORG_B) | {"Idempotency-Key": str(new_id())},
+    )  # an erratum is a page: DOM-09 (E8.2)
+    assert (erratum.status_code, erratum.json()["code"]) == (409, "DOCUMENT_SEALED")
     rows = await env.rows(
         "SELECT count(*) AS n FROM app.page WHERE document_id = $1", UUID(document)
     )

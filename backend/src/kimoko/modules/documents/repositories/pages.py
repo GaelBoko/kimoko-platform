@@ -27,7 +27,7 @@ from kimoko.core.security.permissions import Permission
 from kimoko.core.tenancy import TenantContext
 from kimoko.modules.documents.domain.pages import PageDate
 from kimoko.modules.documents.policies import draft_visibility
-from kimoko.modules.documents.repositories.tables import document, page
+from kimoko.modules.documents.repositories.tables import document, page, page_errata
 
 __all__ = [
     "PageRecord",
@@ -35,6 +35,7 @@ __all__ = [
     "delete",
     "draft_ids",
     "draft_positions",
+    "errata_of",
     "insert",
     "lock_next_number",
     "mark_archived",
@@ -300,17 +301,19 @@ async def insert(
     page_date: PageDate,
     author_label: str | None,
     unsourced_accepted: bool,
+    corrects_page_id: UUID | None = None,
 ) -> None:
-    """A draft at the end of the document (R7); the caller holds the lock of the document."""
+    """A draft at the end of the document (R7); the caller holds the lock of the document.
+    `corrects_page_id` makes it an erratum (R3; `trg_page_erratum_target` checks DOM-03)."""
     await session.execute(
         text(
             "INSERT INTO app.page (id, organization_id, document_id, draft_position, title,"
             " section_label, page_date_start, page_date_end, date_precision, author_label,"
-            " unsourced_accepted, created_by) VALUES (:id, :org, :document,"
+            " unsourced_accepted, corrects_page_id, created_by) VALUES (:id, :org, :document,"
             " (SELECT coalesce(max(draft_position), 0) + 1 FROM app.page"
             "   WHERE document_id = :document AND state = 'draft'),"
             " :title, :section, :start, :end, CAST(:precision AS app.date_precision), :author,"
-            " :unsourced, :creator)"
+            " :unsourced, :corrects, :creator)"
         ),
         {
             "id": page_id,
@@ -323,6 +326,7 @@ async def insert(
             "precision": page_date.precision,
             "author": author_label,
             "unsourced": unsourced_accepted,
+            "corrects": corrects_page_id,
             "creator": created_by,
         },
     )
@@ -401,6 +405,19 @@ async def number_of(session: AsyncSession, organization_id: UUID, page_id: UUID)
         {"org": organization_id, "id": page_id},
     )
     return row.scalar_one_or_none()
+
+
+async def errata_of(session: AsyncSession, page_id: UUID) -> list[tuple[UUID, int]]:
+    """The archived errata of a page, by number (`v_page_errata`: never a draft, INV-4, INV-9).
+
+    The caller has read the page under `document.read`; an erratum belongs to the same document
+    (DOM-03), so whoever reads the page may see its archived errata."""
+    query = (
+        select(page_errata.c.erratum_page_id, page_errata.c.erratum_number)
+        .where(page_errata.c.page_id == page_id)
+        .order_by(page_errata.c.erratum_number)
+    )
+    return [(row[0], int(row[1])) for row in await session.execute(query)]
 
 
 async def lock_next_number(session: AsyncSession, organization_id: UUID, document_id: UUID) -> int:
