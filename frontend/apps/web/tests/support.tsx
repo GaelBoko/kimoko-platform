@@ -77,6 +77,7 @@ export function resetBetweenTests() {
     await Promise.all([
       import("../src/features/documents/DocumentScreen"),
       import("../src/features/documents/PageEditor"),
+      import("../src/features/documents/TimelineScreen"),
       import("../src/features/session/MembersRoute"),
     ]);
   }, 60_000);
