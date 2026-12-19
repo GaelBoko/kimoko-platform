@@ -523,6 +523,26 @@ export interface paths {
         patch: operations["update_page_api_v1_pages__page_id__patch"];
         trace?: never;
     };
+    "/api/v1/pages/{page_id}/errata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Préparer un erratum d'une page archivée (P7)
+         * @description `Idempotency-Key` acceptée. Crée une page en construction à la fin du document, liée à la page corrigée (`corrects_page`). `422 ERRATUM_TARGET_INVALID` si la page n'est pas archivée, `409 DOCUMENT_SEALED` sur un document scellé (DOM-09). Le renvoi n'apparaît sur la page corrigée (`errata`) qu'une fois l'erratum archivé.
+         */
+        post: operations["create_erratum_api_v1_pages__page_id__errata_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pages/{page_id}/blocks": {
         parameters: {
             query?: never;
@@ -1676,6 +1696,16 @@ export interface components {
             /** Subject Label */
             subject_label: string;
         };
+        /** CorrectedPageOut */
+        CorrectedPageOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+        };
         /** DerivedFileOut */
         DerivedFileOut: {
             /**
@@ -1931,6 +1961,24 @@ export interface components {
         DraftOrderOut: {
             /** Items */
             items: components["schemas"]["PageOut"][];
+        };
+        /**
+         * ErratumIn
+         * @description Titre absent ou vide : « Erratum — page n », dans la langue de la requête.
+         */
+        ErratumIn: {
+            /** Title */
+            title?: string | null;
+        };
+        /** ErratumRefOut */
+        ErratumRefOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Number */
+            number: number;
         };
         /**
          * GuestIn
@@ -2445,6 +2493,13 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** @description Page corrigée si la page est un erratum (R3). */
+            corrects_page: components["schemas"]["CorrectedPageOut"] | null;
+            /**
+             * Errata
+             * @description Errata archivés de la page, par numéro ; jamais un erratum en construction.
+             */
+            errata: components["schemas"]["ErratumRefOut"][];
             /** @description `null` pour un brouillon. */
             seal: components["schemas"]["SealOut"] | null;
             /** @description `null` pour un brouillon. */
@@ -4083,6 +4138,45 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_erratum_api_v1_pages__page_id__errata_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ErratumIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
