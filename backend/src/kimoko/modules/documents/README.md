@@ -6,4 +6,6 @@ Livré en E4.2 : `domain/documents.py` (slug, champs), `policies.py` (`DocumentR
 
 Livré en E4.3 : `domain/pages.py` (dates, réordonnancement), `PageDraftRule` et `draft_visibility`, `services/pages.py` (`PageService` : liste, lecture, ajout, modification, suppression, `pages:reorder`).
 
+Livré en E8.3 : `domain/timeline.py` (période `from`/`to`, position du curseur), `services/timeline.py` (`TimelineService` : `GET /documents/{id}/timeline`, pages archivées datées puis non datées).
+
 Phase 1. Structure : `docs/ARCHITECTURE.md` §6.1 ; façade : `api.py` (vide jusqu'à l'epic qui implémente le module). Événements émis et consommés : `docs/ARCHITECTURE.md` §4 et §11.

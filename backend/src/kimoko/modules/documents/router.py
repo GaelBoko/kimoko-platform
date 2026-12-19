@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated, cast
 from uuid import UUID
 
@@ -57,6 +58,7 @@ from kimoko.modules.documents.services.documents import (
     DocumentView,
 )
 from kimoko.modules.documents.services.pages import PageService, PageView
+from kimoko.modules.documents.services.timeline import TimelineService
 from kimoko.modules.documents.sources_router import linked_out
 from kimoko.modules.identity.api import access_policy, database_sessions, idempotency_key
 from kimoko.modules.storage.api import FileDownloads, file_downloads
@@ -191,6 +193,31 @@ async def list_pages(
 ) -> PageListOut:
     listing = await PageService(sessions, cursors).list(
         policy, document_id, state=state, limit=clamp_limit(limit), cursor=cursor
+    )
+    return PageListOut(items=[_page_out(r) for r in listing.items], next_cursor=listing.next_cursor)
+
+
+@router.get(
+    "/documents/{document_id}/timeline",
+    response_model=PageListOut,
+    summary="Vue chronologique : pages archivées datées, puis non datées",
+    description="Pages archivées seulement, jamais un brouillon (les pages retirées viendront avec "
+    "E12). Les pages datées par date de début puis numéro, ensuite les non datées par numéro, dans "
+    "le même flux paginé. `from` et `to` (AAAA-MM-JJ) gardent les pages datées dont la période "
+    "chevauche l'intervalle et écartent les non datées ; `from` postérieur à `to` : 422.",
+)
+async def document_timeline(
+    document_id: UUID,
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    start: Annotated[date | None, Query(alias="from")] = None,
+    end: Annotated[date | None, Query(alias="to")] = None,
+    limit: Annotated[int | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
+) -> PageListOut:
+    listing = await TimelineService(sessions, cursors).list(
+        policy, document_id, start=start, end=end, limit=clamp_limit(limit), cursor=cursor
     )
     return PageListOut(items=[_page_out(r) for r in listing.items], next_cursor=listing.next_cursor)
 
