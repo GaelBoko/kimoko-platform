@@ -48,7 +48,7 @@ Comme dans [RCT-E5-04](RCT-E5-04-archiver-depuis-l-editeur.md) : compte `author@
 | 10 | Chercher « Importer un fichier dans ce document » et l'ajout d'une page. | Aucun des deux n'est proposé. | | |
 | 11 | Recharger la page. | Le document reste scellé. | | |
 | 12 | Couper le réseau (mode avion) sur un document scellable, regarder le bouton. | Le bouton est inactif et le message « Vous êtes hors connexion : sceller est irréversible… » s'affiche. Aucune fenêtre ne s'ouvre. | | |
-| 13 | Se connecter avec Cleo (archiviste, second facteur), puis avec Ada, ouvrir le document de Ben. | Cleo ne voit pas le bouton ; Ada n'a pas accès au document de Ben (introuvable). | | |
+| 13 | Se connecter avec Cleo (archiviste, second facteur), ouvrir le document de Ben ; puis avec Ada (autre auteur), faire de même. | Ni Cleo ni Ada n'ont le bouton « Sceller le document… » : le droit de sceller revient à l'auteur du document (et à l'administrateur d'un fonds institutionnel), pas à l'archiviste ni à un autre auteur. Ada voit le document seulement s'il est lisible pour elle (page archivée, visibilité interne « organisation ») ; sinon il est introuvable. | | |
 | 14 | Au clavier : Tab jusqu'au bouton, Entrée, saisie, Entrée. | La fenêtre garde le focus, la saisie se valide par Entrée, le focus est visible. | | |
 
 ## Remise en état
