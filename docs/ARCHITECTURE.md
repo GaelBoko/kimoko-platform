@@ -254,7 +254,7 @@ flowchart TB
   documents --> identity & storage & provenance
   archiving --> identity & documents & storage & provenance
   ingestion --> identity & storage & documents
-  search --> documents
+  search --> identity & documents
   publication --> archiving & provenance & storage & documents
   knowledge --> archiving & provenance & ai
   admin --> identity & storage & publication

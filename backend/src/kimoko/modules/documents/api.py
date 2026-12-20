@@ -1,5 +1,6 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
+E9.2: `citation_text`, the citation of a search result.
 E9.1: `readable_document_ids` and `visible_draft_page_ids`, the rights of the private search.
 E8.1: `lock_for_seal`, `seal_state` and `mark_document_sealed`, the documents side of sealing.
 E7.3c: `add_imported_draft`, the draft of a page an accepted import archives.
@@ -34,7 +35,7 @@ from kimoko.modules.documents.policies import (
     ImportTarget,
     register_policies,
 )
-from kimoko.modules.documents.presentation import citation_out, seal_out
+from kimoko.modules.documents.presentation import citation_out, citation_text, seal_out
 from kimoko.modules.documents.repositories.documents import has_invitation
 from kimoko.modules.documents.schemas import CitationOut, PageDateModel, SealOut, SensitivityOut
 from kimoko.modules.documents.services.archived import mark_page_archived, reserve_page_number
@@ -118,6 +119,7 @@ __all__ = [
     "add_imported_draft",
     "bulk_archive_allowed",
     "citation_out",
+    "citation_text",
     "create_import_document",
     "document_brief",
     "has_invitation",
