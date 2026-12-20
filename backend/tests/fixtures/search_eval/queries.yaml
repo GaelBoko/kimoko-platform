@@ -1,0 +1,202 @@
+# Jeu d'évaluation de la recherche privée (E9.4, ROAD-04, ADR 0056).
+# Chaque requête est jouée par l'auteur du corpus (Ben), avec le filtre `state` indiqué (par défaut
+# `archived`). `expect` : clé de la page attendue ; absent = aucun résultat attendu.
+# Catégories : `sans_reponse` (aucun résultat exigé, contrôle séparé) ; `limite_connue` (titre
+# seul, ADR 0054 point 5 : non trouvé, hors score, suivi à titre d'information).
+queries:
+  - id: Q01
+    category: accents
+    q: 'genealogies'
+    expect: mouyondzi-p09
+  - id: Q02
+    category: accents
+    q: 'catechiste'
+    expect: kindamba-p05
+  - id: Q03
+    category: accents
+    q: 'decoction'
+    expect: kindamba-p06
+  - id: Q04
+    category: accents
+    q: 'marecage'
+    expect: kindamba-p07
+  - id: Q05
+    category: accents
+    q: 'ECRITURES'
+    expect: lelembe-p03
+  - id: Q06
+    category: accents
+    q: 'REGIME BANANES'
+    expect: lelembe-p09
+  - id: Q07
+    category: flexions
+    q: 'vendre arachide'
+    expect: mouyondzi-p05
+  - id: Q08
+    category: flexions
+    q: 'tisserand'
+    expect: mouyondzi-p06
+  - id: Q09
+    category: flexions
+    q: 'fumer poisson'
+    expect: mouyondzi-p03
+  - id: Q10
+    category: flexions
+    q: 'vacciner enfant'
+    expect: mouyondzi-p11
+  - id: Q11
+    category: flexions
+    q: 'réparer toit'
+    expect: lelembe-p10
+  - id: Q12
+    category: flexions
+    q: 'compter cases'
+    expect: kindamba-p12
+  - id: Q13
+    category: flexions
+    q: 'signature médecin'
+    expect: lelembe-p12
+  - id: Q14
+    category: expressions
+    q: '"feuilles sauvages"'
+    expect: kindamba-p09
+  - id: Q15
+    category: expressions
+    q: '"tombée du jour"'
+    expect: mouyondzi-p09
+  - id: Q16
+    category: expressions
+    q: '"course en sac"'
+    expect: lelembe-p06
+  - id: Q17
+    category: expressions
+    q: '"grand registre"'
+    expect: lelembe-p01
+  - id: Q18
+    category: expressions
+    q: '"pleine lune"'
+    expect: kindamba-p02
+  - id: Q19
+    category: plusieurs_mots
+    q: 'balances truquées témoins'
+    expect: mouyondzi-p04
+  - id: Q20
+    category: plusieurs_mots
+    q: 'chiens patates douces'
+    expect: kindamba-p02
+  - id: Q21
+    category: plusieurs_mots
+    q: 'puits source kilomètres'
+    expect: lelembe-p05
+  - id: Q22
+    category: plusieurs_mots
+    q: 'crues fleuve tambour'
+    expect: kindamba-p03
+  - id: Q23
+    category: plusieurs_mots
+    q: 'semences greniers humidité'
+    expect: kindamba-p04
+  - id: Q24
+    category: plusieurs_mots
+    q: 'taxe emplacement district'
+    expect: mouyondzi-p08
+  - id: Q25
+    category: plusieurs_mots
+    q: 'natte raphia écorce'
+    expect: mouyondzi-p06
+  - id: Q26
+    category: plusieurs_mots
+    q: 'mariage dot chèvres'
+    expect: kindamba-p08
+  - id: Q27
+    category: mots_rares
+    q: 'manguier'
+    expect: mouyondzi-p01
+  - id: Q28
+    category: mots_rares
+    q: 'acajou'
+    expect: mouyondzi-p03
+  - id: Q29
+    category: mots_rares
+    q: 'almanachs'
+    expect: lelembe-p08
+  - id: Q30
+    category: mots_rares
+    q: 'Louvakou'
+    expect: kindamba-p11
+  - id: Q31
+    category: mots_rares
+    q: 'Okemba'
+    expect: lelembe-p09
+  - id: Q32
+    category: mots_rares
+    q: 'charpentier'
+    expect: lelembe-p10
+  - id: Q33
+    category: titre_et_texte
+    q: 'prix manioc 1958'
+    expect: mouyondzi-p02
+  - id: Q34
+    category: titre_et_texte
+    q: 'tambour alerte'
+    expect: kindamba-p03
+  - id: Q35
+    category: titre_et_texte
+    q: 'cahier de visites'
+    expect: lelembe-p12
+  - id: Q36
+    category: titre_et_texte
+    q: 'rentrée octobre 1960'
+    expect: lelembe-p01
+  - id: Q37
+    category: nombres
+    q: '1962'
+    expect: mouyondzi-p08
+  - id: Q38
+    category: nombres
+    q: '1964'
+    expect: lelembe-p09
+  - id: Q39
+    category: brouillons
+    q: 'pirogue pêcheur Malonga'
+    state: draft
+    expect: notes-d01
+  - id: Q40
+    category: brouillons
+    q: 'tisserand'
+    state: draft
+    expect: notes-d02
+  - id: Q41
+    category: brouillons
+    q: 'photographies hangar'
+    state: draft
+    expect: notes-d03
+  - id: Q42
+    category: brouillons
+    q: 'crevettes'
+    state: draft
+    expect: notes-d01
+  - id: Q43
+    category: sans_reponse
+    q: 'ordinateur'
+  - id: Q44
+    category: sans_reponse
+    q: 'hélicoptère'
+  - id: Q45
+    category: sans_reponse
+    q: 'diamants'
+  - id: Q46
+    category: sans_reponse
+    q: 'xylophone'
+  - id: Q47
+    category: sans_reponse
+    q: 'télévision satellite'
+  - id: Q48
+    category: sans_reponse
+    q: 'zzqkxv'
+  - id: Q49
+    category: limite_connue
+    q: 'clôture'
+  - id: Q50
+    category: limite_connue
+    q: 'palmarès'

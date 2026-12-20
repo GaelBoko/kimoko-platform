@@ -19,7 +19,7 @@ PYTEST_MARK ?= not slow
 VERSION ?= dev
 
 .PHONY: help install env dev down migrate bootstrap seed audit-verify reset-dev \
-        test test-backend test-frontend test-fast test-invariants migrations-check \
+        test test-backend test-frontend test-fast test-invariants eval-search migrations-check \
         lint lint-backend lint-frontend format openapi e2e build images ci
 
 help: ## List the targets
@@ -84,6 +84,9 @@ test-fast: ## Unit tests only (< 30 s)
 
 test-invariants: ## Invariant and security tests (canaries, isolation)
 	cd backend && uv run pytest tests/invariants tests/security -q -m "$(PYTEST_MARK)"
+
+eval-search: ## Search evaluation set (50 queries, score in the first 5 results, ADR 0056)
+	cd backend && uv run pytest tests/integration/search/test_search_eval.py -q -s -m "$(PYTEST_MARK)"
 
 migrations-check: ## upgrade head -> downgrade base -> upgrade head on both databases
 	cd backend && uv run pytest tests/integration/migrations -q
