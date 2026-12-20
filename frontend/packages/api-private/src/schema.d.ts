@@ -1800,6 +1800,13 @@ export interface components {
             can: {
                 [key: string]: boolean;
             };
+            /** @description « Suite de » : le prédécesseur, `null` s'il n'est pas lisible. */
+            continues: components["schemas"]["DocumentRefOut"] | null;
+            /**
+             * Followed By
+             * @description « Suivi par » : les documents lisibles qui le continuent, du plus ancien.
+             */
+            followed_by: components["schemas"]["DocumentRefOut"][];
         };
         /** DocumentIn */
         DocumentIn: {
@@ -1916,6 +1923,26 @@ export interface components {
             internal_visibility?: ("org" | "restricted") | null;
             /** Continues Document Id */
             continues_document_id?: string | null;
+        };
+        /**
+         * DocumentRefOut
+         * @description Un voisin dans une chaîne de suites (DOM-02) : lisible par le lecteur, sinon absent.
+         */
+        DocumentRefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "in_construction" | "archived" | "sealed";
         };
         /**
          * DocumentSealIn
