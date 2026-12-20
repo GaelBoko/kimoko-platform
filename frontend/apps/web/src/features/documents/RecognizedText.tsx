@@ -4,18 +4,22 @@
 import type { components } from "@kimoko/api-private";
 import { Button } from "@kimoko/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
 import { LoadError } from "../session/LoadError";
 import { useSession } from "../session/SessionProvider";
 import { documentErrorKey, readErrorKey } from "./errors";
-import { slicesOf } from "./textSlices";
+import { Marked } from "../search/Marked";
+import { cut, markedRanges, type Passage } from "../search/passages";
+import { sliceBounds, slicesUpTo } from "./textSlices";
 
 type BlockText = components["schemas"]["BlockTextOut"];
 type Derived = components["schemas"]["DerivedFileOut"];
 type Recognised = components["schemas"]["RecognisedTextOut"];
+
+const NONE: Passage[] = [];
 
 /** The button comes back a little before the link ends, so that no dead link is offered. */
 const EXPIRY_MARGIN_MS = 2000;
@@ -41,7 +45,13 @@ function failureKey(error: unknown): string {
   return readErrorKey(error) ?? "documents.errors.generic";
 }
 
-export function RecognizedText({ pageId }: { pageId: string }) {
+export function RecognizedText({
+  pageId,
+  passages = NONE,
+}: {
+  pageId: string;
+  passages?: Passage[] | undefined;
+}) {
   const { t } = useTranslation();
   const { api, activeOrganizationId } = useSession();
   const text = useQuery({
@@ -70,7 +80,13 @@ export function RecognizedText({ pageId }: { pageId: string }) {
         <>
           <p className="register-note">{t("recognizedText.notice")}</p>
           {text.data.blocks.map((block, index) => (
-            <Block key={block.block_id} pageId={pageId} block={block} number={index + 1} />
+            <Block
+              key={block.block_id}
+              pageId={pageId}
+              block={block}
+              number={index + 1}
+              passages={passages}
+            />
           ))}
         </>
       )}
@@ -78,13 +94,35 @@ export function RecognizedText({ pageId }: { pageId: string }) {
   );
 }
 
-function Block({ pageId, block, number }: { pageId: string; block: BlockText; number: number }) {
+function Block({
+  pageId,
+  block,
+  number,
+  passages,
+}: {
+  pageId: string;
+  block: BlockText;
+  number: number;
+  passages: Passage[];
+}) {
   const { t } = useTranslation();
   const layout = block.text?.layout_file_id ?? null;
+  const mine = useMemo(
+    () => passages.filter((passage) => passage.blockId === block.block_id),
+    [passages, block.block_id],
+  );
   return (
     <article className="recognized-block" aria-label={t("recognizedText.block", { number })}>
       <h3>{t("recognizedText.block", { number })}</h3>
-      {block.text === null ? <p>{t("recognizedText.none")}</p> : <Text recognised={block.text} />}
+      {block.text === null ? (
+        <p>{t("recognizedText.none")}</p>
+      ) : (
+        <Text
+          recognised={block.text}
+          passages={mine}
+          landHere={passages[0]?.blockId === block.block_id}
+        />
+      )}
       {(block.derivatives.length > 0 || layout !== null) && (
         <ul className="recognized-files" aria-label={t("recognizedText.derivatives")}>
           {block.derivatives.map((file) => (
@@ -107,12 +145,31 @@ function Block({ pageId, block, number }: { pageId: string; block: BlockText; nu
   );
 }
 
-function Text({ recognised }: { recognised: Recognised }) {
+function Text({
+  recognised,
+  passages,
+  landHere,
+}: {
+  recognised: Recognised;
+  passages: Passage[];
+  landHere: boolean;
+}) {
   const { t } = useTranslation();
-  const [count, setCount] = useState(1);
-  const slices = slicesOf(recognised.plain_text, count);
-  const shown = slices.reduce((total, slice) => total + slice.length, 0);
-  const total = recognised.plain_text.length;
+  const text = recognised.plain_text;
+  const marked = useMemo(
+    () =>
+      markedRanges(
+        text,
+        passages.map(({ start, end }) => ({ start, end })),
+      ),
+    [text, passages],
+  );
+  const first = marked[0]?.[0];
+  // The slices open far enough to show the first passage found.
+  const [count, setCount] = useState(() => slicesUpTo(text, first));
+  const bounds = sliceBounds(text, count);
+  const shown = bounds.length === 0 ? 0 : (bounds[bounds.length - 1]?.[1] ?? 0);
+  const total = text.length;
   return (
     <>
       <p className="recognized-engine">
@@ -125,10 +182,13 @@ function Text({ recognised }: { recognised: Recognised }) {
           ? t("recognizedText.qualityUnknown")
           : t("recognizedText.quality", { percent: Math.round(recognised.quality_score * 100) })}
       </p>
-      {slices.map((slice, index) => (
+      {bounds.map(([from, to], index) => (
         // Slices never change order: the index is their identity.
         <p key={index} className="recognized-text">
-          {slice}
+          <Marked
+            segments={cut(text, from, to, marked)}
+            landHere={landHere && first !== undefined && first >= from && first < to}
+          />
         </p>
       ))}
       {shown < total && (

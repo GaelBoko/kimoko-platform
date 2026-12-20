@@ -27,3 +27,27 @@ export function slicesOf(text: string, count: number): string[] {
   }
   return slices;
 }
+
+/** Bounds `[from, to)` of the first `count` slices. */
+export function sliceBounds(text: string, count: number): [number, number][] {
+  const bounds: [number, number][] = [];
+  let from = 0;
+  while (bounds.length < count && from < text.length) {
+    const end = sliceEnd(text, from);
+    bounds.push([from, end]);
+    from = end;
+  }
+  return bounds;
+}
+
+/** How many slices show the character at `index` (1 when there is none). */
+export function slicesUpTo(text: string, index: number | undefined): number {
+  if (index === undefined) return 1;
+  let count = 1;
+  let end = sliceEnd(text, 0);
+  while (end <= index && end < text.length) {
+    end = sliceEnd(text, end);
+    count += 1;
+  }
+  return count;
+}

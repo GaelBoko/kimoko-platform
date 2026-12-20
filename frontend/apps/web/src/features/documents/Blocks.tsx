@@ -11,6 +11,8 @@ import { ApiError, codeOf } from "../../api/client";
 import { IDEMPOTENCY_HEADER, useIdempotencyKey } from "../../api/idempotency";
 import { useSession } from "../session/SessionProvider";
 import { type Confirmation, ConfirmDialog } from "./ConfirmDialog";
+import { Marked } from "../search/Marked";
+import { cut, markedRanges, type Passage } from "../search/passages";
 import { PageConsents } from "./Rights";
 import { documentErrorKey } from "./errors";
 import { AddFile, FileContent, type Attachment } from "./FileBlock";
@@ -26,6 +28,7 @@ interface Written {
   blocks: Block[];
 }
 
+const NO_PASSAGES: Passage[] = [];
 const etagOf = (response: Response) => response.headers.get("ETag") ?? "";
 const LINK_CODES = ["ALREADY_LINKED", "TOO_MANY", "UNKNOWN_SOURCE", "UNCHANGED"];
 const refused = (response: Response, error: unknown) => {
@@ -39,7 +42,9 @@ export function Blocks({
   primary,
   onWritten,
   onReload,
+  passages = NO_PASSAGES,
 }: {
+  passages?: Passage[] | undefined;
   base: Version;
   /** The add button is the primary action while the page sheet is closed. */
   primary: boolean;
@@ -364,6 +369,8 @@ export function Blocks({
                       number={number}
                       editable={editable}
                       busy={busy}
+                      passages={passages}
+                      landHere={passages[0]?.blockId === block.id}
                       onSave={(text) =>
                         save(block, { text_content: textToDoc(text) }, () =>
                           setNotice(t("blocks.saved", { number: index + 1 })),
@@ -451,12 +458,16 @@ function Content({
   number,
   editable,
   busy,
+  passages,
+  landHere,
   onSave,
 }: {
   block: Block;
   number: number;
   editable: boolean;
   busy: boolean;
+  passages: Passage[];
+  landHere: boolean;
   onSave: (text: string) => void;
 }) {
   const { t } = useTranslation();
@@ -464,38 +475,56 @@ function Content({
   const initial = editableText(block.text_content);
   const [text, setText] = useState(initial ?? "");
 
+  const plain = block.text_plain ?? "";
+  const mine = passages.filter((passage) => passage.blockId === block.id);
+  const marked = markedRanges(plain, mine);
+  // The passage found is shown read-only, also above the editing field.
+  const found = marked.length > 0 && (
+    <p className="block-text">
+      <Marked segments={cut(plain, 0, plain.length, marked)} landHere={landHere} />
+    </p>
+  );
+
   if (!editable || initial === null) {
     return (
       <>
-        <p className="block-text">{block.text_plain}</p>
+        {found || <p className="block-text">{block.text_plain}</p>}
         {editable && <p className="muted">{t("blocks.formatted")}</p>}
       </>
     );
   }
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        // aria-disabled, not disabled: a keyboard user keeps the focus (and the key press is ignored).
-        if (busy || text === initial || text.trim() === "") return;
-        onSave(text);
-      }}
-    >
-      <p className="field">
-        <label htmlFor={id} className="sr-only">
-          {t("blocks.text", { number })}
-        </label>
-        <textarea
-          id={id}
-          className="block-prose"
-          rows={4}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-      </p>
-      <Button type="submit" aria-disabled={busy || text === initial || text.trim() === ""}>
-        {t("blocks.save", { number })}
-      </Button>
-    </form>
+    <>
+      {found && (
+        <>
+          <p className="muted">{t("search.passageFound")}</p>
+          {found}
+        </>
+      )}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          // aria-disabled, not disabled: a keyboard user keeps the focus (and the key press is ignored).
+          if (busy || text === initial || text.trim() === "") return;
+          onSave(text);
+        }}
+      >
+        <p className="field">
+          <label htmlFor={id} className="sr-only">
+            {t("blocks.text", { number })}
+          </label>
+          <textarea
+            id={id}
+            className="block-prose"
+            rows={4}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </p>
+        <Button type="submit" aria-disabled={busy || text === initial || text.trim() === ""}>
+          {t("blocks.save", { number })}
+        </Button>
+      </form>
+    </>
   );
 }
