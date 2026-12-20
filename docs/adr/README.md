@@ -67,6 +67,7 @@
 | 0051 | Acceptation d'un import : une page par aperçu, droits du créateur relus, bloc `pdf`/`image`, consentement refusé à l'acceptation, import en échec final | proposé | E7.3c | [0051-acceptation-d-un-import.md](0051-acceptation-d-un-import.md) |
 | 0052 | Sceller un document : ordre des contrôles, import en cours refusé, page retirée comptée, verrou `FOR SHARE` à l'insertion d'une page | proposé | E8.1 | [0052-sceller-un-document.md](0052-sceller-un-document.md) |
 | 0053 | Lien « suite » entre documents : refus de cycle en 422 (service et trigger), verrou consultatif par organisation, `continues` et `followed_by` au détail | proposé | E8.4 | [0053-lien-suite-entre-documents.md](0053-lien-suite-entre-documents.md) |
+| 0054 | Recherche privée : une requête unique, droits en sous-requêtes de `documents`, classement et estimation dans les droits | proposé | E9.1 | [0054-recherche-privee-requete-unique.md](0054-recherche-privee-requete-unique.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

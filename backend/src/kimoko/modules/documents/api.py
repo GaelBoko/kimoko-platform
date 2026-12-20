@@ -1,5 +1,6 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
+E9.1: `readable_document_ids` and `visible_draft_page_ids`, the rights of the private search.
 E8.1: `lock_for_seal`, `seal_state` and `mark_document_sealed`, the documents side of sealing.
 E7.3c: `add_imported_draft`, the draft of a page an accepted import archives.
 E7.3b: `validate_date`, `validate_labels`, `SENSITIVITIES` and the date and sensitivity schemas, for
@@ -74,6 +75,10 @@ from kimoko.modules.documents.services.sealing import (
     mark_document_sealed,
     seal_state,
 )
+from kimoko.modules.documents.services.search_scope import (
+    readable_document_ids,
+    visible_draft_page_ids,
+)
 from kimoko.modules.documents.services.snapshot import DraftSnapshot, read_draft_snapshot
 from kimoko.modules.documents.services.sources import SourceService, SourceView
 
@@ -125,6 +130,7 @@ __all__ = [
     "read_bulk_selection",
     "read_draft_snapshot",
     "read_sealed_content",
+    "readable_document_ids",
     "referenced_files",
     "register_policies",
     "require_archived_page",
@@ -133,4 +139,5 @@ __all__ = [
     "seal_state",
     "validate_date",
     "validate_labels",
+    "visible_draft_page_ids",
 ]

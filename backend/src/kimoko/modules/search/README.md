@@ -2,4 +2,10 @@
 
 Recherche privée plein texte (puis hybride en phase 2).
 
-Phase 1. Structure : `docs/ARCHITECTURE.md` §6.1 ; façade : `api.py` (vide jusqu'à l'epic qui implémente le module). Événements émis et consommés : `docs/ARCHITECTURE.md` §4 et §11.
+Phase 1. Structure : `docs/ARCHITECTURE.md` §6.1 ; façade : `api.py`.
+
+E9.1 : `SearchBackend` (`services/backend.py`) et `PostgresFtsBackend` : une seule requête SQL, les droits
+venant de `documents` en sous-requêtes (`readable_document_ids`, `visible_draft_page_ids`), jamais
+appliqués après le classement ni le comptage (INV-4). Lecture de `page_text` (pages archivées) et de
+`block.text_plain` (brouillons de l'utilisateur). Aucune écriture, aucun journal, aucune tâche
+d'indexation (`search_vector` est une colonne générée). ADR 0054. L'endpoint est E9.2.
