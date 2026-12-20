@@ -113,6 +113,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E8-07](RCT-E8-07-lier-un-document-a-sa-suite.md) | Lier un document à sa suite : refus de boucle (2 et 3 maillons, chaîne cachée), « suite de » et « suivi par » au détail, document scellé continué, cible illisible | E8.4 | E8.4 | jouable (non jouée) |
 | [RCT-E8-08](RCT-E8-08-lier-un-document-a-sa-suite-a-l-ecran.md) | Lier un document à sa suite depuis l'application : champ « Suite de », liens « Suite de » / « Suivi par », refus de boucle, document scellé | E8.4 (front) | E8.4 | jouable (non jouée) |
 | [RCT-E9-01](RCT-E9-01-rechercher-dans-mes-archives.md) | Rechercher dans mes archives : mot trouvé (accents, formes), extrait, citation, brouillon d'un autre auteur, document `restricted` et autre organisation invisibles, curseur, aucune trace dans les journaux | E9.1, E9.2 | E9.2 | jouable (non jouée) |
+| [RCT-E9-02](RCT-E9-02-rechercher-a-l-ecran.md) | Rechercher depuis l'application : extrait surligné, citation, ouverture de la page au passage, brouillons, filtres, pagination, autre auteur, second facteur | E9.3 (front) | E9.3 | jouable (non jouée) |
 
 ## Écrire une fiche
 

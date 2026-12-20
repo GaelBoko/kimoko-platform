@@ -7,7 +7,11 @@ import {
   lazyRouteComponent,
 } from "@tanstack/react-router";
 
+import { useMemo } from "react";
+
 import { DocumentsScreen } from "../features/documents/DocumentsScreen";
+import { parsePassages } from "../features/search/passages";
+import type { SearchInUrl } from "../features/search/SearchScreen";
 import { HomeScreen } from "../features/session/HomeScreen";
 import { NotFoundScreen } from "../features/session/NotFoundScreen";
 import { Workspace } from "../features/session/Workspace";
@@ -67,9 +71,41 @@ const timelineRoute = createRoute({
 const pageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/pages/$pageId",
+  // `hl`: words found by a search (`<block>:<start>-<end>,…`), E9.3.
+  validateSearch: (search: Record<string, unknown>): { hl?: string } =>
+    typeof search.hl === "string" && search.hl !== "" ? { hl: search.hl } : {},
   component: function PageRoute() {
     const { pageId } = pageRoute.useParams();
-    return <PageEditor key={pageId} pageId={pageId} />;
+    const { hl } = pageRoute.useSearch();
+    // The URL says what to mark: the list is rebuilt only when it changes.
+    const passages = useMemo(() => parsePassages(hl), [hl]);
+    return <PageEditor key={pageId} pageId={pageId} passages={passages} />;
+  },
+});
+
+const SearchScreen = lazyRouteComponent(
+  () => import("../features/search/SearchScreen"),
+  "SearchScreen",
+);
+const states = ["archived", "draft", "all"] as const;
+const types = ["text", "image", "pdf", "audio"] as const;
+const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : undefined);
+const searchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/search",
+  validateSearch: (search: Record<string, unknown>): SearchInUrl => ({
+    q: text(search.q),
+    document: text(search.document),
+    from: text(search.from),
+    to: text(search.to),
+    type: types.find((type) => type === search.type),
+    state: states.find((state) => state === search.state),
+  }),
+  component: function SearchRoute() {
+    const { q = "", state = "archived", ...others } = searchRoute.useSearch();
+    const params = { q, state, ...others };
+    // A new search starts again: nothing of the previous one (cursor included) is kept.
+    return <SearchScreen key={JSON.stringify(params)} params={params} />;
   },
 });
 
@@ -112,6 +148,7 @@ const routeTree = rootRoute.addChildren([
   documentRoute,
   timelineRoute,
   pageRoute,
+  searchRoute,
   importStartRoute,
   importRoute,
 ]);

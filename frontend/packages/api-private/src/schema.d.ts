@@ -1141,6 +1141,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rechercher dans mes archives (P10)
+         * @description Plein texte sur les pages archivées auxquelles l'appelant a droit et, avec `state=draft` ou `all`, sur ses propres brouillons. Les droits sont appliqués dans la requête SQL, avant le classement, le comptage et la pagination : `total_estimate` compte seulement ce que l'appelant peut lire. `snippet` est du HTML assaini ne contenant que `<mark>`. `highlights` donne les plages de mots (fin exclue) du texte du bloc. Le texte de la requête n'est jamais journalisé.
+         */
+        get: operations["search_api_v1_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/content/{token}": {
         parameters: {
             query?: never;
@@ -1323,6 +1343,11 @@ export interface components {
              */
             sacred_archive_requested: boolean;
         };
+        /**
+         * BlockKind
+         * @enum {string}
+         */
+        BlockKind: "text" | "image" | "pdf" | "audio";
         /** BlockOrderIn */
         BlockOrderIn: {
             /**
@@ -2075,6 +2100,18 @@ export interface components {
              */
             status: "ok";
         };
+        /** HighlightOut */
+        HighlightOut: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /** Word Start */
+            word_start: number;
+            /** Word End */
+            word_end: number;
+        };
         /**
          * ImportAcceptIn
          * @description `unsourced_accepted`: « Non sourcé » is accepted for every page of the import (DOM-10).
@@ -2815,6 +2852,52 @@ export interface components {
             /** Display Name */
             display_name: string;
         };
+        /** SearchDocumentOut */
+        SearchDocumentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /** SearchHitOut */
+        SearchHitOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            document: components["schemas"]["SearchDocumentOut"];
+            /** Page Number */
+            page_number: number | null;
+            /** Page State */
+            page_state: string;
+            /** Page Title */
+            page_title: string;
+            /** Snippet */
+            snippet: string;
+            /** Highlights */
+            highlights: components["schemas"]["HighlightOut"][];
+            /** Score */
+            score: number;
+            citation: components["schemas"]["CitationOut"] | null;
+        };
+        /** SearchOut */
+        SearchOut: {
+            /** Items */
+            items: components["schemas"]["SearchHitOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total Estimate */
+            total_estimate: number;
+        };
+        /**
+         * SearchState
+         * @enum {string}
+         */
+        SearchState: "archived" | "draft" | "all";
         /** SignatoryOut */
         SignatoryOut: {
             /**
@@ -5452,6 +5535,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_v1_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                document_id?: string | null;
+                from?: string | null;
+                to?: string | null;
+                type?: components["schemas"]["BlockKind"] | null;
+                state?: components["schemas"]["SearchState"];
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
+                };
             };
             /** @description Validation Error */
             422: {
