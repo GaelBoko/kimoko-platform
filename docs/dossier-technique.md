@@ -2440,7 +2440,7 @@ async def test_archived_page_cannot_be_updated_via_api(client_author, archived_p
 
 ### 12.3 Corpus de test
 
-`tests/fixtures/files/` : petits fichiers libres de droits (docx, xlsx, pptx, odt, PDF texte, PDF scanné, TIFF, JPEG, ZIP d'images, WAV de 30 s en français, fichier EICAR, PDF avec JavaScript, image avec EXIF GPS, docx avec commentaires). Un **jeu d'évaluation de recherche** (`tests/eval/search_queries.yaml` : requête → page attendue) mesure la pertinence (critère du pilote « la recherche retrouve la bonne page »).
+`tests/fixtures/files/` : petits fichiers libres de droits (docx, xlsx, pptx, odt, PDF texte, PDF scanné, TIFF, JPEG, ZIP d'images, WAV de 30 s en français, fichier EICAR, PDF avec JavaScript, image avec EXIF GPS, docx avec commentaires). Un **jeu d'évaluation de recherche** (`tests/fixtures/search_eval/` : 50 requêtes → page attendue, score en top 5, `make eval-search`, ADR 0056) mesure la pertinence (critère du pilote « la recherche retrouve la bonne page »).
 
 ### 12.4 Tests « canaris » anti-fuite (INV-4, INV-9)
 

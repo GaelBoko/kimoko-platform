@@ -1,0 +1,245 @@
+# Corpus fictif du jeu d'évaluation de la recherche (E9.4, ROAD-04, ADR 0056).
+# Trois fonds archivés (douze pages chacun) et un carnet de notes en construction.
+# Aucune donnée réelle : les lieux, personnes et faits sont inventés.
+# Clé d'une page = « <fonds>-<page> ». Une page sans `archived: true` reste en brouillon.
+documents:
+  - key: mouyondzi
+    title: Carnets du marché de Mouyondzi
+    pages:
+      - key: p01
+        title: Ouverture du marché
+        archived: true
+        text: >-
+          Le marché de Mouyondzi s'ouvre chaque samedi à l'aube. Les commerçantes installent
+          leurs étals de manioc et de bananes plantains sous le grand manguier.
+      - key: p02
+        title: Le prix du manioc
+        archived: true
+        text: >-
+          En 1958, le prix du manioc a doublé après les pluies tardives. Les vendeuses ont dû
+          réduire les portions pour garder leurs clients.
+      - key: p03
+        title: Les poissons fumés
+        archived: true
+        text: >-
+          Les poissons fumés arrivent par la rivière dans des pirogues. Le fumage dure deux
+          nuits au-dessus d'un feu de bois d'acajou.
+      - key: p04
+        title: La querelle des balances
+        archived: true
+        text: >-
+          Une querelle a éclaté au sujet des balances truquées. Le chef du marché a fait
+          vérifier tous les poids devant les témoins.
+      - key: p05
+        title: La saison des arachides
+        archived: true
+        text: >-
+          Pendant la saison sèche, les arachides grillées se vendent par petits tas. Les enfants
+          les emballent dans des feuilles de papier journal.
+      - key: p06
+        title: Les tisserandes
+        archived: true
+        text: >-
+          Les tisserandes présentent des nattes en raphia teintes à l'écorce. Une natte demande
+          trois semaines de travail patient.
+      - key: p07
+        title: Le forgeron
+        archived: true
+        text: >-
+          Le forgeron répare les houes et affûte les machettes près de l'entrée du marché. Son
+          atelier sent le charbon et le fer chaud.
+      - key: p08
+        title: Les taxes de la décennie
+        archived: true
+        text: >-
+          En 1962, le conseil du district a instauré une taxe d'emplacement. Les commerçantes ont
+          protesté en fermant leurs étals pendant deux samedis.
+      - key: p09
+        title: Le griot du marché
+        archived: true
+        text: >-
+          Un griot raconte les généalogies des familles à la tombée du jour. On lui offre du vin
+          de palme en remerciement.
+      - key: p10
+        title: La pluie de novembre
+        archived: true
+        text: >-
+          Les pluies de novembre ont emporté le toit du hangar central. Les habitants ont
+          reconstruit la charpente en dix jours.
+      - key: p11
+        title: Le dispensaire ambulant
+        archived: true
+        text: >-
+          Une infirmière est passée vacciner les enfants sous le hangar. Elle a noté
+          soixante-douze noms dans son cahier.
+      - key: p12
+        title: Clôture de la saison
+        archived: true
+        text: >-
+          Le dernier marché de l'année s'est terminé par une danse collective. Les tambours ont
+          résonné jusqu'à minuit.
+  - key: kindamba
+    title: Entretiens avec les anciens de Kindamba
+    pages:
+      - key: p01
+        title: Entretien avec Mama Nzila
+        archived: true
+        text: >-
+          Mama Nzila se souvient de la traversée du fleuve en pirogue avant l'indépendance. Elle
+          portait sa fille sur le dos et un sac de farine sur la tête.
+      - key: p02
+        title: La chasse collective
+        archived: true
+        text: >-
+          La chasse collective se préparait trois jours avant la pleine lune. Les chiens étaient
+          nourris de patates douces pour garder leur souffle.
+      - key: p03
+        title: Le tambour d'alerte
+        archived: true
+        text: >-
+          Le tambour d'alerte annonçait les crues du fleuve. Chaque village connaissait le rythme
+          qui signalait le danger.
+      - key: p04
+        title: Les semences de maïs
+        archived: true
+        text: >-
+          Les semences de maïs étaient conservées dans des greniers suspendus. L'humidité abîmait
+          souvent la moitié de la réserve.
+      - key: p05
+        title: Le catéchiste
+        archived: true
+        text: >-
+          Le catéchiste enseignait la lecture avec une ardoise cassée. Les élèves récitaient
+          l'alphabet en chœur sous le préau.
+      - key: p06
+        title: La guérisseuse
+        archived: true
+        text: >-
+          La guérisseuse soigne les fièvres avec une décoction d'écorce amère. Les malades
+          dormaient dans sa case pendant trois jours.
+      - key: p07
+        title: Le chemin de la mission
+        archived: true
+        text: >-
+          Le chemin vers la mission traversait un marécage infesté de moustiques. Les porteurs
+          transportaient les malades sur des brancards de bambou.
+      - key: p08
+        title: Un mariage de l'époque
+        archived: true
+        text: >-
+          Le mariage de 1955 a réuni quatre villages. La dot comprenait des chèvres, des pagnes
+          et un fusil de chasse.
+      - key: p09
+        title: La disette
+        archived: true
+        text: >-
+          La disette de la saison des pluies a poussé les familles à manger des feuilles
+          sauvages. Beaucoup ont migré vers la ville.
+      - key: p10
+        title: Les contes du soir
+        archived: true
+        text: >-
+          Les contes du soir mettaient en scène la tortue et l'éléphant. Les enfants répondaient
+          par des chants à chaque refrain.
+      - key: p11
+        title: Le pont de lianes
+        archived: true
+        text: >-
+          Le pont de lianes au-dessus de la rivière Louvakou était refait chaque année. Les
+          jeunes hommes tressaient les cordes pendant la saison sèche.
+      - key: p12
+        title: Le recensement
+        archived: true
+        text: >-
+          L'agent du recensement a compté les cases et les habitants. Les anciens se méfiaient
+          de ses questions sur le nombre de bêtes.
+  - key: lelembe
+    title: Registre de l'école de Lelembe
+    pages:
+      - key: p01
+        title: Rentrée d'octobre
+        archived: true
+        text: >-
+          La rentrée d'octobre 1960 a accueilli quarante-huit élèves. Le directeur a inscrit
+          chaque nom dans le grand registre.
+      - key: p02
+        title: Le manuel de calcul
+        archived: true
+        text: >-
+          Un seul manuel de calcul circulait entre trois classes. Les élèves copiaient les
+          opérations sur des ardoises.
+      - key: p03
+        title: L'inspection
+        archived: true
+        text: >-
+          L'inspecteur est venu contrôler les cahiers de dictée. Il a félicité la maîtresse pour
+          la propreté des écritures.
+      - key: p04
+        title: La cantine
+        archived: true
+        text: >-
+          La cantine servait du riz et du poisson salé à midi. Les parents apportaient du bois
+          de chauffe à tour de rôle.
+      - key: p05
+        title: Le puits de l'école
+        archived: true
+        text: >-
+          Le puits de l'école s'est asséché en février. Les enfants allaient chercher l'eau à la
+          source, à deux kilomètres.
+      - key: p06
+        title: La fête de fin d'année
+        archived: true
+        text: >-
+          La fête de fin d'année comprenait une pièce de théâtre et une course en sac. Le
+          meilleur élève a reçu un dictionnaire.
+      - key: p07
+        title: Les absences
+        archived: true
+        text: >-
+          Les absences augmentent pendant les récoltes. Le directeur a noté vingt-trois absents
+          un lundi de juillet.
+      - key: p08
+        title: La bibliothèque
+        archived: true
+        text: >-
+          La bibliothèque tenait dans une caisse en bois. On y trouvait des fables, un atlas et
+          deux almanachs.
+      - key: p09
+        title: Le départ de la maîtresse
+        archived: true
+        text: >-
+          La maîtresse Okemba a quitté l'école en 1964 pour rejoindre la capitale. Les parents
+          ont offert un régime de bananes.
+      - key: p10
+        title: La réparation du toit
+        archived: true
+        text: >-
+          La toiture en tôle a été réparée grâce à une collecte. Le charpentier a refusé d'être
+          payé en argent.
+      - key: p11
+        title: Palmarès des artistes
+        archived: true
+        text: >-
+          Le concours de dessin avait pour thème la rivière. Les crayons de couleur venaient d'un
+          colis envoyé par une paroisse.
+      - key: p12
+        title: Le cahier de visites
+        archived: true
+        text: >-
+          Le cahier de visites compte trois signatures de médecins. Le dernier a recommandé de
+          bouillir l'eau.
+  - key: notes
+    title: Notes de terrain
+    pages:
+      - key: d01
+        title: Note sur la mangrove
+        text: >-
+          Observations sur la pirogue du pêcheur Malonga et ses filets de crevettes.
+      - key: d02
+        title: Idées d'entretien
+        text: >-
+          Questions à préparer pour la visite chez le vieux tisserand.
+      - key: d03
+        title: Liste de photos
+        text: >-
+          Photographies du hangar, du forgeron et du puits à numériser.
