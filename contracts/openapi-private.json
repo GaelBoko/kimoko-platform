@@ -5105,6 +5105,174 @@
         }
       }
     },
+    "/api/v1/search": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "summary": "Rechercher dans mes archives (P10)",
+        "description": "Plein texte sur les pages archivées auxquelles l'appelant a droit et, avec `state=draft` ou `all`, sur ses propres brouillons. Les droits sont appliqués dans la requête SQL, avant le classement, le comptage et la pagination : `total_estimate` compte seulement ce que l'appelant peut lire. `snippet` est du HTML assaini ne contenant que `<mark>`. `highlights` donne les plages de mots (fin exclue) du texte du bloc. Le texte de la requête n'est jamais journalisé.",
+        "operationId": "search_api_v1_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "document_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BlockKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SearchState",
+              "default": "archived"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/files/content/{token}": {
       "get": {
         "tags": [
@@ -5523,6 +5691,16 @@
         ],
         "title": "BlockIn",
         "description": "`text` : `text_content` (document ProseMirror) ; `image`, `pdf`, `audio` : `file_id`."
+      },
+      "BlockKind": {
+        "type": "string",
+        "enum": [
+          "text",
+          "image",
+          "pdf",
+          "audio"
+        ],
+        "title": "BlockKind"
       },
       "BlockOrderIn": {
         "properties": {
@@ -7530,6 +7708,30 @@
         ],
         "title": "HealthStatus"
       },
+      "HighlightOut": {
+        "properties": {
+          "block_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Block Id"
+          },
+          "word_start": {
+            "type": "integer",
+            "title": "Word Start"
+          },
+          "word_end": {
+            "type": "integer",
+            "title": "Word End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "block_id",
+          "word_start",
+          "word_end"
+        ],
+        "title": "HighlightOut"
+      },
       "ImportAcceptIn": {
         "properties": {
           "unsourced_accepted": {
@@ -9318,6 +9520,136 @@
           "display_name"
         ],
         "title": "SealedByOut"
+      },
+      "SearchDocumentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "SearchDocumentOut"
+      },
+      "SearchHitOut": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "document": {
+            "$ref": "#/components/schemas/SearchDocumentOut"
+          },
+          "page_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Number"
+          },
+          "page_state": {
+            "type": "string",
+            "title": "Page State"
+          },
+          "page_title": {
+            "type": "string",
+            "title": "Page Title"
+          },
+          "snippet": {
+            "type": "string",
+            "title": "Snippet"
+          },
+          "highlights": {
+            "items": {
+              "$ref": "#/components/schemas/HighlightOut"
+            },
+            "type": "array",
+            "title": "Highlights"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "citation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CitationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "document",
+          "page_number",
+          "page_state",
+          "page_title",
+          "snippet",
+          "highlights",
+          "score",
+          "citation"
+        ],
+        "title": "SearchHitOut"
+      },
+      "SearchOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHitOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total_estimate": {
+            "type": "integer",
+            "title": "Total Estimate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor",
+          "total_estimate"
+        ],
+        "title": "SearchOut"
+      },
+      "SearchState": {
+        "type": "string",
+        "enum": [
+          "archived",
+          "draft",
+          "all"
+        ],
+        "title": "SearchState"
       },
       "SignatoryOut": {
         "properties": {

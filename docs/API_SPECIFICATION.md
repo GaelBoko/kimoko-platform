@@ -828,6 +828,8 @@ Limites par défaut (paramétrables) : image 200 Mio, PDF 500 Mio, audio 200 Mio
 - `state=draft` ne renvoie que les brouillons de l'utilisateur (et des documents où il est invité) ; `page_number` est alors `null`.
 - Résultats, `total_estimate` et `highlights` sont calculés **dans la requête filtrée par les droits** (INV-4).
 
+Précisions de la réalisation (E9.2, ADR 0054, 0055) : `q` obligatoire, 1 à 200 caractères après suppression des blancs (`422` sur `q` sinon) ; `limit` de 1 à 100 (défaut 50) ; `state` vaut `archived` par défaut, `draft` ou `all` ajoutent les brouillons de l'appelant ; `type` filtre sur le type du bloc (`text`, `image`, `pdf`, `audio`) ; `from` et `to` gardent les pages dont la période chevauche l'intervalle (`from` postérieur à `to` : `422` sur `from`). `snippet` ne contient que `<mark>` (le reste est échappé). `highlights` : plages de mots du texte du bloc, fin exclue, au plus 50 par résultat. `citation` est `null` pour un brouillon. Une page est classée par `ts_rank_cd`, plus 0,5 si son titre correspond aussi ; le titre seul ne suffit pas à trouver une page. Le curseur est lié à l'organisation, à l'appelant, à `q` et aux filtres (`400 INVALID_CURSOR` sinon). Un archiviste ou un administrateur sans second facteur reçoit `403 MFA_REQUIRED` (SEC-01) ; un visiteur reçoit `200` sans résultat. Aucune entrée de journal d'audit ; `q` n'est jamais journalisé (DEP-10, SEC-06).
+
 ### 9.11 `POST /api/v1/sync/drafts`
 
 ```json

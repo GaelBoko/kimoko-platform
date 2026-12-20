@@ -3,11 +3,13 @@ for the answer of the archiving and for every later read of the page."""
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from kimoko.core import i18n
 from kimoko.modules.documents.schemas import CitationOut, SealOut, SignatoryOut
 from kimoko.modules.documents.services.common import PageSeal
 
-__all__ = ["citation_out", "seal_out"]
+__all__ = ["citation_out", "citation_text", "seal_out"]
 
 
 def seal_out(seal: PageSeal) -> SealOut:
@@ -24,10 +26,13 @@ def seal_out(seal: PageSeal) -> SealOut:
     )
 
 
-def citation_out(seal: PageSeal, *, title: str, number: int, locale: str) -> CitationOut:
-    day = seal.sealed_at.date()
+def citation_text(archived_at: datetime, *, title: str, number: int, locale: str) -> str:
+    """« Mouyondzi, page 12, archivée le 23/11/2026 » (the date of the archiving, in UTC)."""
+    day = archived_at.date()
     shown = day.strftime("%d/%m/%Y") if locale == "fr" else day.isoformat()
-    return CitationOut(
-        text=i18n.translate("archiving.citation", locale, title=title, number=number, date=shown),
-        public_identifier=None,
-    )
+    return i18n.translate("archiving.citation", locale, title=title, number=number, date=shown)
+
+
+def citation_out(seal: PageSeal, *, title: str, number: int, locale: str) -> CitationOut:
+    text = citation_text(seal.sealed_at, title=title, number=number, locale=locale)
+    return CitationOut(text=text, public_identifier=None)
