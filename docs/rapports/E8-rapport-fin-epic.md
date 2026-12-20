@@ -17,7 +17,7 @@ Avancement de la phase 1 : non recalculé ici. La dernière valeur notée est 57
 | E8.3 Chronologie | PR n°45 (2e65d54) : `GET /documents/{id}/timeline`, tri par date de début puis numéro, non datées à part, `from`/`to` par chevauchement, curseur | PR n°46 (2f7091f) : écran « Lire dans le temps » |
 | E8.4 Lien « suite » | PR n°48 (12784ac) : refus de cycle en 422 (service et trigger, verrou consultatif), `continues` et `followed_by` au détail, migration `E8_4_document_continuation_cycle` (ADR 0053) | PR n°49 (3ac7f0b) : « Suite de » et « Suivi par », champ de modification, message de boucle |
 
-Fiches de recette : [RCT-E8-01](../recette/RCT-E8-01-sceller-un-document.md) à [RCT-E8-08](../recette/RCT-E8-08-lier-un-document-a-sa-suite-a-l-ecran.md), toutes indexées, **aucune n'a été jouée**. Les numéros pairs côté écran n'existent pas partout : 01 et 02 (sceller), 03 et 06 (erratum), 04 et 05 (chronologie), 07 et 08 (suite).
+Fiches de recette : [RCT-E8-01](../recette/RCT-E8-01-sceller-un-document.md) à [RCT-E8-08](../recette/RCT-E8-08-lier-un-document-a-sa-suite-a-l-ecran.md), toutes indexées, **aucune n'a été jouée**. Par sujet (API puis écran) : 01 et 02 (sceller), 03 et 06 (erratum), 04 et 05 (chronologie), 07 et 08 (suite).
 
 ADR : [0052](../adr/0052-sceller-un-document.md) et [0053](../adr/0053-lien-suite-entre-documents.md), tous deux **proposés**, à accepter par Gael. E8.2 et E8.3 n'ont pas d'ADR.
 
