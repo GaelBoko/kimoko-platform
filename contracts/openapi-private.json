@@ -6830,6 +6830,25 @@
             },
             "type": "object",
             "title": "Can"
+          },
+          "continues": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "« Suite de » : le prédécesseur, `null` s'il n'est pas lisible."
+          },
+          "followed_by": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentRefOut"
+            },
+            "type": "array",
+            "title": "Followed By",
+            "description": "« Suivi par » : les documents lisibles qui le continuent, du plus ancien."
           }
         },
         "type": "object",
@@ -6849,7 +6868,9 @@
           "created_at",
           "updated_at",
           "pages",
-          "can"
+          "can",
+          "continues",
+          "followed_by"
         ],
         "title": "DocumentDetailOut"
       },
@@ -7203,6 +7224,41 @@
         "type": "object",
         "title": "DocumentPatch",
         "description": "Champs envoyés seulement ; `null` efface description, catégorie, type et suite."
+      },
+      "DocumentRefOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "in_construction",
+              "archived",
+              "sealed"
+            ],
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "state"
+        ],
+        "title": "DocumentRefOut",
+        "description": "Un voisin dans une chaîne de suites (DOM-02) : lisible par le lecteur, sinon absent."
       },
       "DocumentSealIn": {
         "properties": {

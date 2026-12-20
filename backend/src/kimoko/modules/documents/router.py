@@ -18,7 +18,7 @@ from kimoko.core.security.access import AccessPolicy
 from kimoko.modules.documents.domain.blocks import NewBlock
 from kimoko.modules.documents.domain.pages import PageDate
 from kimoko.modules.documents.presentation import citation_out, seal_out
-from kimoko.modules.documents.repositories.documents import DocumentRecord
+from kimoko.modules.documents.repositories.documents import DocumentRecord, DocumentRef
 from kimoko.modules.documents.repositories.pages import PageRecord
 from kimoko.modules.documents.schemas import (
     BlockFileOut,
@@ -34,6 +34,7 @@ from kimoko.modules.documents.schemas import (
     DocumentOut,
     DocumentPageOut,
     DocumentPatch,
+    DocumentRefOut,
     DownloadUrlOut,
     DraftOrderIn,
     DraftOrderOut,
@@ -588,4 +589,10 @@ def _detail(detail: DocumentDetail) -> DocumentDetailOut:
         **_out(detail.record).model_dump(),
         pages=PageCountsOut(archived=detail.pages.archived, drafts=detail.pages.drafts),
         can=detail.can,
+        continues=None if detail.continues is None else _ref_out(detail.continues),
+        followed_by=[_ref_out(ref) for ref in detail.followed_by],
     )
+
+
+def _ref_out(ref: DocumentRef) -> DocumentRefOut:
+    return DocumentRefOut(id=ref.id, slug=ref.slug, title=ref.title, state=ref.state)

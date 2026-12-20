@@ -24,6 +24,7 @@ from kimoko.core.idempotency import CommitHook
 from kimoko.core.pagination import CursorCodec, CursorPosition, query_scope
 from kimoko.core.security.access import AccessPolicy
 from kimoko.core.security.permissions import Permission
+from kimoko.modules.documents.domain.continuation import cycle_error, would_close_a_cycle
 from kimoko.modules.documents.domain.documents import (
     INSTITUTIONAL_ROLES,
     bulk_archive_allowed,
@@ -33,7 +34,11 @@ from kimoko.modules.documents.domain.documents import (
     validate_slug,
 )
 from kimoko.modules.documents.repositories import documents
-from kimoko.modules.documents.repositories.documents import DocumentRecord, PageCounts
+from kimoko.modules.documents.repositories.documents import (
+    DocumentRecord,
+    DocumentRef,
+    PageCounts,
+)
 from kimoko.modules.documents.services.common import load_target, member
 from kimoko.modules.identity.api import organization_settings
 
@@ -55,6 +60,8 @@ class DocumentDetail:
     etag: str
     pages: PageCounts
     can: dict[str, bool]
+    continues: DocumentRef | None = None  # E8.4: null when the predecessor is not readable
+    followed_by: tuple[DocumentRef, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -225,6 +232,14 @@ class DocumentService:
                 raise KimokoError(ErrorCode.DOCUMENT_SEALED)  # DB-23
             if changes.get("continues_document_id") is not None:
                 await self._require_readable(uow, policy, changes["continues_document_id"])
+                # DOM-02: no loop. The lock orders concurrent writers; the trigger repeats the
+                # check for any writer that does not come through here (ADR 0053).
+                await documents.lock_continuations(uow.session, organization_id)
+                chain = await documents.continuation_chain(
+                    uow.session, organization_id, changes["continues_document_id"]
+                )
+                if would_close_a_cycle(document_id, chain):
+                    raise cycle_error()
             changes = {k: v for k, v in changes.items() if getattr(record, k) != v}
             if changes:
                 await documents.update(uow.session, organization_id, document_id, changes)
@@ -260,7 +275,22 @@ class DocumentService:
             and policy.can(Permission.PAGE_ARCHIVE, target)
             and bulk_archive_allowed(settings),
         }
-        return DocumentDetail(record, etag_of(record.id, record.updated_at), counts, can)
+        continues = (
+            None
+            if record.continues_document_id is None
+            else await documents.read_ref(
+                uow.session, policy, record.continues_document_id, organization_id
+            )
+        )
+        followed_by = await documents.followers(uow.session, policy, record.id, organization_id)
+        return DocumentDetail(
+            record,
+            etag_of(record.id, record.updated_at),
+            counts,
+            can,
+            continues,
+            tuple(followed_by),
+        )
 
     async def _require_readable(
         self, uow: UnitOfWork, policy: AccessPolicy, document_id: UUID

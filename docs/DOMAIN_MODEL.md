@@ -1074,7 +1074,7 @@ Elles sont implémentées telles quelles mais **isolées**, et reportées dans u
 | ID | Précision | Pourquoi | Isolée dans |
 |---|---|---|---|
 | DOM-01 | Le slug d'un document ne change plus après la première page archivée | La citation stable (R6, H-18) l'utilise | Règle du service `documents` |
-| DOM-02 | Un document ne peut être la suite que d'un document de la même organisation | Isolation (R21) | Règle du service `documents` |
+| DOM-02 | Un document ne peut être la suite que d'un document de la même organisation, et la chaîne des suites ne boucle jamais (E8.4 : ni auto-référence, ni boucle de deux maillons ou plus) | Isolation (R21) ; une chaîne est une ligne | Règle du service `documents` + trigger `trg_document_continuation_org` |
 | DOM-03 | Un erratum corrige une page archivée du même document | Le renvoi est affiché dans le document (R3) | Règle du service de pages de `documents` (E8.2 : l'erratum est un brouillon de page) + trigger `trg_page_erratum_target` |
 | DOM-04 | Sur un fonds institutionnel, archivistes et administrateurs peuvent aussi créer des pages | Ils peuvent y archiver et sceller (matrice des droits) | `documents.policies` |
 | DOM-05 | Un contributeur invité peut supprimer un brouillon du document où il est invité | Il peut écrire les brouillons (H-08) | `documents.policies` |

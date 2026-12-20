@@ -266,6 +266,14 @@ def translate_database_error(sqlstate: str | None, message: str | None) -> Datab
     """Map a PostgreSQL error raised by a trigger (`RAISE ... MESSAGE = '<code>'`) to a code."""
     if sqlstate == _RAISE_EXCEPTION_SQLSTATE and message is not None:
         stable = message.strip()
+        if stable == "continuation_cycle":  # E8.4: the same 422 as the service check
+            return DatabaseErrorTranslation(
+                KimokoError(
+                    ErrorCode.VALIDATION_ERROR,
+                    field_errors=[FieldError("continues_document_id", "CYCLE", "cycle")],
+                ),
+                known=True,
+            )
         if _TRIGGER_MESSAGE.fullmatch(stable) and stable in _DB_MESSAGE_CODES:
             return DatabaseErrorTranslation(KimokoError(_DB_MESSAGE_CODES[stable]), known=True)
     if sqlstate == _UNIQUE_VIOLATION_SQLSTATE and message is not None:

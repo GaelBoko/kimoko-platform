@@ -90,9 +90,24 @@ class PageCountsOut(BaseModel):
     drafts: int = Field(description="Brouillons visibles de l'appelant (auteur, invités), sinon 0.")
 
 
+class DocumentRefOut(BaseModel):
+    """Un voisin dans une chaîne de suites (DOM-02) : lisible par le lecteur, sinon absent."""
+
+    id: UUID
+    slug: str
+    title: str
+    state: DocumentStateOut
+
+
 class DocumentDetailOut(DocumentOut):
     pages: PageCountsOut
     can: dict[str, bool]
+    continues: DocumentRefOut | None = Field(
+        description="« Suite de » : le prédécesseur, `null` s'il n'est pas lisible."
+    )
+    followed_by: list[DocumentRefOut] = Field(
+        description="« Suivi par » : les documents lisibles qui le continuent, du plus ancien."
+    )
 
 
 class DocumentPageOut(BaseModel):
