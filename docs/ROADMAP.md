@@ -358,7 +358,7 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 | E8.1 | (faite, ADR 0052) `DocumentSealService` + trigger `trg_a_document_sealed` ; refus sans page archivée ; confirmation qui annonce qu'aucun erratum ne sera plus possible | DOM-06, DOM-09 ; DB-23 |
 | E8.2 | (faite) Erratum (`corrects_page_id`, même document, renvoi calculé, vue `v_page_errata`) : `POST /pages/{id}/errata`, `corrects_page` et `errata` au détail d'une page | DOM-03 ; R3 |
 | E8.3 | (faite) Vue chronologique `GET /documents/{id}/timeline` : pages archivées datées par date de début puis numéro, puis non datées ; `from`/`to` par chevauchement | `API_SPECIFICATION.md` |
-| E8.4 | Lien « suite » entre documents | H-10 ; DOM-02 |
+| E8.4 | (faite, ADR 0053) Lien « suite » entre documents : refus de cycle (service + trigger, verrou consultatif), lecture inverse `followed_by`, prédécesseur `continues` au détail | H-10 ; DOM-02 |
 
 🎬 P6 et P7 : corriger une page par un erratum, afficher le renvoi ; sceller le document, constater la disparition du bouton « Ajouter une page » et le refus de l'API.
 

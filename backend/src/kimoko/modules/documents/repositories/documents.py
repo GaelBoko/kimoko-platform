@@ -25,12 +25,16 @@ from kimoko.modules.documents.repositories.tables import document, page
 
 __all__ = [
     "DocumentRecord",
+    "DocumentRef",
     "PageCounts",
     "brief",
+    "continuation_chain",
+    "followers",
     "free_slug",
     "guest_ids",
     "has_invitation",
     "insert",
+    "lock_continuations",
     "mark_sealed",
     "page_counts",
     "read",
@@ -77,6 +81,19 @@ class DocumentRecord:
     continues_document_id: UUID | None
     created_at: datetime
     updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class DocumentRef:
+    """What a document shows of its neighbour in a chain of continuations (E8.4)."""
+
+    id: UUID
+    slug: str
+    title: str
+    state: str
+
+
+FOLLOWERS_LIMIT = 50  # a list, never a count (INV-9); a document has few continuations
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,6 +199,65 @@ async def read(
         query = query.with_for_update()
     row = (await session.execute(query)).first()
     return None if row is None else _record(row)
+
+
+_REF_COLUMNS = (document.c.id, document.c.slug, document.c.title, document.c.state)
+
+
+async def lock_continuations(session: AsyncSession, organization_id: UUID) -> None:
+    """Serialises the writers of a continuation link in the organisation until the commit (same
+    key as `check_document_continuation`, E8.4): two concurrent edits cannot close a loop."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"document_continuation:{organization_id}"},
+    )
+
+
+async def continuation_chain(
+    session: AsyncSession, organization_id: UUID, start_id: UUID
+) -> list[UUID]:
+    """`start_id` and every document it continues in turn, whatever the reader's rights: the
+    answer is only a yes or no to the caller (a cycle), never shown (E8.4)."""
+    found = await session.execute(
+        text(
+            "WITH RECURSIVE chain(id) AS (SELECT CAST(:start AS uuid) UNION"
+            " SELECT d.continues_document_id FROM app.document d JOIN chain c ON d.id = c.id"
+            " WHERE d.organization_id = :org AND d.continues_document_id IS NOT NULL)"
+            " SELECT id FROM chain"
+        ),
+        {"start": start_id, "org": organization_id},
+    )
+    return [row[0] for row in found]
+
+
+async def read_ref(
+    session: AsyncSession, policy: AccessPolicy, document_id: UUID, organization_id: UUID
+) -> DocumentRef | None:
+    """The neighbour if the caller may read it, else `None` (INV-4)."""
+    query = policy.filter_query(
+        Permission.DOCUMENT_READ,
+        select(*_REF_COLUMNS).where(
+            document.c.id == document_id, document.c.organization_id == organization_id
+        ),
+    )
+    row = (await session.execute(query)).first()
+    return None if row is None else DocumentRef(*row)
+
+
+async def followers(
+    session: AsyncSession, policy: AccessPolicy, document_id: UUID, organization_id: UUID
+) -> list[DocumentRef]:
+    """The documents that continue this one and that the caller may read: rights in the query,
+    before sort and limit (INV-4)."""
+    query = policy.filter_query(
+        Permission.DOCUMENT_READ,
+        select(*_REF_COLUMNS).where(
+            document.c.continues_document_id == document_id,
+            document.c.organization_id == organization_id,
+        ),
+    )
+    query = query.order_by(document.c.created_at.asc(), document.c.id.asc()).limit(FOLLOWERS_LIMIT)
+    return [DocumentRef(*row) for row in (await session.execute(query)).all()]
 
 
 async def read_many(
