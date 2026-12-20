@@ -446,6 +446,20 @@
     padding: 1.25rem 0;
     border-bottom: 1px solid var(--k-rule);
   }
+  /* A passage found by a search: ink on the pale tone, underlined so that colour is not alone. */
+  mark {
+    background: var(--k-late-w);
+    color: var(--k-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--k-late);
+    text-underline-offset: 0.2em;
+    padding: 0 0.1em;
+  }
+  .search-snippet {
+    margin: 0.25rem 0 0.5rem;
+    max-width: 65ch;
+  }
+
   .register-more {
     text-align: center;
   }

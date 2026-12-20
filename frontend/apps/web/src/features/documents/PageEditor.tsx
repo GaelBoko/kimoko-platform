@@ -18,13 +18,21 @@ import { documentErrorKey, readErrorKey } from "./errors";
 import { DateFields } from "./DateFields";
 import { CreateErratum, ErratumLinks } from "./Erratum";
 import { dateValues, formatPageDate, pageDate } from "./pageDate";
+import type { Passage } from "../search/passages";
 import { RecognizedText } from "./RecognizedText";
 import { SealRecord } from "./SealRecord";
 import type { Version } from "./version";
 
 type Page = components["schemas"]["PageDetailOut"];
 
-export function PageEditor({ pageId }: { pageId: string }) {
+export function PageEditor({
+  pageId,
+  passages,
+}: {
+  pageId: string;
+  /** Words found by a search: shown marked, the first one in view (E9.3). */
+  passages?: Passage[] | undefined;
+}) {
   const { t } = useTranslation();
   const { api, activeOrganizationId } = useSession();
   const [revision, setRevision] = useState(0);
@@ -73,6 +81,7 @@ export function PageEditor({ pageId }: { pageId: string }) {
       <Editor
         key={revision}
         version={version.data}
+        passages={passages}
         onReload={async () => {
           await version.refetch();
           setRevision((current) => current + 1);
@@ -84,7 +93,15 @@ export function PageEditor({ pageId }: { pageId: string }) {
 
 // The form and the blocks write the same page: they share its version, so that a write of one
 // does not leave the other with an outdated `ETag`.
-function Editor({ version, onReload }: { version: Version; onReload: () => Promise<void> }) {
+function Editor({
+  version,
+  passages,
+  onReload,
+}: {
+  version: Version;
+  passages?: Passage[] | undefined;
+  onReload: () => Promise<void>;
+}) {
   const [base, setBase] = useState(version);
   // One primary action: the open sheet takes it from "add the block".
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -96,9 +113,11 @@ function Editor({ version, onReload }: { version: Version; onReload: () => Promi
         onToggle={() => setSheetOpen(!sheetOpen)}
         onSaved={setBase}
         onReload={onReload}
+        passages={passages}
       />
       <Blocks
         base={base}
+        passages={passages}
         primary={!sheetOpen}
         onWritten={({ etag, blocks }) =>
           setBase((current) => ({ etag, record: { ...current.record, blocks } }))
@@ -127,7 +146,9 @@ function Form({
   onToggle,
   onSaved,
   onReload,
+  passages,
 }: {
+  passages?: Passage[] | undefined;
   base: Version;
   open: boolean;
   onToggle: () => void;
@@ -230,7 +251,7 @@ function Form({
         !editable && <p className="register-note">{t("pages.readOnly")}</p>
       )}
       {/* The text read by the machine exists for an archived page only (E6.5). */}
-      {base.record.seal !== null && <RecognizedText pageId={base.record.id} />}
+      {base.record.seal !== null && <RecognizedText pageId={base.record.id} passages={passages} />}
       <section className="sheet">
         <button
           type="button"

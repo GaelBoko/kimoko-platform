@@ -62,6 +62,7 @@ function Header({ me }: { me: Me }) {
           {t("navigation.home")}
         </Link>
         {me.memberships.length > 0 && <Link to="/documents">{t("navigation.documents")}</Link>}
+        {me.memberships.length > 0 && <Link to="/search">{t("navigation.search")}</Link>}
       </nav>
       <div className="account-row">
         {me.memberships.length > 0 && (

@@ -85,7 +85,8 @@
   "navigation": {
     "label": "Main navigation",
     "home": "Home",
-    "documents": "My documents"
+    "documents": "My documents",
+    "search": "Search"
   },
   "documents": {
     "title": "My documents",
@@ -848,6 +849,52 @@
       "FORBIDDEN_ACTION": "You are not allowed to prepare an erratum for this page.",
       "NOT_FOUND": "This page cannot be found.",
       "generic": "The erratum could not be prepared. Try again in a moment."
+    }
+  },
+  "search": {
+    "title": "Search",
+    "submit": "Search",
+    "hint": "Enter a word or phrase to search your archives.",
+    "fields": {
+      "q": "Word or phrase",
+      "document": "Document",
+      "from": "Period: from",
+      "to": "to",
+      "type": "Block type",
+      "state": "Pages"
+    },
+    "anyDocument": "All documents",
+    "anyType": "All types",
+    "states": {
+      "archived": "Archived",
+      "draft": "My drafts",
+      "all": "Archived and drafts"
+    },
+    "loading": "Searching…",
+    "results": "Search results",
+    "estimate_one": "About {{count}} result",
+    "estimate_other": "About {{count}} results",
+    "none": "No results.",
+    "noMatch": "No page matches. Try another word, or widen the dates or the page type.",
+    "draft": "Draft",
+    "pageNumber": "Page {{number}}",
+    "more": "Load more",
+    "moreLoading": "Loading…",
+    "moreFailed": "The next results could not be loaded.",
+    "loadFailed": "The search could not complete.",
+    "restart": "Search again",
+    "passageFound": "Passage found",
+    "errors": {
+      "INVALID_CURSOR": "The next results are no longer valid. Search again from the start.",
+      "field": {
+        "q": "Enter between 1 and 200 characters.",
+        "from": "The start date is invalid or after the end date.",
+        "to": "The end date is invalid.",
+        "type": "This block type does not exist.",
+        "state": "This page state does not exist.",
+        "document_id": "This document does not exist.",
+        "generic": "The search is not valid: check the text and the dates."
+      }
     }
   }
 }

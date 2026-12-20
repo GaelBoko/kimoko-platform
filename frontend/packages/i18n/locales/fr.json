@@ -85,7 +85,8 @@
   "navigation": {
     "label": "Navigation principale",
     "home": "Accueil",
-    "documents": "Mes documents"
+    "documents": "Mes documents",
+    "search": "Recherche"
   },
   "documents": {
     "title": "Mes documents",
@@ -848,6 +849,52 @@
       "FORBIDDEN_ACTION": "Vous n’avez pas le droit de préparer un erratum pour cette page.",
       "NOT_FOUND": "Cette page est introuvable.",
       "generic": "L’erratum n’a pas pu être préparé. Réessayez dans un instant."
+    }
+  },
+  "search": {
+    "title": "Recherche",
+    "submit": "Rechercher",
+    "hint": "Saisissez un mot ou une expression pour chercher dans vos archives.",
+    "fields": {
+      "q": "Mot ou expression",
+      "document": "Document",
+      "from": "Période : du",
+      "to": "au",
+      "type": "Type de bloc",
+      "state": "Pages"
+    },
+    "anyDocument": "Tous les documents",
+    "anyType": "Tous les types",
+    "states": {
+      "archived": "Archivées",
+      "draft": "Mes brouillons",
+      "all": "Archivées et brouillons"
+    },
+    "loading": "Recherche en cours…",
+    "results": "Résultats de la recherche",
+    "estimate_one": "Environ {{count}} résultat",
+    "estimate_other": "Environ {{count}} résultats",
+    "none": "Aucun résultat.",
+    "noMatch": "Aucune page ne correspond. Essayez un autre mot, élargissez les dates ou le type de page.",
+    "draft": "Brouillon",
+    "pageNumber": "Page {{number}}",
+    "more": "Charger la suite",
+    "moreLoading": "Chargement…",
+    "moreFailed": "La suite des résultats n'a pas pu être chargée.",
+    "loadFailed": "La recherche n'a pas pu aboutir.",
+    "restart": "Relancer la recherche",
+    "passageFound": "Passage trouvé",
+    "errors": {
+      "INVALID_CURSOR": "La suite des résultats n'est plus valable. Relancez la recherche depuis le début.",
+      "field": {
+        "q": "Saisissez entre 1 et 200 caractères.",
+        "from": "La date de début est invalide ou postérieure à la date de fin.",
+        "to": "La date de fin est invalide.",
+        "type": "Ce type de bloc n'existe pas.",
+        "state": "Cet état de page n'existe pas.",
+        "document_id": "Ce document n'existe pas.",
+        "generic": "La recherche n'est pas valide : vérifiez le texte et les dates."
+      }
     }
   }
 }
