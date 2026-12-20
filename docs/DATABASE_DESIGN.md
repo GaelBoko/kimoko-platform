@@ -1401,6 +1401,8 @@ ALTER TEXT SEARCH CONFIGURATION app.french_unaccent
 
 **Règle INV-4** : la condition de droits (`AccessPolicy.filter_query`) est une **jointure ou un prédicat de la même requête**, placée **avant** `ORDER BY`, `LIMIT` et tout `count`. Les compteurs exposés sont des estimations calculées dans la même requête filtrée.
 
+Implémentation (E9.1, ADR 0054) : aucune migration. Une instruction à trois CTE (`hits`, `best`, page par curseur `(score, page_id)`) ; les droits sont les sous-requêtes `readable_document_ids` et `visible_draft_page_ids` de `documents` ; rang archivé = `ts_rank_cd(…, 32)` + 0,5 si le titre correspond (le titre seul ne suffit pas à trouver une page) ; brouillons par `word_similarity` (`<%`) sur `block.text_plain` ; pages `withdrawn` exclues ; `total_estimate` = pages correspondantes dans les droits. Pas de tâche `search.index_page` : `search_vector` est une colonne générée.
+
 ---
 
 ## 18. Données de référence et amorçage
