@@ -9,6 +9,7 @@ import { ApiError, codeOf } from "../../api/client";
 import { LoadError } from "../session/LoadError";
 import { ScreenTitle } from "../session/ScreenTitle";
 import { useSession } from "../session/SessionProvider";
+import { Neighbours } from "./Neighbours";
 import { EditDocumentForm } from "./EditDocumentForm";
 import { readErrorKey } from "./errors";
 import { Guests } from "./Guests";
@@ -85,6 +86,7 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
               </Button>
             )}
           </div>
+          <Neighbours continues={record.continues} followedBy={record.followed_by} />
           <p>
             <Link
               to="/documents/$documentId/timeline"

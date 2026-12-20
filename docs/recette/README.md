@@ -111,6 +111,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E8-05](RCT-E8-05-lire-un-document-dans-le-temps-a-l-ecran.md) | Lire un document dans le temps depuis l'application : pages datées puis non datées, période, période à l'envers, suite, hors connexion, document introuvable | E8.3 (front) | E8.3 | jouable (non jouée) |
 | [RCT-E8-06](RCT-E8-06-corriger-par-un-erratum-a-l-ecran.md) | Corriger une page archivée par un erratum depuis l'application : préparer, ouvrir l'éditeur, renvois dans les deux sens, invitée, hors connexion, document scellé | E8.2 (front) | E8.2 | jouable (non jouée) |
 | [RCT-E8-07](RCT-E8-07-lier-un-document-a-sa-suite.md) | Lier un document à sa suite : refus de boucle (2 et 3 maillons, chaîne cachée), « suite de » et « suivi par » au détail, document scellé continué, cible illisible | E8.4 | E8.4 | jouable (non jouée) |
+| [RCT-E8-08](RCT-E8-08-lier-un-document-a-sa-suite-a-l-ecran.md) | Lier un document à sa suite depuis l'application : champ « Suite de », liens « Suite de » / « Suivi par », refus de boucle, document scellé | E8.4 (front) | E8.4 | jouable (non jouée) |
 
 ## Écrire une fiche
 
