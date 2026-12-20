@@ -146,7 +146,17 @@
       "sealed": "The document is sealed: only the internal visibility can still change.",
       "slugHint": "Lowercase letters, digits and hyphens. Frozen after the first archived page."
     },
+    "continues": {
+      "title": "Continues",
+      "field": "Continues (the document this one carries on)",
+      "none": "None: this document does not continue another"
+    },
+    "followedBy": {
+      "title": "Followed by"
+    },
     "errors": {
+      "CONTINUES_CYCLE": "This link would close a loop: the chosen document already continues this one, directly or not.",
+      "CONTINUES_INVALID": "The chosen document cannot be found or read. Choose another one.",
       "DOCUMENT_SEALED": "The document is sealed: this action is no longer possible.",
       "FORBIDDEN_ACTION": "You are not allowed to do this.",
       "NOT_FOUND": "Not found, or you have no access to it.",

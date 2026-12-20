@@ -24,8 +24,36 @@ const KNOWN_ERRORS = [
 export function documentErrorKey(error: unknown): string | null {
   const code = error instanceof ApiError ? error.code : null;
   if (code === "MFA_REQUIRED") return null;
+  if (error instanceof PatchError && error.field === "continues_document_id") {
+    if (error.fieldCode === "CYCLE") return "documents.errors.CONTINUES_CYCLE";
+    if (error.fieldCode === "INVALID") return "documents.errors.CONTINUES_INVALID";
+  }
   if (code !== null && KNOWN_ERRORS.includes(code)) return `documents.errors.${code}`;
   return "documents.errors.generic";
+}
+
+/** Failed modification of a document: keeps the field a 422 names (E8.4, `errors[0]`). */
+export class PatchError extends ApiError {
+  constructor(
+    status: number,
+    code: string | null,
+    readonly field: string | null,
+    readonly fieldCode: string | null,
+  ) {
+    super(status, code);
+  }
+}
+
+/** First `{field, code}` of a problem body, if any. */
+export function firstFieldError(body: unknown): { field: string | null; code: string | null } {
+  if (typeof body !== "object" || body === null || !("errors" in body)) {
+    return { field: null, code: null };
+  }
+  const first: unknown = Array.isArray(body.errors) ? body.errors[0] : undefined;
+  if (typeof first !== "object" || first === null) return { field: null, code: null };
+  const field = "field" in first && typeof first.field === "string" ? first.field : null;
+  const code = "code" in first && typeof first.code === "string" ? first.code : null;
+  return { field, code };
 }
 
 /** Same, for a read by identifier: a malformed one (422) is not found, like any other (INV-5). */

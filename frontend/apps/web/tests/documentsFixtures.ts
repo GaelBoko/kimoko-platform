@@ -22,6 +22,13 @@ const me = {
   memberships: [{ organization, roles: ["author"] }],
 };
 
+interface Ref {
+  id: string;
+  slug: string;
+  title: string;
+  state: string;
+}
+
 export const document = {
   id: DOC,
   slug: "mouyondzi",
@@ -35,6 +42,8 @@ export const document = {
   category: null,
   doc_type: null,
   continues_document_id: null,
+  continues: null as Ref | null,
+  followed_by: [] as Ref[],
   created_at: "2026-12-01T08:00:00Z",
   updated_at: "2026-12-01T08:00:00Z",
   pages: { archived: 0, drafts: 0 },

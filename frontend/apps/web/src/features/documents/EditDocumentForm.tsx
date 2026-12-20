@@ -9,8 +9,9 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
 import { useSession } from "../session/SessionProvider";
+import { ContinuesField } from "./ContinuesField";
 import { documentBody, DocumentFields, type DocumentValues } from "./DocumentFields";
-import { documentErrorKey } from "./errors";
+import { documentErrorKey, firstFieldError, PatchError } from "./errors";
 
 type Detail = components["schemas"]["DocumentDetailOut"];
 
@@ -76,6 +77,7 @@ function Form({ version, onReload }: { version: Version; onReload: () => Promise
   const [base, setBase] = useState(version);
   const [values, setValues] = useState(() => valuesOf(version.record));
   const [slug, setSlug] = useState(version.record.slug);
+  const [continues, setContinues] = useState(version.record.continues_document_id);
   const sealed = base.record.state === "sealed";
 
   // Only the fields the user changed are sent: an absent field is not modified.
@@ -86,6 +88,7 @@ function Form({ version, onReload }: { version: Version; onReload: () => Promise
     ),
   );
   if (slug !== base.record.slug) changes.slug = slug;
+  if (continues !== base.record.continues_document_id) changes.continues_document_id = continues;
   const changed = Object.keys(changes).length > 0;
 
   const save = useMutation({
@@ -96,13 +99,17 @@ function Form({ version, onReload }: { version: Version; onReload: () => Promise
         params: { path: { document_id: base.record.id }, header: { "If-Match": base.etag } },
         body: changes,
       });
-      if (data === undefined) throw new ApiError(response.status, codeOf(error));
+      if (data === undefined) {
+        const { field, code } = firstFieldError(error);
+        throw new PatchError(response.status, codeOf(error), field, code);
+      }
       return { record: data, etag: response.headers.get("ETag") ?? "" };
     },
     onSuccess: async (saved) => {
       setBase(saved);
       setValues(valuesOf(saved.record));
       setSlug(saved.record.slug);
+      setContinues(saved.record.continues_document_id);
       await queryClient.invalidateQueries({ queryKey: ["documents"] });
       await queryClient.invalidateQueries({
         queryKey: ["document", activeOrganizationId, saved.record.id],
@@ -139,6 +146,15 @@ function Form({ version, onReload }: { version: Version; onReload: () => Promise
             {t("documents.edit.slugHint")}
           </span>
         </p>
+      )}
+      {/* The link of a sealed document is frozen (409 DOCUMENT_SEALED): not offered (E8.4). */}
+      {!sealed && (
+        <ContinuesField
+          documentId={base.record.id}
+          value={continues}
+          current={base.record.continues}
+          onChange={setContinues}
+        />
       )}
       {message !== null && (
         <p className="field-wide" role="alert">
