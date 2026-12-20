@@ -6,7 +6,7 @@
 
 **État : les quatre tâches de l'epic (back-end et front) sont fusionnées dans `main`. L'epic n'est pas close : le critère « P6 et P7 passent en e2e » n'est pas satisfait (voir « Critères d'acceptation »).**
 
-Avancement de la phase 1 : non recalculé ici. La dernière valeur notée est 57 % avant E8.4 ; elle doit être recalculée depuis `docs/ROADMAP.md`.
+Avancement de la phase 1 : **54 tâches sur 93, soit environ 58 %**. C'est le décompte des rapports précédents (53 sur 93 après E8.3, plus E8.4). Il n'a pas été recompté ligne par ligne dans `docs/ROADMAP.md` : toutes ses lignes de tâche ne portent pas la mention « (faite) » et une recherche simple y trouve 90 lignes, pas 93 ; l'écart n'est pas expliqué.
 
 ## Ce qui est livré
 
@@ -41,6 +41,19 @@ Autres couvertures : `test_page_errata_sql.py` (erratum en SQL), `test_timeline_
 - **Champ « Suite de » limité** : la liste des candidats est la première page de la liste des documents, sans recherche ni pagination. Un document plus ancien ne peut pas être choisi à l'écran.
 - **Timeline, points signalés dans la PR n°46** : `PageOut` n'a ni statut, ni origine, ni niveau de validation, ni identifiant de citation, ni `is_unsourced` ; la timeline n'affiche donc pas `ContentBadges`, `Citation` ni `Unsourced`. Le numéro de la page corrigée n'est pas dans `PageOut` alors que `CorrectedPageOut {id, number}` existe au schéma. « Lire dans le temps » n'est pas dans `docs/glossary.md` (à confirmer ou ajouter). Rendu à 375 px et contrastes de la timeline non mesurés.
 - **Test instable côté front** : `pageEditor.test.tsx` a dépassé son délai une fois sous charge pendant la suite complète d'E8.4 ; il passe seul.
+
+## Vérifications du back-end sur E8.4
+
+Suite complète du back-end lancée sur `cb7f321` (E8.4, avant la fusion), le 19/12/2026 : **1963 réussis, 5 ignorés, 4 échecs et 7 erreurs**, en 20 h 43 d'horloge pour plus de 40 min de processeur au dernier relevé (le poste a été mis en veille). La suite n'est donc **pas verte telle quelle**.
+
+À la relance des tests concernés, tous réussissent sauf un :
+
+- `test_handlers.py` et `test_rerun_recognition.py` : 19 réussis ; `test_dispatcher`, `test_me_api`, `test_members_api`, `test_archive_api` : réussis. Les erreurs de la suite complète étaient intermittentes. Chaque cause n'a pas été relue une par une ; la mise en veille du poste est l'explication la plus plausible, **non vérifiée**.
+- `tests/integration/core/test_audit_log.py::test_a_thousand_concurrent_operations_make_a_gap_free_valid_chain` : échec `QueuePool limit of size 20 overflow 10 reached, connection timed out, timeout 30.00` (482 opérations sur 1000). Sur `cb7f321` il a échoué deux fois (dans un lot de 37 tests, puis seul en 76 s) et réussi deux fois (33 s et 38 s). Sur `7e62f34` (avant E8.4) il a réussi trois fois sur trois (41 s, 44 s, 57 s).
+
+**Conclusion prudente** : le test dépend du débit de la machine (1000 opérations, pool de 20 connexions, délai de 30 s). Rien dans E8.4 ne touche au journal. Ce lien n'est pas prouvé : cinq passages seulement, un seul échec reproduit hors suite, cause de la lenteur non identifiée. À traiter comme un défaut de test instable (délai ou taille du pool de la fixture), hors périmètre d'E8.
+
+Vérifications propres à E8.4 : migration `e8_4_private_continuation_cycle` testée en montée et descente (`tests/integration/migrations`), 34 tests ciblés réussis (documents, continuation, migrations) après correction du trigger pour laisser l'auto-référence au CHECK `ck_document_not_self_continuation`. Le test de deux `PATCH` concurrents donne un 200 et un 422 ; on ne sait pas si le 422 vient du service ou du trigger (même réponse).
 
 ## Reporté (avec sa tâche cible)
 
