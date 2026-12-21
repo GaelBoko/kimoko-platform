@@ -34,6 +34,7 @@ from kimoko.modules.identity.api import ORGANIZATION_HEADER, organization_contex
 from tests.fixtures.identity import owner_connection
 from tests.fixtures.postgres import KimokoPostgres
 from tests.fixtures.tenants import (
+    GLOBAL_ROW_POLICIES,
     ORG_A,
     USERS,
     seed_two_organizations,
@@ -68,7 +69,10 @@ async def test_sql_org_a_sees_no_row_of_org_b_in_any_tenant_table(app_rw: asyncp
     await set_scope(app_rw, org=ORG_A, user=USERS[ORG_A])
     for table in sorted(tables):
         rows = await app_rw.fetch(f"SELECT DISTINCT organization_id FROM app.{table}")  # noqa: S608
-        assert {row[0] for row in rows} == {ORG_A}, table
+        # The global reference rows (no organisation, DATABASE_DESIGN.md §4.4, ADR 0057) are shared
+        # by design; every row that belongs to an organisation is A's.
+        shared = {None} if table in GLOBAL_ROW_POLICIES else set()
+        assert {row[0] for row in rows} - shared == {ORG_A}, table
 
 
 async def test_sql_platform_context_reads_no_tenant_table(app_rw: asyncpg.Connection):
@@ -76,7 +80,12 @@ async def test_sql_platform_context_reads_no_tenant_table(app_rw: asyncpg.Connec
     for org in (None, ORG_A):
         await set_scope(app_rw, org=org, user=USERS[ORG_A], platform=True)
         for table in sorted(await tenant_tables(app_rw)):
-            count = await app_rw.fetchval(f"SELECT count(*) FROM app.{table}")  # noqa: S608
+            # Only rows that belong to an organisation are content: the global reference rules of
+            # `publication_policy` (organization_id IS NULL, ADR 0057) are not.
+            count = await app_rw.fetchval(
+                f"SELECT count(*) FROM app.{table}"  # noqa: S608
+                " WHERE organization_id IS NOT NULL"
+            )
             assert count == 0, table
 
 
