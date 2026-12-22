@@ -88,7 +88,13 @@ async def test_create_returns_the_resolved_scope_and_the_warnings(world: World):
         "UNSOURCED_BLOCKS": 3,
         "SENSITIVE_BLOCKS_EXCLUDED_BY_DEFAULT": 1,
     }
-    assert body["can"] == {"update": True, "submit": True, "cancel": True}
+    assert body["can"] == {
+        "update": True,
+        "submit": True,
+        "cancel": True,
+        "authorize": False,
+        "recheck": False,
+    }
     assert body["scope_error"] is None
 
 
@@ -153,7 +159,9 @@ async def test_only_the_author_of_the_document_reaches_it(world: World):
         ("sub-dan+mfa", ORG_B),
         ("sub-fay", ORG_C),
     ):
-        assert (await _get(world, request_id, subject, org)).status_code == 404
+        read = await _get(world, request_id, subject, org)
+        # The administrator may authorise, so reads (ADR 0061); nothing else of the author's.
+        assert read.status_code == (200 if subject == "sub-dan+mfa" else 404), subject
         for action in ("submit", "cancel"):
             assert (await _action(world, request_id, action, subject, org)).status_code == 404
         patched = await world.client.patch(
@@ -217,7 +225,13 @@ async def test_submit_freezes_the_request_and_cancel_ends_it(world: World):
     submitted = await _action(world, request_id, "submit")
     assert submitted.status_code == 200, submitted.text
     assert submitted.json()["state"] == "awaiting_authorization"
-    assert submitted.json()["can"] == {"update": False, "submit": False, "cancel": True}
+    assert submitted.json()["can"] == {
+        "update": False,
+        "submit": False,
+        "cancel": True,
+        "authorize": True,
+        "recheck": False,
+    }
 
     patched = await world.client.patch(
         f"{BASE}/{request_id}",
@@ -232,7 +246,13 @@ async def test_submit_freezes_the_request_and_cancel_ends_it(world: World):
     assert cancelled.status_code == 200
     assert cancelled.json()["state"] == "cancelled"
     assert cancelled.json()["resolved_scope"] is None
-    assert cancelled.json()["can"] == {"update": False, "submit": False, "cancel": False}
+    assert cancelled.json()["can"] == {
+        "update": False,
+        "submit": False,
+        "cancel": False,
+        "authorize": False,
+        "recheck": False,
+    }
     assert (await _action(world, request_id, "cancel")).status_code == 409
 
 

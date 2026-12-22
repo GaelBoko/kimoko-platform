@@ -44,6 +44,9 @@ from kimoko.modules.documents.api import (
     read_publishable_document,
     read_scope_catalog,
 )
+from kimoko.modules.publication.domain.checking import ENGINE_VERSION
+from kimoko.modules.publication.domain.checks import Severity
+from kimoko.modules.publication.domain.declaration import require_declaration
 from kimoko.modules.publication.domain.options import RequestOptions, validate_options
 from kimoko.modules.publication.domain.request_state import RequestState, require_transition
 from kimoko.modules.publication.domain.scope import (
@@ -55,13 +58,22 @@ from kimoko.modules.publication.domain.scope import (
     resolve_scope,
 )
 from kimoko.modules.publication.events import (
+    PublicationAuthorized,
+    PublicationRecheckRequested,
     PublicationRequestCancelled,
     PublicationRequestSubmitted,
 )
-from kimoko.modules.publication.repositories import requests
+from kimoko.modules.publication.repositories import checks, requests
+from kimoko.modules.publication.repositories.checks import LastRun
 from kimoko.modules.publication.repositories.requests import RequestRecord
 
-__all__ = ["PublicationRequestService", "RequestPage", "RequestView", "resolve_items"]
+__all__ = [
+    "AuthorizationStarted",
+    "PublicationRequestService",
+    "RequestPage",
+    "RequestView",
+    "resolve_items",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +83,9 @@ class RequestView:
     resolution: ScopeResolution | None  # what it covers today; None when it no longer resolves
     scope_error: ErrorCode | None  # why (a page withdrawn since, ...)
     catalog: ScopeCatalog | None  # the document as it is: page numbers, blocks (None if unread)
+    last_run: LastRun | None = None  # the latest campaign of checks (E10.3b), on a read
+    ready: bool = False  # that campaign lets the publication through (INV-11)
+    can_authorize: bool = False  # the caller may authorise or recheck (API-04)
 
     @property
     def etag(self) -> str:
@@ -114,6 +129,18 @@ def resolve_items(items: Sequence[ScopeItem], catalog: ScopeCatalog) -> ScopeRes
         [ScopePage(page.id, page.state) for page in catalog.pages],
         [ScopeBlock(b.id, b.page_id, b.sensitivity, b.unsourced) for b in catalog.blocks],
     )
+
+
+@dataclass(frozen=True, slots=True)
+class AuthorizationStarted:
+    """`authorize` and `recheck`: the request is `checking`, its campaign is open."""
+
+    request: RequestRecord
+    run_id: UUID
+
+
+# The role an authoriser acts in, among those the user holds: the author of the document first.
+_AUTHORIZING_ROLES = ("author", "archivist", "org_admin")
 
 
 class PublicationRequestService:
@@ -162,7 +189,14 @@ class PublicationRequestService:
                 {"document_id": str(document.id), "scope_items": len(scope)},
             )
             record = await self._read(uow, document.organization_id, request_id)
-            view = RequestView(record, tuple(scope), resolution, None, catalog)
+            view = RequestView(
+                record,
+                tuple(scope),
+                resolution,
+                None,
+                catalog,
+                can_authorize=policy.can(Permission.PUBLICATION_AUTHORIZE, document.target),
+            )
             if on_commit is not None:
                 await on_commit(uow, view)
         return view
@@ -209,7 +243,14 @@ class PublicationRequestService:
                     uow.session, record.organization_id, record.id, document.id, items
                 )
             updated = await self._read(uow, record.organization_id, record.id)
-            view = RequestView(updated, items, resolution, None, catalog)
+            view = RequestView(
+                updated,
+                items,
+                resolution,
+                None,
+                catalog,
+                can_authorize=policy.can(Permission.PUBLICATION_AUTHORIZE, document.target),
+            )
             if on_commit is not None:
                 await on_commit(uow, view)
         return view
@@ -253,7 +294,14 @@ class PublicationRequestService:
                 PublicationRequestSubmitted(request_id=record.id, document_id=document.id),
             )
             updated = await self._read(uow, record.organization_id, record.id)
-            view = RequestView(updated, items, resolution, None, catalog)
+            view = RequestView(
+                updated,
+                items,
+                resolution,
+                None,
+                catalog,
+                can_authorize=policy.can(Permission.PUBLICATION_AUTHORIZE, document.target),
+            )
             if on_commit is not None:
                 await on_commit(uow, view)
         return view
@@ -289,7 +337,14 @@ class PublicationRequestService:
             )
             updated = await self._read(uow, record.organization_id, record.id)
             items = tuple(await requests.list_scope(uow.session, record.organization_id, record.id))
-            view = RequestView(updated, items, None, None, None)
+            view = RequestView(
+                updated,
+                items,
+                None,
+                None,
+                None,
+                can_authorize=policy.can(Permission.PUBLICATION_AUTHORIZE, document.target),
+            )
             if on_commit is not None:
                 await on_commit(uow, view)
         return view
@@ -300,14 +355,128 @@ class PublicationRequestService:
             record = await requests.read(uow.session, organization_id, request_id)
             if record is None:
                 raise NotFoundError()
-            document = await self._own_document(uow, policy, record.document_id)
+            document = await read_publishable_document(uow, policy, record.document_id)
+            try:  # who asks reads it; so does who may authorise it (an archivist, an administrator)
+                policy.require(Permission.PUBLICATION_REQUEST, document.target)
+            except NotFoundError:
+                policy.require(Permission.PUBLICATION_AUTHORIZE, document.target)
             items = tuple(await requests.list_scope(uow.session, organization_id, record.id))
             catalog = await read_scope_catalog(uow, organization_id, document.id)
             try:
                 resolution, error = resolve_items(items, catalog), None
             except KimokoError as refused:  # a page withdrawn since: the read still answers
                 resolution, error = None, refused.code
-        return RequestView(record, items, resolution, error, catalog)
+            last = await checks.read_last_run(uow.session, organization_id, record.id)
+            ready = False
+            if last is not None:
+                active = await checks.read_active_policies(uow.session)
+                ready = last.ready({p.code for p in active if p.severity is Severity.BLOCKING})
+            can_authorize = policy.can(Permission.PUBLICATION_AUTHORIZE, document.target)
+        return RequestView(record, items, resolution, error, catalog, last, ready, can_authorize)
+
+    async def authorize(
+        self,
+        policy: AccessPolicy,
+        request_id: UUID,
+        *,
+        declaration_version: str,
+        accepted: bool,
+        on_commit: CommitHook[AuthorizationStarted] | None = None,
+    ) -> AuthorizationStarted:
+        """`awaiting_authorization → authorized → checking` in one transaction (R14, DOM-07): the
+        declaration is kept with who accepted it and in which role, the run of checks is opened,
+        and `PublicationAuthorized` starts it (the handler fills the run)."""
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            record, document = await self._locked(
+                uow, policy, request_id, permission=Permission.PUBLICATION_AUTHORIZE
+            )
+            require_transition(record.state, RequestState.AUTHORIZED)
+            require_declaration(declaration_version, accepted)
+            if record.options.license is None:  # R14: the licence is the right to broadcast
+                raise KimokoError(
+                    ErrorCode.RIGHTS_REQUIRED,
+                    field_errors=[FieldError("license", "RIGHTS_REQUIRED", "required")],
+                )
+            user_id = policy.context.user_id
+            assert user_id is not None  # `publication.authorize` is a member's right
+            role = self._role(policy, document)
+            now = clock.now()
+            await requests.insert_authorization(
+                uow.session,
+                organization_id=record.organization_id,
+                request_id=record.id,
+                authorized_by=user_id,
+                authorized_role=role,
+                at=now,
+                declaration_version=declaration_version,
+            )
+            await requests.set_state(
+                uow.session, record.organization_id, record.id, RequestState.AUTHORIZED, at=now
+            )
+            run_id = await self._open_run(uow, record)
+            await requests.set_state(
+                uow.session, record.organization_id, record.id, RequestState.CHECKING, at=now
+            )
+            await self._journal(
+                uow,
+                policy,
+                AuditOperation.PUBLICATION_AUTHORIZED,
+                record.id,
+                {
+                    "document_id": str(document.id),
+                    "declaration_version": declaration_version,
+                    "role": role,
+                    "run_id": str(run_id),
+                },
+            )
+            await Outbox().add(
+                uow,
+                AuditActor.of(policy.context),
+                PublicationAuthorized(request_id=record.id, document_id=document.id, run_id=run_id),
+            )
+            started = AuthorizationStarted(
+                await self._read(uow, record.organization_id, record.id), run_id
+            )
+            if on_commit is not None:
+                await on_commit(uow, started)
+        return started
+
+    async def recheck(
+        self,
+        policy: AccessPolicy,
+        request_id: UUID,
+        *,
+        on_commit: CommitHook[AuthorizationStarted] | None = None,
+    ) -> AuthorizationStarted:
+        """`needs_correction → checking`: a new campaign after the author corrected (DOM-07)."""
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            record, document = await self._locked(
+                uow, policy, request_id, permission=Permission.PUBLICATION_AUTHORIZE
+            )
+            require_transition(record.state, RequestState.CHECKING)
+            if record.state is not RequestState.NEEDS_CORRECTION:  # not `authorized`: use authorize
+                raise KimokoError(ErrorCode.PUBLICATION_INVALID_TRANSITION)
+            run_id = await self._open_run(uow, record)
+            await requests.set_state(
+                uow.session,
+                record.organization_id,
+                record.id,
+                RequestState.CHECKING,
+                at=clock.now(),
+            )
+            await Outbox().add(
+                uow,
+                AuditActor.of(policy.context),
+                PublicationRecheckRequested(
+                    request_id=record.id, document_id=document.id, run_id=run_id
+                ),
+            )
+            started = AuthorizationStarted(
+                await self._read(uow, record.organization_id, record.id), run_id
+            )
+            if on_commit is not None:
+                await on_commit(uow, started)
+        return started
 
     async def list(
         self,
@@ -367,15 +536,27 @@ class PublicationRequestService:
         return organization_id
 
     async def _own_document(
-        self, uow: UnitOfWork, policy: AccessPolicy, document_id: UUID, *, lock: bool = False
+        self,
+        uow: UnitOfWork,
+        policy: AccessPolicy,
+        document_id: UUID,
+        *,
+        lock: bool = False,
+        permission: Permission = Permission.PUBLICATION_REQUEST,
     ) -> PublishableDocument:
-        """The document (`404` if the caller cannot read it) and the right to ask (`404` too)."""
+        """The document (`404` if the caller cannot read it) and the right to ask, or to
+        authorise (`404` too)."""
         document = await read_publishable_document(uow, policy, document_id, lock=lock)
-        policy.require(Permission.PUBLICATION_REQUEST, document.target)
+        policy.require(permission, document.target)
         return document
 
     async def _locked(
-        self, uow: UnitOfWork, policy: AccessPolicy, request_id: UUID
+        self,
+        uow: UnitOfWork,
+        policy: AccessPolicy,
+        request_id: UUID,
+        *,
+        permission: Permission = Permission.PUBLICATION_REQUEST,
     ) -> tuple[RequestRecord, PublishableDocument]:
         """The request under lock, and its document: the request is read to find the document,
         then the document is locked first (the order every page write takes), then the request."""
@@ -383,11 +564,33 @@ class PublicationRequestService:
         found = await requests.read(uow.session, organization_id, request_id)
         if found is None:
             raise NotFoundError()
-        document = await self._own_document(uow, policy, found.document_id, lock=True)
+        document = await self._own_document(
+            uow, policy, found.document_id, lock=True, permission=permission
+        )
         record = await requests.read(uow.session, organization_id, request_id, lock=True)
         if record is None:
             raise NotFoundError()
         return record, document
+
+    @staticmethod
+    async def _open_run(uow: UnitOfWork, record: RequestRecord) -> UUID:
+        return await checks.insert_run(
+            uow.session,
+            organization_id=record.organization_id,
+            request_id=record.id,
+            page_id=None,
+            at=clock.now(),
+            engine_version=ENGINE_VERSION,
+        )
+
+    @staticmethod
+    def _role(policy: AccessPolicy, document: PublishableDocument) -> str:
+        """The role the authoriser acts in: author of the document, else archivist or administrator
+        (`authorized_role` references `role`)."""
+        held = policy.context.roles
+        if document.target.author_id == policy.context.user_id and "author" in held:
+            return "author"
+        return next((role for role in _AUTHORIZING_ROLES if role in held), "author")
 
     async def _read(
         self, uow: UnitOfWork, organization_id: UUID, request_id: UUID

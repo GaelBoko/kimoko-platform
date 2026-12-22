@@ -15,7 +15,7 @@ from kimoko.core.security.permissions import Grant, Permission
 from kimoko.core.tenancy import ContextKind, TenantContext
 from kimoko.modules.documents.api import DocumentTarget
 
-__all__ = ["PublicationRequestRule", "register_policies"]
+__all__ = ["PublicationAuthorizeRule", "PublicationRequestRule", "register_policies"]
 
 
 class PublicationRequestRule:
@@ -39,5 +39,33 @@ class PublicationRequestRule:
         return false()  # requests are listed through their document, in E10.2b
 
 
+class PublicationAuthorizeRule:
+    """`publication.authorize` (SECURITY_MODEL.md §5.3): the author of the document (`own`), the
+    archivist on an institutional fonds, the administrator of the organisation (`all`). Anyone
+    else gets a `404`, as for the request itself (E10.3b)."""
+
+    @property
+    def read_permission(self) -> Permission | None:
+        return Permission.PUBLICATION_AUTHORIZE
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        if (
+            not isinstance(resource, DocumentTarget)
+            or context.kind is not ContextKind.ORGANIZATION
+            or resource.organization_id != context.organization_id
+            or context.user_id is None
+        ):
+            return False
+        if grant is Grant.OWN:
+            return resource.author_id == context.user_id
+        if grant is Grant.INSTITUTIONAL:
+            return resource.is_institutional
+        return grant is Grant.ALL
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        return false()  # a request is reached through its document
+
+
 def register_policies(registry: PolicyRegistry) -> None:
     registry.register((Permission.PUBLICATION_REQUEST,), PublicationRequestRule())
+    registry.register((Permission.PUBLICATION_AUTHORIZE,), PublicationAuthorizeRule())

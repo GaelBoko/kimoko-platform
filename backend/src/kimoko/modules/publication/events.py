@@ -31,3 +31,30 @@ class PublicationRequestCancelled(DomainEvent):
 
     request_id: UUID
     document_id: UUID
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationAuthorized(DomainEvent):
+    """A person with the right authorised the publication (E10.3b, `→ authorized → checking`).
+    The campaign `run_id` is already open: the handler fills it."""
+
+    event_type: ClassVar[str] = "PublicationAuthorized"
+    aggregate_type: ClassVar[str] = "publication_request"
+    aggregate_field: ClassVar[str] = "request_id"
+
+    request_id: UUID
+    document_id: UUID
+    run_id: UUID
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationRecheckRequested(DomainEvent):
+    """A new campaign after a correction (E10.3b, `needs_correction → checking`)."""
+
+    event_type: ClassVar[str] = "PublicationRecheckRequested"
+    aggregate_type: ClassVar[str] = "publication_request"
+    aggregate_field: ClassVar[str] = "request_id"
+
+    request_id: UUID
+    document_id: UUID
+    run_id: UUID

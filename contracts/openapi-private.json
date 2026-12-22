@@ -5770,6 +5770,174 @@
         }
       }
     },
+    "/api/v1/publication-requests/{request_id}/authorize": {
+      "post": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Autoriser la publication et lancer les contrôles (§9.7)",
+        "description": "`Idempotency-Key` obligatoire (`428`). Réservé à l'auteur du document, à l'archiviste d'un fonds institutionnel et à l'administrateur (second facteur selon le rôle) ; tout autre appelant : `404`. `422 DECLARATION_REQUIRED` (déclaration refusée ou version périmée), `422 RIGHTS_REQUIRED` (licence absente), `409 PUBLICATION_INVALID_TRANSITION` hors `awaiting_authorization`. La demande passe à `checking` ; les résultats se lisent sur `GET /publication-requests/{id}` (`last_check_run`).",
+        "operationId": "authorize_request_api_v1_publication_requests__request_id__authorize_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationAuthorizeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationAuthorizedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publication-requests/{request_id}/recheck": {
+      "post": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Relancer les contrôles après correction (needs_correction → checking)",
+        "description": "`Idempotency-Key` acceptée. Mêmes droits qu'`authorize`. `409 PUBLICATION_INVALID_TRANSITION` hors `needs_correction`. Ouvre une nouvelle campagne ; les précédentes sont conservées.",
+        "operationId": "recheck_request_api_v1_publication_requests__request_id__recheck_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationAuthorizedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/files/content/{token}": {
       "get": {
         "tags": [
@@ -9826,6 +9994,201 @@
         ],
         "title": "PreviewFileOut"
       },
+      "PublicationAuthorizeIn": {
+        "properties": {
+          "declaration_version": {
+            "type": "string",
+            "title": "Declaration Version"
+          },
+          "declaration_accepted": {
+            "type": "boolean",
+            "title": "Declaration Accepted"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "declaration_version",
+          "declaration_accepted"
+        ],
+        "title": "PublicationAuthorizeIn"
+      },
+      "PublicationAuthorizedOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "check_run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Check Run Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "check_run_id"
+        ],
+        "title": "PublicationAuthorizedOut"
+      },
+      "PublicationCheckResultOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "policy_code": {
+            "type": "string",
+            "title": "Policy Code"
+          },
+          "policy_version": {
+            "type": "integer",
+            "title": "Policy Version"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          },
+          "target": {
+            "$ref": "#/components/schemas/PublicationCheckTargetOut"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details"
+          },
+          "overridable": {
+            "type": "boolean",
+            "title": "Overridable"
+          },
+          "overridden": {
+            "type": "boolean",
+            "title": "Overridden"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "policy_code",
+          "policy_version",
+          "severity",
+          "target",
+          "outcome",
+          "details",
+          "overridable",
+          "overridden"
+        ],
+        "title": "PublicationCheckResultOut"
+      },
+      "PublicationCheckRunOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/PublicationCheckResultOut"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "started_at",
+          "finished_at",
+          "engine_version",
+          "ready",
+          "results"
+        ],
+        "title": "PublicationCheckRunOut"
+      },
+      "PublicationCheckTargetOut": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "page_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Number"
+          },
+          "block_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Position"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "PublicationCheckTargetOut"
+      },
       "PublicationRequestCan": {
         "properties": {
           "update": {
@@ -9839,13 +10202,23 @@
           "cancel": {
             "type": "boolean",
             "title": "Cancel"
+          },
+          "authorize": {
+            "type": "boolean",
+            "title": "Authorize"
+          },
+          "recheck": {
+            "type": "boolean",
+            "title": "Recheck"
           }
         },
         "type": "object",
         "required": [
           "update",
           "submit",
-          "cancel"
+          "cancel",
+          "authorize",
+          "recheck"
         ],
         "title": "PublicationRequestCan"
       },
@@ -10057,6 +10430,16 @@
             "type": "array",
             "title": "Warnings"
           },
+          "last_check_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationCheckRunOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "can": {
             "$ref": "#/components/schemas/PublicationRequestCan"
           }
@@ -10078,6 +10461,7 @@
           "resolved_scope",
           "scope_error",
           "warnings",
+          "last_check_run",
           "can"
         ],
         "title": "PublicationRequestOut"

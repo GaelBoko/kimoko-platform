@@ -1249,6 +1249,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publication-requests/{request_id}/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Autoriser la publication et lancer les contrôles (§9.7)
+         * @description `Idempotency-Key` obligatoire (`428`). Réservé à l'auteur du document, à l'archiviste d'un fonds institutionnel et à l'administrateur (second facteur selon le rôle) ; tout autre appelant : `404`. `422 DECLARATION_REQUIRED` (déclaration refusée ou version périmée), `422 RIGHTS_REQUIRED` (licence absente), `409 PUBLICATION_INVALID_TRANSITION` hors `awaiting_authorization`. La demande passe à `checking` ; les résultats se lisent sur `GET /publication-requests/{id}` (`last_check_run`).
+         */
+        post: operations["authorize_request_api_v1_publication_requests__request_id__authorize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publication-requests/{request_id}/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Relancer les contrôles après correction (needs_correction → checking)
+         * @description `Idempotency-Key` acceptée. Mêmes droits qu'`authorize`. `409 PUBLICATION_INVALID_TRANSITION` hors `needs_correction`. Ouvre une nouvelle campagne ; les précédentes sont conservées.
+         */
+        post: operations["recheck_request_api_v1_publication_requests__request_id__recheck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/content/{token}": {
         parameters: {
             query?: never;
@@ -2854,6 +2894,85 @@ export interface components {
             /** Page Count */
             page_count: number;
         };
+        /** PublicationAuthorizeIn */
+        PublicationAuthorizeIn: {
+            /** Declaration Version */
+            declaration_version: string;
+            /** Declaration Accepted */
+            declaration_accepted: boolean;
+        };
+        /** PublicationAuthorizedOut */
+        PublicationAuthorizedOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** State */
+            state: string;
+            /**
+             * Check Run Id
+             * Format: uuid
+             */
+            check_run_id: string;
+        };
+        /** PublicationCheckResultOut */
+        PublicationCheckResultOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Policy Code */
+            policy_code: string;
+            /** Policy Version */
+            policy_version: number;
+            /** Severity */
+            severity: string;
+            target: components["schemas"]["PublicationCheckTargetOut"];
+            /** Outcome */
+            outcome: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Overridable */
+            overridable: boolean;
+            /** Overridden */
+            overridden: boolean;
+        };
+        /** PublicationCheckRunOut */
+        PublicationCheckRunOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Engine Version */
+            engine_version: string;
+            /** Ready */
+            ready: boolean;
+            /** Results */
+            results: components["schemas"]["PublicationCheckResultOut"][];
+        };
+        /** PublicationCheckTargetOut */
+        PublicationCheckTargetOut: {
+            /** Type */
+            type: string;
+            /** Number */
+            number?: number | null;
+            /** Page Number */
+            page_number?: number | null;
+            /** Block Position */
+            block_position?: number | null;
+        };
         /** PublicationRequestCan */
         PublicationRequestCan: {
             /** Update */
@@ -2862,6 +2981,10 @@ export interface components {
             submit: boolean;
             /** Cancel */
             cancel: boolean;
+            /** Authorize */
+            authorize: boolean;
+            /** Recheck */
+            recheck: boolean;
         };
         /** PublicationRequestIn */
         PublicationRequestIn: {
@@ -2940,6 +3063,7 @@ export interface components {
             scope_error: components["schemas"]["PublicationScopeErrorOut"] | null;
             /** Warnings */
             warnings: components["schemas"]["PublicationWarningOut"][];
+            last_check_run: components["schemas"]["PublicationCheckRunOut"] | null;
             can: components["schemas"]["PublicationRequestCan"];
         };
         /**
@@ -6061,6 +6185,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicationRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    authorize_request_api_v1_publication_requests__request_id__authorize_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicationAuthorizeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationAuthorizedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recheck_request_api_v1_publication_requests__request_id__recheck_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationAuthorizedOut"];
                 };
             };
             /** @description Validation Error */

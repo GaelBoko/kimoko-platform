@@ -36,14 +36,14 @@ from kimoko.modules.publication.domain.checking import (
     overall_outcome,
 )
 from kimoko.modules.publication.domain.checks import CheckOutcome
-from kimoko.modules.publication.domain.request_state import RequestState
+from kimoko.modules.publication.domain.request_state import RequestState, require_transition
 from kimoko.modules.publication.domain.rules import REGISTRY
 from kimoko.modules.publication.domain.scope import ScopeItem
-from kimoko.modules.publication.repositories import checks
+from kimoko.modules.publication.repositories import checks, requests
 from kimoko.modules.publication.repositories.requests import RequestRecord
 from kimoko.modules.publication.services.requests import resolve_items
 
-__all__ = ["CampaignOutcome", "run_campaign"]
+__all__ = ["CampaignOutcome", "complete_campaign", "run_campaign"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +65,9 @@ async def run_campaign(
     items: Sequence[ScopeItem],
     *,
     page_id: UUID | None = None,
+    run_id: UUID | None = None,
 ) -> CampaignOutcome:
+    """`run_id`: the run `authorize` or `recheck` already opened, to fill; None opens one."""
     organization_id = request.organization_id
     catalog = await read_scope_catalog(uow, organization_id, request.document_id)
     page_ids: tuple[UUID, ...] = ()
@@ -117,14 +119,15 @@ async def run_campaign(
     overall = overall_outcome(results, policies)
     state = next_state(results, policies)
 
-    run_id = await checks.insert_run(
-        uow.session,
-        organization_id=organization_id,
-        request_id=request.id,
-        page_id=page_id,
-        at=now,
-        engine_version=ENGINE_VERSION,
-    )
+    if run_id is None:
+        run_id = await checks.insert_run(
+            uow.session,
+            organization_id=organization_id,
+            request_id=request.id,
+            page_id=page_id,
+            at=now,
+            engine_version=ENGINE_VERSION,
+        )
     await checks.insert_results(uow.session, organization_id, run_id, results)
     await checks.finish_run(uow.session, organization_id, run_id, at=clock.now(), outcome=overall)
     tally = Counter(r.finding.outcome.value for r in results)
@@ -142,3 +145,20 @@ async def run_campaign(
         },
     )
     return CampaignOutcome(run_id, overall, state, tuple(results))
+
+
+async def complete_campaign(
+    uow: UnitOfWork, actor: AuditActor, organization_id: UUID, request_id: UUID, run_id: UUID
+) -> CampaignOutcome | None:
+    """The handler of `PublicationAuthorized` and `PublicationRecheckRequested`: fills the open run
+    and moves the request out of `checking`. None when the request is no longer there to check."""
+    request = await requests.read(uow.session, organization_id, request_id, lock=True)
+    if request is None or request.state is not RequestState.CHECKING:
+        return None
+    items = await requests.list_scope(uow.session, organization_id, request_id)
+    outcome = await run_campaign(uow, actor, request, items, run_id=run_id)
+    require_transition(request.state, outcome.next_state)
+    await requests.set_state(
+        uow.session, organization_id, request_id, outcome.next_state, at=clock.now()
+    )
+    return outcome

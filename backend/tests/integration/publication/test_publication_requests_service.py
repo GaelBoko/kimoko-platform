@@ -272,12 +272,17 @@ async def test_only_the_author_of_the_document_asks_and_anyone_else_gets_a_404(
 
     for call in (
         world.service.create(other, world.document, scope=[WHOLE], options=OPTIONS),
-        world.service.get(other, mine.request.id),
         world.service.update(other, mine.request.id, options=OPTIONS),
         world.service.submit(other, mine.request.id),
         world.service.cancel(other, mine.request.id),
     ):
         assert (await _refused(call)).code is ErrorCode.NOT_FOUND
+    if role == "org_admin":  # who may authorise reads the request (ADR 0061)
+        assert (await world.service.get(other, mine.request.id)).can_authorize
+    else:
+        assert (
+            await _refused(world.service.get(other, mine.request.id))
+        ).code is ErrorCode.NOT_FOUND
     assert len(await world.sql("SELECT 1 FROM app.publication_request")) == 1
 
 

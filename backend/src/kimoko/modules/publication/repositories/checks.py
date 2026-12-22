@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
@@ -16,9 +17,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kimoko.core import ids
 from kimoko.modules.publication.domain.checking import EvaluatedResult, Policy
-from kimoko.modules.publication.domain.checks import CheckOutcome, Severity
+from kimoko.modules.publication.domain.checks import CheckOutcome, CheckResult, Severity, is_ready
 
-__all__ = ["finish_run", "insert_results", "insert_run", "read_active_policies"]
+__all__ = [
+    "LastRun",
+    "ResultRecord",
+    "finish_run",
+    "insert_results",
+    "insert_run",
+    "read_active_policies",
+    "read_last_run",
+]
 
 # The latest version of each global rule that is active. A rule of an organisation only sets
 # parameters of a global one and never turns it off (API-12): that comes with E10.4.
@@ -43,6 +52,91 @@ _FINISH = text(
     " overall_outcome = CAST(:outcome AS app.check_outcome)"
     " WHERE organization_id = :org AND id = :id AND finished_at IS NULL"
 )
+
+
+_LAST_RUN = text(
+    "SELECT id, started_at, finished_at, engine_version, overall_outcome::text"
+    " FROM app.publication_check_run WHERE organization_id = :org AND request_id = :request"
+    " AND page_id IS NULL ORDER BY started_at DESC, id DESC LIMIT 1"
+)
+_RESULTS = text(
+    "SELECT res.id, res.policy_code, res.policy_version, res.severity::text, res.target_type,"
+    " res.target_id, res.outcome::text, res.details, res.overridden_by IS NOT NULL,"
+    " p.rejects_definitively FROM app.publication_check_result res"
+    " JOIN app.publication_policy p ON p.id = res.policy_id"
+    " WHERE res.organization_id = :org AND res.run_id = :run ORDER BY res.policy_code, res.id"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ResultRecord:
+    id: UUID
+    policy_code: str
+    policy_version: int
+    severity: Severity
+    target_type: str
+    target_id: UUID | None
+    outcome: CheckOutcome
+    details: dict[str, object]
+    lifted: bool
+    rejects_definitively: bool
+
+
+@dataclass(frozen=True, slots=True)
+class LastRun:
+    id: UUID
+    started_at: datetime
+    finished_at: datetime | None
+    engine_version: str
+    overall: CheckOutcome | None
+    results: tuple[ResultRecord, ...]
+
+    def ready(self, active_blocking_codes: set[str]) -> bool:
+        """A finished run whose every active blocking rule has a success (INV-11)."""
+        if self.finished_at is None:
+            return False
+        return is_ready(
+            [
+                CheckResult(r.policy_code, r.outcome, r.severity, r.rejects_definitively, r.lifted)
+                for r in self.results
+            ],
+            active_blocking_codes,
+        )
+
+
+async def read_last_run(
+    session: AsyncSession, organization_id: UUID, request_id: UUID
+) -> LastRun | None:
+    """The latest campaign of the request (not the ones of a future page), with its results."""
+    row = (
+        await session.execute(_LAST_RUN, {"org": organization_id, "request": request_id})
+    ).first()
+    if row is None:
+        return None
+    run_id = UUID(str(row[0]))
+    found = (await session.execute(_RESULTS, {"org": organization_id, "run": run_id})).all()
+    return LastRun(
+        id=run_id,
+        started_at=row[1],
+        finished_at=row[2],
+        engine_version=str(row[3]),
+        overall=None if row[4] is None else CheckOutcome(str(row[4])),
+        results=tuple(
+            ResultRecord(
+                id=UUID(str(r[0])),
+                policy_code=str(r[1]),
+                policy_version=int(r[2]),
+                severity=Severity(str(r[3])),
+                target_type=str(r[4]),
+                target_id=None if r[5] is None else UUID(str(r[5])),
+                outcome=CheckOutcome(str(r[6])),
+                details=dict(r[7]),
+                lifted=bool(r[8]),
+                rejects_definitively=bool(r[9]),
+            )
+            for r in found
+        ),
+    )
 
 
 async def read_active_policies(session: AsyncSession) -> list[Policy]:

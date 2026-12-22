@@ -773,6 +773,11 @@ Résultat des contrôles (dans `GET /publication-requests/{id}`) :
 
 `details` ne contient **jamais** l'extrait détecté (DB-17) ; l'interface renvoie l'utilisateur vers le bloc concerné.
 
+Précisions de la réalisation (E10.3b ; ADR 0061) :
+- `authorize` : `Idempotency-Key` obligatoire (`428`). Droit `publication.authorize` : l'auteur du document, l'archiviste d'un fonds institutionnel, l'administrateur d'organisation (second facteur selon le rôle, `403 MFA_REQUIRED`) ; tout autre appelant reçoit `404`. Ordre des erreurs, après `404` et `403` : `409 PUBLICATION_INVALID_TRANSITION`, `422 DECLARATION_REQUIRED`, `422 RIGHTS_REQUIRED` (licence absente, champ `license`). Effet, dans une transaction : déclaration conservée avec la personne et son rôle, `awaiting_authorization → authorized → checking`, campagne ouverte (`check_run_id`), journal `PUBLICATION_AUTHORIZED`, évènement `PublicationAuthorized`. Les contrôles s'exécutent ensuite dans un handler (`publication.on_authorized`) : la demande passe à `ready`, `needs_correction` ou `rejected` (INV-11 : tant que les règles à outils manquent, elle reste `needs_correction`).
+- `POST /publication-requests/{id}/recheck` : 202, `Idempotency-Key` acceptée, mêmes droits ; `needs_correction → checking`, nouvelle campagne (les précédentes sont conservées), évènement `PublicationRecheckRequested`, même réponse que `authorize`. `409 PUBLICATION_INVALID_TRANSITION` hors `needs_correction`.
+- `GET /publication-requests/{id}` : lisible aussi par qui peut autoriser. `last_check_run` donne la dernière campagne (`finished_at` nul tant qu'elle court, `ready`) ; `target` vaut `{type: request}`, `{type: page, number}` ou `{type: block, page_number, block_position}` ; `overridable` vaut vrai pour un `uncertain` bloquant non levé (la levée est E10.4). `can` porte aussi `authorize` et `recheck`.
+
 ### 9.8 `POST /api/v1/imports/{id}/accept`
 
 ```json

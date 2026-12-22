@@ -27,6 +27,7 @@ class CatalogBlock:
     page_id: UUID
     sensitivity: str
     unsourced: bool  # no `block_source` (INV-8)
+    position: int  # in its page, for the targets of a check result
 
 
 _PAGES = text(
@@ -36,7 +37,7 @@ _PAGES = text(
 )
 _BLOCKS = text(
     "SELECT b.id, b.page_id, b.sensitivity::text,"
-    " NOT EXISTS (SELECT 1 FROM app.block_source s WHERE s.block_id = b.id)"
+    " NOT EXISTS (SELECT 1 FROM app.block_source s WHERE s.block_id = b.id), b.position"
     " FROM app.block b"
     " JOIN app.page p ON p.id = b.page_id AND p.organization_id = b.organization_id"
     " WHERE b.organization_id = :org AND p.document_id = :document"

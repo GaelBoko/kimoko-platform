@@ -571,7 +571,8 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `PageWithdrawn` | `archiving` | `publication`, `storage`, `search` | 1 |
 | `ConsentRevoked` | `provenance` | `publication` | 1 |
 | `PublicationRequestSubmitted`, `PublicationRequestCancelled` | `publication` (E10.2a) | aucun abonné en phase 1 | 1 |
-| `PublicationAuthorized` | `publication` | `publication` (contrôles) | 1 |
+| `PublicationAuthorized` | `publication` (`POST …/authorize`, E10.3b) | `publication` (`publication.on_authorized` : remplit la campagne de contrôles et fait sortir la demande de `checking`) | 1 |
+| `PublicationRecheckRequested` | `publication` (`POST …/recheck`, E10.3b) | `publication` (`publication.on_recheck_requested`, même effet) | 1 |
 | `PublicationPublished` | `publication` | `watch` (ph. 3) | 1 |
 | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` | `publication` | `publication` (publisher) | 1 |
 | `FixityFailed` | `storage` | `admin` (alerte) | 1 |
