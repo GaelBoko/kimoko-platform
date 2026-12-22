@@ -14,7 +14,7 @@ verification of the page runs nothing.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
@@ -46,6 +46,7 @@ from kimoko.modules.documents.api import (
     require_archived_page,
 )
 from kimoko.modules.storage.api import (
+    FixityOutcome,
     FixityService,
     KeyProvider,
     KeyProviderError,
@@ -54,7 +55,16 @@ from kimoko.modules.storage.api import (
     file_records,
 )
 
-__all__ = ["SealReading", "SealVerification", "VerificationRequest", "request_verification"]
+__all__ = [
+    "ExaminedFile",
+    "ExaminedPage",
+    "SealReading",
+    "SealVerification",
+    "VerificationRequest",
+    "request_verification",
+]
+
+EXAMINED_FILE_MAX_BYTES = 50 * 1024 * 1024  # as `archive_max_page_bytes`: a page weighs no more
 
 _log = structlog.get_logger(__name__)
 
@@ -90,6 +100,25 @@ async def request_verification(
         if on_commit is not None:
             await on_commit(uow, asked)
     return asked
+
+
+@dataclass(frozen=True, slots=True)
+class ExaminedFile[R]:
+    """A file of a page, hashed again; `inspection` is what the caller read in its clear bytes
+    (`None` if it was not intact, too large, or the reading failed)."""
+
+    file_id: UUID
+    media_type: str
+    role: str  # `file_object.role`: `archival_rendition` or `block_file`
+    outcome: str  # `ok`, `mismatch`, `missing`, `unreadable`, `error`
+    inspection: R | None
+
+
+@dataclass(frozen=True, slots=True)
+class ExaminedPage[R]:
+    page_id: UUID
+    sealed: bool  # the manifest is intact and says what the database holds
+    files: tuple[ExaminedFile[R], ...]  # every file of the page except its manifest
 
 
 class SealVerification:
@@ -151,6 +180,53 @@ class SealVerification:
         ):
             return
 
+        manifest, others = await self._examine_all(uow, organization_id, page_id, record, content)
+        for result in (manifest, *(outcome for outcome, _ in others)):  # read before the journal
+            await self._fixity.record(uow, actor, organization_id, result)
+
+    async def examine[R](
+        self,
+        uow: UnitOfWork,
+        organization_id: UUID,
+        page_id: UUID,
+        inspect: Callable[[bytes], R],
+    ) -> ExaminedPage[R] | None:
+        """Hash the files of an archived page again and let `inspect` read the clear bytes of the
+        intact ones (E10.3c2). Records nothing: no check, no journal entry. `None` if the page has
+        no seal to compare with (withdrawn)."""
+        if await read_sealed_content(uow, organization_id, page_id) is None:
+            return None
+        record, content = await self._sealed(uow, organization_id, page_id)
+        manifest, others = await self._examine_all(
+            uow, organization_id, page_id, record, content, inspect
+        )
+        records = await file_records(uow, organization_id, [o.file_id for o, _ in others])
+        return ExaminedPage(
+            page_id,
+            manifest.outcome == "ok",
+            tuple(
+                ExaminedFile(
+                    o.file_id,
+                    records[o.file_id].media_type,
+                    records[o.file_id].role.value,
+                    o.outcome,
+                    found,
+                )
+                for o, found in others
+            ),
+        )
+
+    async def _examine_all[R](
+        self,
+        uow: UnitOfWork,
+        organization_id: UUID,
+        page_id: UUID,
+        record: seal.SealRecord,
+        content: SealedContent,
+        inspect: Callable[[bytes], R] | None = None,
+    ) -> tuple[FixityOutcome, list[tuple[FixityOutcome, R | None]]]:
+        files = _files(record, content)
+
         async def page_key() -> bytes:
             return await self._page_key(uow, organization_id, page_id)
 
@@ -162,10 +238,20 @@ class SealVerification:
             expected_sha256=record.manifest_sha256,
             keep_content=True,
         )
-        others = [
-            await self._fixity.examine(uow, organization_id, file_id, data_key=page_key)
-            for file_id in files[1:]
-        ]
+        sizes = await file_records(uow, organization_id, files[1:])
+        others: list[tuple[FixityOutcome, R | None]] = []
+        for file_id in files[1:]:
+            keep = inspect is not None and sizes[file_id].size_bytes <= EXAMINED_FILE_MAX_BYTES
+            result = await self._fixity.examine(
+                uow, organization_id, file_id, data_key=page_key, keep_content=keep
+            )
+            found: R | None = None
+            if inspect is not None and result.content is not None:
+                try:
+                    found = inspect(result.content)
+                except Exception:  # the file stays uninspected; the rule says so
+                    _log.warning("file_inspection_failed", file_id=str(file_id))
+            others.append((replace(result, content=None), found))
         if manifest.content is not None:  # intact: it can be the reference
             held = await self._held_digests(uow, organization_id, content)
             if (
@@ -173,8 +259,7 @@ class SealVerification:
                 or parse_manifest(manifest.content) != held
             ):
                 manifest = replace(manifest, outcome="mismatch")
-        for result in (manifest, *others):  # all read before the journal is locked
-            await self._fixity.record(uow, actor, organization_id, result)
+        return replace(manifest, content=None), others
 
     async def _sealed(
         self, uow: UnitOfWork, organization_id: UUID, page_id: UUID

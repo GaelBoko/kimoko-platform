@@ -80,8 +80,8 @@ class _Silent:
         return []
 
 
-def test_a_rule_that_does_not_exist_yet_is_skipped_never_passed():
-    results = evaluate([policy("security.formats")], context(), REGISTRY)
+def test_a_rule_without_an_implementation_is_skipped_never_passed():
+    results = evaluate([policy("x.unknown")], context(), REGISTRY)
     assert [r.finding.outcome for r in results] == [CheckOutcome.SKIPPED]
     assert results[0].finding.details == {"reason": "NOT_AVAILABLE"}
 
@@ -106,7 +106,7 @@ def test_a_campaign_is_ready_only_when_every_blocking_rule_passed():
 
 def test_a_blocking_rule_that_could_not_run_blocks_but_does_not_reject():
     policies = [policy("consent.sacred", rejects=True), policy("security.formats")]
-    results = evaluate(policies, context(), REGISTRY)  # formats: skipped (E10.3c2)
+    results = evaluate(policies, context(), REGISTRY)  # formats: skipped, no store
     assert overall_outcome(results, policies) is CheckOutcome.SKIPPED
     assert next_state(results, policies) is RequestState.NEEDS_CORRECTION  # not terminal
 

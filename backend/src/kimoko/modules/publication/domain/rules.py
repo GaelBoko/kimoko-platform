@@ -1,9 +1,9 @@
 """The rules of phase 1 that read the database only (E10.3a; DOMAIN_MODEL.md §9.12). Pure.
 
-E10.3c1 adds `security.antivirus`, `privacy.pii` and `quality.legibility`. Not here yet, so
-`skipped` until they come (INV-11, DB-27): `integrity.hash`, `security.formats` and
-`hidden_metadata.strip` (E10.3c2, they read the decrypted files). `consent.living_person_sheet`
-is inactive until phase 2.
+E10.3c1 adds `security.antivirus`, `privacy.pii` and `quality.legibility`; E10.3c2 adds
+`integrity.hash`, `security.formats` and `hidden_metadata.strip`, which read the decrypted files
+(`examinations`; without them they are `skipped`, never passed: INV-11, DB-27).
+`consent.living_person_sheet` is inactive until phase 2.
 `scope.exact` checks here the scope as resolved; the comparison with the generated copy is the
 publisher's (E11).
 """
@@ -17,12 +17,14 @@ from kimoko.modules.publication.domain.checking import (
     BlockFact,
     CheckContext,
     ConsentFact,
+    FileExamination,
     Finding,
     Policy,
     PublicationCheck,
     Target,
 )
 from kimoko.modules.publication.domain.checks import CheckOutcome
+from kimoko.modules.publication.domain.inspection import ALLOWED_MEDIA_TYPES, Inspection
 from kimoko.modules.publication.domain.pii import HIGH_CONFIDENCE, detect
 
 __all__ = ["REGISTRY"]
@@ -215,6 +217,136 @@ class Legibility:
         return findings or [_PASSED]
 
 
+_NOT_AVAILABLE: Final = Finding(CheckOutcome.SKIPPED, details={"reason": "NOT_AVAILABLE"})
+_NOT_READ: Final = {"reason": "NOT_INSPECTED"}
+
+
+class IntegrityHash:
+    """The files of the pages hashed again equal what was recorded, and the manifest says what the
+    database holds (the seal check of E5.8, read only)."""
+
+    code = "integrity.hash"
+    version = 1
+
+    def run(self, context: CheckContext, policy: Policy) -> Sequence[Finding]:
+        if context.examinations is None:
+            return [_NOT_AVAILABLE]
+        findings: list[Finding] = []
+        for page in context.examinations:
+            if not page.examined:
+                findings.append(
+                    Finding(
+                        CheckOutcome.ERROR, Target("page", page.page_id), {"reason": "NOT_SEALED"}
+                    )
+                )
+                continue
+            if not page.sealed:
+                findings.append(
+                    Finding(
+                        CheckOutcome.FAILED,
+                        Target("page", page.page_id),
+                        {"reason": "MANIFEST_MISMATCH"},
+                    )
+                )
+            for file in page.files:
+                if file.outcome == "ok":
+                    continue
+                outcome = CheckOutcome.ERROR if file.outcome == "error" else CheckOutcome.FAILED
+                findings.append(
+                    Finding(outcome, Target("file", file.file_id), {"reason": file.outcome.upper()})
+                )
+        return findings or [_PASSED]
+
+
+def _files_of(context: CheckContext) -> Sequence[FileExamination]:
+    return [f for page in context.examinations or () if page.examined for f in page.files]
+
+
+def _unexamined(context: CheckContext) -> list[Finding]:
+    """A page whose files were not read is never taken for clean (INV-11)."""
+    return [
+        Finding(CheckOutcome.ERROR, Target("page", p.page_id), {"reason": "NOT_EXAMINED"})
+        for p in context.examinations or ()
+        if not p.examined
+    ]
+
+
+class SecurityFormats:
+    """Only the types the platform accepts, and no active content (JavaScript, launch, forms)
+    in a PDF. A file that was not read is `error`, one that cannot be parsed `uncertain`."""
+
+    code = "security.formats"
+    version = 1
+
+    def run(self, context: CheckContext, policy: Policy) -> Sequence[Finding]:
+        if context.examinations is None:
+            return [_NOT_AVAILABLE]
+        findings = _unexamined(context)
+        for file in _files_of(context):
+            target = Target("file", file.file_id)
+            found = file.inspection
+            if file.outcome != "ok" or found is None:
+                findings.append(Finding(CheckOutcome.ERROR, target, _NOT_READ))
+            elif found.media_type not in ALLOWED_MEDIA_TYPES:
+                findings.append(
+                    Finding(CheckOutcome.FAILED, target, {"reason": "TYPE_NOT_ALLOWED"})
+                )
+            elif found.media_type.split("/")[0] != file.media_type.split("/")[0]:
+                findings.append(
+                    Finding(CheckOutcome.FAILED, target, {"reason": "MEDIA_TYPE_MISMATCH"})
+                )
+            elif not found.readable:
+                findings.append(Finding(CheckOutcome.UNCERTAIN, target, {"reason": "UNREADABLE"}))
+            elif found.active_content:
+                findings.append(
+                    Finding(
+                        CheckOutcome.FAILED,
+                        target,
+                        {"reason": "ACTIVE_CONTENT", "kinds": list(found.active_content)},
+                    )
+                )
+        return findings or [_PASSED]
+
+
+def _unexpected(file: FileExamination, found: Inspection) -> dict[str, int]:
+    """The PDF/A of a page carries the PDF blocks of the page as attachments (PDF/A-3b, E5.2): those
+    are its content, not hidden metadata."""
+    expected = {"attachments"} if file.role == "archival_rendition" else set()
+    return {k: n for k, n in found.hidden_metadata.items() if k not in expected}
+
+
+class HiddenMetadata:
+    """Properties, comments, annotations, attachments, EXIF or XMP that name a person or a place.
+    The archived file keeps them (INV-1) and the copy will not (E11): until a person decides, a
+    file that carries some is `uncertain` (E10.4). Audio is not inspected yet: `skipped`."""
+
+    code = "hidden_metadata.strip"
+    version = 1
+
+    def run(self, context: CheckContext, policy: Policy) -> Sequence[Finding]:
+        if context.examinations is None:
+            return [_NOT_AVAILABLE]
+        findings = _unexamined(context)
+        for file in _files_of(context):
+            target = Target("file", file.file_id)
+            found = file.inspection
+            if file.outcome != "ok" or found is None:
+                findings.append(Finding(CheckOutcome.ERROR, target, _NOT_READ))
+            elif not found.inspectable:
+                findings.append(Finding(CheckOutcome.SKIPPED, target, {"reason": "NOT_AVAILABLE"}))
+            elif not found.readable:
+                findings.append(Finding(CheckOutcome.UNCERTAIN, target, {"reason": "UNREADABLE"}))
+            elif hidden := _unexpected(file, found):
+                findings.append(
+                    Finding(
+                        CheckOutcome.UNCERTAIN,
+                        target,
+                        {"kinds": sorted(hidden), "count": sum(hidden.values())},
+                    )
+                )
+        return findings or [_PASSED]
+
+
 class SignaturesPhase2:
     code = "privacy.signatures"
     version = 1
@@ -235,6 +367,9 @@ REGISTRY: Final[Mapping[str, PublicationCheck]] = {
         Antivirus(),
         PersonalData(),
         Legibility(),
+        IntegrityHash(),
+        SecurityFormats(),
+        HiddenMetadata(),
         SignaturesPhase2(),
     )
 }
