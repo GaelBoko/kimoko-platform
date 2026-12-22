@@ -66,7 +66,10 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("TRUNCATE app.notification")
             # No DELETE on a file record (E3.1).
             await conn.execute(
-                "TRUNCATE app.import_page_preview, app.imported_file,"  # E7.1
+                "TRUNCATE app.publication_check_result, app.publication_check_run,"  # E10.1
+                " app.publication_authorization, app.publication_scope_item,"
+                " app.publication_request,"
+                " app.import_page_preview, app.imported_file,"  # E7.1
                 " app.block_derivative, app.page_text, app.page_seal, app.page_key,"
                 " app.consent, app.status_change, app.block_source, app.source,"
                 " app.block, app.page, app.document_member, app.document,"
@@ -85,6 +88,8 @@ async def _clean(pg: KimokoPostgres) -> None:
                 await conn.execute("DELETE FROM app.membership_role")
                 await conn.execute("DELETE FROM app.membership")
                 await conn.execute("DELETE FROM app.processing_register")
+                # The rules of the organisation only: the global rules are the migration's.
+                await conn.execute("DELETE FROM app.publication_policy")
             await conn.execute("DELETE FROM app.platform_role")
             await conn.execute("DELETE FROM app.app_user")
             await conn.execute("DELETE FROM app.organization")

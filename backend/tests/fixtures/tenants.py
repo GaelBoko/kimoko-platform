@@ -68,6 +68,18 @@ RESTRICTIVE_POLICIES: Final = {
         "upload_creator_update": ("w", _CREATOR),
     },
 }
+# Tables whose rows without organisation are *global reference rows*, readable by every
+# organisation (DATABASE_DESIGN.md §4.4): no `tenant_isolation`, two exact policies instead. The
+# global rows are seeded by the migration; an organisation writes only its own.
+GLOBAL_ROW_POLICIES: Final = {
+    "publication_policy": {
+        "policy_read": (
+            "r",
+            "((organization_id IS NULL) OR (organization_id = app.current_org()))",
+        ),
+        "policy_write": ("*", "(organization_id = app.current_org())"),
+    },
+}
 PLATFORM_ROW_POLICIES: Final = {
     "audit_log": {"platform_chain": _PLATFORM_CHAIN},
     "audit_verification": {"platform_chain": _PLATFORM_CHAIN},
@@ -431,6 +443,73 @@ async def _import_page_preview(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _publication_request(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.publication_request (id, organization_id, document_id, requested_by,"
+        " public_title) VALUES ($1, $2, $3, $4, 'Publication fictive')",
+        row_id("publication_request", org),
+        org,
+        row_id("document", org),
+        USERS[org],
+    )
+
+
+async def _publication_scope_item(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.publication_scope_item (id, organization_id, request_id, item_type,"
+        " document_id) VALUES ($1, $2, $3, 'document', $4)",
+        row_id("publication_scope_item", org),
+        org,
+        row_id("publication_request", org),
+        row_id("document", org),
+    )
+
+
+async def _publication_authorization(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.publication_authorization (id, organization_id, request_id,"
+        " authorized_by, authorized_role, declaration_version, declaration_accepted)"
+        " VALUES ($1, $2, $3, $4, 'author', '2026-11', true)",
+        row_id("publication_authorization", org),
+        org,
+        row_id("publication_request", org),
+        USERS[org],
+    )
+
+
+async def _publication_policy(conn: asyncpg.Connection, org: UUID) -> None:
+    # A rule of the organisation; the global rules come with the migration (DB-16).
+    await conn.execute(
+        "INSERT INTO app.publication_policy (id, code, version, organization_id, name_fr, family,"
+        " severity) VALUES ($1, 'quality.legibility', 2, $2, 'Lisibilité', 'quality', 'warning')",
+        row_id("publication_policy", org),
+        org,
+    )
+
+
+async def _publication_check_run(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.publication_check_run (id, organization_id, request_id, engine_version)"
+        " VALUES ($1, $2, $3, '1.0.0')",
+        row_id("publication_check_run", org),
+        org,
+        row_id("publication_request", org),
+    )
+
+
+async def _publication_check_result(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.publication_check_result (id, organization_id, run_id, policy_id,"
+        " policy_code, policy_version, target_type, outcome, severity)"
+        " SELECT $1, $2, $3, id, code, version, 'request', 'passed', severity"
+        " FROM app.publication_policy"
+        " WHERE code = 'integrity.archived' AND organization_id IS NULL",
+        row_id("publication_check_result", org),
+        org,
+        row_id("publication_check_run", org),
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
@@ -457,6 +536,12 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "block_derivative": _block_derivative,
     "imported_file": _imported_file,
     "import_page_preview": _import_page_preview,
+    "publication_request": _publication_request,
+    "publication_scope_item": _publication_scope_item,
+    "publication_authorization": _publication_authorization,
+    "publication_policy": _publication_policy,
+    "publication_check_run": _publication_check_run,
+    "publication_check_result": _publication_check_result,
 }
 
 

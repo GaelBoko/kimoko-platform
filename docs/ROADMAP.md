@@ -400,7 +400,7 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 
 | Tâche | Contenu | Références |
 |---|---|---|
-| E10.1 | Tables `publication_request`, `publication_scope_item`, `publication_authorization`, `publication_policy` (+ règles globales), `publication_check_run`, `publication_check_result`, vue `v_publication_run_ready` ; machine à états ; déclaration de responsabilité versionnée | `DATABASE_DESIGN.md` §23 (E10) ; DB-16 ; DOM-07 |
+| E10.1 | (faite, ADR 0057) Tables `publication_request`, `publication_scope_item`, `publication_authorization`, `publication_policy` (+ règles globales), `publication_check_run`, `publication_check_result`, vue `v_publication_run_ready` ; machine à états ; déclaration de responsabilité versionnée | `DATABASE_DESIGN.md` §23 (E10) ; DB-16 ; DOM-07 |
 | E10.2 | Résolution du périmètre (document, pages, blocs, exclusions, pages futures) ; blocs `sacred` / `restricted` exclus d'office | API-14 ; INV-12 ; H-03 |
 | E10.3 | Cadre `PublicationCheck` + règles de phase 1 ; règle `consent.living_person_sheet` **inactive** jusqu'à la phase 2 ; règles d'avertissement non disponibles → `skipped` | `dossier-technique.md` §8.8 ; DB-27 ; DB-17 |
 | E10.4 | Override humain d'un `uncertain` (jamais d'un `failed` bloquant) ; paramétrage d'une règle globale par l'organisation sans pouvoir la désactiver | API-12 ; INV-11 |
