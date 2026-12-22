@@ -31,6 +31,7 @@ from kimoko.modules.publication.domain.checks import (
     is_ready,
     is_rejected,
 )
+from kimoko.modules.publication.domain.inspection import Inspection
 from kimoko.modules.publication.domain.request_state import RequestState
 
 __all__ = [
@@ -39,8 +40,10 @@ __all__ = [
     "CheckContext",
     "ConsentFact",
     "EvaluatedResult",
+    "FileExamination",
     "FileFact",
     "Finding",
+    "PageExamination",
     "PageQualityFact",
     "Policy",
     "PublicationCheck",
@@ -102,6 +105,26 @@ class FileFact:
 
 
 @dataclass(frozen=True, slots=True)
+class FileExamination:
+    """A file of an archived page, hashed again and read (E10.3c2). `inspection` is `None` when the
+    file was not intact, too large or unreadable by the inspector: it was not examined."""
+
+    file_id: UUID
+    media_type: str  # as recorded
+    role: str  # `archival_rendition` or `block_file`
+    outcome: str  # fixity: `ok`, `mismatch`, `missing`, `unreadable`, `error`
+    inspection: Inspection | None
+
+
+@dataclass(frozen=True, slots=True)
+class PageExamination:
+    page_id: UUID
+    examined: bool  # False: the page has no seal to compare with
+    sealed: bool  # the manifest is intact and says what the database holds
+    files: tuple[FileExamination, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class TextFact:
     """The text of a kept block, for the checks only: it is never stored or logged (DB-17)."""
 
@@ -132,6 +155,8 @@ class CheckContext:
     files: tuple[FileFact, ...] = ()
     texts: tuple[TextFact, ...] = ()
     page_qualities: tuple[PageQualityFact, ...] = ()
+    # `None`: the worker has no store or keys, so the rules on files cannot run (INV-11, DB-27)
+    examinations: tuple[PageExamination, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)

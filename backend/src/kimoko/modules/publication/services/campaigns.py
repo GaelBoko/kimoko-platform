@@ -7,6 +7,10 @@ policy, writes the run and its results, closes the run and journals `PUBLICATION
 only). It returns the state the request should move to; moving it is the caller's, since the
 transition belongs with the action that started the campaign.
 
+The rules that read the files (`integrity.hash`, `security.formats`, `hidden_metadata.strip`,
+E10.3c2) need an `examiner` (the seal verification, with the store and the keys of the worker);
+without one they are `skipped`, never passed (INV-11).
+
 A scope that no longer resolves is not an error here: it is what `integrity.archived` and
 `consent.sacred` report, so the author sees it as a result.
 """
@@ -14,14 +18,16 @@ A scope that no longer resolves is not an error here: it is what `integrity.arch
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Protocol
 from uuid import UUID
 
 from kimoko.core import clock
 from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
+from kimoko.modules.archiving.api import ExaminedPage
 from kimoko.modules.documents.api import read_block_texts, read_scope_catalog
 from kimoko.modules.ingestion.api import read_recognized_texts
 from kimoko.modules.provenance.api import consents as consent_repository
@@ -32,7 +38,9 @@ from kimoko.modules.publication.domain.checking import (
     CheckContext,
     ConsentFact,
     EvaluatedResult,
+    FileExamination,
     FileFact,
+    PageExamination,
     PageQualityFact,
     TextFact,
     evaluate,
@@ -40,6 +48,7 @@ from kimoko.modules.publication.domain.checking import (
     overall_outcome,
 )
 from kimoko.modules.publication.domain.checks import CheckOutcome
+from kimoko.modules.publication.domain.inspection import Inspection, inspect
 from kimoko.modules.publication.domain.request_state import RequestState, require_transition
 from kimoko.modules.publication.domain.rules import REGISTRY
 from kimoko.modules.publication.domain.scope import ScopeItem
@@ -48,7 +57,20 @@ from kimoko.modules.publication.repositories.requests import RequestRecord
 from kimoko.modules.publication.services.requests import resolve_items
 from kimoko.modules.storage.api import file_records
 
-__all__ = ["CampaignOutcome", "complete_campaign", "run_campaign"]
+__all__ = ["CampaignOutcome", "PageExaminer", "complete_campaign", "run_campaign"]
+
+
+class PageExaminer(Protocol):
+    """Hashes the files of an archived page again and lets `inspect` read their clear bytes: the
+    seal verification of `archiving`, which holds the store and the keys."""
+
+    async def examine(
+        self,
+        uow: UnitOfWork,
+        organization_id: UUID,
+        page_id: UUID,
+        inspect: Callable[[bytes], Inspection],
+    ) -> ExaminedPage[Inspection] | None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +93,7 @@ async def run_campaign(
     *,
     page_id: UUID | None = None,
     run_id: UUID | None = None,
+    examiner: PageExaminer | None = None,
 ) -> CampaignOutcome:
     """`run_id`: the run `authorize` or `recheck` already opened, to fill; None opens one."""
     organization_id = request.organization_id
@@ -125,6 +148,9 @@ async def run_campaign(
         )
         for page_id in page_ids
     ]
+    examinations: tuple[PageExamination, ...] | None = None
+    if examiner is not None:
+        examinations = tuple([await _examine(examiner, uow, organization_id, p) for p in page_ids])
     context = CheckContext(
         request_id=request.id,
         today=today,
@@ -141,6 +167,7 @@ async def run_campaign(
         files=tuple(FileFact(f.id, f.media_type, f.scan_state.value) for f in stored.values()),
         texts=tuple(texts),
         page_qualities=tuple(qualities),
+        examinations=examinations,
         consents=tuple(
             ConsentFact(
                 page_id=c.page_id,
@@ -186,8 +213,34 @@ async def run_campaign(
     return CampaignOutcome(run_id, overall, state, tuple(results))
 
 
+async def _examine(
+    examiner: PageExaminer, uow: UnitOfWork, organization_id: UUID, page_id: UUID
+) -> PageExamination:
+    try:
+        found = await examiner.examine(uow, organization_id, page_id, inspect)
+    except KimokoError:  # an archived page without its seal: the rule says `error`, the run ends
+        found = None
+    if found is None:
+        return PageExamination(page_id, examined=False, sealed=False)
+    return PageExamination(
+        page_id,
+        examined=True,
+        sealed=found.sealed,
+        files=tuple(
+            FileExamination(f.file_id, f.media_type, f.role, f.outcome, f.inspection)
+            for f in found.files
+        ),
+    )
+
+
 async def complete_campaign(
-    uow: UnitOfWork, actor: AuditActor, organization_id: UUID, request_id: UUID, run_id: UUID
+    uow: UnitOfWork,
+    actor: AuditActor,
+    organization_id: UUID,
+    request_id: UUID,
+    run_id: UUID,
+    *,
+    examiner: PageExaminer | None = None,
 ) -> CampaignOutcome | None:
     """The handler of `PublicationAuthorized` and `PublicationRecheckRequested`: fills the open run
     and moves the request out of `checking`. None when the request is no longer there to check."""
@@ -195,7 +248,7 @@ async def complete_campaign(
     if request is None or request.state is not RequestState.CHECKING:
         return None
     items = await requests.list_scope(uow.session, organization_id, request_id)
-    outcome = await run_campaign(uow, actor, request, items, run_id=run_id)
+    outcome = await run_campaign(uow, actor, request, items, run_id=run_id, examiner=examiner)
     require_transition(request.state, outcome.next_state)
     await requests.set_state(
         uow.session, organization_id, request_id, outcome.next_state, at=clock.now()

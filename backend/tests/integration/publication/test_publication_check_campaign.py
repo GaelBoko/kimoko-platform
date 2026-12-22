@@ -16,13 +16,17 @@ import pytest
 
 from kimoko.core.audit import AuditActor
 from kimoko.core.db import UnitOfWork
+from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.ids import new_id
+from kimoko.modules.archiving.api import ExaminedFile, ExaminedPage
 from kimoko.modules.publication.api import (
     CampaignOutcome,
     RequestOptions,
     RequestState,
     run_campaign,
 )
+from kimoko.modules.publication.domain.inspection import Inspection
+from kimoko.modules.publication.services.campaigns import PageExaminer
 from tests.integration.documents.test_blocks_api import _text
 from tests.integration.identity.test_me_api import ORG_B
 from tests.integration.publication.test_publication_requests_service import (  # noqa: F401
@@ -49,17 +53,42 @@ IMPLEMENTED = {
 }
 
 
-async def _campaign(world: World, options: RequestOptions = OPTIONS) -> CampaignOutcome:
+async def _campaign(
+    world: World, options: RequestOptions = OPTIONS, examiner: PageExaminer | None = None
+) -> CampaignOutcome:
     policy = world.policy()
     created = await world.service.create(policy, world.document, scope=[WHOLE], options=options)
-    return await _again(world, created.request.id)
+    return await _again(world, created.request.id, examiner)
 
 
-async def _again(world: World, request_id: UUID) -> CampaignOutcome:
+async def _again(
+    world: World, request_id: UUID, examiner: PageExaminer | None = None
+) -> CampaignOutcome:
     policy = world.policy()
     view = await world.service.get(policy, request_id)
     async with UnitOfWork(world.sessions, policy.context.db_scope()) as uow:
-        return await run_campaign(uow, AuditActor.of(policy.context), view.request, view.scope)
+        return await run_campaign(
+            uow, AuditActor.of(policy.context), view.request, view.scope, examiner=examiner
+        )
+
+
+class _Examiner:
+    """What the seal verification answers for the pages of the scope, as it is told to."""
+
+    def __init__(self, *files: tuple[str, str, Inspection | None], sealed: bool = True) -> None:
+        self._files, self._sealed = files, sealed
+
+    async def examine(
+        self, uow: UnitOfWork, organization_id: UUID, page_id: UUID, inspect: Any
+    ) -> ExaminedPage[Inspection] | None:
+        return ExaminedPage(
+            page_id,
+            self._sealed,
+            tuple(
+                ExaminedFile(new_id(), "application/pdf", "archival_rendition", outcome, found)
+                for outcome, _, found in self._files
+            ),
+        )
 
 
 def _by_code(outcome: CampaignOutcome) -> dict[str, list[Any]]:
@@ -265,3 +294,69 @@ async def test_a_poor_recognition_is_a_warning_on_the_page(world: World):
     assert finding.outcome.value == "failed"
     assert dict(finding.details) == {"reason": "LOW_QUALITY", "score": 0.2}
     assert finding.target.id == page
+
+
+CLEAN = Inspection("application/pdf")
+FILE_RULES = ("integrity.hash", "security.formats", "hidden_metadata.strip")
+
+
+async def test_the_rules_on_files_run_with_the_seal_verification_and_pass_on_clean_files(
+    world: World,
+):
+    await world.page(_text("un"))
+
+    outcome = await _campaign(world, examiner=_Examiner(("ok", "", CLEAN)))
+
+    codes = _by_code(outcome)
+    for code in FILE_RULES:
+        assert [f.outcome.value for f in codes[code]] == ["passed"], code
+    assert [f.outcome.value for f in codes["privacy.signatures"]] == ["skipped"]  # phase 2
+
+
+async def test_an_altered_file_a_bad_manifest_or_active_content_keep_the_request_from_being_ready(
+    world: World,
+):
+    await world.page(_text("un"))
+    active = Inspection("application/pdf", active_content=("javascript",))
+    cases = [
+        (_Examiner(("mismatch", "", None)), "integrity.hash", "failed"),
+        (_Examiner(("ok", "", CLEAN), sealed=False), "integrity.hash", "failed"),
+        (_Examiner(("ok", "", active)), "security.formats", "failed"),
+        (_Examiner(("ok", "", None)), "security.formats", "error"),
+    ]
+    for examiner, code, expected in cases:
+        outcome = await _campaign(world, examiner=examiner)
+        assert {f.outcome.value for f in _by_code(outcome)[code]} == {expected}, code
+        assert outcome.next_state is not RequestState.READY  # INV-11
+
+
+async def test_hidden_metadata_is_uncertain_and_its_details_hold_kinds_and_counts_only(
+    world: World,
+):
+    await world.page(_text(CANARY))
+    carrying = Inspection("application/pdf", hidden_metadata={"properties": 1})
+
+    outcome = await _campaign(world, examiner=_Examiner(("ok", "", carrying)))
+
+    (finding,) = _by_code(outcome)["hidden_metadata.strip"]
+    assert finding.outcome.value == "uncertain"
+    assert dict(finding.details) == {"kinds": ["properties"], "count": 1}
+    stored = await world.sql(
+        "SELECT details::text FROM app.publication_check_result WHERE run_id = $1", outcome.run_id
+    )
+    assert CANARY not in str(stored)
+
+
+async def test_a_page_that_cannot_be_examined_is_an_error_and_the_campaign_still_ends(
+    world: World,
+):
+    await world.page(_text("un"))
+
+    class _Broken:
+        async def examine(self, *args: Any) -> ExaminedPage[Inspection] | None:
+            raise KimokoError(ErrorCode.INTERNAL_ERROR)  # archived, but no seal to read
+
+    outcome = await _campaign(world, examiner=_Broken())
+
+    assert [f.outcome.value for f in _by_code(outcome)["integrity.hash"]] == ["error"]
+    assert outcome.next_state is RequestState.NEEDS_CORRECTION

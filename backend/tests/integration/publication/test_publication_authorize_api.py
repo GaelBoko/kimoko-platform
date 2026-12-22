@@ -9,13 +9,14 @@ administrator (both with a second factor, `+mfa`), Fay an author of organisation
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from kimoko.core.config import WorkerSettings
 from kimoko.core.handlers import run_handler
 from kimoko.core.ids import new_id
 from kimoko.core.jobs import JobResources
@@ -76,7 +77,9 @@ async def _authorize(world: World, request_id: str, subject: str = "sub-ben", **
     return await _post(world, request_id, "authorize", subject, body=DECLARATION, **kw)
 
 
-async def _run_checks(world: World, sessions: async_sessionmaker[AsyncSession]) -> int:
+async def _run_checks(
+    world: World, sessions: async_sessionmaker[AsyncSession], resources: JobResources | None = None
+) -> int:
     """Run the handlers of the checks asked for and not yet handled; how many ran."""
     ran = 0
     for event_type, event, name, body in (
@@ -105,7 +108,7 @@ async def _run_checks(world: World, sessions: async_sessionmaker[AsyncSession]) 
                 event_id=str(row[0]),
                 event_type=event_type,
                 organization_id=str(ORG_B),
-                resources=JobResources(sessions),
+                resources=resources or JobResources(sessions),
             )
     return ran
 
@@ -274,3 +277,25 @@ async def test_a_replayed_authorize_authorizes_once(world: World):
     assert (first.status_code, replay.status_code) == (202, 202)
     assert replay.json() == first.json()
     assert len(await world.sql("SELECT 1 FROM app.publication_authorization")) == 1
+
+
+async def test_a_worker_with_the_store_and_the_keys_runs_the_rules_on_the_files(
+    world: World, sessions: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch
+):
+    # The page of this world is archived by SQL, without a seal: examining it is an `error`, the
+    # rules on files never say `passed` (INV-11), and the run still ends (a correctable request).
+    monkeypatch.setattr(handlers, "object_store", lambda _: object())
+    monkeypatch.setattr(handlers, "key_provider", lambda _: object())
+    await world.page(_text("un"), _text(CANARY))
+    request_id = await _submitted(world)
+    assert (await _authorize(world, request_id)).status_code == 202
+
+    resources = JobResources(sessions, settings=cast(WorkerSettings, object()))
+    assert await _run_checks(world, sessions, resources) == 1
+
+    done = (await _get(world, request_id)).json()
+    assert done["state"] == "needs_correction"
+    by_code = {r["policy_code"]: r for r in done["last_check_run"]["results"]}
+    for code in ("integrity.hash", "security.formats", "hidden_metadata.strip"):
+        assert by_code[code]["outcome"] == "error", code
+    assert CANARY not in str(done)

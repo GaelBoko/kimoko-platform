@@ -64,3 +64,20 @@ def test_an_unreadable_or_oversized_image_is_refused_with_a_stable_code(
 def test_an_overrunning_render_is_killed_and_the_next_one_is_served(seen: dict[str, Any]) -> None:
     assert seen["render_timeout"] == "timeout"
     assert seen["after_timeout"] == "rendered"
+
+
+def test_the_pdfa_we_produce_has_no_active_content_and_no_hidden_metadata(
+    seen: dict[str, Any],
+) -> None:
+    """What `security.formats` and `hidden_metadata.strip` read in it (E10.3c2, ADR 0063): the PDF
+    blocks of the page are its attachments, nothing else."""
+    assert seen["inspection_plain"] == {
+        "media_type": "application/pdf",
+        "readable": True,
+        "active_content": [],
+        "hidden_metadata": {},
+    }
+    full = seen["inspection_full"]
+    assert full["readable"]
+    assert full["active_content"] == []
+    assert full["hidden_metadata"] == {"attachments": 1}  # the one PDF block of the page

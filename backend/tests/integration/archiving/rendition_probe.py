@@ -25,6 +25,7 @@ from kimoko.modules.archiving.domain.rendition import (
 )
 from kimoko.modules.archiving.providers.verapdf_validator import VeraPdfValidator
 from kimoko.modules.archiving.providers.weasyprint_renderer import WeasyPrintRenderer
+from kimoko.modules.publication.domain.inspection import inspect
 
 LABELS = PageLabels(
     undated="Non datée",
@@ -131,6 +132,17 @@ async def main() -> None:
         "pdf_original_stored_as_is": pdf_original in pdf or b"EmbeddedFile" in pdf,
         "mentions_brand": b"kimoko" in pdf.lower(),
     }
+
+    # What the checks of a publication read in that PDF/A (E10.3c2, ADR 0063).
+    plain = await renderer.render(page(*blocks[:2]), LABELS)
+    for name, content in (("inspection_full", pdf), ("inspection_plain", plain)):
+        found = inspect(content)
+        observed[name] = {
+            "media_type": found.media_type,
+            "readable": found.readable,
+            "active_content": list(found.active_content),
+            "hidden_metadata": dict(found.hidden_metadata),
+        }
 
     # Once warmed up (done when the API starts), even the first preview is quick.
     fresh = WeasyPrintRenderer(workers=2, timeout_seconds=20)
