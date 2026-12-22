@@ -726,6 +726,13 @@ Règles :
 - Les blocs `sacred` et `restricted` sont **toujours** exclus de la résolution et signalés ; les inclure explicitement → `422 SACRED_NOT_PUBLISHABLE` 🔷 API-14.
 - `warnings` n'empêche rien ; les contrôles bloquants ont lieu après autorisation.
 
+Précisions de la réalisation (E10.2b ; ADR 0058, 0059) :
+- Seul l'**auteur du document** demande (`publication.request`) : tout autre appelant (archiviste, administrateur, autre auteur, autre organisation) reçoit `404`. `Idempotency-Key` acceptée, non obligatoire, sur `POST /publication-requests`, `…/submit` et `…/cancel`.
+- La réponse de `POST`, `GET`, `PATCH`, `submit` et `cancel` porte aussi `scope` (le périmètre demandé), les options, `requested_at`, `updated_at`, `scope_error` et `can {update, submit, cancel}` (API-04) ; `ETag` sur chaque réponse. `resolved_scope.excluded_pages` liste les numéros des pages archivées non couvertes ; `blocks` vaut `"all"` quand tous les blocs de la page sont retenus, sinon la liste de leurs identifiants.
+- `GET /publication-requests/{id}` recalcule le périmètre à chaque lecture. Si une page a été retirée depuis, la réponse reste `200` avec `resolved_scope: null`, `warnings: []` et `scope_error: {code}` ; `submit` répond alors `422 SCOPE_NOT_ARCHIVED`. Après `cancel`, `resolved_scope` vaut `null`. La dernière campagne de contrôles et ses résultats viendront avec `authorize` (E10.3).
+- `PATCH` : champs envoyés seulement ; `scope` remplace tout le périmètre ; `null` efface `public_description`, `license` et `expires_at` (`null` refusé pour `public_title`, `download_terms`, `include_future_pages` et `scope`). `428` sans `If-Match`, `412 VERSION_CONFLICT` si la version a changé (contrôle sous verrou), `409 PUBLICATION_INVALID_TRANSITION` hors `draft`.
+- `GET /publication-requests` : les demandes sur les documents dont l'appelant est l'auteur (droit dans la requête, INV-4), les plus récentes d'abord, pagination par curseur lié à ses filtres (`document_id`, `state`). Un document qui n'est pas le sien donne une liste vide, non un `404`.
+
 ### 9.7 `POST /api/v1/publication-requests/{id}/authorize`
 
 ```json

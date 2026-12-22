@@ -1,0 +1,131 @@
+"""HTTP schemas of the publication requests (API_SPECIFICATION.md §9.6, E10.2b)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+__all__ = [
+    "PublicationRequestIn",
+    "PublicationRequestListOut",
+    "PublicationRequestOut",
+    "PublicationRequestPatch",
+    "PublicationScopeItemModel",
+]
+
+_NOT_NULL = ("public_title", "download_terms", "include_future_pages")
+
+
+class PublicationScopeItemModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["document", "page", "block"]
+    page_id: UUID | None = None
+    block_id: UUID | None = None
+    excluded: bool = False
+
+
+class PublicationRequestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: UUID
+    scope: Annotated[list[PublicationScopeItemModel], Field(min_length=1, max_length=5000)]
+    include_future_pages: bool = True
+    public_title: str
+    public_description: str | None = None
+    license: str | None = None
+    download_terms: str = "view_only"
+    expires_at: datetime | None = None
+
+
+class PublicationRequestPatch(BaseModel):
+    """Fields sent only. `scope`, when present, replaces the whole scope."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scope: (
+        Annotated[list[PublicationScopeItemModel], Field(min_length=1, max_length=5000)] | None
+    ) = None
+    include_future_pages: bool | None = None
+    public_title: str | None = None
+    public_description: str | None = None
+    license: str | None = None
+    download_terms: str | None = None
+    expires_at: datetime | None = None
+
+    @field_validator(*_NOT_NULL, mode="before")
+    @classmethod
+    def _not_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("null is not allowed")
+        return value
+
+    @field_validator("scope", mode="before")
+    @classmethod
+    def _scope_not_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("null is not allowed")
+        return value
+
+
+class PublicationResolvedPageOut(BaseModel):
+    page_id: UUID
+    number: int
+    blocks: Literal["all"] | list[UUID]
+
+
+class PublicationResolvedScopeOut(BaseModel):
+    pages: list[PublicationResolvedPageOut]
+    excluded_pages: list[int]
+    future_pages_included: bool
+
+
+class PublicationWarningOut(BaseModel):
+    code: str
+    count: int
+
+
+class PublicationScopeErrorOut(BaseModel):
+    code: str
+
+
+class PublicationRequestCan(BaseModel):
+    update: bool
+    submit: bool
+    cancel: bool
+
+
+class PublicationRequestOut(BaseModel):
+    id: UUID
+    document_id: UUID
+    state: str
+    requested_at: datetime
+    updated_at: datetime
+    public_title: str
+    public_description: str | None
+    license: str | None
+    download_terms: str
+    expires_at: datetime | None
+    include_future_pages: bool
+    scope: list[PublicationScopeItemModel]
+    resolved_scope: PublicationResolvedScopeOut | None
+    scope_error: PublicationScopeErrorOut | None
+    warnings: list[PublicationWarningOut]
+    can: PublicationRequestCan
+
+
+class PublicationRequestSummaryOut(BaseModel):
+    id: UUID
+    document_id: UUID
+    state: str
+    requested_at: datetime
+    updated_at: datetime
+    public_title: str
+
+
+class PublicationRequestListOut(BaseModel):
+    items: list[PublicationRequestSummaryOut]
+    next_cursor: str | None

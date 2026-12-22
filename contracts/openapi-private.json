@@ -5273,6 +5273,503 @@
         }
       }
     },
+    "/api/v1/publication-requests": {
+      "post": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Créer une demande de publication en brouillon (P5)",
+        "description": "`Idempotency-Key` acceptée. Le périmètre est résolu aussitôt : `422 SCOPE_NOT_ARCHIVED` (page ou bloc non archivé), `422 SACRED_NOT_PUBLISHABLE` (bloc `sacred` ou `restricted` demandé), `422 VALIDATION_ERROR` (champ `scope`). Seul l'auteur du document demande ; sinon `404`. Les `warnings` n'empêchent rien.",
+        "operationId": "create_request_api_v1_publication_requests_post",
+        "parameters": [
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationRequestIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationRequestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Mes demandes de publication",
+        "description": "Les demandes sur les documents dont l'appelant est l'auteur, les plus récentes d'abord. Un document qui n'est pas le sien donne une liste vide.",
+        "operationId": "list_requests_api_v1_publication_requests_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationRequestListOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publication-requests/{request_id}": {
+      "get": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Détail d'une demande, périmètre résolu et avertissements",
+        "description": "Le périmètre est recalculé à chaque lecture. Si une page a été retirée depuis, la réponse reste `200` avec `resolved_scope: null` et `scope_error` : l'auteur peut encore la lire, la corriger ou l'annuler. La dernière campagne de contrôles viendra avec E10.3.",
+        "operationId": "get_request_api_v1_publication_requests__request_id__get",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationRequestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Modifier le périmètre et les options (brouillon, If-Match obligatoire)",
+        "description": "Champs envoyés seulement ; `scope` remplace tout le périmètre ; `null` efface `public_description`, `license` et `expires_at`. `428` sans `If-Match`, `412 VERSION_CONFLICT`, `409 PUBLICATION_INVALID_TRANSITION` hors `draft`.",
+        "operationId": "update_request_api_v1_publication_requests__request_id__patch",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationRequestPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationRequestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publication-requests/{request_id}/submit": {
+      "post": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Soumettre la demande à l'autorisation (draft → awaiting_authorization)",
+        "description": "`Idempotency-Key` acceptée. Le périmètre est résolu de nouveau : `422 SCOPE_NOT_ARCHIVED` si une page a été retirée, `422 VALIDATION_ERROR` (`EMPTY`) s'il ne couvre aucune page, `409 PUBLICATION_INVALID_TRANSITION` hors `draft`.",
+        "operationId": "submit_request_api_v1_publication_requests__request_id__submit_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationRequestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publication-requests/{request_id}/cancel": {
+      "post": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Annuler la demande (draft, awaiting_authorization ou needs_correction)",
+        "description": "`Idempotency-Key` acceptée. `409 PUBLICATION_INVALID_TRANSITION` sinon.",
+        "operationId": "cancel_request_api_v1_publication_requests__request_id__cancel_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationRequestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/files/content/{token}": {
       "get": {
         "tags": [
@@ -9328,6 +9825,539 @@
           "page_count"
         ],
         "title": "PreviewFileOut"
+      },
+      "PublicationRequestCan": {
+        "properties": {
+          "update": {
+            "type": "boolean",
+            "title": "Update"
+          },
+          "submit": {
+            "type": "boolean",
+            "title": "Submit"
+          },
+          "cancel": {
+            "type": "boolean",
+            "title": "Cancel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "update",
+          "submit",
+          "cancel"
+        ],
+        "title": "PublicationRequestCan"
+      },
+      "PublicationRequestIn": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "scope": {
+            "items": {
+              "$ref": "#/components/schemas/PublicationScopeItemModel"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Scope"
+          },
+          "include_future_pages": {
+            "type": "boolean",
+            "title": "Include Future Pages",
+            "default": true
+          },
+          "public_title": {
+            "type": "string",
+            "title": "Public Title"
+          },
+          "public_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Description"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "download_terms": {
+            "type": "string",
+            "title": "Download Terms",
+            "default": "view_only"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document_id",
+          "scope",
+          "public_title"
+        ],
+        "title": "PublicationRequestIn"
+      },
+      "PublicationRequestListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicationRequestSummaryOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "PublicationRequestListOut"
+      },
+      "PublicationRequestOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "public_title": {
+            "type": "string",
+            "title": "Public Title"
+          },
+          "public_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Description"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "download_terms": {
+            "type": "string",
+            "title": "Download Terms"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "include_future_pages": {
+            "type": "boolean",
+            "title": "Include Future Pages"
+          },
+          "scope": {
+            "items": {
+              "$ref": "#/components/schemas/PublicationScopeItemModel"
+            },
+            "type": "array",
+            "title": "Scope"
+          },
+          "resolved_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationResolvedScopeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope_error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationScopeErrorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/PublicationWarningOut"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "can": {
+            "$ref": "#/components/schemas/PublicationRequestCan"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "document_id",
+          "state",
+          "requested_at",
+          "updated_at",
+          "public_title",
+          "public_description",
+          "license",
+          "download_terms",
+          "expires_at",
+          "include_future_pages",
+          "scope",
+          "resolved_scope",
+          "scope_error",
+          "warnings",
+          "can"
+        ],
+        "title": "PublicationRequestOut"
+      },
+      "PublicationRequestPatch": {
+        "properties": {
+          "scope": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PublicationScopeItemModel"
+                },
+                "type": "array",
+                "maxItems": 5000,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope"
+          },
+          "include_future_pages": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Include Future Pages"
+          },
+          "public_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Title"
+          },
+          "public_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Description"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "download_terms": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Terms"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PublicationRequestPatch",
+        "description": "Fields sent only. `scope`, when present, replaces the whole scope."
+      },
+      "PublicationRequestSummaryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "public_title": {
+            "type": "string",
+            "title": "Public Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "document_id",
+          "state",
+          "requested_at",
+          "updated_at",
+          "public_title"
+        ],
+        "title": "PublicationRequestSummaryOut"
+      },
+      "PublicationResolvedPageOut": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "blocks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "all"
+              },
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Blocks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "number",
+          "blocks"
+        ],
+        "title": "PublicationResolvedPageOut"
+      },
+      "PublicationResolvedScopeOut": {
+        "properties": {
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PublicationResolvedPageOut"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "excluded_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Excluded Pages"
+          },
+          "future_pages_included": {
+            "type": "boolean",
+            "title": "Future Pages Included"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages",
+          "excluded_pages",
+          "future_pages_included"
+        ],
+        "title": "PublicationResolvedScopeOut"
+      },
+      "PublicationScopeErrorOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "PublicationScopeErrorOut"
+      },
+      "PublicationScopeItemModel": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "document",
+              "page",
+              "block"
+            ],
+            "title": "Type"
+          },
+          "page_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Id"
+          },
+          "block_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Id"
+          },
+          "excluded": {
+            "type": "boolean",
+            "title": "Excluded",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "PublicationScopeItemModel"
+      },
+      "PublicationWarningOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "count"
+        ],
+        "title": "PublicationWarningOut"
       },
       "ReadinessStatus": {
         "properties": {

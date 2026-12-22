@@ -1,0 +1,308 @@
+"""Endpoints of the publication requests (API_SPECIFICATION.md §9.6, E10.2b). No rule and no
+rights check here (CLAUDE.md §7.2): `PublicationRequestService` decides with `AccessPolicy`.
+`authorize` and `recheck` come with E10.3."""
+
+from __future__ import annotations
+
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from kimoko.core import idempotency
+from kimoko.core.errors import ErrorCode, FieldError, KimokoError
+from kimoko.core.idempotency import IdempotentRequest, IdempotentResponse, StoredResponse
+from kimoko.core.pagination import CursorCodec, clamp_limit, cursor_codec
+from kimoko.core.security.access import AccessPolicy
+from kimoko.modules.identity.api import access_policy, database_sessions, idempotency_key
+from kimoko.modules.publication.domain.options import RequestOptions
+from kimoko.modules.publication.domain.request_state import RequestState, can_transition
+from kimoko.modules.publication.domain.scope import ScopeItem, ScopeItemType
+from kimoko.modules.publication.schemas import (
+    PublicationRequestCan,
+    PublicationRequestIn,
+    PublicationRequestListOut,
+    PublicationRequestOut,
+    PublicationRequestPatch,
+    PublicationRequestSummaryOut,
+    PublicationResolvedPageOut,
+    PublicationResolvedScopeOut,
+    PublicationScopeErrorOut,
+    PublicationScopeItemModel,
+    PublicationWarningOut,
+)
+from kimoko.modules.publication.services.requests import PublicationRequestService, RequestView
+
+router = APIRouter(tags=["publication"])
+
+Sessions = Annotated[async_sessionmaker[AsyncSession], Depends(database_sessions)]
+Policy = Annotated[AccessPolicy, Depends(access_policy)]
+Cursors = Annotated[CursorCodec, Depends(cursor_codec)]
+OptionalKey = Annotated[IdempotentRequest | None, Depends(idempotency_key)]
+IfMatch = Annotated[str | None, Header(alias="If-Match")]
+
+_OPTION_FIELDS = (
+    "public_title",
+    "public_description",
+    "license",
+    "download_terms",
+    "expires_at",
+    "include_future_pages",
+)
+
+
+def _items(models: list[PublicationScopeItemModel]) -> list[ScopeItem]:
+    return [
+        ScopeItem(
+            ScopeItemType(m.type), page_id=m.page_id, block_id=m.block_id, excluded=m.excluded
+        )
+        for m in models
+    ]
+
+
+def _item_out(item: ScopeItem) -> PublicationScopeItemModel:
+    return PublicationScopeItemModel(
+        type=item.item_type.value,
+        page_id=item.page_id,
+        block_id=item.block_id,
+        excluded=item.excluded,
+    )
+
+
+def _resolved(view: RequestView) -> PublicationResolvedScopeOut | None:
+    """§9.6 `resolved_scope`: the archived pages covered, with their number and their blocks
+    (`"all"` when every block of the page is kept), and the numbers of the archived pages left
+    out."""
+    resolution, catalog = view.resolution, view.catalog
+    if resolution is None or catalog is None:
+        return None
+    covered = set(resolution.page_ids)
+    kept = set(resolution.block_ids)
+    pages: list[PublicationResolvedPageOut] = []
+    for page in catalog.pages:
+        if page.id not in covered or page.number is None:
+            continue
+        own = [block.id for block in catalog.blocks if block.page_id == page.id]
+        chosen = [block_id for block_id in own if block_id in kept]
+        pages.append(
+            PublicationResolvedPageOut(
+                page_id=page.id,
+                number=page.number,
+                blocks="all" if len(chosen) == len(own) else chosen,
+            )
+        )
+    excluded = [
+        page.number
+        for page in catalog.pages
+        if page.state == "archived" and page.number is not None and page.id not in covered
+    ]
+    return PublicationResolvedScopeOut(
+        pages=pages,
+        excluded_pages=excluded,
+        future_pages_included=view.request.options.include_future_pages,
+    )
+
+
+def _out(view: RequestView) -> PublicationRequestOut:
+    record = view.request
+    options = record.options
+    warnings = (
+        []
+        if view.resolution is None
+        else [
+            PublicationWarningOut(code=w.value, count=n)
+            for w, n in view.resolution.warnings.items()
+        ]
+    )
+    return PublicationRequestOut(
+        id=record.id,
+        document_id=record.document_id,
+        state=record.state.value,
+        requested_at=record.requested_at,
+        updated_at=record.updated_at,
+        public_title=options.public_title,
+        public_description=options.public_description,
+        license=options.license,
+        download_terms=options.download_terms,
+        expires_at=options.expires_at,
+        include_future_pages=options.include_future_pages,
+        scope=[_item_out(item) for item in view.scope],
+        resolved_scope=_resolved(view),
+        scope_error=None
+        if view.scope_error is None
+        else PublicationScopeErrorOut(code=view.scope_error.value),
+        warnings=warnings,
+        can=PublicationRequestCan(
+            update=record.state is RequestState.DRAFT,
+            submit=can_transition(record.state, RequestState.AWAITING_AUTHORIZATION),
+            cancel=can_transition(record.state, RequestState.CANCELLED),
+        ),
+    )
+
+
+def _service(
+    sessions: async_sessionmaker[AsyncSession], cursors: CursorCodec
+) -> PublicationRequestService:
+    return PublicationRequestService(sessions, cursors)
+
+
+@router.post(
+    "/publication-requests",
+    status_code=201,
+    response_model=PublicationRequestOut,
+    summary="Créer une demande de publication en brouillon (P5)",
+    description="`Idempotency-Key` acceptée. Le périmètre est résolu aussitôt : `422 "
+    "SCOPE_NOT_ARCHIVED` (page ou bloc non archivé), `422 SACRED_NOT_PUBLISHABLE` (bloc `sacred` "
+    "ou `restricted` demandé), `422 VALIDATION_ERROR` (champ `scope`). Seul l'auteur du document "
+    "demande ; sinon `404`. Les `warnings` n'empêchent rien.",
+)
+async def create_request(
+    body: PublicationRequestIn,
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    key: OptionalKey,
+) -> JSONResponse:
+    def render(view: RequestView) -> StoredResponse:
+        return idempotency.render(201, _out(view), {"ETag": view.etag})
+
+    respond = IdempotentResponse(key, render)
+    view = await _service(sessions, cursors).create(
+        policy,
+        body.document_id,
+        scope=_items(body.scope),
+        options=RequestOptions(
+            public_title=body.public_title,
+            public_description=body.public_description,
+            license=body.license,
+            download_terms=body.download_terms,
+            expires_at=body.expires_at,
+            include_future_pages=body.include_future_pages,
+        ),
+        on_commit=respond,
+    )
+    return respond.response(view)
+
+
+@router.get(
+    "/publication-requests",
+    response_model=PublicationRequestListOut,
+    summary="Mes demandes de publication",
+    description="Les demandes sur les documents dont l'appelant est l'auteur, les plus récentes "
+    "d'abord. Un document qui n'est pas le sien donne une liste vide.",
+)
+async def list_requests(
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    document_id: Annotated[UUID | None, Query()] = None,
+    state: Annotated[str | None, Query()] = None,
+    limit: Annotated[int | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
+) -> PublicationRequestListOut:
+    try:
+        wanted = None if state is None else RequestState(state)
+    except ValueError:
+        raise KimokoError(
+            ErrorCode.VALIDATION_ERROR, field_errors=[FieldError("state", "INVALID", "invalid")]
+        ) from None
+    page = await _service(sessions, cursors).list(
+        policy, document_id=document_id, state=wanted, limit=clamp_limit(limit), cursor=cursor
+    )
+    return PublicationRequestListOut(
+        items=[
+            PublicationRequestSummaryOut(
+                id=r.id,
+                document_id=r.document_id,
+                state=r.state.value,
+                requested_at=r.requested_at,
+                updated_at=r.updated_at,
+                public_title=r.options.public_title,
+            )
+            for r in page.items
+        ],
+        next_cursor=page.next_cursor,
+    )
+
+
+@router.get(
+    "/publication-requests/{request_id}",
+    response_model=PublicationRequestOut,
+    summary="Détail d'une demande, périmètre résolu et avertissements",
+    description="Le périmètre est recalculé à chaque lecture. Si une page a été retirée depuis, la "
+    "réponse reste `200` avec `resolved_scope: null` et `scope_error` : l'auteur peut encore la "
+    "lire, la corriger ou l'annuler. La dernière campagne de contrôles viendra avec E10.3.",
+)
+async def get_request(
+    request_id: UUID, response: Response, policy: Policy, sessions: Sessions, cursors: Cursors
+) -> PublicationRequestOut:
+    view = await _service(sessions, cursors).get(policy, request_id)
+    response.headers["ETag"] = view.etag
+    return _out(view)
+
+
+@router.patch(
+    "/publication-requests/{request_id}",
+    response_model=PublicationRequestOut,
+    summary="Modifier le périmètre et les options (brouillon, If-Match obligatoire)",
+    description="Champs envoyés seulement ; `scope` remplace tout le périmètre ; `null` efface "
+    "`public_description`, `license` et `expires_at`. `428` sans `If-Match`, `412 "
+    "VERSION_CONFLICT`, `409 PUBLICATION_INVALID_TRANSITION` hors `draft`.",
+)
+async def update_request(
+    request_id: UUID,
+    body: PublicationRequestPatch,
+    response: Response,
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    if_match: IfMatch = None,
+) -> PublicationRequestOut:
+    sent = body.model_dump(exclude_unset=True)
+    view = await _service(sessions, cursors).update(
+        policy,
+        request_id,
+        if_match=if_match if if_match is not None else "",
+        scope=_items(body.scope) if body.scope is not None else None,
+        changes={name: sent[name] for name in _OPTION_FIELDS if name in sent},
+    )
+    response.headers["ETag"] = view.etag
+    return _out(view)
+
+
+@router.post(
+    "/publication-requests/{request_id}/submit",
+    response_model=PublicationRequestOut,
+    summary="Soumettre la demande à l'autorisation (draft → awaiting_authorization)",
+    description="`Idempotency-Key` acceptée. Le périmètre est résolu de nouveau : `422 "
+    "SCOPE_NOT_ARCHIVED` si une page a été retirée, `422 VALIDATION_ERROR` (`EMPTY`) s'il ne "
+    "couvre aucune page, `409 PUBLICATION_INVALID_TRANSITION` hors `draft`.",
+)
+async def submit_request(
+    request_id: UUID, policy: Policy, sessions: Sessions, cursors: Cursors, key: OptionalKey
+) -> JSONResponse:
+    def render(view: RequestView) -> StoredResponse:
+        return idempotency.render(200, _out(view), {"ETag": view.etag})
+
+    respond = IdempotentResponse(key, render)
+    view = await _service(sessions, cursors).submit(policy, request_id, on_commit=respond)
+    return respond.response(view)
+
+
+@router.post(
+    "/publication-requests/{request_id}/cancel",
+    response_model=PublicationRequestOut,
+    summary="Annuler la demande (draft, awaiting_authorization ou needs_correction)",
+    description="`Idempotency-Key` acceptée. `409 PUBLICATION_INVALID_TRANSITION` sinon.",
+)
+async def cancel_request(
+    request_id: UUID, policy: Policy, sessions: Sessions, cursors: Cursors, key: OptionalKey
+) -> JSONResponse:
+    def render(view: RequestView) -> StoredResponse:
+        return idempotency.render(200, _out(view), {"ETag": view.etag})
+
+    respond = IdempotentResponse(key, render)
+    view = await _service(sessions, cursors).cancel(policy, request_id, on_commit=respond)
+    return respond.response(view)
