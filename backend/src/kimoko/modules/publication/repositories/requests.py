@@ -22,6 +22,7 @@ from kimoko.modules.publication.domain.scope import ScopeItem, ScopeItemType
 __all__ = [
     "RequestRecord",
     "insert",
+    "insert_authorization",
     "list_scope",
     "read",
     "read_many",
@@ -262,3 +263,35 @@ async def read_many(
         params["after_at"], params["after_id"] = after
     query = text(f"{_LIST_HEAD}{clauses} ORDER BY r.requested_at DESC, r.id DESC LIMIT :limit")
     return [_record(tuple(row)) for row in (await session.execute(query, params)).all()]
+
+
+_INSERT_AUTHORIZATION = text(
+    "INSERT INTO app.publication_authorization (id, organization_id, request_id, authorized_by,"
+    " authorized_role, authorized_at, declaration_version, declaration_accepted)"
+    " VALUES (:id, :org, :request, :by, :role, :at, :version, true)"
+)
+
+
+async def insert_authorization(
+    session: AsyncSession,
+    *,
+    organization_id: UUID,
+    request_id: UUID,
+    authorized_by: UUID,
+    authorized_role: str,
+    at: datetime,
+    declaration_version: str,
+) -> None:
+    """The declaration an authoriser accepted, kept with who and in which capacity (R14)."""
+    await session.execute(
+        _INSERT_AUTHORIZATION,
+        {
+            "id": ids.new_id(),
+            "org": organization_id,
+            "request": request_id,
+            "by": authorized_by,
+            "role": authorized_role,
+            "at": at,
+            "version": declaration_version,
+        },
+    )

@@ -16,11 +16,23 @@ from kimoko.core.errors import ErrorCode, FieldError, KimokoError
 from kimoko.core.idempotency import IdempotentRequest, IdempotentResponse, StoredResponse
 from kimoko.core.pagination import CursorCodec, clamp_limit, cursor_codec
 from kimoko.core.security.access import AccessPolicy
-from kimoko.modules.identity.api import access_policy, database_sessions, idempotency_key
+from kimoko.modules.identity.api import (
+    access_policy,
+    database_sessions,
+    idempotency_key,
+    required_idempotency_key,
+)
+from kimoko.modules.publication.domain.checks import CheckOutcome, Severity
 from kimoko.modules.publication.domain.options import RequestOptions
 from kimoko.modules.publication.domain.request_state import RequestState, can_transition
 from kimoko.modules.publication.domain.scope import ScopeItem, ScopeItemType
+from kimoko.modules.publication.repositories.checks import ResultRecord
 from kimoko.modules.publication.schemas import (
+    PublicationAuthorizedOut,
+    PublicationAuthorizeIn,
+    PublicationCheckResultOut,
+    PublicationCheckRunOut,
+    PublicationCheckTargetOut,
     PublicationRequestCan,
     PublicationRequestIn,
     PublicationRequestListOut,
@@ -33,7 +45,11 @@ from kimoko.modules.publication.schemas import (
     PublicationScopeItemModel,
     PublicationWarningOut,
 )
-from kimoko.modules.publication.services.requests import PublicationRequestService, RequestView
+from kimoko.modules.publication.services.requests import (
+    AuthorizationStarted,
+    PublicationRequestService,
+    RequestView,
+)
 
 router = APIRouter(tags=["publication"])
 
@@ -105,6 +121,50 @@ def _resolved(view: RequestView) -> PublicationResolvedScopeOut | None:
     )
 
 
+def _check_run(view: RequestView) -> PublicationCheckRunOut | None:
+    """The latest campaign with its results. A target is named by what the author sees (the
+    number of a page, the position of a block), never by content (DB-17)."""
+    run, catalog = view.last_run, view.catalog
+    if run is None:
+        return None
+    numbers = {p.id: p.number for p in catalog.pages} if catalog else {}
+    blocks = {b.id: b for b in catalog.blocks} if catalog else {}
+
+    def target(result: ResultRecord) -> PublicationCheckTargetOut:
+        if result.target_type == "page" and result.target_id is not None:
+            return PublicationCheckTargetOut(type="page", number=numbers.get(result.target_id))
+        if result.target_type == "block" and result.target_id in blocks:
+            block = blocks[result.target_id]
+            return PublicationCheckTargetOut(
+                type="block", page_number=numbers.get(block.page_id), block_position=block.position
+            )
+        return PublicationCheckTargetOut(type=result.target_type)
+
+    return PublicationCheckRunOut(
+        id=run.id,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        engine_version=run.engine_version,
+        ready=view.ready,
+        results=[
+            PublicationCheckResultOut(
+                id=r.id,
+                policy_code=r.policy_code,
+                policy_version=r.policy_version,
+                severity=r.severity.value,
+                target=target(r),
+                outcome=r.outcome.value,
+                details=r.details,
+                overridable=r.outcome is CheckOutcome.UNCERTAIN
+                and r.severity is Severity.BLOCKING
+                and not r.lifted,
+                overridden=r.lifted,
+            )
+            for r in run.results
+        ],
+    )
+
+
 def _out(view: RequestView) -> PublicationRequestOut:
     record = view.request
     options = record.options
@@ -134,10 +194,13 @@ def _out(view: RequestView) -> PublicationRequestOut:
         if view.scope_error is None
         else PublicationScopeErrorOut(code=view.scope_error.value),
         warnings=warnings,
+        last_check_run=_check_run(view),
         can=PublicationRequestCan(
             update=record.state is RequestState.DRAFT,
             submit=can_transition(record.state, RequestState.AWAITING_AUTHORIZATION),
             cancel=can_transition(record.state, RequestState.CANCELLED),
+            authorize=view.can_authorize and record.state is RequestState.AWAITING_AUTHORIZATION,
+            recheck=view.can_authorize and record.state is RequestState.NEEDS_CORRECTION,
         ),
     )
 
@@ -306,3 +369,65 @@ async def cancel_request(
     respond = IdempotentResponse(key, render)
     view = await _service(sessions, cursors).cancel(policy, request_id, on_commit=respond)
     return respond.response(view)
+
+
+RequiredKey = Annotated[IdempotentRequest, Depends(required_idempotency_key)]
+
+
+def _started(started: AuthorizationStarted) -> StoredResponse:
+    request_id = started.request.id
+    return idempotency.render(
+        202,
+        PublicationAuthorizedOut(
+            id=request_id, state=started.request.state.value, check_run_id=started.run_id
+        ),
+        {"Location": f"/api/v1/publication-requests/{request_id}"},
+    )
+
+
+@router.post(
+    "/publication-requests/{request_id}/authorize",
+    status_code=202,
+    response_model=PublicationAuthorizedOut,
+    summary="Autoriser la publication et lancer les contrôles (§9.7)",
+    description="`Idempotency-Key` obligatoire (`428`). Réservé à l'auteur du document, à "
+    "l'archiviste d'un fonds institutionnel et à l'administrateur (second facteur selon le rôle) ; "
+    "tout autre appelant : `404`. `422 DECLARATION_REQUIRED` (déclaration refusée ou version "
+    "périmée), `422 RIGHTS_REQUIRED` (licence absente), `409 PUBLICATION_INVALID_TRANSITION` hors "
+    "`awaiting_authorization`. La demande passe à `checking` ; les résultats se lisent sur "
+    "`GET /publication-requests/{id}` (`last_check_run`).",
+)
+async def authorize_request(
+    request_id: UUID,
+    body: PublicationAuthorizeIn,
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    key: RequiredKey,
+) -> JSONResponse:
+    respond = IdempotentResponse(key, _started)
+    started = await _service(sessions, cursors).authorize(
+        policy,
+        request_id,
+        declaration_version=body.declaration_version,
+        accepted=body.declaration_accepted,
+        on_commit=respond,
+    )
+    return respond.response(started)
+
+
+@router.post(
+    "/publication-requests/{request_id}/recheck",
+    status_code=202,
+    response_model=PublicationAuthorizedOut,
+    summary="Relancer les contrôles après correction (needs_correction → checking)",
+    description="`Idempotency-Key` acceptée. Mêmes droits qu'`authorize`. `409 "
+    "PUBLICATION_INVALID_TRANSITION` hors `needs_correction`. Ouvre une nouvelle campagne ; les "
+    "précédentes sont conservées.",
+)
+async def recheck_request(
+    request_id: UUID, policy: Policy, sessions: Sessions, cursors: Cursors, key: OptionalKey
+) -> JSONResponse:
+    respond = IdempotentResponse(key, _started)
+    started = await _service(sessions, cursors).recheck(policy, request_id, on_commit=respond)
+    return respond.response(started)

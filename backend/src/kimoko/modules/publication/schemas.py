@@ -96,6 +96,49 @@ class PublicationRequestCan(BaseModel):
     update: bool
     submit: bool
     cancel: bool
+    authorize: bool
+    recheck: bool
+
+
+class PublicationAuthorizeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    declaration_version: str
+    declaration_accepted: bool
+
+
+class PublicationAuthorizedOut(BaseModel):
+    id: UUID
+    state: str
+    check_run_id: UUID
+
+
+class PublicationCheckTargetOut(BaseModel):
+    type: str
+    number: int | None = None  # a page
+    page_number: int | None = None  # a block
+    block_position: int | None = None
+
+
+class PublicationCheckResultOut(BaseModel):
+    id: UUID
+    policy_code: str
+    policy_version: int
+    severity: str
+    target: PublicationCheckTargetOut
+    outcome: str
+    details: dict[str, object]
+    overridable: bool
+    overridden: bool
+
+
+class PublicationCheckRunOut(BaseModel):
+    id: UUID
+    started_at: datetime
+    finished_at: datetime | None
+    engine_version: str
+    ready: bool
+    results: list[PublicationCheckResultOut]
 
 
 class PublicationRequestOut(BaseModel):
@@ -114,6 +157,7 @@ class PublicationRequestOut(BaseModel):
     resolved_scope: PublicationResolvedScopeOut | None
     scope_error: PublicationScopeErrorOut | None
     warnings: list[PublicationWarningOut]
+    last_check_run: PublicationCheckRunOut | None
     can: PublicationRequestCan
 
 
