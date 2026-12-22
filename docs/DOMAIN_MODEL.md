@@ -770,7 +770,7 @@ La page affiche : cadenas, numéro, date d'archivage, empreinte courte (`<SealBa
 
 ### 9.11 Demander et autoriser une publication (P5, R14, R15)
 
-- **Qui** : `publication.request` (auteur sur ses documents, archiviste) ; `publication.authorize` (auteur sur ses documents ✅, archiviste sur fonds institutionnel, org_admin).
+- **Qui** : `publication.request` (auteur sur ses documents seulement : décision du 22/12/2026, ADR 0058 ; la matrice §5.3 de SECURITY_MODEL donne `all` à l'archiviste, divergence à aligner) ; `publication.authorize` (auteur sur ses documents ✅, archiviste sur fonds institutionnel, org_admin).
 - **Préconditions de la demande** : le périmètre ne contient que du **contenu archivé** (pages `archived`, blocs de pages `archived`) ; pas de page `withdrawn`.
 - **Préconditions de l'autorisation** : acceptation de la **déclaration de responsabilité** dans sa version en vigueur ; licence ou droits de diffusion renseignés.
 - **Effets** : demande `authorized` ; option pages futures fixée (défaut : oui pour un périmètre « document entier ») ; lancement de la campagne de contrôles.
@@ -915,6 +915,8 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `DocumentSealed` | Un document est scellé | `document_id` | Publication |
 | `PageWithdrawn` | Un retrait exceptionnel est exécuté | `page_id`, `document_id`, `reason_code`, `crypto_shred` | Publication, Stockage, Recherche |
 | `ConsentRevoked` | Un consentement est révoqué | `consent_id`, `page_id?`, `block_id?` | Publication |
+| `PublicationRequestSubmitted` | Une demande est envoyée à l'autorisation (E10.2a) | `request_id`, `document_id` | — |
+| `PublicationRequestCancelled` | Une demande est abandonnée avant autorisation (E10.2a) | `request_id`, `document_id` | — |
 | `PublicationAuthorized` | Une demande est autorisée | `request_id`, `document_id` | Publication (contrôles) |
 | `PublicationPublished` | Une publication (ou une page future) est en ligne | `publication_id`, `page_ids` | Veille (ph. 3) |
 | `PublicationWithdrawn` | Une publication est retirée | `publication_id` | Publication (publisher) |
@@ -939,7 +941,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 | Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
 | Import | `IMPORT_UPLOADED`, `IMPORT_CONVERTED`, `IMPORT_CONVERSION_FAILED`, `IMPORT_PAGE_EDITED`, `IMPORT_PAGE_REVIEWED`, `IMPORT_ACCEPTED`, `IMPORT_ACCEPT_FAILED`, `IMPORT_REJECTED` |
 | Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |
-| Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORT_HANDLED` |
+| Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_SUBMITTED`, `PUBLICATION_CANCELLED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORT_HANDLED` |
 | Accès et intégrité | `FILE_ACCESSED`, `FIXITY_CHECKED`, `FIXITY_FAILED`, `ORPHAN_PURGED`, `WORKING_FILE_PURGED`, `EXPORT_CREATED`, `AUDIT_CHAIN_VERIFIED` |
 | Paramètres | `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` |
 | IA (phase 2) | `AI_CALL` (modèle, version, identifiants des passages envoyés) |

@@ -244,6 +244,7 @@ _DB_MESSAGE_CODES: Final[Mapping[str, ErrorCode]] = {
         ErrorCode.DOCUMENTED_FACT_REQUIRES_ARCHIVED_SOURCE
     ),
     "scope_not_archived": ErrorCode.SCOPE_NOT_ARCHIVED,
+    "publication_scope_frozen": ErrorCode.PUBLICATION_INVALID_TRANSITION,  # E10.2a
 }
 # Unique constraints a user can meet, by name (a duplicate key is a business outcome there).
 _DB_CONSTRAINT_CODES: Final[Mapping[str, ErrorCode]] = {

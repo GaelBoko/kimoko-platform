@@ -986,6 +986,8 @@ RLS : toutes les tables de cette section (règles globales de `publication_polic
 
 Implémentation (E10.1, migration `e10_1_private_publication`, ADR 0057) : les types `publication_request_state`, `scope_item_type`, `check_outcome` et `check_severity` sont créés ici (`publication_state` viendra avec les tables du publisher, E11.2). Six tables et la vue `v_publication_run_ready` (`security_invoker`), au DDL de référence ; les références à une table de l'organisation sont des clés étrangères composites `(id, organization_id)`. `publication_policy` a `policy_read` et `policy_write` (§4.4) et reçoit les 14 règles globales de la phase 1, version 1, identifiants fixes (uuid5 du code) ; aucune gravité n'est modifiée (`privacy.pii` reste bloquante, à revoir en E10.3). Droits de `app_rw` : lecture et insertion partout ; mise à jour limitée à l'état et aux options d'une demande, à la fin d'une campagne et à la levée d'un résultat ; aucune suppression, aucune mise à jour d'une règle (nouvelle version). Pas de trigger : le changement d'état est de la responsabilité du service (E10.2), la machine à états est dans `publication.domain.request_state`.
 
+Implémentation (E10.2a, migration `e10_2_private_publication_scope`, ADR 0058) : `trg_publication_scope_archived` (§23, oublié en E10.1), aussi pour un élément `excluded`, et `trg_publication_scope_draft` (BEFORE INSERT OR DELETE : le périmètre ne change que tant que la demande est `draft`, `publication_scope_frozen`). Écart au « aucune suppression » ci-dessus : `app_rw` reçoit `DELETE` sur `publication_scope_item`, le périmètre d'un brouillon étant remplacé en bloc.
+
 ---
 
 ## 13. Base privée — socle : journal, outbox, idempotence, intégrité, notifications

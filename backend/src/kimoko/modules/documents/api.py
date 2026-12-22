@@ -1,5 +1,6 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
+E10.2a: `read_publishable_document` and `read_scope_catalog`, for a publication request.
 E9.2: `citation_text`, the citation of a search result.
 E9.1: `readable_document_ids` and `visible_draft_page_ids`, the rights of the private search.
 E8.1: `lock_for_seal`, `seal_state` and `mark_document_sealed`, the documents side of sealing.
@@ -36,6 +37,7 @@ from kimoko.modules.documents.policies import (
     register_policies,
 )
 from kimoko.modules.documents.presentation import citation_out, citation_text, seal_out
+from kimoko.modules.documents.repositories.catalog import CatalogBlock, CatalogPage
 from kimoko.modules.documents.repositories.documents import has_invitation
 from kimoko.modules.documents.schemas import CitationOut, PageDateModel, SealOut, SensitivityOut
 from kimoko.modules.documents.services.archived import mark_page_archived, reserve_page_number
@@ -62,6 +64,12 @@ from kimoko.modules.documents.services.imports import (
     lock_import_document,
 )
 from kimoko.modules.documents.services.pages import PageListing, PageService, PageView
+from kimoko.modules.documents.services.publication_scope import (
+    PublishableDocument,
+    ScopeCatalog,
+    read_publishable_document,
+    read_scope_catalog,
+)
 from kimoko.modules.documents.services.sealed import (
     SealedBlock,
     SealedContent,
@@ -88,6 +96,8 @@ __all__ = [
     "ArchivedColumns",
     "BlockService",
     "BlockView",
+    "CatalogBlock",
+    "CatalogPage",
     "CitationOut",
     "ConsentUploadTarget",
     "ConsentView",
@@ -107,6 +117,8 @@ __all__ = [
     "PageSeals",
     "PageService",
     "PageView",
+    "PublishableDocument",
+    "ScopeCatalog",
     "SealOut",
     "SealState",
     "SealTarget",
@@ -131,6 +143,8 @@ __all__ = [
     "read_archived_page",
     "read_bulk_selection",
     "read_draft_snapshot",
+    "read_publishable_document",
+    "read_scope_catalog",
     "read_sealed_content",
     "readable_document_ids",
     "referenced_files",

@@ -52,6 +52,7 @@ from kimoko.modules.identity.router import router as identity_router
 from kimoko.modules.ingestion.api import OwnUploads
 from kimoko.modules.ingestion.api import register_policies as register_ingestion_policies
 from kimoko.modules.ingestion.router import router as ingestion_router
+from kimoko.modules.publication.api import register_policies as register_publication_policies
 from kimoko.modules.search.router import router as search_router
 from kimoko.modules.storage import api as storage
 from kimoko.modules.storage.api import KeyProvider, ObjectStore
@@ -114,6 +115,7 @@ def build_app(
     register_admin_policies(app.state.policies)  # audit.verify (E2.2b)
     register_ingestion_policies(app.state.policies)  # uploads (E3.3b)
     register_documents_policies(app.state.policies)  # document.read/update (E4.2)
+    register_publication_policies(app.state.policies)  # publication.request (E10.2a)
     app.state.uploaded_files = OwnUploads()  # own files (documents, E4.4)
     app.state.page_seals = RecordedSeals()  # seal of a page read (documents, E5.9)
     if object_store is not None:  # uploads (storage, E3.3b)

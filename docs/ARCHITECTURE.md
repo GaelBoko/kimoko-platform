@@ -570,6 +570,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `DocumentSealed` | `archiving` | `publication` | 1 |
 | `PageWithdrawn` | `archiving` | `publication`, `storage`, `search` | 1 |
 | `ConsentRevoked` | `provenance` | `publication` | 1 |
+| `PublicationRequestSubmitted`, `PublicationRequestCancelled` | `publication` (E10.2a) | aucun abonné en phase 1 | 1 |
 | `PublicationAuthorized` | `publication` | `publication` (contrôles) | 1 |
 | `PublicationPublished` | `publication` | `watch` (ph. 3) | 1 |
 | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` | `publication` | `publication` (publisher) | 1 |
