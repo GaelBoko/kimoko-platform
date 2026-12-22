@@ -72,7 +72,8 @@
 | 0056 | Jeu d'évaluation de la recherche : corpus fictif, 50 requêtes, score en top 5 | proposé | E9.4 | [0056-jeu-d-evaluation-de-la-recherche.md](0056-jeu-d-evaluation-de-la-recherche.md) |
 | 0057 | Règles de contrôle globales : lignes sans organisation lisibles par toutes les organisations | proposé | E10.1 | [0057-regles-de-controle-globales-lisibles-par-toutes-les-organisations.md](0057-regles-de-controle-globales-lisibles-par-toutes-les-organisations.md) |
 | 0058 | Périmètre d'une demande de publication : résolution, gel et demandeur | proposé | E10.2a | [0058-perimetre-d-une-demande-de-publication.md](0058-perimetre-d-une-demande-de-publication.md) |
-| 0059 | `publication` d�pend de la fa�ade `identity` | propos� | E10.2b | [0059-publication-depend-de-la-facade-identity.md](0059-publication-depend-de-la-facade-identity.md) |
+| 0059 | `publication` dépend de la façade `identity` | proposé | E10.2b | [0059-publication-depend-de-la-facade-identity.md](0059-publication-depend-de-la-facade-identity.md) |
+| 0060 | Règle de contrôle absente : `skipped` ; rejet définitif seulement sur `failed` | proposé | E10.3a | [0060-regles-de-controle-absentes-et-rejet.md](0060-regles-de-controle-absentes-et-rejet.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

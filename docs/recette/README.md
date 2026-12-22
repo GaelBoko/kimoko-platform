@@ -115,7 +115,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E9-01](RCT-E9-01-rechercher-dans-mes-archives.md) | Rechercher dans mes archives : mot trouvé (accents, formes), extrait, citation, brouillon d'un autre auteur, document `restricted` et autre organisation invisibles, curseur, aucune trace dans les journaux | E9.1, E9.2 | E9.2 | jouable (non jouée) |
 | [RCT-E9-02](RCT-E9-02-rechercher-a-l-ecran.md) | Rechercher depuis l'application : extrait surligné, citation, ouverture de la page au passage, brouillons, filtres, pagination, autre auteur, second facteur | E9.3 (front) | E9.3 | jouable (non jouée) |
 | [RCT-E9-03](RCT-E9-03-rejouer-le-jeu-d-evaluation-de-la-recherche.md) | Rejouer le jeu d'évaluation de la recherche : `make eval-search`, score par catégorie, ratés listés, échec sous 90 % | E9.4 | E9.4 | jouable (non jouée) |
-| [RCT-E10-01](RCT-E10-01-demander-la-publication.md) | Demander la publication : brouillon, p�rim�tre r�solu et avertissements, modification avec `If-Match`, soumission, annulation, 404 pour tout autre que l'auteur, brouillon et bloc `sacred` refus�s, aucune trace dans les journaux | E10.2a, E10.2b | E10.2b | jouable (non jou�e) |
+| [RCT-E10-01](RCT-E10-01-demander-la-publication.md) | Demander la publication : brouillon, périmètre résolu et avertissements, modification avec `If-Match`, soumission, annulation, 404 pour tout autre que l'auteur, brouillon et bloc `sacred` refusés, aucune trace dans les journaux | E10.2a, E10.2b | E10.2b | jouable (non jouée) |
 
 ## Écrire une fiche
 

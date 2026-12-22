@@ -61,7 +61,7 @@ from kimoko.modules.publication.events import (
 from kimoko.modules.publication.repositories import requests
 from kimoko.modules.publication.repositories.requests import RequestRecord
 
-__all__ = ["PublicationRequestService", "RequestPage", "RequestView"]
+__all__ = ["PublicationRequestService", "RequestPage", "RequestView", "resolve_items"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,7 +108,7 @@ def _check_items(items: Sequence[ScopeItem], catalog: ScopeCatalog) -> None:
             raise _scope_error("UNKNOWN_BLOCK")
 
 
-def _resolve(items: Sequence[ScopeItem], catalog: ScopeCatalog) -> ScopeResolution:
+def resolve_items(items: Sequence[ScopeItem], catalog: ScopeCatalog) -> ScopeResolution:
     return resolve_scope(
         items,
         [ScopePage(page.id, page.state) for page in catalog.pages],
@@ -138,7 +138,7 @@ class PublicationRequestService:
             checked = validate_options(options, now=clock.now())
             catalog = await read_scope_catalog(uow, document.organization_id, document.id)
             _check_items(scope, catalog)
-            resolution = _resolve(scope, catalog)
+            resolution = resolve_items(scope, catalog)
             user_id = policy.context.user_id
             assert user_id is not None  # `publication.request` is a member's right
             request_id = ids.new_id()
@@ -197,7 +197,7 @@ class PublicationRequestService:
             )
             if scope is not None:
                 _check_items(items, catalog)
-            resolution = _resolve(items, catalog)
+            resolution = resolve_items(items, catalog)
             now = clock.now()
             merged = options or replace(record.options, **(changes or {}))
             checked = validate_options(merged, now=now)
@@ -226,7 +226,7 @@ class PublicationRequestService:
             require_transition(record.state, RequestState.AWAITING_AUTHORIZATION)
             items = tuple(await requests.list_scope(uow.session, record.organization_id, record.id))
             catalog = await read_scope_catalog(uow, document.organization_id, document.id)
-            resolution = _resolve(items, catalog)
+            resolution = resolve_items(items, catalog)
             if not resolution.page_ids:
                 raise _scope_error("EMPTY")
             await requests.set_state(
@@ -304,7 +304,7 @@ class PublicationRequestService:
             items = tuple(await requests.list_scope(uow.session, organization_id, record.id))
             catalog = await read_scope_catalog(uow, organization_id, document.id)
             try:
-                resolution, error = _resolve(items, catalog), None
+                resolution, error = resolve_items(items, catalog), None
             except KimokoError as refused:  # a page withdrawn since: the read still answers
                 resolution, error = None, refused.code
         return RequestView(record, items, resolution, error, catalog)
