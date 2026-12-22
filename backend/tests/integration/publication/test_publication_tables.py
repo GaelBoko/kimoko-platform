@@ -141,7 +141,9 @@ async def test_a_rule_is_never_updated_or_deleted_and_has_a_known_family(
 
 
 async def test_no_publication_table_is_ever_deleted_from(conn: asyncpg.Connection):
-    for table in TABLES:
+    # Except the scope of a draft, replaced in bloc (E10.2a, ADR 0058): its own test is
+    # `test_publication_scope_sql.py`.
+    for table in (t for t in TABLES if t != "publication_scope_item"):
         await _fails(conn, "permission denied", f"DELETE FROM app.{table}")  # noqa: S608
 
 
@@ -183,8 +185,8 @@ async def test_a_scope_item_names_exactly_what_its_type_says(conn: asyncpg.Conne
         "INSERT INTO app.publication_scope_item (id, organization_id, request_id, item_type,"
         " document_id, page_id, block_id) VALUES ($1, $2, $3, $4::app.scope_item_type, $5, $6, $7)"
     )
-    page = row_id("page", ORG_A)
-    block = row_id("block", ORG_A)
+    page = row_id("sealed_page", ORG_A)  # only archived targets are named (E10.2a)
+    block = row_id("text_block", ORG_A)
     for item_type, document, page_id, block_id in (
         ("document", None, None, None),  # a document item needs the document
         ("document", DOCUMENT_A, page, None),  # and nothing else

@@ -1,0 +1,58 @@
+"""What a publication scope is resolved against: the pages and blocks of one document (E10.2a).
+
+Plain reads, no rights in the statements: the caller read the document with its rights and checked
+`publication.request` first (INV-4); RLS isolates the organisations (INV-5)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+__all__ = ["CatalogBlock", "CatalogPage", "blocks_of", "pages_of"]
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogPage:
+    id: UUID
+    number: int | None  # None for a draft (INV-2: the number comes with the archiving)
+    state: str
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogBlock:
+    id: UUID
+    page_id: UUID
+    sensitivity: str
+    unsourced: bool  # no `block_source` (INV-8)
+
+
+_PAGES = text(
+    "SELECT id, number, state::text FROM app.page"
+    " WHERE organization_id = :org AND document_id = :document"
+    " ORDER BY number NULLS LAST, draft_position, id"
+)
+_BLOCKS = text(
+    "SELECT b.id, b.page_id, b.sensitivity::text,"
+    " NOT EXISTS (SELECT 1 FROM app.block_source s WHERE s.block_id = b.id)"
+    " FROM app.block b"
+    " JOIN app.page p ON p.id = b.page_id AND p.organization_id = b.organization_id"
+    " WHERE b.organization_id = :org AND p.document_id = :document"
+    " ORDER BY p.number NULLS LAST, p.draft_position, p.id, b.position"
+)
+
+
+async def pages_of(
+    session: AsyncSession, organization_id: UUID, document_id: UUID
+) -> list[CatalogPage]:
+    rows = await session.execute(_PAGES, {"org": organization_id, "document": document_id})
+    return [CatalogPage(*row) for row in rows]
+
+
+async def blocks_of(
+    session: AsyncSession, organization_id: UUID, document_id: UUID
+) -> list[CatalogBlock]:
+    rows = await session.execute(_BLOCKS, {"org": organization_id, "document": document_id})
+    return [CatalogBlock(*row) for row in rows]

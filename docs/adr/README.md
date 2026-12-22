@@ -71,6 +71,7 @@
 | 0055 | `search` dépend de la façade `identity` (contexte d'accès de l'API) | proposé | E9.2 | [0055-search-depend-de-identity.md](0055-search-depend-de-identity.md) |
 | 0056 | Jeu d'évaluation de la recherche : corpus fictif, 50 requêtes, score en top 5 | proposé | E9.4 | [0056-jeu-d-evaluation-de-la-recherche.md](0056-jeu-d-evaluation-de-la-recherche.md) |
 | 0057 | Règles de contrôle globales : lignes sans organisation lisibles par toutes les organisations | proposé | E10.1 | [0057-regles-de-controle-globales-lisibles-par-toutes-les-organisations.md](0057-regles-de-controle-globales-lisibles-par-toutes-les-organisations.md) |
+| 0058 | Périmètre d'une demande de publication : résolution, gel et demandeur | proposé | E10.2a | [0058-perimetre-d-une-demande-de-publication.md](0058-perimetre-d-une-demande-de-publication.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

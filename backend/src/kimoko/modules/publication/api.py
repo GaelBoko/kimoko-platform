@@ -1,7 +1,8 @@
 """Facade of module `publication`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
-E10.1 exposes the pure vocabulary of the module (states, outcomes, severities); the services and
-the endpoints come with E10.2 and after.
+E10.1 exposes the pure vocabulary of the module (states, outcomes, severities). E10.2a adds the
+resolution of a scope, the options, the request service and its rights rule; the endpoints come
+with E10.2b.
 """
 
 from __future__ import annotations
@@ -19,18 +20,39 @@ from kimoko.modules.publication.domain.declaration import (
     declaration_key,
     require_declaration,
 )
+from kimoko.modules.publication.domain.options import RequestOptions, validate_options
 from kimoko.modules.publication.domain.request_state import (
     RequestState,
     can_transition,
     is_terminal,
     require_transition,
 )
+from kimoko.modules.publication.domain.scope import (
+    ScopeBlock,
+    ScopeItem,
+    ScopeItemType,
+    ScopePage,
+    ScopeResolution,
+    ScopeWarning,
+    resolve_scope,
+)
+from kimoko.modules.publication.policies import register_policies
+from kimoko.modules.publication.services.requests import PublicationRequestService, RequestView
 
 __all__ = [
     "CURRENT_DECLARATION_VERSION",
     "CheckOutcome",
     "CheckResult",
+    "PublicationRequestService",
+    "RequestOptions",
     "RequestState",
+    "RequestView",
+    "ScopeBlock",
+    "ScopeItem",
+    "ScopeItemType",
+    "ScopePage",
+    "ScopeResolution",
+    "ScopeWarning",
     "Severity",
     "can_transition",
     "counts_as_success",
@@ -38,6 +60,9 @@ __all__ = [
     "is_ready",
     "is_rejected",
     "is_terminal",
+    "register_policies",
     "require_declaration",
     "require_transition",
+    "resolve_scope",
+    "validate_options",
 ]
