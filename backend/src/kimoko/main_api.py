@@ -53,6 +53,7 @@ from kimoko.modules.ingestion.api import OwnUploads
 from kimoko.modules.ingestion.api import register_policies as register_ingestion_policies
 from kimoko.modules.ingestion.router import router as ingestion_router
 from kimoko.modules.publication.api import register_policies as register_publication_policies
+from kimoko.modules.publication.router import router as publication_router
 from kimoko.modules.search.router import router as search_router
 from kimoko.modules.storage import api as storage
 from kimoko.modules.storage.api import KeyProvider, ObjectStore
@@ -142,6 +143,7 @@ def build_app(
     app.include_router(consents_router, prefix=PREFIX)  # /consents (E4.5)
     app.include_router(guests_router, prefix=PREFIX)  # /documents/{id}/members (E4.6)
     app.include_router(search_router, prefix=PREFIX)  # /search (E9.2)
+    app.include_router(publication_router, prefix=PREFIX)  # /publication-requests (E10.2b)
     app.include_router(storage_router, prefix=PREFIX)  # /files/content/{token} (E3.5)
     return app
 

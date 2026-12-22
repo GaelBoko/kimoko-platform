@@ -24,6 +24,7 @@ __all__ = [
     "insert",
     "list_scope",
     "read",
+    "read_many",
     "replace_scope",
     "set_state",
     "update_options",
@@ -225,3 +226,39 @@ async def list_scope(
         ScopeItem(ScopeItemType(kind), page_id=page, block_id=block, excluded=excluded)
         for kind, page, block, excluded in rows
     ]
+
+
+_LIST_HEAD = (
+    "SELECT r.id, r.organization_id, r.document_id, r.state::text, r.requested_by,"
+    " r.requested_at, r.updated_at, r.public_title, r.public_description, r.license,"
+    " r.download_terms, r.expires_at, r.include_future_pages FROM app.publication_request r"
+    " JOIN app.document d ON d.organization_id = r.organization_id AND d.id = r.document_id"
+    " WHERE r.organization_id = :org AND d.author_id = :user"  # R14: the author alone asks
+)
+
+
+async def read_many(
+    session: AsyncSession,
+    organization_id: UUID,
+    author_id: UUID,
+    *,
+    document_id: UUID | None,
+    state: RequestState | None,
+    after: tuple[datetime, UUID] | None,
+    limit: int,
+) -> list[RequestRecord]:
+    """The requests on the documents of `author_id`, newest first. The rights are the `WHERE`
+    (INV-4): nothing is read, counted or paged before it."""
+    clauses = ""
+    params: dict[str, object] = {"org": organization_id, "user": author_id, "limit": limit}
+    if document_id is not None:
+        clauses += " AND r.document_id = :document"
+        params["document"] = document_id
+    if state is not None:
+        clauses += " AND r.state = CAST(:state AS app.publication_request_state)"
+        params["state"] = state.value
+    if after is not None:
+        clauses += " AND (r.requested_at, r.id) < (:after_at, :after_id)"
+        params["after_at"], params["after_id"] = after
+    query = text(f"{_LIST_HEAD}{clauses} ORDER BY r.requested_at DESC, r.id DESC LIMIT :limit")
+    return [_record(tuple(row)) for row in (await session.execute(query, params)).all()]

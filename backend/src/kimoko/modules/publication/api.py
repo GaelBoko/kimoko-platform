@@ -37,7 +37,11 @@ from kimoko.modules.publication.domain.scope import (
     resolve_scope,
 )
 from kimoko.modules.publication.policies import register_policies
-from kimoko.modules.publication.services.requests import PublicationRequestService, RequestView
+from kimoko.modules.publication.services.requests import (
+    PublicationRequestService,
+    RequestPage,
+    RequestView,
+)
 
 __all__ = [
     "CURRENT_DECLARATION_VERSION",
@@ -45,6 +49,7 @@ __all__ = [
     "CheckResult",
     "PublicationRequestService",
     "RequestOptions",
+    "RequestPage",
     "RequestState",
     "RequestView",
     "ScopeBlock",

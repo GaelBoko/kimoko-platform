@@ -21,7 +21,9 @@ two, writes its event to the outbox, in the same transaction.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -30,7 +32,10 @@ from kimoko.core import clock, ids
 from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, FieldError, KimokoError, NotFoundError
+from kimoko.core.etag import check_if_match, etag_of
 from kimoko.core.events import Outbox
+from kimoko.core.idempotency import CommitHook
+from kimoko.core.pagination import CursorCodec, CursorPosition, query_scope
 from kimoko.core.security.access import AccessPolicy
 from kimoko.core.security.permissions import Permission
 from kimoko.modules.documents.api import (
@@ -56,7 +61,7 @@ from kimoko.modules.publication.events import (
 from kimoko.modules.publication.repositories import requests
 from kimoko.modules.publication.repositories.requests import RequestRecord
 
-__all__ = ["PublicationRequestService", "RequestView"]
+__all__ = ["PublicationRequestService", "RequestPage", "RequestView"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +70,17 @@ class RequestView:
     scope: tuple[ScopeItem, ...]  # what was asked
     resolution: ScopeResolution | None  # what it covers today; None when it no longer resolves
     scope_error: ErrorCode | None  # why (a page withdrawn since, ...)
+    catalog: ScopeCatalog | None  # the document as it is: page numbers, blocks (None if unread)
+
+    @property
+    def etag(self) -> str:
+        return etag_of(self.request.id, self.request.updated_at)
+
+
+@dataclass(frozen=True, slots=True)
+class RequestPage:
+    items: list[RequestRecord]
+    next_cursor: str | None
 
 
 def _scope_error(field_code: str) -> KimokoError:
@@ -101,8 +117,11 @@ def _resolve(items: Sequence[ScopeItem], catalog: ScopeCatalog) -> ScopeResoluti
 
 
 class PublicationRequestService:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self, sessions: async_sessionmaker[AsyncSession], cursors: CursorCodec | None = None
+    ) -> None:
         self._sessions = sessions
+        self._cursors = cursors
         self._audit = AuditLog()
 
     async def create(
@@ -112,6 +131,7 @@ class PublicationRequestService:
         *,
         scope: Sequence[ScopeItem],
         options: RequestOptions,
+        on_commit: CommitHook[RequestView] | None = None,
     ) -> RequestView:
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
             document = await self._own_document(uow, policy, document_id, lock=True)
@@ -142,18 +162,28 @@ class PublicationRequestService:
                 {"document_id": str(document.id), "scope_items": len(scope)},
             )
             record = await self._read(uow, document.organization_id, request_id)
-        return RequestView(record, tuple(scope), resolution, None)
+            view = RequestView(record, tuple(scope), resolution, None, catalog)
+            if on_commit is not None:
+                await on_commit(uow, view)
+        return view
 
     async def update(
         self,
         policy: AccessPolicy,
         request_id: UUID,
         *,
+        if_match: str | None = None,
         scope: Sequence[ScopeItem] | None = None,
         options: RequestOptions | None = None,
+        changes: dict[str, Any] | None = None,
+        on_commit: CommitHook[RequestView] | None = None,
     ) -> RequestView:
+        """`options` replaces the options; `changes` merges the named fields into the stored
+        ones (the `PATCH`). With `if_match`, the version is checked under the lock (`428`/`412`)."""
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
             record, document = await self._locked(uow, policy, request_id)
+            if if_match is not None:
+                check_if_match(if_match, etag_of(record.id, record.updated_at))
             if record.state is not RequestState.DRAFT:
                 # The scope and the options are frozen from the submission on (R14).
                 require_transition(record.state, RequestState.DRAFT)
@@ -169,7 +199,8 @@ class PublicationRequestService:
                 _check_items(items, catalog)
             resolution = _resolve(items, catalog)
             now = clock.now()
-            checked = validate_options(options or record.options, now=now)
+            merged = options or replace(record.options, **(changes or {}))
+            checked = validate_options(merged, now=now)
             await requests.update_options(
                 uow.session, record.organization_id, record.id, checked, at=now
             )
@@ -178,9 +209,18 @@ class PublicationRequestService:
                     uow.session, record.organization_id, record.id, document.id, items
                 )
             updated = await self._read(uow, record.organization_id, record.id)
-        return RequestView(updated, items, resolution, None)
+            view = RequestView(updated, items, resolution, None, catalog)
+            if on_commit is not None:
+                await on_commit(uow, view)
+        return view
 
-    async def submit(self, policy: AccessPolicy, request_id: UUID) -> RequestView:
+    async def submit(
+        self,
+        policy: AccessPolicy,
+        request_id: UUID,
+        *,
+        on_commit: CommitHook[RequestView] | None = None,
+    ) -> RequestView:
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
             record, document = await self._locked(uow, policy, request_id)
             require_transition(record.state, RequestState.AWAITING_AUTHORIZATION)
@@ -213,9 +253,18 @@ class PublicationRequestService:
                 PublicationRequestSubmitted(request_id=record.id, document_id=document.id),
             )
             updated = await self._read(uow, record.organization_id, record.id)
-        return RequestView(updated, items, resolution, None)
+            view = RequestView(updated, items, resolution, None, catalog)
+            if on_commit is not None:
+                await on_commit(uow, view)
+        return view
 
-    async def cancel(self, policy: AccessPolicy, request_id: UUID) -> RequestView:
+    async def cancel(
+        self,
+        policy: AccessPolicy,
+        request_id: UUID,
+        *,
+        on_commit: CommitHook[RequestView] | None = None,
+    ) -> RequestView:
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
             record, document = await self._locked(uow, policy, request_id)
             require_transition(record.state, RequestState.CANCELLED)
@@ -240,7 +289,10 @@ class PublicationRequestService:
             )
             updated = await self._read(uow, record.organization_id, record.id)
             items = tuple(await requests.list_scope(uow.session, record.organization_id, record.id))
-        return RequestView(updated, items, None, None)
+            view = RequestView(updated, items, None, None, None)
+            if on_commit is not None:
+                await on_commit(uow, view)
+        return view
 
     async def get(self, policy: AccessPolicy, request_id: UUID) -> RequestView:
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
@@ -255,7 +307,55 @@ class PublicationRequestService:
                 resolution, error = _resolve(items, catalog), None
             except KimokoError as refused:  # a page withdrawn since: the read still answers
                 resolution, error = None, refused.code
-        return RequestView(record, items, resolution, error)
+        return RequestView(record, items, resolution, error, catalog)
+
+    async def list(
+        self,
+        policy: AccessPolicy,
+        *,
+        document_id: UUID | None,
+        state: RequestState | None,
+        limit: int,
+        cursor: str | None,
+    ) -> RequestPage:
+        """The requests on the caller's own documents, newest first (INV-4: the author is the
+        `WHERE`; a document that is not theirs gives an empty list, not a refusal)."""
+        assert self._cursors is not None  # the router builds the service with its codec
+        organization_id = self._organization(policy)
+        user_id = policy.context.user_id
+        if user_id is None:
+            raise KimokoError(ErrorCode.ORGANIZATION_REQUIRED)
+        scope = query_scope(
+            "publication-requests",
+            org=str(organization_id),
+            user=str(user_id),
+            document=None if document_id is None else str(document_id),
+            state=None if state is None else state.value,
+        )
+        after = None
+        if cursor is not None:
+            try:
+                marker, row_id = self._cursors.decode(cursor, scope=scope).after
+                after = (datetime.fromisoformat(str(marker)), UUID(str(row_id)))
+            except ValueError:
+                raise KimokoError(ErrorCode.INVALID_CURSOR) from None
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            rows = await requests.read_many(
+                uow.session,
+                organization_id,
+                user_id,
+                document_id=document_id,
+                state=state,
+                after=after,
+                limit=limit + 1,
+            )
+        items, more = rows[:limit], len(rows) > limit
+        next_cursor = None
+        if more:
+            last = items[-1]
+            position = CursorPosition(scope, (last.requested_at.isoformat(), str(last.id)))
+            next_cursor = self._cursors.encode(position)
+        return RequestPage(items, next_cursor)
 
     # --- Internals -----------------------------------------------------------------------
 
