@@ -1,0 +1,144 @@
+"""A campaign of checks on a publication request (E10.3a; DOMAIN_MODEL.md §9.12; INV-3, INV-11,
+INV-12; DB-17, DB-27).
+
+`run_campaign` runs in the transaction of the caller (E10.3b: the task that follows `authorize`):
+it resolves the scope as it is now, gathers the facts the rules read, evaluates every active
+policy, writes the run and its results, closes the run and journals `PUBLICATION_CHECKED` (counts
+only). It returns the state the request should move to; moving it is the caller's, since the
+transition belongs with the action that started the campaign.
+
+A scope that no longer resolves is not an error here: it is what `integrity.archived` and
+`consent.sacred` report, so the author sees it as a result.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
+from uuid import UUID
+
+from kimoko.core import clock
+from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
+from kimoko.core.db import UnitOfWork
+from kimoko.core.errors import ErrorCode, KimokoError
+from kimoko.modules.documents.api import read_scope_catalog
+from kimoko.modules.provenance.api import consents as consent_repository
+from kimoko.modules.provenance.api import is_valid
+from kimoko.modules.publication.domain.checking import (
+    ENGINE_VERSION,
+    BlockFact,
+    CheckContext,
+    ConsentFact,
+    EvaluatedResult,
+    evaluate,
+    next_state,
+    overall_outcome,
+)
+from kimoko.modules.publication.domain.checks import CheckOutcome
+from kimoko.modules.publication.domain.request_state import RequestState
+from kimoko.modules.publication.domain.rules import REGISTRY
+from kimoko.modules.publication.domain.scope import ScopeItem
+from kimoko.modules.publication.repositories import checks
+from kimoko.modules.publication.repositories.requests import RequestRecord
+from kimoko.modules.publication.services.requests import resolve_items
+
+__all__ = ["CampaignOutcome", "run_campaign"]
+
+
+@dataclass(frozen=True, slots=True)
+class CampaignOutcome:
+    run_id: UUID
+    overall: CheckOutcome
+    next_state: RequestState
+    results: tuple[EvaluatedResult, ...]
+
+
+def _ids(extension: object) -> tuple[UUID, ...]:
+    return tuple(UUID(str(value)) for value in (extension if isinstance(extension, list) else []))
+
+
+async def run_campaign(
+    uow: UnitOfWork,
+    actor: AuditActor,
+    request: RequestRecord,
+    items: Sequence[ScopeItem],
+    *,
+    page_id: UUID | None = None,
+) -> CampaignOutcome:
+    organization_id = request.organization_id
+    catalog = await read_scope_catalog(uow, organization_id, request.document_id)
+    page_ids: tuple[UUID, ...] = ()
+    kept: set[UUID] = set()
+    unarchived_pages: tuple[UUID, ...] = ()
+    unarchived_blocks: tuple[UUID, ...] = ()
+    forbidden: tuple[UUID, ...] = ()
+    try:
+        resolution = resolve_items(items, catalog)
+        page_ids, kept = resolution.page_ids, set(resolution.block_ids)
+    except KimokoError as refused:
+        if refused.code is ErrorCode.SCOPE_NOT_ARCHIVED:
+            unarchived_pages = _ids(refused.extensions.get("page_ids"))
+            unarchived_blocks = _ids(refused.extensions.get("block_ids"))
+        elif refused.code is ErrorCode.SACRED_NOT_PUBLISHABLE:
+            forbidden = _ids(refused.extensions.get("block_ids"))
+        else:
+            raise
+    now = clock.now()
+    today = now.date()
+    records = await consent_repository.of_pages(uow.session, organization_id, page_ids)
+    context = CheckContext(
+        request_id=request.id,
+        today=today,
+        license=request.options.license,
+        page_ids=page_ids,
+        blocks=tuple(
+            BlockFact(b.id, b.page_id, b.sensitivity, b.unsourced)
+            for b in catalog.blocks
+            if b.id in kept
+        ),
+        unarchived_page_ids=unarchived_pages,
+        unarchived_block_ids=unarchived_blocks,
+        forbidden_block_ids=forbidden,
+        consents=tuple(
+            ConsentFact(
+                page_id=c.page_id,
+                block_id=c.block_id,
+                consent_type=c.consent_type,
+                scope=c.scope,
+                has_proof=c.proof_file_id is not None,
+                valid=is_valid(c.revoked_at, c.expires_at, today),
+            )
+            for c in records
+        ),
+    )
+    policies = await checks.read_active_policies(uow.session)
+    results = evaluate(policies, context, REGISTRY)
+    overall = overall_outcome(results, policies)
+    state = next_state(results, policies)
+
+    run_id = await checks.insert_run(
+        uow.session,
+        organization_id=organization_id,
+        request_id=request.id,
+        page_id=page_id,
+        at=now,
+        engine_version=ENGINE_VERSION,
+    )
+    await checks.insert_results(uow.session, organization_id, run_id, results)
+    await checks.finish_run(uow.session, organization_id, run_id, at=clock.now(), outcome=overall)
+    tally = Counter(r.finding.outcome.value for r in results)
+    await AuditLog().append(
+        uow,
+        actor,
+        AuditOperation.PUBLICATION_CHECKED,
+        "publication_request",
+        request.id,
+        {
+            "run_id": str(run_id),
+            "outcome": overall.value,
+            "results": len(results),
+            **{f"n_{outcome}": count for outcome, count in sorted(tally.items())},
+        },
+    )
+    return CampaignOutcome(run_id, overall, state, tuple(results))

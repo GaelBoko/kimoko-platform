@@ -53,6 +53,7 @@ class World:
         sessions: async_sessionmaker[AsyncSession],
     ) -> None:
         self.client, self.pg, self.people = client, pg, people
+        self.sessions = sessions
         self.service = PublicationRequestService(sessions)
         self.document = UUID("00000000-0000-0000-0000-000000000000")
 

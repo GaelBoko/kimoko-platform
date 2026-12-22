@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kimoko.modules.provenance.domain.consents import NewConsent
 
-__all__ = ["ConsentRecord", "delete", "get", "insert", "of_page", "revoke"]
+__all__ = ["ConsentRecord", "delete", "get", "insert", "of_page", "of_pages", "revoke"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +53,19 @@ async def of_page(
 ) -> list[ConsentRecord]:
     """The consents of a page and of its blocks."""
     rows = await session.execute(_OF_PAGE, {"org": organization_id, "page": page_id})
+    return [ConsentRecord(*row) for row in rows.all()]
+
+
+async def of_pages(
+    session: AsyncSession, organization_id: UUID, page_ids: Sequence[UUID]
+) -> list[ConsentRecord]:
+    """The consents of several pages and of their blocks, in one read."""
+    if not page_ids:
+        return []
+    rows = await session.execute(
+        text(_SELECT + " AND page_id = ANY(:pages) ORDER BY page_id, created_at, id"),
+        {"org": organization_id, "pages": list(page_ids)},
+    )
     return [ConsentRecord(*row) for row in rows.all()]
 
 
