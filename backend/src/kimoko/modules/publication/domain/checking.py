@@ -39,10 +39,13 @@ __all__ = [
     "CheckContext",
     "ConsentFact",
     "EvaluatedResult",
+    "FileFact",
     "Finding",
+    "PageQualityFact",
     "Policy",
     "PublicationCheck",
     "Target",
+    "TextFact",
     "evaluate",
     "next_state",
     "overall_outcome",
@@ -50,7 +53,7 @@ __all__ = [
 
 ENGINE_VERSION: Final = "1.0.0"
 
-Details = Mapping[str, str | int | bool]
+Details = Mapping[str, str | int | float | bool | list[str]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +93,30 @@ class ConsentFact:
 
 
 @dataclass(frozen=True, slots=True)
+class FileFact:
+    """A file the publication would carry: of a block, or the PDF/A of a page."""
+
+    id: UUID
+    media_type: str
+    scan_state: str  # `file_object.scan_state`
+
+
+@dataclass(frozen=True, slots=True)
+class TextFact:
+    """The text of a kept block, for the checks only: it is never stored or logged (DB-17)."""
+
+    block_id: UUID
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class PageQualityFact:
+    page_id: UUID
+    block_count: int
+    min_quality: float | None  # of the recognised text of its blocks; None if none measured
+
+
+@dataclass(frozen=True, slots=True)
 class CheckContext:
     """What the rules read: the scope as it resolves today and the facts about it."""
 
@@ -102,6 +129,9 @@ class CheckContext:
     unarchived_block_ids: tuple[UUID, ...] = ()
     forbidden_block_ids: tuple[UUID, ...] = ()  # `sacred` or `restricted`, named (INV-12)
     consents: tuple[ConsentFact, ...] = ()
+    files: tuple[FileFact, ...] = ()
+    texts: tuple[TextFact, ...] = ()
+    page_qualities: tuple[PageQualityFact, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

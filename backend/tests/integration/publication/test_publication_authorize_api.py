@@ -151,8 +151,8 @@ async def test_authorize_opens_the_checks_and_the_handler_fills_them(
         "page_number": None,
         "block_position": None,
     }
-    assert by_code["security.antivirus"]["outcome"] == "skipped"
-    assert by_code["security.antivirus"]["details"] == {"reason": "NOT_AVAILABLE"}
+    assert by_code["security.formats"]["outcome"] == "skipped"
+    assert by_code["security.formats"]["details"] == {"reason": "NOT_AVAILABLE"}
     assert by_code["sources.unsourced"]["details"] == {"unsourced_blocks": 2}
     assert done["can"]["recheck"] is True
     assert done["can"]["authorize"] is False

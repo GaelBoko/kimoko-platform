@@ -6,6 +6,7 @@ holds the tables."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -15,12 +16,19 @@ from kimoko.modules.documents.policies import DocumentTarget
 from kimoko.modules.documents.repositories.catalog import (
     CatalogBlock,
     CatalogPage,
+    block_texts,
     blocks_of,
     pages_of,
 )
 from kimoko.modules.documents.services.common import load_target, read_document
 
-__all__ = ["PublishableDocument", "ScopeCatalog", "read_publishable_document", "read_scope_catalog"]
+__all__ = [
+    "PublishableDocument",
+    "ScopeCatalog",
+    "read_block_texts",
+    "read_publishable_document",
+    "read_scope_catalog",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,3 +67,10 @@ async def read_scope_catalog(
     pages = await pages_of(uow.session, organization_id, document_id)
     blocks = await blocks_of(uow.session, organization_id, document_id)
     return ScopeCatalog(tuple(pages), tuple(blocks))
+
+
+async def read_block_texts(
+    uow: UnitOfWork, organization_id: UUID, block_ids: Sequence[UUID]
+) -> dict[UUID, str]:
+    """The typed text of blocks, for the checks of a publication (the text never leaves them)."""
+    return await block_texts(uow.session, organization_id, block_ids)

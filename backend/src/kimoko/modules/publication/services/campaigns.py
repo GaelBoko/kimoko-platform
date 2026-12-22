@@ -22,7 +22,8 @@ from kimoko.core import clock
 from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
-from kimoko.modules.documents.api import read_scope_catalog
+from kimoko.modules.documents.api import read_block_texts, read_scope_catalog
+from kimoko.modules.ingestion.api import read_recognized_texts
 from kimoko.modules.provenance.api import consents as consent_repository
 from kimoko.modules.provenance.api import is_valid
 from kimoko.modules.publication.domain.checking import (
@@ -31,6 +32,9 @@ from kimoko.modules.publication.domain.checking import (
     CheckContext,
     ConsentFact,
     EvaluatedResult,
+    FileFact,
+    PageQualityFact,
+    TextFact,
     evaluate,
     next_state,
     overall_outcome,
@@ -42,6 +46,7 @@ from kimoko.modules.publication.domain.scope import ScopeItem
 from kimoko.modules.publication.repositories import checks, requests
 from kimoko.modules.publication.repositories.requests import RequestRecord
 from kimoko.modules.publication.services.requests import resolve_items
+from kimoko.modules.storage.api import file_records
 
 __all__ = ["CampaignOutcome", "complete_campaign", "run_campaign"]
 
@@ -89,6 +94,37 @@ async def run_campaign(
     now = clock.now()
     today = now.date()
     records = await consent_repository.of_pages(uow.session, organization_id, page_ids)
+    covered = set(page_ids)
+    kept_blocks = [b for b in catalog.blocks if b.id in kept]
+    file_ids = [b.file_id for b in kept_blocks if b.file_id is not None]
+    file_ids += [
+        p.archival_file_id for p in catalog.pages if p.id in covered and p.archival_file_id
+    ]
+    stored = await file_records(uow, organization_id, file_ids)
+    recognized = await read_recognized_texts(uow, organization_id, page_ids)
+    typed = await read_block_texts(uow, organization_id, [b.id for b in kept_blocks])
+    by_block: dict[UUID, list[str]] = {}
+    for r in recognized:
+        if r.block_id in kept:
+            by_block.setdefault(r.block_id, []).append(r.plain_text)
+    for block_id, content in typed.items():
+        by_block.setdefault(block_id, []).append(content)
+    texts = [TextFact(block_id, "\n".join(parts)) for block_id, parts in by_block.items()]
+    qualities = [
+        PageQualityFact(
+            page_id,
+            sum(1 for b in catalog.blocks if b.page_id == page_id),
+            min(
+                (
+                    r.quality_score
+                    for r in recognized
+                    if r.page_id == page_id and r.quality_score is not None
+                ),
+                default=None,
+            ),
+        )
+        for page_id in page_ids
+    ]
     context = CheckContext(
         request_id=request.id,
         today=today,
@@ -102,6 +138,9 @@ async def run_campaign(
         unarchived_page_ids=unarchived_pages,
         unarchived_block_ids=unarchived_blocks,
         forbidden_block_ids=forbidden,
+        files=tuple(FileFact(f.id, f.media_type, f.scan_state.value) for f in stored.values()),
+        texts=tuple(texts),
+        page_qualities=tuple(qualities),
         consents=tuple(
             ConsentFact(
                 page_id=c.page_id,

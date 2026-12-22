@@ -67,6 +67,7 @@ from kimoko.modules.documents.services.pages import PageListing, PageService, Pa
 from kimoko.modules.documents.services.publication_scope import (
     PublishableDocument,
     ScopeCatalog,
+    read_block_texts,
     read_publishable_document,
     read_scope_catalog,
 )
@@ -141,6 +142,7 @@ __all__ = [
     "mark_document_sealed",
     "mark_page_archived",
     "read_archived_page",
+    "read_block_texts",
     "read_bulk_selection",
     "read_draft_snapshot",
     "read_publishable_document",

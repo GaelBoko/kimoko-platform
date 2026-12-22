@@ -81,7 +81,7 @@ class _Silent:
 
 
 def test_a_rule_that_does_not_exist_yet_is_skipped_never_passed():
-    results = evaluate([policy("security.antivirus")], context(), REGISTRY)
+    results = evaluate([policy("security.formats")], context(), REGISTRY)
     assert [r.finding.outcome for r in results] == [CheckOutcome.SKIPPED]
     assert results[0].finding.details == {"reason": "NOT_AVAILABLE"}
 
@@ -105,8 +105,8 @@ def test_a_campaign_is_ready_only_when_every_blocking_rule_passed():
 
 
 def test_a_blocking_rule_that_could_not_run_blocks_but_does_not_reject():
-    policies = [policy("consent.sacred", rejects=True), policy("security.antivirus", rejects=True)]
-    results = evaluate(policies, context(), REGISTRY)  # antivirus: skipped (E10.3c)
+    policies = [policy("consent.sacred", rejects=True), policy("security.formats")]
+    results = evaluate(policies, context(), REGISTRY)  # formats: skipped (E10.3c2)
     assert overall_outcome(results, policies) is CheckOutcome.SKIPPED
     assert next_state(results, policies) is RequestState.NEEDS_CORRECTION  # not terminal
 
@@ -222,3 +222,57 @@ def test_no_finding_carries_anything_but_counts_and_codes():
     for check in REGISTRY.values():
         for finding in check.run(ctx, policy(check.code)):
             assert all(isinstance(v, str | int | bool) for v in finding.details.values())
+
+
+# --- The rules on the files and the texts (E10.3c1) -----------------------------------------------
+
+
+def test_personal_data_is_recognised_without_keeping_the_text():
+    from kimoko.modules.publication.domain.pii import detect
+
+    kinds = {d.entity_type: d for d in detect("a@b.org, FR76 3000 6000 0112 3456 7890 189")}
+    assert set(kinds) == {"EMAIL_ADDRESS", "IBAN_CODE"}
+    assert detect("En 1952, le 12 mars, 3 000 personnes et FR00 1234 5678 9012 3456 7890") == []
+    [phone] = detect("Appelez le 06 12 34 56 78")
+    assert (phone.entity_type, phone.confidence < 0.85) == ("PHONE_NUMBER", True)
+
+
+def test_antivirus_passes_clean_files_fails_infected_and_doubts_unscanned():
+    from kimoko.modules.publication.domain.checking import FileFact
+
+    files = tuple(FileFact(new_id(), "image/png", s) for s in ("clean", "infected", "pending"))
+    outcomes = [
+        (f.outcome, f.details["reason"]) for f in run("security.antivirus", context(files=files))
+    ]
+    assert outcomes == [(CheckOutcome.FAILED, "INFECTED"), (CheckOutcome.UNCERTAIN, "NOT_SCANNED")]
+    assert [f.outcome for f in run("security.antivirus", context(files=files[:1]))] == [
+        CheckOutcome.PASSED
+    ]
+
+
+def test_pii_fails_on_a_certain_detection_and_doubts_a_likely_one():
+    from kimoko.modules.publication.domain.checking import TextFact
+
+    texts = (
+        TextFact(new_id(), "ecrire a canarie10@x.org"),
+        TextFact(new_id(), "tel 06 12 34 56 78"),
+    )
+    found = run("privacy.pii", context(texts=texts))
+    assert [f.outcome for f in found] == [CheckOutcome.FAILED, CheckOutcome.UNCERTAIN]
+    assert "canarie10" not in repr([dict(f.details) for f in found])  # DB-17
+    assert [f.outcome for f in run("privacy.pii", context())] == [CheckOutcome.PASSED]
+
+
+def test_legibility_flags_an_empty_page_and_a_poor_recognition():
+    from kimoko.modules.publication.domain.checking import PageQualityFact
+
+    pages = (
+        PageQualityFact(new_id(), 0, None),
+        PageQualityFact(new_id(), 2, 0.2),
+        PageQualityFact(new_id(), 2, 0.9),
+    )
+    found = run("quality.legibility", context(page_qualities=pages))
+    assert [(f.outcome, f.details["reason"]) for f in found] == [
+        (CheckOutcome.FAILED, "EMPTY_PAGE"),
+        (CheckOutcome.FAILED, "LOW_QUALITY"),
+    ]

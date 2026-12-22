@@ -6,13 +6,14 @@ before the new one is inserted (`uq_page_text_current` allows one current row pe
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-__all__ = ["CurrentText", "current_of_page", "insert_current", "run_exists"]
+__all__ = ["CurrentText", "current_of_page", "current_of_pages", "insert_current", "run_exists"]
 
 _RUN_EXISTS = text(
     "SELECT 1 FROM app.page_text WHERE block_id = :block AND organization_id = :org"
@@ -94,3 +95,20 @@ async def insert_current(
             "layout": layout_file_id,
         },
     )
+
+
+async def current_of_pages(
+    session: AsyncSession, organization_id: UUID, page_ids: Sequence[UUID]
+) -> list[tuple[UUID, CurrentText]]:
+    """The current text of each block of several pages, with the page of each (one read)."""
+    if not page_ids:
+        return []
+    rows = await session.execute(
+        text(
+            "SELECT page_id, block_id, engine, engine_version, plain_text, quality_score,"
+            " layout_file_id FROM app.page_text WHERE organization_id = :org"
+            " AND page_id = ANY(:pages) AND is_current ORDER BY page_id, block_id"
+        ),
+        {"org": organization_id, "pages": list(page_ids)},
+    )
+    return [(UUID(str(row[0])), CurrentText(*row[1:])) for row in rows.all()]

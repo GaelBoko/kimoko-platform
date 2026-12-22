@@ -43,6 +43,9 @@ IMPLEMENTED = {
     "consent.required",
     "consent.sacred",
     "sources.unsourced",
+    "security.antivirus",
+    "privacy.pii",
+    "quality.legibility",
 }
 
 
@@ -204,3 +207,61 @@ async def test_a_second_campaign_adds_a_run_and_never_touches_the_first(world: W
         "SELECT count(*) FROM app.publication_check_result WHERE run_id = $1", first.run_id
     )
     assert count[0][0] == len(first.results)
+
+
+async def _insert_text(world: World, block: UUID, plain: str, quality: float | None) -> None:
+    page = (await world.sql("SELECT page_id FROM app.block WHERE id = $1", block))[0][0]
+    await world.sql(
+        "INSERT INTO app.page_text (id, organization_id, page_id, block_id, engine,"
+        " engine_version, plain_text, quality_score) VALUES ($1, $2, $3, $4, 'tesseract', '5',"
+        " $5, $6)",
+        new_id(), ORG_B, page, block, plain, quality,
+    )  # fmt: skip
+
+
+async def test_an_infected_file_fails_the_antivirus_and_rejects_for_good(world: World):
+    world.rendition_scan = "infected"
+    await world.page(_text("un"))
+    outcome = await _campaign(world)
+    [finding] = _by_code(outcome)["security.antivirus"]
+    assert (finding.outcome.value, dict(finding.details)) == ("failed", {"reason": "INFECTED"})
+    assert outcome.next_state is RequestState.REJECTED
+
+
+async def test_a_file_not_scanned_yet_is_uncertain_and_never_a_success(world: World):
+    world.rendition_scan = "pending"
+    await world.page(_text("un"))
+    outcome = await _campaign(world)
+    [finding] = _by_code(outcome)["security.antivirus"]
+    assert (finding.outcome.value, dict(finding.details)) == (
+        "uncertain",
+        {"reason": "NOT_SCANNED"},
+    )
+    assert outcome.next_state is RequestState.NEEDS_CORRECTION
+
+
+async def test_personal_data_in_a_block_is_found_in_the_typed_and_the_recognised_text(world: World):
+    _, (typed, scanned) = await world.page(_text(f"ecrire a {CANARY}@example.org"), _text("scan"))
+    await _insert_text(world, scanned, "appelez le 06 12 34 56 78", 0.9)
+
+    outcome = await _campaign(world)
+
+    found = {f.target.id: f for f in _by_code(outcome)["privacy.pii"]}
+    assert found[typed].outcome.value == "failed"
+    assert dict(found[typed].details)["entity_types"] == ["EMAIL_ADDRESS"]
+    assert found[scanned].outcome.value == "uncertain"
+    for table in ("publication_check_result", "audit_log"):  # DB-17: the text found is never kept
+        rows = await world.sql(f"SELECT t::text FROM app.{table} t")  # noqa: S608
+        assert all(CANARY not in row[0] and "06 12" not in row[0] for row in rows), table
+
+
+async def test_a_poor_recognition_is_a_warning_on_the_page(world: World):
+    page, (block,) = await world.page(_text("scan"))
+    await _insert_text(world, block, "t0rn t3xt", 0.2)
+
+    outcome = await _campaign(world)
+
+    [finding] = _by_code(outcome)["quality.legibility"]
+    assert finding.outcome.value == "failed"
+    assert dict(finding.details) == {"reason": "LOW_QUALITY", "score": 0.2}
+    assert finding.target.id == page

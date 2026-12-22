@@ -44,7 +44,8 @@ ALLOWED_GRAPH: dict[str, frozenset[str]] = {
     "ingestion": frozenset({"identity", "storage", "documents"}),  # identity: ADR 0021
     "search": frozenset({"identity", "documents"}),  # identity: ADR 0055
     "publication": frozenset(
-        {"identity", "archiving", "provenance", "storage", "documents"}  # identity: ADR 0059
+        {"identity", "archiving", "provenance", "storage", "documents", "ingestion"}
+        # identity: ADR 0059 ; ingestion: ADR 0062
     ),
     "knowledge": frozenset({"archiving", "provenance", "ai"}),
     "admin": frozenset({"identity", "storage", "publication"}),
