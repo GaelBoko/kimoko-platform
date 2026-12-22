@@ -56,6 +56,7 @@ class World:
         self.sessions = sessions
         self.service = PublicationRequestService(sessions)
         self.document = UUID("00000000-0000-0000-0000-000000000000")
+        self.rendition_scan = "clean"  # what the scan said of the PDF/A of the next archived page
 
     async def start(self) -> None:
         created = await _create(self.client, "sub-ben", title="Mouyondzi")
@@ -98,9 +99,10 @@ class World:
         file_id = new_id()
         await conn.execute(
             "INSERT INTO app.file_object (id, organization_id, bucket, object_key, role,"
-            " media_type, size_bytes, sha256, encryption) VALUES ($1, $2, 'archive', $3,"
-            " 'archival_rendition', 'application/pdf', 3, repeat('d', 64), 'page_dek')",
-            file_id, ORG_B, f"{ORG_B}/pub-{file_id}",
+            " media_type, size_bytes, sha256, encryption, scan_state) VALUES ($1, $2, 'archive',"
+            " $3, 'archival_rendition', 'application/pdf', 3, repeat('d', 64), 'page_dek',"
+            " $4::text::app.scan_state)",
+            file_id, ORG_B, f"{ORG_B}/pub-{file_id}", self.rendition_scan,
         )  # fmt: skip
         await conn.execute(
             "UPDATE app.document SET next_page_number = next_page_number + 1 WHERE id = $1",

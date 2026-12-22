@@ -20,6 +20,10 @@ from kimoko.modules.ingestion.events import PageRecognitionRequested, PageTextUp
 from kimoko.modules.ingestion.policies import UploadTarget, register_policies
 from kimoko.modules.ingestion.repositories.uploads import UploadRecord
 from kimoko.modules.ingestion.services.ownership import OwnUploads
+from kimoko.modules.ingestion.services.publication_texts import (
+    RecognizedText,
+    read_recognized_texts,
+)
 from kimoko.modules.ingestion.services.rerun import RecognitionRequests, RequestReport
 from kimoko.modules.ingestion.services.uploads import PartUrl, UploadPlan, UploadService
 from kimoko.modules.ingestion.services.working_files import WorkingFileUse
@@ -30,6 +34,7 @@ __all__ = [
     "PageTextUpdated",
     "PartUrl",
     "RecognitionRequests",
+    "RecognizedText",
     "RequestReport",
     "UploadPlan",
     "UploadPurpose",
@@ -40,6 +45,7 @@ __all__ = [
     "allowed_media_types",
     "file_limit",
     "part_size_for",
+    "read_recognized_texts",
     "register_policies",
     "validate_announcement",
 ]

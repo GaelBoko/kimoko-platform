@@ -75,6 +75,7 @@
 | 0059 | `publication` dépend de la façade `identity` | proposé | E10.2b | [0059-publication-depend-de-la-facade-identity.md](0059-publication-depend-de-la-facade-identity.md) |
 | 0060 | Règle de contrôle absente : `skipped` ; rejet définitif seulement sur `failed` | proposé | E10.3a | [0060-regles-de-controle-absentes-et-rejet.md](0060-regles-de-controle-absentes-et-rejet.md) |
 | 0061 | Qui autorise une publication, et qui lit la demande | proposé | E10.3b | [0061-droit-d-autoriser-une-publication.md](0061-droit-d-autoriser-une-publication.md) |
+| 0062 | Règles de contrôle exécutées sur le contenu archivé, avant la copie publique | proposé | E10.3c | [0062-regles-de-controle-sur-les-fichiers-archives.md](0062-regles-de-controle-sur-les-fichiers-archives.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
