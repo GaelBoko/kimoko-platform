@@ -135,7 +135,7 @@ flowchart LR
   API --> DB & S3P & KC & KMS
   WD --> DB & S3P & KMS
   WI --> DB & S3P & AV & KMS
-  WP --> DB & S3P & AV & KMS
+  WP --> DB & S3P & KMS
   WP == "seule écriture" ==> DBP & S3U
   PAPI -- lecture seule --> DBP & S3U
 ```
@@ -762,6 +762,8 @@ Aucune action irréversible (archiver, sceller, publier, retirer) n'est possible
 
 Clé d'objet : `{org_id}/{document_id}/{page_id}/{role}/{sha256}.{ext}`. Une clé = une empreinte : un objet n'est jamais écrasé ; un même contenu n'est stocké qu'une fois par page et par rôle.
 
+Bucket `public` (E11.3a, ADR 0071) : `{organization_id}/{publication_id}/{publication_page_id}/{kind}/{sha256}.{ext}`, avec les seuls identifiants de la zone publique, jamais ceux d'une page ou d'un bloc privé ; écriture conditionnelle (`IfNoneMatch: *`), un objet déjà présent étant le même contenu.
+
 ### 13.3 Chiffrement d'enveloppe (résumé)
 
 KEK par organisation dans OpenBao ; DEK par page archivée (AES-256-GCM par segments), stockée enveloppée dans `page_key`. Empreintes toujours calculées sur le **clair**. Format du conteneur chiffré documenté dans `docs/storage-format.md` (nécessaire à l'export et à la restauration hors plateforme). Détails : `SECURITY_MODEL.md`.
@@ -801,7 +803,7 @@ Les positions des mots (OCR, transcription, texte natif) sont conservées dans l
 | Élément | Emplacement | Règle |
 |---|---|---|
 | Schéma `pub` de `kimoko_public` | `backend/migrations/public/` | Ne contient que ce qui est publié ; dénormalisé pour la lecture |
-| Publisher | `backend/src/kimoko/modules/publication/publisher/` | Seul code qui écrit dans `pub` et dans le bucket `public` |
+| Publisher | `backend/src/kimoko/modules/publication/publisher/` | Seul code qui écrit dans `pub` et dans le bucket `public` ; au démarrage, `worker-publisher` vérifie qu'il est connecté en `publisher_writer` à `kimoko_public` et qu'il atteint le bucket, sinon il s'arrête ; purge du cache par `Surrogate-Key: pub-<publication_id>`, seulement journalisée tant qu'aucun cache n'est déployé (ADR 0071) |
 | API publique | `backend/src/kimoko/public_api/` (`routers/` : publications, search, cite, reports, oai_pmh) | Lecture seule ; modèles propres ; n'importe aucun module privé |
 | Portail | `frontend/apps/portal` | N'appelle que `/public/v1` ; n'importe jamais `packages/api-private` |
 
@@ -875,7 +877,7 @@ Chaque technologie susceptible de changer est cachée derrière une interface (P
 | `TranscriptionEngine` | `ingestion` | faster-whisper, ffmpeg (ADR 0042) | moteur factice déterministe | autres modèles Whisper |
 | `DocumentConverter` | `ingestion` | LibreOffice headless | fichiers pré-convertis | — |
 | `PdfaRenderer` / `PdfaValidator` | `archiving` | WeasyPrint / veraPDF | réels (rapides) | — |
-| `VirusScanner` | `ingestion`, `publication` | ClamAV (`clamd`) | faux scanner (EICAR reconnu) | — |
+| `VirusScanner` | `ingestion` (`publication` lit seulement `scan_state`, ADR 0071) | ClamAV (`clamd`) | faux scanner (EICAR reconnu) | — |
 | `PiiDetector` | `publication` | Presidio + spaCy + reconnaisseurs locaux | détecteur à règles | — |
 | `PublicationCheck` | `publication/checks/` | Registre déclaratif de règles | règles factices | Nouvelles règles par ajout de classe + ligne de `publication_policy` |
 | `SearchBackend` | `search` | `PostgresFtsBackend` | réel (Testcontainers) | `HybridBackend` (ph. 2), `OpenSearchBackend` |

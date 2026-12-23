@@ -430,7 +430,9 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 | E11.2b | Domaine pur de la copie publique : blocs publiés, « Non sourcé », texte public et positions de mots filtrés, identifiant public et citation | R16, R18 ; INV-8, INV-12 ; H-18 |
 | E11.2c1 | Fichiers de la copie publique : page entière nettoyée, miniature de la page, miniature et version légère des blocs image, contrôles rejoués sur la copie | R16 ; ADR 0043, 0062, 0063, 0067, 0069 |
 | E11.2c2 | Rendu partiel « Extrait — blocs publiés », fichiers du texte public et des positions de mots, PDF des blocs nettoyés et servis à part | R16 ; ADR 0043, 0062, 0063, 0067, 0069, 0070 |
-| E11.3 | Publisher : upsert idempotent dans `pub.*` et le bucket `public`, purge du cache interne, commande `publisher rebuild` ; colonne `public_representation.block_id` (ADR 0070) | ADR 0003 ; DEP-09 ; DEP-12 |
+| E11.3a | Migration `public_representation.block_id` ; briques d'écriture publique du publisher (upsert idempotent dans `pub.*`, bucket `public` adressé par contenu, purge du cache interne) ; service `worker-publisher` contrôlé au démarrage | ADR 0003, 0070, 0071 ; DEP-09 ; DEP-12 |
+| E11.3b | Publication d'une demande `ready` : copie publique, écriture bucket puis `pub` puis zone privée, journal, historique, purge | ADR 0003, 0071 ; R16 ; INV-3, INV-8 |
+| E11.3c | Commande `publisher rebuild --org <slug>` : reconstruction de la zone publique depuis la zone privée | ADR 0003, 0071 ; DEP-09 |
 | E11.4 | Service `public-api` (endpoints publics) ; contrat d'import vérifié (n'importe rien de `modules/`) ; aucune variable de connexion à la base privée | `API_SPECIFICATION.md` (API publique) ; API-17 |
 | E11.5 | OAI-PMH `oai_dc`, suppressions exposées | `API_SPECIFICATION.md` (OAI-PMH) ; DB-26 |
 | E11.6 | Portail Next.js : accueil, recherche multi-organisations + filtres, organisation, publication (ordre / chronologie), page, citer, signaler | `ARCHITECTURE.md` (zone publique, portail) |

@@ -123,6 +123,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E10-06](RCT-E10-06-lire-les-controles-et-lever-un-doute-a-l-ecran.md) | Lire les contrôles et lever un doute à l'écran : contrôles en cours sans compteur, « Doute à lever » et « Doute levé » jamais « Réussi », aucun extrait, réussites repliées, lien vers le bloc, relance, raison de 10 à 1 000 caractères, ancienne campagne, hors connexion, tableau ou cartes | E10.5b | E10.5b | jouable (non jouée) |
 | [RCT-E11-01](RCT-E11-01-tables-de-la-base-publique.md) | Tables de la base publique : six tables `pub.*`, `public_reader` en lecture seule, écriture de `publisher_writer`, slug réutilisable après retrait, contrôle OAI et clés étrangères sans cascade | E11.1 | E11.1 | jouable (non jouée) |
 | [RCT-E11-02](RCT-E11-02-tables-privees-du-publisher.md) | Tables privées du publisher : numéro public égal au numéro archivé (R6), page d'un autre document refusée, historique en ajout seul, mises à jour limitées à la fin de vie, slug réutilisable après retrait, isolation | E11.2a | E11.2a | jouable (non jouée) |
+| [RCT-E11-03](RCT-E11-03-demarrer-le-publisher.md) | Démarrer le publisher : conteneur sain, connecté en `publisher_writer`, seul porteur des identifiants d'écriture publics, réseaux `private` et `public`, arrêt au démarrage si une variable manque ou si le bucket est absent, colonne `public_representation.block_id` | E11.3a | E11.3a | jouable (non jouée) |
 
 ## Écrire une fiche
 

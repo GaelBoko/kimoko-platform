@@ -577,7 +577,7 @@ Voir `DOMAIN_MODEL.md` §8.3. Résumé de sécurité :
 - Contrôles de rejet définitif : virus, contenu sacré ou réservé.
 - Une règle globale bloquante ne peut pas être désactivée par une organisation (API-12).
 - **Modération** (H-12) : signalement public → file de l'organisation émettrice ; l'`org_admin` traite ; l'exploitant peut **suspendre** une publication en ne voyant que ses métadonnées publiques.
-- Retrait et expiration : suppression de la copie publique (H-23), purge du cache, OAI `deleted` ; la page archivée n'est pas touchée.
+- Retrait et expiration : suppression de la copie publique (H-23), purge du cache, OAI `deleted` ; la page archivée n'est pas touchée. Les clés du bucket `public` ne portent que des identifiants publics, et la purge reste journalisée tant qu'aucun cache n'est déployé (ADR 0071).
 
 ---
 

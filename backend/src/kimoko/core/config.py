@@ -164,11 +164,6 @@ class _KeyProvider(_Settings):
         return self
 
 
-class _Antivirus(_Settings):
-    clamav_host: str
-    clamav_port: int = Field(ge=1, le=65535)
-
-
 # --- One class per process -----------------------------------------------------------------
 
 
@@ -244,9 +239,13 @@ class WorkerSettings(_PrivateDatabase, _ObjectStorage, _Presign, _PrivateBuckets
 
 
 class PublisherSettings(
-    _PublicUrls, _PrivateDatabase, _ObjectStorage, _PrivateBuckets, _KeyProvider, _Antivirus
+    _PublicUrls, _PrivateDatabase, _ObjectStorage, _PrivateBuckets, _KeyProvider
 ):
-    """`worker-publisher`: the only process writing to the public zone (INV-3, ADR 0003)."""
+    """`worker-publisher`: the only process writing to the public zone (INV-3, ADR 0003).
+
+    No antivirus: the public copy replays `security.formats` and `hidden_metadata.strip` on
+    files already scanned at upload (ADR 0069, ADR 0071); networks `private` and `public` only.
+    """
 
     worker_concurrency: PositiveInt = 4
     public_database_writer_url: str
@@ -254,6 +253,9 @@ class PublisherSettings(
     kimoko_storage_bucket_public: str
     s3_public_writer_access_key_file: SecretFile
     s3_public_writer_secret_key_file: SecretFile
+    # DEP-09: internal purge point of the cache in front of the public zone. None while no cache
+    # is deployed (ADR 0071): the purge is then only logged.
+    public_cache_purge_url: AnyHttpUrl | None = None
 
 
 class PublicApiSettings(_PublicUrls, _ObjectStorage, _Presign):
