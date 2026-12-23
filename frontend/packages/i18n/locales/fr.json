@@ -914,7 +914,9 @@
       "ready": "Tous les contrôles sont réussis. La plateforme va publier.",
       "rejected": "Cette demande est refusée définitivement.",
       "rejectedHelp": "Un contenu sacré ou un fichier dangereux a été détecté dans le périmètre. Aucun extrait n'est affiché.",
-      "cancelled": "Cette demande est abandonnée. Pour publier, préparez une nouvelle demande."
+      "cancelled": "Cette demande est abandonnée. Pour publier, préparez une nouvelle demande.",
+      "needsCorrectionCount_one": "{{count}} point à corriger avant la publication.",
+      "needsCorrectionCount_other": "{{count}} points à corriger avant la publication."
     },
     "states": {
       "draft": "En préparation",
@@ -1009,7 +1011,8 @@
       "cancel": "Abandonner la demande",
       "prepare": "Préparer une publication",
       "open": "Voir la demande de publication",
-      "reload": "Recharger la demande"
+      "reload": "Recharger la demande",
+      "recheck": "Relancer les contrôles"
     },
     "confirm": {
       "authorize": {
@@ -1053,7 +1056,8 @@
       "unexpected": "L'action a été refusée. Rechargez la page, puis recommencez : si le refus persiste, signalez-le à un administrateur.",
       "scopeNotArchived": "Une page choisie n'est pas archivée : page {{numbers}}. Archivez-la ou retirez-la de la sélection.",
       "scopeNotArchivedUnknown": "Une page choisie n'est plus archivée. Retirez-la de la sélection, puis enregistrez.",
-      "sacred": "Un bloc sacré ou à accès restreint ne peut pas être publié."
+      "sacred": "Un bloc sacré ou à accès restreint ne peut pas être publié.",
+      "recheck": "Les contrôles n'ont pas pu être relancés. Vérifiez votre connexion, puis réessayez."
     },
     "errors": {
       "field": {
@@ -1073,6 +1077,187 @@
         "scope": {
           "EMPTY": "Le périmètre ne couvre aucune page. Incluez au moins une page."
         }
+      }
+    },
+    "checks": {
+      "title": "Contrôles",
+      "help": "Seul « Réussi » est un succès. Sur une règle bloquante, un doute, une erreur ou un contrôle non exécuté empêche la publication comme un échec.",
+      "caption": "Résultat des contrôles",
+      "summary_one": "{{count}} règle réussie sur {{total}}",
+      "summary_other": "{{count}} règles réussies sur {{total}}",
+      "summaryLifted_one": "{{count}} doute levé",
+      "summaryLifted_other": "{{count}} doutes levés",
+      "pending": "Les contrôles vont démarrer.",
+      "running": "Les contrôles sont en cours. Les résultats s'afficheront ici.",
+      "runningOffline": "Hors connexion : les résultats s'afficheront au retour du réseau.",
+      "noRun": "Aucun résultat de contrôle n'est disponible pour cette demande.",
+      "ready": "Plus aucune règle bloquante n'empêche la publication.",
+      "cancelled": "Demande abandonnée : ces résultats ne servent plus.",
+      "col": {
+        "rule": "Contrôle",
+        "severity": "Gravité",
+        "outcome": "Résultat",
+        "target": "Où",
+        "fix": "Que faire"
+      },
+      "severity": {
+        "blocking": "Bloquant",
+        "warning": "Avertissement",
+        "info": "Information",
+        "unknown": "Gravité inconnue"
+      },
+      "outcome": {
+        "passed": "Réussi",
+        "failed": "Échec",
+        "uncertain": "Doute à lever",
+        "error": "Erreur de contrôle",
+        "skipped": "Non exécuté",
+        "lifted": "Doute levé",
+        "unknown": "Résultat inconnu"
+      },
+      "liftedHelp": "Une personne habilitée a décidé de publier malgré le doute. Ce n'est pas un « Réussi ».",
+      "target": {
+        "request": "Tout le périmètre",
+        "page": "Page {{number}}",
+        "pageUnknown": "Une page sans numéro",
+        "block": "Page {{page}}, bloc {{position}}",
+        "blockUnknown": "Un bloc du périmètre",
+        "file": "Un fichier du périmètre",
+        "unknown": "Non précisé"
+      },
+      "goToPage": "Aller à la page {{page}}",
+      "goToBlock": "Aller à la page {{page}}, bloc {{position}}",
+      "manageConsents": "Gérer les consentements de la page {{page}}",
+      "showPassed_one": "Afficher la règle réussie",
+      "showPassed_other": "Afficher les {{count}} règles réussies",
+      "hidePassed": "Masquer les règles réussies",
+      "showMore_one": "Afficher {{count}} autre résultat",
+      "showMore_other": "Afficher {{count}} autres résultats",
+      "unsourced_one": "{{count}} bloc sans source sera publié avec la mention :",
+      "unsourced_other": "{{count}} blocs sans source seront publiés avec la mention :",
+      "recheckRestricted": "Relancer les contrôles et lever un doute sont réservés à l'auteur du document et aux administrateurs.",
+      "recheckStarted": "Contrôles relancés.",
+      "ruleUnknown": "Autre contrôle",
+      "fix": {
+        "passed": "—",
+        "failed": "Corrigez ce point, ou excluez l'élément concerné. Une page archivée ne change pas : pour changer le périmètre, abandonnez cette demande et préparez-en une nouvelle.",
+        "uncertain": "Le contrôle n'a pas pu trancher. Vérifiez l'élément concerné avant de décider.",
+        "error": "Le contrôle n'a pas pu s'exécuter. Relancez les contrôles. Si l'erreur revient, signalez-la à un administrateur.",
+        "skipped": "Ce contrôle n'est pas encore disponible. Ce n'est pas un succès.",
+        "unknown": "Ce résultat n'est pas reconnu. Ce n'est pas un succès. Signalez-le à un administrateur."
+      },
+      "entityTypes": {
+        "EMAIL_ADDRESS": "adresse e-mail",
+        "IBAN_CODE": "coordonnées bancaires",
+        "PHONE_NUMBER": "numéro de téléphone",
+        "other": "autre donnée personnelle"
+      },
+      "override": {
+        "action": "Décider : lever le doute",
+        "actionLabel": "Décider : lever le doute, {{rule}}, {{target}}",
+        "title": "Lever le doute · {{rule}}, {{target}}",
+        "body": "Le contrôle n'a pas pu trancher. Si vous levez le doute, cette règle ne bloquera plus la publication. Votre décision est inscrite au journal.",
+        "reason": "Raison",
+        "reasonHelp": "De 10 à 1 000 caractères. Elle est conservée avec votre décision. N'y recopiez pas le contenu du bloc.",
+        "reasonPlaceholder": "Pourquoi ce contenu peut-il être publié ?",
+        "submit": "Lever le doute",
+        "back": "Revenir",
+        "forbidden": "Seul l'auteur du document ou un administrateur peut lever ce doute.",
+        "doneReady": "Doute levé. Plus rien ne bloque : la demande est prête.",
+        "doneStill": "Doute levé. D'autres points restent à corriger.",
+        "errors": {
+          "length": "La raison doit compter de 10 à 1 000 caractères.",
+          "already_lifted": "Ce doute a déjà été levé. Voici les résultats à jour.",
+          "not_latest_run": "Les contrôles ont été relancés depuis. Voici les nouveaux résultats.",
+          "not_uncertain": "Ce résultat n'est pas un doute : il ne peut pas être levé. Voici les résultats à jour.",
+          "not_blocking": "Ce résultat n'est pas bloquant : il n'a pas à être levé.",
+          "generic": "Ce doute ne peut pas être levé. Voici les résultats à jour.",
+          "notFound": "Ce résultat est introuvable. Voici les résultats à jour."
+        }
+      }
+    },
+    "rules": {
+      "integrityArchived": {
+        "name": "Pages archivées",
+        "fix": {
+          "failed": "Cet élément n'est pas archivé. Seules les pages archivées peuvent être publiées : abandonnez cette demande et préparez-en une nouvelle sans lui."
+        }
+      },
+      "integrityHash": {
+        "name": "Empreintes conformes",
+        "fix": {
+          "failed": "Un fichier ne correspond plus à son empreinte d'archivage. Ne publiez pas : signalez-le à un administrateur.",
+          "error_not_sealed": "Cette page n'a pas de sceau à comparer. Signalez-le à un administrateur."
+        }
+      },
+      "scopeExact": {
+        "name": "Contenu conforme au périmètre",
+        "fix": {
+          "failed": "Un bloc hors du périmètre a été trouvé. Abandonnez cette demande et préparez-en une nouvelle."
+        }
+      },
+      "securityAntivirus": {
+        "name": "Fichiers sains",
+        "fix": {
+          "failed": "Un fichier n'est pas sain. Il ne pourra jamais être publié.",
+          "uncertain_not_scanned": "Un fichier n'a pas encore été analysé. Relancez les contrôles dans quelques minutes."
+        }
+      },
+      "securityFormats": {
+        "name": "Formats autorisés",
+        "fix": {
+          "failed": "Un fichier a un format non autorisé ou contient du contenu actif. Préparez une nouvelle demande sans le bloc concerné.",
+          "uncertain": "Un fichier n'a pas pu être lu entièrement. Vérifiez-le avant de décider."
+        }
+      },
+      "privacyPii": {
+        "name": "Données personnelles",
+        "fix": {
+          "failed": "Une donnée personnelle est présente : {{types}}. Préparez une nouvelle demande sans ce bloc, ou corrigez par un erratum.",
+          "uncertain": "Une donnée personnelle est peut-être présente : {{types}}. Vérifiez le bloc avant de décider."
+        }
+      },
+      "privacySignatures": {
+        "name": "Signatures manuscrites",
+        "fix": {
+          "skipped": "Ce contrôle viendra plus tard. Ce n'est pas un succès."
+        }
+      },
+      "hiddenMetadataStrip": {
+        "name": "Métadonnées cachées retirées",
+        "fix": {
+          "uncertain": "Un fichier contient des métadonnées cachées (auteur, lieu, appareil…). La copie publique ne les reprendra pas. Vérifiez avant de décider.",
+          "skipped": "Ce type de fichier n'est pas encore inspecté. Ce n'est pas un succès."
+        }
+      },
+      "qualityLegibility": {
+        "name": "Lisibilité",
+        "fix": {
+          "failed_empty_page": "Cette page n'a aucun bloc. Cet avertissement n'empêche pas la publication.",
+          "failed_low_quality": "Le texte reconnu de cette page est peu lisible. Vérifiez-le ; cet avertissement n'empêche pas la publication."
+        }
+      },
+      "identificationOrgRights": {
+        "name": "Organisation et droits de diffusion",
+        "fix": {
+          "failed": "Aucune licence n'est choisie. Préparez une nouvelle demande avec une licence."
+        }
+      },
+      "consentRequired": {
+        "name": "Consentements",
+        "fix": {
+          "failed": "Une personne identifiable n'a pas de consentement valide pour la publication.",
+          "failed_community": "Ce savoir communautaire n'a pas le consentement de sa communauté avec une pièce justificative."
+        }
+      },
+      "consentSacred": {
+        "name": "Savoirs sacrés ou à accès restreint",
+        "fix": {
+          "failed": "Un savoir sacré ou à accès restreint est dans le périmètre. Il ne peut jamais être publié."
+        }
+      },
+      "sourcesUnsourced": {
+        "name": "Sources"
       }
     }
   }

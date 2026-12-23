@@ -1,7 +1,8 @@
 // "Publication" of a document (P5, E10.5a): what is published, how the portal presents it, the
 // declaration, then save / authorize / cancel. Nothing is created on opening: the request exists
 // from the first save. Rights, scope and checks are the API's; the screen only shows its answers.
-// The checks (table, recheck, lifting a doubt) come with E10.5b.
+// Once authorized, section 4 shows the checks (E10.5b): run them again, lift a doubt. Every
+// write goes through `start()`: never offline, never twice at once.
 import { Button, buttonVariants } from "@kimoko/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type UseQueryResult } from "@tanstack/react-query";
@@ -15,8 +16,17 @@ import { LoadError } from "../session/LoadError";
 import { SECOND_FACTOR_BANNER_ID } from "../session/Workspace";
 import { ScreenTitle } from "../session/ScreenTitle";
 import { AuthorizeDialog } from "./AuthorizeDialog";
+import { type CheckRow, toCorrect } from "./checks";
+import { ChecksSection } from "./ChecksSection";
 import { DeclarationSection } from "./DeclarationSection";
-import { fieldError, PublicationError, publicationErrorKey } from "./errors";
+import {
+  fieldError,
+  overrideErrorKey,
+  PublicationError,
+  publicationErrorKey,
+  recheckErrorKey,
+} from "./errors";
+import { OverrideDialog } from "./OverrideDialog";
 import { blankForm, formOf, type RequestForm, usePublicationActions } from "./mutations";
 import { OptionsSection, useLicenseLabel } from "./OptionsSection";
 import {
@@ -30,10 +40,16 @@ import { RequestHeader } from "./RequestHeader";
 import { pageNumbers, type ScopeUpdate } from "./scope";
 import { ScopeSection } from "./ScopeSection";
 
+/** The button of the second-factor banner, which says what to do after `403 MFA_REQUIRED`. */
+const secondFactorButton = () =>
+  window.document.getElementById(SECOND_FACTOR_BANNER_ID)?.querySelector<HTMLElement>("button") ??
+  null;
+
 const notFound = (error: unknown) =>
   error instanceof ApiError && (error.status === 404 || error.status === 422);
 
-type Gesture = "save" | "authorize" | "cancel";
+type Gesture = "save" | "authorize" | "cancel" | "recheck" | "override";
+const RUNNING = ["authorized", "checking"];
 
 export function PublicationScreen({
   documentId,
@@ -196,6 +212,32 @@ function RequestPanel({
   // A write under way, known before its pending state is drawn.
   const sending = useRef(false);
   const licenseLabel = useLicenseLabel();
+  // Section 4: what its live region says, and the doubt being lifted (its dialog keeps the
+  // reason; the last one sent is kept for « Réessayer »).
+  const [notice, setNotice] = useState("");
+  const [overriding, setOverriding] = useState<CheckRow | null>(null);
+  // Each opening mounts the dialog afresh: an empty reason.
+  const [openings, setOpenings] = useState(0);
+  const sentReason = useRef("");
+  // A gesture said while the checks ran is not said again when they end (QA 4).
+  const [seenState, setSeenState] = useState(rec?.state);
+  if (rec?.state !== seenState) {
+    setSeenState(rec?.state);
+    if (RUNNING.includes(seenState ?? "") && !RUNNING.includes(rec?.state ?? "")) setNotice("");
+  }
+  // The section is memoized: it gets a callback that never changes.
+  const overrideHandler = useRef<(row: CheckRow, from: HTMLElement) => void>(() => undefined);
+  const onOverride = useCallback(
+    (row: CheckRow, from: HTMLElement) => overrideHandler.current(row, from),
+    [],
+  );
+  const checksHeadRef = useRef<HTMLHeadingElement>(null);
+  const checksAlertRef = useRef<HTMLDivElement>(null);
+  const recheckAlertRef = useRef<HTMLDivElement>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  // Where the focus goes when the override dialog closes (spec §5).
+  const afterOverride = useRef<"opener" | "heading" | "alert" | "mfa">("opener");
 
   const actions = usePublicationActions(documentId, (saved) => {
     // A version this screen wrote: the form is where it comes from.
@@ -203,8 +245,9 @@ function RequestPanel({
     setDirty(false);
     if (saved.record.id !== requestId) onCreated(saved.record.id);
   });
-  const { save, authorize, cancel } = actions;
-  const busy = save.isPending || authorize.isPending || cancel.isPending;
+  const { save, authorize, cancel, recheck, override } = actions;
+  const all = [save, authorize, cancel, recheck, override] as const;
+  const busy = all.some((mutation) => mutation.isPending);
   const failed = [authorize, save, cancel].find((mutation) => mutation.isError)?.error ?? null;
   const field = fieldError(failed);
   const conflict = failed instanceof ApiError && failed.code === "VERSION_CONFLICT";
@@ -219,6 +262,12 @@ function RequestPanel({
   useEffect(() => {
     if (scopeError) scopeAlertRef.current?.focus();
   }, [scopeError]);
+  // A refused recheck takes the focus; the second-factor banner when it is the one that speaks.
+  useEffect(() => {
+    if (!recheck.isError) return;
+    if (recheckErrorKey(recheck.error).key === null) secondFactorButton()?.focus();
+    else recheckAlertRef.current?.focus();
+  }, [recheck.isError, recheck.error]);
   useEffect(() => {
     const active = window.document.activeElement;
     if (done > 0 && (active === null || active === window.document.body)) {
@@ -276,7 +325,8 @@ function RequestPanel({
     if (!online || !navigator.onLine || busy || sending.current) return false;
     sending.current = true;
     retry.current = gesture;
-    for (const mutation of [save, authorize, cancel]) mutation.reset();
+    for (const mutation of all) mutation.reset();
+    setNotice("");
     return true;
   };
   const sent = () => {
@@ -327,10 +377,69 @@ function RequestPanel({
     if (rec === undefined || !start("cancel")) return;
     cancel.mutate(rec.id, { onSuccess: () => setDone((n) => n + 1), onSettled: sent });
   };
+  const doRecheck = () => {
+    if (rec === undefined || !start("recheck")) return;
+    recheck.mutate(rec.id, {
+      onSuccess: () => {
+        setNotice(t("publication.checks.recheckStarted"));
+        headRef.current?.focus();
+      },
+      onSettled: sent,
+    });
+  };
+  /** `reason`: trimmed and long enough (checked by the dialog); else the last one sent. */
+  const doOverride = (reason: string = sentReason.current) => {
+    if (rec === undefined || overriding === null) return;
+    if (!start("override")) return;
+    sentReason.current = reason;
+    override.mutate(
+      { resultId: overriding.result.id, requestId: rec.id, reason },
+      {
+        onSuccess: (data) => {
+          setNotice(
+            t(
+              data.request_state === "ready"
+                ? "publication.checks.override.doneReady"
+                : "publication.checks.override.doneStill",
+            ),
+          );
+          afterOverride.current = "heading";
+          setOverriding(null);
+        },
+        onError: (error) => {
+          const { where } = overrideErrorKey(error);
+          if (where === "section" || where === "mfa") {
+            afterOverride.current = where === "mfa" ? "mfa" : "alert";
+            setOverriding(null);
+          } else if (where === "field") {
+            reasonRef.current?.focus();
+          }
+        },
+        onSettled: sent,
+      },
+    );
+  };
+  const openOverride = (row: CheckRow, from: HTMLElement) => {
+    if (!online || busy) return;
+    opener.current = from;
+    afterOverride.current = "opener";
+    override.reset();
+    // A new decision: a new key (another result, another reason).
+    actions.reasonChanged();
+    setOpenings((n) => n + 1);
+    setOverriding(row);
+  };
+  overrideHandler.current = openOverride;
+  const changeReason = () => {
+    actions.reasonChanged();
+    if (override.isError) override.reset();
+  };
   const gestures: Record<Gesture, () => void> = {
     save: doSave,
     authorize: doAuthorize,
     cancel: doCancel,
+    recheck: doRecheck,
+    override: () => doOverride(),
   };
   const reload = async () => {
     const fresh = await request.refetch();
@@ -424,11 +533,44 @@ function RequestPanel({
       ? t("publication.scope.summary", { count: rec.resolved_scope.pages.length })
       : t(`publication.scope.mode.${form.scope.mode}`);
 
+  const recheckFailure = recheck.isError ? recheckErrorKey(recheck.error) : null;
+  const overrideFailure = override.isError ? overrideErrorKey(override.error) : null;
+  const fieldKey = overrideFailure?.where === "field" ? overrideFailure.key : null;
+  const dialogError =
+    overrideFailure?.where === "dialog" && overrideFailure.key !== null
+      ? { key: overrideFailure.key, retry: overrideFailure.retry }
+      : null;
+  const needsCorrection = state === "needs_correction";
+
   return (
     <>
-      <RequestHeader record={rec} online={online} offlineId={offlineId} headRef={headRef}>
-        {state === "needs_correction" && cancelButton && (
-          <p className="pub-actions">{cancelButton}</p>
+      <RequestHeader
+        record={rec}
+        online={online}
+        offlineId={offlineId}
+        headRef={headRef}
+        corrections={needsCorrection ? toCorrect(rec?.last_check_run ?? null) : 0}
+      >
+        {(rec?.can.recheck === true || (needsCorrection && cancelButton)) && (
+          <p className="pub-actions">
+            {rec?.can.recheck === true && (
+              <Button variant="primary" {...writeProps(doRecheck)}>
+                {t("publication.actions.recheck")}
+              </Button>
+            )}
+            {needsCorrection && cancelButton}
+          </p>
+        )}
+        {needsCorrection && rec?.can.recheck === false && (
+          <p className="muted">{t("publication.checks.recheckRestricted")}</p>
+        )}
+        {recheckFailure?.key != null && (
+          <div role="alert" tabIndex={-1} ref={recheckAlertRef} className="pub-alert">
+            <p>{t(recheckFailure.key)}</p>
+            {recheckFailure.retry && (
+              <Button {...writeProps(doRecheck)}>{t("session.retry")}</Button>
+            )}
+          </div>
         )}
         {(state === "rejected" || state === "cancelled") && (
           <p className="pub-actions">
@@ -449,6 +591,19 @@ function RequestPanel({
         </div>
       )}
       <div className="pub-reg" ref={fieldsRef}>
+        <ChecksSection
+          record={rec}
+          pages={pages}
+          online={online}
+          busy={busy}
+          canOverride={needsCorrection && rec?.can.recheck === true}
+          notice={notice}
+          alert={overrideFailure?.where === "section" ? overrideFailure.key : null}
+          alertRef={checksAlertRef}
+          headingRef={checksHeadRef}
+          offlineId={offlineId}
+          onOverride={onOverride}
+        />
         <ScopeSection
           draft={shown.scope}
           pages={pages}
@@ -532,10 +687,7 @@ function RequestPanel({
             field: refusalTarget,
             box: () => boxRef.current,
             head: () => headRef.current,
-            mfa: () =>
-              window.document
-                .getElementById(SECOND_FACTOR_BANNER_ID)
-                ?.querySelector<HTMLElement>("button") ?? null,
+            mfa: secondFactorButton,
           };
           const target = targets[afterClose.current]();
           // The opener may be gone with the state it belonged to.
@@ -546,6 +698,37 @@ function RequestPanel({
           if (!authorize.isPending) authorize.reset();
         }}
         onConfirm={doAuthorize}
+      />
+      <OverrideDialog
+        key={openings}
+        open={overriding !== null}
+        rule={overriding?.ruleName ?? ""}
+        target={overriding?.targetLabel ?? ""}
+        fieldError={fieldKey}
+        error={dialogError}
+        pending={override.isPending}
+        offline={!online}
+        reasonRef={reasonRef}
+        returnFocus={() => {
+          const targets = {
+            opener: () => opener.current,
+            heading: () => checksHeadRef.current,
+            alert: () => checksAlertRef.current,
+            mfa: secondFactorButton,
+          };
+          const target = targets[afterOverride.current]();
+          // The opener may be gone with the results it belonged to.
+          (target?.isConnected === true ? target : checksHeadRef.current)?.focus();
+        }}
+        onReasonChange={changeReason}
+        onClose={() => {
+          // While sending, the dialog stays open (QA 1): the answer is said in it.
+          if (override.isPending) return;
+          setOverriding(null);
+          override.reset();
+        }}
+        onConfirm={doOverride}
+        onRetry={() => doOverride()}
       />
       <ConfirmDialog
         request={cancelling}

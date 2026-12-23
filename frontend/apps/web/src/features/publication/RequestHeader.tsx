@@ -1,4 +1,5 @@
 // State of the request and what comes next, in words (no step bar: the states loop, notes.md §1).
+// The running checks are announced by the live region of section 4, not here (one region).
 import type { ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -21,6 +22,7 @@ export function RequestHeader({
   online,
   offlineId,
   headRef,
+  corrections = 0,
   children,
 }: {
   record: RequestRecord | undefined;
@@ -29,6 +31,8 @@ export function RequestHeader({
   offlineId: string;
   /** Takes the focus when what had it is gone (an action done, a request reloaded). */
   headRef: RefObject<HTMLParagraphElement>;
+  /** Blocking points still to correct, as the last checks found them (needs_correction). */
+  corrections?: number;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -43,7 +47,7 @@ export function RequestHeader({
         </p>
       )}
       {running && (
-        <div role="status" className="pub-next">
+        <div className="pub-next">
           <span aria-hidden="true" className="pub-dot" />
           <p>
             <b>{t("publication.next.checking")}</b>
@@ -55,7 +59,11 @@ export function RequestHeader({
         <div className={WARN.includes(state) ? "pub-next pub-next-warn" : "pub-next"}>
           <p>
             <span className="muted">{t("publication.next.title")}</span>
-            <b>{t(`publication.${next[0]}`)}</b>
+            <b>
+              {state === "needs_correction" && corrections > 0
+                ? t("publication.next.needsCorrectionCount", { count: corrections })
+                : t(`publication.${next[0]}`)}
+            </b>
             {next[1] !== null && (
               <span className="pub-next-help">{t(`publication.${next[1]}`)}</span>
             )}

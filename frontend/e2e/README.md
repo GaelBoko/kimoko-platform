@@ -1,6 +1,6 @@
 # Tests de bout en bout (Playwright)
 
-Parcours P1 et P2 (`CLAUDE.md` §1.4). Ils ne démarrent rien : une pile doit tourner (`make dev`).
+Parcours P1, P2, P5 et P10 (`CLAUDE.md` §1.4). Ils ne démarrent rien : une pile doit tourner (`make dev`). P5 (`p5-publish-checks.spec.ts`) exige une pile qui expose les endpoints de publication et dont le worker exécute les contrôles.
 
 ## Préalables
 
