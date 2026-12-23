@@ -896,5 +896,184 @@
         "generic": "The search is not valid: check the text and the dates."
       }
     }
+  },
+  "publication": {
+    "title": "Publish “{{title}}”",
+    "back": "Back to the document",
+    "loading": "Loading the request…",
+    "saved": "Request saved.",
+    "offline": "You are offline. You can read this request again, but not change or authorize it.",
+    "next": {
+      "title": "Next step",
+      "draft": "Choose what will be published, then authorize.",
+      "draftHelp": "Nothing is public until you have authorized and the checks have passed.",
+      "awaiting": "The request is waiting for authorization.",
+      "checking": "Checks in progress, this may take a few minutes.",
+      "checkingHelp": "You can leave this screen: the checks go on.",
+      "needsCorrection": "Some points must be corrected before publication.",
+      "ready": "All checks have passed. The platform will publish.",
+      "rejected": "This request is definitively rejected.",
+      "rejectedHelp": "Sacred content or a dangerous file was found in the scope. No excerpt is shown.",
+      "cancelled": "This request was abandoned. To publish, prepare a new request."
+    },
+    "states": {
+      "draft": "In preparation",
+      "awaiting_authorization": "Awaiting authorization",
+      "authorized": "Authorized",
+      "checking": "Checks in progress",
+      "needs_correction": "To correct",
+      "rejected": "Rejected",
+      "ready": "Ready",
+      "published": "Published",
+      "suspended": "Suspended",
+      "withdrawn": "Withdrawn",
+      "expired": "Expired",
+      "cancelled": "Abandoned"
+    },
+    "scope": {
+      "title": "What will be published",
+      "help": "Only archived pages can be published. “Sacred knowledge” and “restricted access” blocks never are.",
+      "mode": {
+        "label": "Scope",
+        "all": "The whole document",
+        "selection": "A selection"
+      },
+      "future": "Also include pages archived later",
+      "futureHelp": "Each new page is checked before it is published. You can turn this option off at any time.",
+      "futureSelectionOnlyAll": "Pages archived later are only included with “The whole document”.",
+      "includeAll": "Include all",
+      "excludeAll": "Exclude all",
+      "summary_one": "{{count}} page published",
+      "summary_other": "{{count}} pages published",
+      "summaryExcluded_one": "{{count}} page excluded",
+      "summaryExcluded_other": "{{count}} pages excluded",
+      "summaryPending": "The summary is computed by the platform when you save.",
+      "pages": "Archived pages",
+      "page": "Page {{number}}: {{title}}",
+      "pageExcluded": "(excluded)",
+      "blocks": "Blocks",
+      "blocksCount_one": "Blocks ({{count}})",
+      "blocksCount_other": "Blocks ({{count}})",
+      "collapsedHint_one": "{{count}} other page",
+      "collapsedHint_other": "{{count}} other pages",
+      "expandAll": "Unfold all",
+      "sacred": "Sacred knowledge: never published",
+      "restricted": "Restricted access: left out of the publication",
+      "forcedOut": "Excluded by default, cannot be included."
+    },
+    "warnings": {
+      "unsourced_one": "{{count}} block has no source. It will be published with the mention:",
+      "unsourced_other": "{{count}} blocks have no source. They will be published with the mention:",
+      "sensitive_one": "{{count}} sensitive block is excluded by default (sacred knowledge, restricted access). No excerpt is shown.",
+      "sensitive_other": "{{count}} sensitive blocks are excluded by default (sacred knowledge, restricted access). No excerpt is shown.",
+      "help": "These warnings prevent nothing."
+    },
+    "options": {
+      "title": "Presentation on the portal",
+      "publicTitle": "Public title",
+      "publicTitleHelp": "Only this title is visible to the public, not the internal title of the document.",
+      "description": "Description",
+      "license": "Licence",
+      "licensePlaceholder": "Choose a licence…",
+      "licenseRequired": "Choose the licence or distribution rights to be able to authorize.",
+      "licenses": {
+        "ccBy": "CC BY 4.0: free reuse with credit to the author",
+        "ccBySa": "CC BY-SA 4.0: reuse with credit to the author, under the same licence",
+        "ccByNc": "CC BY-NC 4.0: non-commercial reuse with credit to the author",
+        "allRightsReserved": "All rights reserved, distribution on the portal authorized"
+      },
+      "licenseOther": "Other licence",
+      "licenseNone": "No licence chosen",
+      "download": {
+        "label": "Download",
+        "view_only": "View only",
+        "download_allowed": "Download allowed"
+      },
+      "expires": "End of the publication",
+      "expiresHelp": "Without a date, the publication lasts until it is withdrawn. On the date set, the public copy is deleted.",
+      "required": "(required)",
+      "optional": "(optional)"
+    },
+    "declaration": {
+      "title": "Declaration of responsibility",
+      "version": "Version {{version}}",
+      "draftNotice": "Provisional text, to be validated",
+      "accept": "I have read the declaration and I accept it.",
+      "changed": "The declaration has been updated. Read it again before authorizing.",
+      "2026-11": "I declare that I am the author of this content or have the right to share it. I confirm that the identifiable people it shows have consented to its publication, that the community knowledge published has the agreement of its community, and that no sacred knowledge is included. I understand that Kimoko checks these points before anything goes online and that I remain responsible for my declaration."
+    },
+    "actions": {
+      "authorize": "Authorize the publication",
+      "authorizeHint": "Tick the declaration and choose a licence to continue.",
+      "save": "Save without authorizing",
+      "cancel": "Abandon the request",
+      "prepare": "Prepare a publication",
+      "open": "See the publication request",
+      "reload": "Reload the request"
+    },
+    "confirm": {
+      "authorize": {
+        "title": "Authorize the publication?",
+        "recap": {
+          "document": "Document",
+          "scope": "Scope",
+          "forcedOut": "Excluded by default",
+          "license": "Licence",
+          "download": "Download",
+          "declaration": "Declaration"
+        },
+        "forcedOutCount_one": "{{count}} sensitive block",
+        "forcedOutCount_other": "{{count}} sensitive blocks",
+        "declarationAccepted": "Version {{version}}, accepted",
+        "help": "The checks start at once. Publication only happens if they all pass.",
+        "confirm": "Authorize",
+        "back": "Go back"
+      },
+      "cancel": {
+        "title": "Abandon this request?",
+        "body": "The request will be closed. Archived pages are not touched. To publish, a new request will be needed."
+      }
+    },
+    "restricted": {
+      "byRole": "Reserved for the author or an administrator."
+    },
+    "empty": {
+      "noArchivedPage": "This document has no archived page yet.",
+      "noArchivedPageHelp": "Only archived pages can be published. Archive at least one page, then come back here.",
+      "noRequest": "This document is not published.",
+      "noRequestHelp": "Nothing is public by default. You choose what is."
+    },
+    "error": {
+      "load": "The request could not be loaded. Check your connection, then try again.",
+      "forbidden": "You are not allowed to do this on this request. Preparing, authorizing and cancelling a publication are reserved for the author of the document and administrators.",
+      "notFound": "This request cannot be found. It does not exist, or you do not have access to it.",
+      "conflict": "This request has changed since you opened it. Your changes have not been saved.",
+      "transition": "This request has changed state. Here is its current state.",
+      "action": "The action did not succeed. Check your connection, then try again: your input is kept.",
+      "unexpected": "The action was refused. Reload the page, then try again: if it is still refused, report it to an administrator.",
+      "scopeNotArchived": "A chosen page is not archived: page {{numbers}}. Archive it or remove it from the selection.",
+      "scopeNotArchivedUnknown": "A chosen page is no longer archived. Remove it from the selection, then save.",
+      "sacred": "A sacred or restricted block cannot be published."
+    },
+    "errors": {
+      "field": {
+        "public_title": {
+          "REQUIRED": "Enter the public title.",
+          "TOO_LONG": "The public title must not exceed 300 characters."
+        },
+        "public_description": {
+          "TOO_LONG": "The description must not exceed 5,000 characters."
+        },
+        "license": {
+          "TOO_LONG": "The licence must not exceed 100 characters."
+        },
+        "expires_at": {
+          "NOT_IN_THE_FUTURE": "The end date must be in the future."
+        },
+        "scope": {
+          "EMPTY": "The scope covers no page. Include at least one page."
+        }
+      }
+    }
   }
 }

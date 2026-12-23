@@ -93,13 +93,16 @@ function Header({ me }: { me: Me }) {
   );
 }
 
+/** Named so that a screen whose action it interrupts can give it the focus. */
+export const SECOND_FACTOR_BANNER_ID = "second-factor-banner";
+
 export function SecondFactorBanner() {
   const { t } = useTranslation();
   const auth = useAuth();
   const { secondFactorRequired } = useSession();
   if (!secondFactorRequired) return null;
   return (
-    <div role="alert">
+    <div role="alert" id={SECOND_FACTOR_BANNER_ID}>
       <p>{t("mfa.required")}</p>
       <button type="button" onClick={() => void auth.login({ secondFactor: true })}>
         {t("mfa.reconnect")}

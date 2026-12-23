@@ -2,7 +2,16 @@
 import { type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-export function ScreenTitle({ title, id }: { title: string; id?: string }): ReactNode {
+export function ScreenTitle({
+  title,
+  id,
+  hint,
+}: {
+  title: string;
+  id?: string;
+  /** Shown on pointing at the title: the whole of it, when the screen may cut it. */
+  hint?: string | undefined;
+}): ReactNode {
   const { t } = useTranslation();
   const name = t("app.name");
   const tab = t("app.screenTitle", { screen: title, name });
@@ -12,5 +21,9 @@ export function ScreenTitle({ title, id }: { title: string; id?: string }): Reac
       document.title = name;
     };
   }, [tab, name]);
-  return <h1 id={id}>{title}</h1>;
+  return (
+    <h1 id={id} title={hint}>
+      {title}
+    </h1>
+  );
 }

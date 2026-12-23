@@ -1307,3 +1307,338 @@
     }
   }
 }
+
+/* Publication screen (E10.5a, maquette v25): sections numbered in the register margin. */
+@layer components {
+  .pub-head {
+    padding-bottom: 0.875rem;
+    border-bottom: 3px solid var(--k-ink);
+
+    & > p {
+      margin: 0.5rem 0;
+    }
+  }
+  .pub-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.125rem 0.625rem;
+    border: 1px solid var(--k-ink);
+    border-radius: 3px;
+    background: var(--k-sheet);
+    font-weight: 600;
+  }
+  .pub-state-warn {
+    border-color: var(--k-late);
+    color: var(--k-late);
+  }
+  .pub-state-good {
+    border-color: var(--k-ok);
+    color: var(--k-ok);
+    background: var(--k-ok-w);
+  }
+  .pub-icon {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .pub-next {
+    display: flex;
+    gap: 0.625rem;
+    align-items: baseline;
+    margin-top: 0.75rem;
+    padding: 0.75rem 0.875rem;
+    background: var(--k-sheet);
+    border-left: 4px solid var(--k-ink);
+
+    & p {
+      margin: 0;
+    }
+    & b,
+    & .muted {
+      display: block;
+    }
+  }
+  .pub-next-warn {
+    border-left-color: var(--k-late);
+    background: var(--k-late-w);
+  }
+  /* A running treatment: the dot beats, the text says it (front-motion). */
+  .pub-dot {
+    width: 0.625rem;
+    height: 0.625rem;
+    flex: none;
+    border: 2px solid var(--k-late);
+    border-radius: 50%;
+    animation: pub-beat 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) infinite;
+  }
+  @keyframes pub-beat {
+    50% {
+      opacity: 0.25;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pub-dot {
+      animation: none;
+    }
+  }
+  .pub-reg {
+    margin: 0;
+    background: linear-gradient(var(--k-margin), var(--k-margin)) 4.75rem 0 / 1px 100% no-repeat;
+  }
+  section.pub-sec {
+    display: grid;
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+    padding: 0;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--k-rule);
+    border-radius: 0;
+
+    & > div {
+      padding: 1.125rem 0 1.375rem 1.25rem;
+    }
+    & h2 {
+      margin: 0 0 0.25rem;
+    }
+  }
+  .pub-folio {
+    padding: 1.25rem 0.875rem 0 0;
+    text-align: right;
+    font-weight: 600;
+    color: var(--k-muted);
+  }
+  .pub-mode {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.625rem 0;
+
+    & label {
+      padding: 0 0.875rem;
+      border: 1px solid var(--k-field);
+      border-radius: 3px;
+      background: var(--k-sheet);
+      font-weight: 600;
+    }
+    & label:has(:checked) {
+      border-color: var(--k-late);
+      box-shadow: inset 0 0 0 1px var(--k-late);
+    }
+  }
+  .pub-check {
+    font-weight: 600;
+  }
+  .pub-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    align-items: center;
+  }
+  .pub-sum {
+    margin: 0.5rem 0;
+  }
+  .pub-tree {
+    list-style: none;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    border: 1px solid var(--k-rule);
+    border-radius: 3px;
+    background: var(--k-sheet);
+
+    & > li + li {
+      border-top: 1px solid var(--k-rule);
+    }
+  }
+  fieldset.pub-page {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0;
+    margin: 0;
+  }
+  .pub-fol {
+    text-align: center;
+    font-weight: 600;
+  }
+  /* Signs of the margin, pending Gael's word (notes.md §3, question 7); the text says it too. */
+  .pub-fol-out {
+    color: var(--k-muted);
+    text-decoration: line-through 2px;
+  }
+  .pub-fol-mixed {
+    text-decoration: underline dashed 2px;
+    text-underline-offset: 4px;
+  }
+  .pub-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.625rem;
+    padding: 0.25rem 0.5rem;
+    min-width: 0;
+  }
+  .pub-blocks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .pub-block {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    align-items: center;
+    border-top: 1px dashed var(--k-rule);
+    background: var(--k-paper);
+
+    & .pub-fol {
+      font-weight: 400;
+      font-size: 0.875rem;
+      color: var(--k-muted);
+    }
+  }
+  .pub-lock {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+  }
+  .pub-fold {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.5rem 0;
+  }
+  .pub-note {
+    padding: 0.625rem 0.875rem;
+    border-left: 4px solid var(--k-field);
+    background: var(--k-sheet);
+  }
+  .pub-note-warn {
+    border-left-color: var(--k-late);
+    background: var(--k-late-w);
+  }
+  .pub-field {
+    max-width: 38.75rem;
+    margin: 0.875rem 0 0;
+
+    & label {
+      font-weight: 600;
+    }
+    & input,
+    & select,
+    & textarea {
+      width: 100%;
+    }
+  }
+  .pub-field-error :is(input, select, textarea) {
+    border: 2px solid var(--k-late);
+  }
+  .pub-req,
+  .pub-error {
+    color: var(--k-late);
+  }
+  .pub-error {
+    font-weight: 600;
+  }
+  .pub-decl {
+    margin-top: 0.625rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--k-ink);
+    border-radius: 3px;
+    background: var(--k-sheet);
+
+    & p {
+      margin: 0.375rem 0;
+    }
+  }
+  .pub-accept {
+    margin: 0.75rem 0;
+  }
+  .pub-alert:focus {
+    outline: 3px solid var(--k-late);
+    outline-offset: 2px;
+  }
+  .pub-latest {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.875rem;
+    min-height: 2.75rem;
+  }
+  /* Placeholder of the latest request: the shape of a state and a link, unseen. */
+  .pub-ghost {
+    visibility: hidden;
+  }
+  .pub-ghost-link {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+  .pub-badge:focus {
+    outline: 3px solid var(--k-late);
+    outline-offset: 2px;
+  }
+  /* A very long title stops at three lines; the whole of it stays in the text read aloud, the
+     tab title and the authorize recap. */
+  .pub-screen h1 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
+  @media (max-width: 40rem) {
+    /* The state and its link one above the other, as their placeholder is (CLS). */
+    .pub-latest {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.25rem;
+    }
+    /* At 375 px the state, the next step and the choice of mode fit in the first screen. */
+    .pub-head > p {
+      margin: 0.375rem 0;
+    }
+    .pub-next {
+      margin-top: 0.5rem;
+      padding: 0.5rem 0.75rem;
+    }
+    .pub-next-help {
+      font-size: 0.875rem;
+      line-height: 1.4;
+    }
+    .pub-reg {
+      background-position: 2.75rem 0;
+    }
+    section.pub-sec {
+      grid-template-columns: 2.75rem minmax(0, 1fr);
+
+      & > div {
+        padding-left: 0.75rem;
+      }
+    }
+    .pub-folio {
+      padding-right: 0.5rem;
+    }
+    fieldset.pub-page {
+      grid-template-columns: 2.5rem minmax(0, 1fr);
+
+      & > button {
+        grid-column: 2;
+        justify-self: start;
+      }
+    }
+    .pub-block {
+      grid-template-columns: 2.5rem minmax(0, 1fr);
+    }
+    .pub-mode label,
+    .pub-actions > * {
+      flex: 1 1 100%;
+    }
+  }
+}
