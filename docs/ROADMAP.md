@@ -426,7 +426,9 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 | Tâche | Contenu | Références |
 |---|---|---|
 | E11.1 | Migrations `kimoko_public` (schéma `pub`, dont `pub.oai_record`) ; rôles `publisher_writer` / `public_reader` | `DATABASE_DESIGN.md` (base publique) ; DB-26 |
-| E11.2 | Tables privées `publication`, `publication_page`, `public_representation`, `publication_history` ; générateur de copie publique (page entière nettoyée ou rendu partiel) + texte public filtré | `DATABASE_DESIGN.md` §23 (E11) ; DB-18 |
+| E11.2a | Tables privées `publication`, `publication_page`, `public_representation`, `publication_history` | `DATABASE_DESIGN.md` §12, §23 (E11) ; DB-18 ; ADR 0067 |
+| E11.2b | Domaine pur de la copie publique : blocs publiés, « Non sourcé », texte public et positions de mots filtrés, identifiant public et citation | R16, R18 ; INV-8, INV-12 ; H-18 |
+| E11.2c | Fichiers de la copie publique : page entière nettoyée ou rendu partiel, vignette, copie légère, contrôles rejoués sur la copie | R16 ; ADR 0062, 0063, 0067 |
 | E11.3 | Publisher : upsert idempotent dans `pub.*` et le bucket `public`, purge du cache interne, commande `publisher rebuild` | ADR 0003 ; DEP-09 ; DEP-12 |
 | E11.4 | Service `public-api` (endpoints publics) ; contrat d'import vérifié (n'importe rien de `modules/`) ; aucune variable de connexion à la base privée | `API_SPECIFICATION.md` (API publique) ; API-17 |
 | E11.5 | OAI-PMH `oai_dc`, suppressions exposées | `API_SPECIFICATION.md` (OAI-PMH) ; DB-26 |
