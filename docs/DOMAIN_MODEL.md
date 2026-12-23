@@ -812,6 +812,8 @@ Règles de la phase 1 :
   - la copie d'une page est **générée une seule fois** ; régénération seulement si une règle de nettoyage change de version.
 - **Journal** : `PUBLICATION_PUBLISHED`. **Événement** : `PublicationPublished`. **Historique** : `PUBLISHED`.
 
+Réalisation (E11.2b, ADR 0068) : le contenu de la copie est calculé par le domaine pur `publication/domain/public_copy.py` (`select_page_copy`, `select_publication_copies`, `public_identifier`) à partir de la résolution du périmètre. Un bloc `sacred` ou `restricted` qui y parvient fait refuser la page (seconde vérification INV-12) ; une page dont aucun bloc n'est gardé n'a pas de copie. La citation est traduite par le service d'E11.3.
+
 ### 9.14 Publier les pages futures (R15, H-03)
 
 - **Déclencheur** : archivage d'une page d'un document dont une publication active couvre le document entier avec `include_future_pages = true`, et paramètre d'organisation `publication.auto_publish_future_pages` actif.
