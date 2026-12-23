@@ -55,6 +55,91 @@
       "FORBIDDEN_ACTION": "Vous n'avez pas le droit de gérer les membres de cette organisation."
     }
   },
+  "policies": {
+    "open": "Règles de contrôle de publication",
+    "back": "Retour à l'accueil",
+    "title": "Règles de contrôle de publication",
+    "intro": "Ces règles vérifient chaque demande de publication avant sa diffusion. Vous pouvez régler certains seuils et désactiver une règle qui ne bloque pas.",
+    "caption": "Règles de contrôle, groupées par famille",
+    "loading": "Chargement des règles de contrôle…",
+    "empty": "Aucune règle de contrôle n'est disponible pour cette organisation. Signalez-le à l'exploitant technique de la plateforme.",
+    "offline": "Vous êtes hors connexion. Vous pouvez consulter les règles, mais pas les modifier.",
+    "col": {
+      "rule": "Règle",
+      "severity": "Gravité",
+      "state": "État",
+      "origin": "Origine",
+      "threshold": "Seuil",
+      "actions": "Actions"
+    },
+    "family": {
+      "integrity": "Intégrité",
+      "scope": "Périmètre",
+      "security": "Sécurité",
+      "privacy": "Confidentialité",
+      "hidden_metadata": "Métadonnées cachées",
+      "quality": "Qualité",
+      "identification": "Identification",
+      "consent": "Consentements",
+      "sources": "Sources",
+      "unknown": "Autres règles"
+    },
+    "ruleUnknown": "Autre règle",
+    "state": {
+      "active": "Active",
+      "disabled": "Désactivée par l'organisation",
+      "planned": "Prévue en phase 2"
+    },
+    "origin": {
+      "global": "Règle commune",
+      "organization": "Réglage de l'organisation, version {{version}}"
+    },
+    "threshold": {
+      "value": "{{value}} %",
+      "default": "Valeur par défaut",
+      "none": "Aucun",
+      "card": "Seuil : {{value}}"
+    },
+    "rejects": "Un échec refuse définitivement la demande.",
+    "edit": "Modifier",
+    "editLabel": "Modifier la règle « {{rule}} »",
+    "editBusy": "Terminez ou annulez la modification en cours.",
+    "form": {
+      "legend": "Modifier la règle « {{rule}} »",
+      "active": "Règle active",
+      "activeHelp": "Désactivée, cette règle n'est plus exécutée pour les prochaines demandes de votre organisation. Les résultats déjà obtenus ne changent pas.",
+      "alwaysActive": "Cette règle est bloquante : elle reste toujours active.",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "noChange": "Aucune modification à enregistrer.",
+      "saving": "Enregistrement en cours…",
+      "lowThreshold": "Ce seuil est inférieur à 1 %. Le seuil se saisit de 0 à 100 : « 60 » signifie 60 %, « 0,6 » signifie 0,6 %."
+    },
+    "params": {
+      "high_confidence": {
+        "label": "Seuil de confiance élevée (en %)",
+        "help": "De 0 à 100. Laissez vide pour revenir à la valeur par défaut. À partir de ce seuil, une donnée personnelle détectée est un échec ; en dessous, c'est un doute à lever. Dans les deux cas, la publication reste bloquée tant que le point n'est pas réglé."
+      },
+      "min_quality_score": {
+        "label": "Qualité minimale du texte reconnu (en %)",
+        "help": "De 0 à 100. Laissez vide pour revenir à la valeur par défaut. En dessous de ce seuil, la page reçoit un avertissement : il n'empêche pas la publication."
+      }
+    },
+    "saved": "Règle « {{rule}} » enregistrée (version {{version}}).",
+    "errors": {
+      "load": "Les règles n'ont pas pu être chargées. Vérifiez votre connexion, puis réessayez.",
+      "loadNotFound": "Les règles de contrôle sont introuvables pour cette organisation.",
+      "forbidden": "Vous n'avez pas le droit de gérer les règles de contrôle de cette organisation. Adressez-vous à son administrateur.",
+      "notFound": "Cette règle est introuvable. La liste a été relue.",
+      "notWeakenable": "Votre organisation ne peut pas changer l'état de cette règle : une règle bloquante reste active, et une règle prévue plus tard ne s'active pas encore. La liste a été relue.",
+      "range": "Saisissez un nombre de 0 à 100, avec au plus une décimale.",
+      "unknownParameter": "Ce réglage n'est pas accepté pour cette règle. Rien n'a été enregistré.",
+      "conflict": "Cette règle a été modifiée en même temps par une autre personne. La liste a été relue : vérifiez la règle, puis enregistrez de nouveau. Votre saisie est conservée.",
+      "save": "L'enregistrement n'a pas abouti. Vérifiez votre connexion, puis réessayez : votre saisie est conservée.",
+      "unexpected": "L'enregistrement a été refusé. Rien n'a été enregistré. Si le problème revient, signalez-le à l'exploitant technique."
+    }
+  },
   "invitations": {
     "invite": {
       "title": "Inviter une personne",
@@ -1255,6 +1340,9 @@
         "fix": {
           "failed": "Un savoir sacré ou à accès restreint est dans le périmètre. Il ne peut jamais être publié."
         }
+      },
+      "consentLivingPersonSheet": {
+        "name": "Fiches de personnes vivantes"
       },
       "sourcesUnsourced": {
         "name": "Sources"

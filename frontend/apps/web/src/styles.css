@@ -1741,3 +1741,56 @@
     }
   }
 }
+
+/* Check rules (E10.5c): the table and cards of the checks, a group of rows per family. */
+@layer components {
+  .pol-family th {
+    padding-top: 1rem;
+    border-bottom: 1px solid var(--k-ink);
+    font-weight: 600;
+  }
+  .pol-edit > td {
+    background: var(--k-paper);
+  }
+  /* The base `fieldset` lays its children in a row; the form reads top to bottom. */
+  .pol-form {
+    display: block;
+  }
+  .pol-pct {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+  .pol-pct input {
+    width: 6rem;
+  }
+  /* Cards: a heading per family, then its list, styled as the checks' cards. */
+  /* A family is a section without the frame of the base `section` (no nested frames). */
+  .pol-cards > section {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .pol-cards li > button,
+  .pol-cards .pub-alert > button {
+    width: 100%;
+  }
+  .pol-cards h2 {
+    margin: 1rem 0 0;
+    font-size: 1.125rem;
+  }
+  .pol-cards > section > ul {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    border: 1px solid var(--k-rule);
+    border-radius: 3px;
+    background: var(--k-sheet);
+  }
+  .pol-cards > section > ul > li {
+    padding: 0.625rem 0.75rem;
+  }
+  .pol-cards > section > ul > li + li {
+    border-top: 1px solid var(--k-rule);
+  }
+}

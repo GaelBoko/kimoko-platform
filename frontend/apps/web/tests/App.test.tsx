@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -315,6 +315,23 @@ describe("members (E1.6b)", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "L'organisation doit garder au moins un administrateur : nommez-en un autre avant.",
     );
+  });
+
+  it("offers the check rules only with manage_settings (E10.5c)", async () => {
+    serve(adminApi(() => null));
+    renderApp(fakeClient(signedIn()));
+    expect(
+      await screen.findByRole("link", { name: "Règles de contrôle de publication" }),
+    ).toBeTruthy();
+    cleanup();
+    serve((request) =>
+      new URL(request.url).pathname === `/api/v1/organizations/${OTHER}`
+        ? json({ ...organization(OTHER), can: { manage_members: true } })
+        : defaultApi(request),
+    );
+    renderApp(fakeClient(signedIn()));
+    expect(await screen.findByRole("link", { name: "Gérer les membres" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Règles de contrôle de publication" })).toBeNull();
   });
 
   it("says when I may not manage the members", async () => {
