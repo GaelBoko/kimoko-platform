@@ -40,8 +40,12 @@ class WebpDerivatives:
         except metadata.PackageNotFoundError:
             raise RuntimeError("pillow or pypdfium2 is not installed") from None
 
-    async def from_image(self, image: bytes, *, max_pixels: int) -> tuple[Derivative, ...]:
-        return await self._make(_derivative_worker.image_derivatives, image, max_pixels)
+    async def from_image(
+        self, image: bytes, *, max_pixels: int, always_light: bool = False
+    ) -> tuple[Derivative, ...]:
+        return await self._make(
+            _derivative_worker.image_derivatives, image, max_pixels, always_light
+        )
 
     async def from_pdf(self, pdf: bytes, *, max_pixels: int) -> tuple[Derivative, ...]:
         return await self._make(_derivative_worker.pdf_thumbnail, pdf, max_pixels)
@@ -69,12 +73,12 @@ class WebpDerivatives:
 
     async def _make(
         self,
-        function: Callable[[bytes, int], list[tuple[str, bytes, int, int]]],
+        function: Callable[..., list[tuple[str, bytes, int, int]]],
         data: bytes,
-        max_pixels: int,
+        *args: object,
     ) -> tuple[Derivative, ...]:
         loop = asyncio.get_running_loop()
-        future = loop.run_in_executor(self._executor(), function, data, max_pixels)
+        future = loop.run_in_executor(self._executor(), function, data, *args)
         try:
             made = await asyncio.wait_for(future, self._timeout)
         except TimeoutError:

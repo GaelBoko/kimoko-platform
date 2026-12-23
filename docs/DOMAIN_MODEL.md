@@ -814,6 +814,8 @@ Règles de la phase 1 :
 
 Réalisation (E11.2b, ADR 0068) : le contenu de la copie est calculé par le domaine pur `publication/domain/public_copy.py` (`select_page_copy`, `select_publication_copies`, `public_identifier`) à partir de la résolution du périmètre. Un bloc `sacred` ou `restricted` qui y parvient fait refuser la page (seconde vérification INV-12) ; une page dont aucun bloc n'est gardé n'a pas de copie. La citation est traduite par le service d'E11.3.
 
+Réalisation (E11.2c1, ADR 0069) : `publication/providers/public_copy_maker.py` produit, en mémoire, la copie nettoyée d'une page entière (PDF/A archivé reconstruit sans propriétés, XMP, pièces jointes ni actions), la miniature de la page, ainsi que la miniature et la version légère de chaque bloc image. Chaque fichier repasse `security.formats`, `hidden_metadata.strip` et son empreinte (`publication/domain/copy_files.py`) ; un résultat autre que `passed` refuse la copie de la page (INV-11). Le rendu partiel et les fichiers texte suivent en E11.2c2 ; aucune copie de page n'est produite pour un bloc audio.
+
 ### 9.14 Publier les pages futures (R15, H-03)
 
 - **Déclencheur** : archivage d'une page d'un document dont une publication active couvre le document entier avec `include_future_pages = true`, et paramètre d'organisation `publication.auto_publish_future_pages` actif.

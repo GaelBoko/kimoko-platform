@@ -698,7 +698,7 @@ sequenceDiagram
 
 Propriétés :
 
-- La copie publique est **générée une seule fois** par page (la page archivée ne change plus) ; régénération seulement si une règle de nettoyage change de version (commande dédiée).
+- La copie publique est **générée une seule fois** par page (la page archivée ne change plus) ; régénération seulement si une règle de nettoyage change de version (commande dédiée). Réalisation (E11.2c1, ADR 0069) : les fichiers sont produits par `PublicCopyMaker` dans un processus `spawn` borné, puis chacun repasse les règles `security.formats` et `hidden_metadata.strip` et son empreinte avant de pouvoir sortir.
 - L'écriture dans `kimoko_public` est **idempotente** (`upsert` par identifiant) ; un échec entre l'écriture publique et la mise à jour privée est rattrapé par rejeu.
 - Ordre d'écriture : objets du bucket `public` d'abord, lignes `pub` ensuite, état privé `published` en dernier. Ainsi, aucune ligne publique ne référence un objet absent, et l'état privé ne dit jamais « publié » avant que ce soit vrai.
 
