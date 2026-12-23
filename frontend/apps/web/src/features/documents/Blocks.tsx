@@ -15,6 +15,7 @@ import { Marked } from "../search/Marked";
 import { cut, markedRanges, type Passage } from "../search/passages";
 import { PageConsents } from "./Rights";
 import { documentErrorKey } from "./errors";
+import { useBlockAnchor } from "./blockAnchor";
 import { AddFile, FileContent, type Attachment } from "./FileBlock";
 import { editableText, textToDoc } from "./richText";
 import type { TrustChange } from "./Qualify";
@@ -64,6 +65,7 @@ export function Blocks({
   const [notice, setNotice] = useState("");
   const { record } = base;
   const { blocks } = record;
+  useBlockAnchor(blocks);
   const editable = record.can.edit === true;
   const header = { "If-Match": base.etag };
   const mutationKey = ["page-write", record.id];

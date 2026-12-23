@@ -914,7 +914,9 @@
       "ready": "All checks have passed. The platform will publish.",
       "rejected": "This request is definitively rejected.",
       "rejectedHelp": "Sacred content or a dangerous file was found in the scope. No excerpt is shown.",
-      "cancelled": "This request was abandoned. To publish, prepare a new request."
+      "cancelled": "This request was abandoned. To publish, prepare a new request.",
+      "needsCorrectionCount_one": "{{count}} point to correct before publication.",
+      "needsCorrectionCount_other": "{{count}} points to correct before publication."
     },
     "states": {
       "draft": "In preparation",
@@ -1009,7 +1011,8 @@
       "cancel": "Abandon the request",
       "prepare": "Prepare a publication",
       "open": "See the publication request",
-      "reload": "Reload the request"
+      "reload": "Reload the request",
+      "recheck": "Run the checks again"
     },
     "confirm": {
       "authorize": {
@@ -1053,7 +1056,8 @@
       "unexpected": "The action was refused. Reload the page, then try again: if it is still refused, report it to an administrator.",
       "scopeNotArchived": "A chosen page is not archived: page {{numbers}}. Archive it or remove it from the selection.",
       "scopeNotArchivedUnknown": "A chosen page is no longer archived. Remove it from the selection, then save.",
-      "sacred": "A sacred or restricted block cannot be published."
+      "sacred": "A sacred or restricted block cannot be published.",
+      "recheck": "The checks could not be run again. Check your connection, then try again."
     },
     "errors": {
       "field": {
@@ -1073,6 +1077,187 @@
         "scope": {
           "EMPTY": "The scope covers no page. Include at least one page."
         }
+      }
+    },
+    "checks": {
+      "title": "Checks",
+      "help": "Only \"Passed\" is a success. On a blocking rule, a doubt, an error or a check not run stops the publication like a failure.",
+      "caption": "Check results",
+      "summary_one": "{{count}} rule passed out of {{total}}",
+      "summary_other": "{{count}} rules passed out of {{total}}",
+      "summaryLifted_one": "{{count}} doubt lifted",
+      "summaryLifted_other": "{{count}} doubts lifted",
+      "pending": "The checks are about to start.",
+      "running": "The checks are running. The results will appear here.",
+      "runningOffline": "Offline: the results will appear when the network is back.",
+      "noRun": "No check result is available for this request.",
+      "ready": "No blocking rule stops the publication any more.",
+      "cancelled": "Request abandoned: these results are no longer used.",
+      "col": {
+        "rule": "Check",
+        "severity": "Severity",
+        "outcome": "Result",
+        "target": "Where",
+        "fix": "What to do"
+      },
+      "severity": {
+        "blocking": "Blocking",
+        "warning": "Warning",
+        "info": "Information",
+        "unknown": "Unknown severity"
+      },
+      "outcome": {
+        "passed": "Passed",
+        "failed": "Failed",
+        "uncertain": "Doubt to resolve",
+        "error": "Check error",
+        "skipped": "Not run",
+        "lifted": "Doubt lifted",
+        "unknown": "Unknown result"
+      },
+      "liftedHelp": "An authorised person decided to publish despite the doubt. This is not a \"Passed\".",
+      "target": {
+        "request": "The whole scope",
+        "page": "Page {{number}}",
+        "pageUnknown": "A page without a number",
+        "block": "Page {{page}}, block {{position}}",
+        "blockUnknown": "A block of the scope",
+        "file": "A file of the scope",
+        "unknown": "Not specified"
+      },
+      "goToPage": "Go to page {{page}}",
+      "goToBlock": "Go to page {{page}}, block {{position}}",
+      "manageConsents": "Manage the consents of page {{page}}",
+      "showPassed_one": "Show the passed rule",
+      "showPassed_other": "Show the {{count}} passed rules",
+      "hidePassed": "Hide the passed rules",
+      "showMore_one": "Show {{count}} more result",
+      "showMore_other": "Show {{count}} more results",
+      "unsourced_one": "{{count}} block without a source will be published with the mention:",
+      "unsourced_other": "{{count}} blocks without a source will be published with the mention:",
+      "recheckRestricted": "Running the checks again and lifting a doubt are reserved to the author of the document and to administrators.",
+      "recheckStarted": "Checks started again.",
+      "ruleUnknown": "Other check",
+      "fix": {
+        "passed": "—",
+        "failed": "Fix this point, or leave the item out. An archived page does not change: to change the scope, abandon this request and prepare a new one.",
+        "uncertain": "The check could not decide. Look at the item before deciding.",
+        "error": "The check could not run. Run the checks again. If the error comes back, report it to an administrator.",
+        "skipped": "This check is not available yet. This is not a success.",
+        "unknown": "This result is not recognised. This is not a success. Report it to an administrator."
+      },
+      "entityTypes": {
+        "EMAIL_ADDRESS": "e-mail address",
+        "IBAN_CODE": "bank details",
+        "PHONE_NUMBER": "telephone number",
+        "other": "other personal data"
+      },
+      "override": {
+        "action": "Decide: lift the doubt",
+        "actionLabel": "Decide: lift the doubt, {{rule}}, {{target}}",
+        "title": "Lift the doubt · {{rule}}, {{target}}",
+        "body": "The check could not decide. If you lift the doubt, this rule will no longer stop the publication. Your decision is written in the log.",
+        "reason": "Reason",
+        "reasonHelp": "10 to 1,000 characters. It is kept with your decision. Do not copy the content of the block into it.",
+        "reasonPlaceholder": "Why can this content be published?",
+        "submit": "Lift the doubt",
+        "back": "Go back",
+        "forbidden": "Only the author of the document or an administrator can lift this doubt.",
+        "doneReady": "Doubt lifted. Nothing blocks any more: the request is ready.",
+        "doneStill": "Doubt lifted. Other points still need correcting.",
+        "errors": {
+          "length": "The reason must be 10 to 1,000 characters long.",
+          "already_lifted": "This doubt has already been lifted. Here are the current results.",
+          "not_latest_run": "The checks have been run again since. Here are the new results.",
+          "not_uncertain": "This result is not a doubt: it cannot be lifted. Here are the current results.",
+          "not_blocking": "This result is not blocking: it does not need lifting.",
+          "generic": "This doubt cannot be lifted. Here are the current results.",
+          "notFound": "This result cannot be found. Here are the current results."
+        }
+      }
+    },
+    "rules": {
+      "integrityArchived": {
+        "name": "Archived pages",
+        "fix": {
+          "failed": "This item is not archived. Only archived pages can be published: abandon this request and prepare a new one without it."
+        }
+      },
+      "integrityHash": {
+        "name": "Matching fingerprints",
+        "fix": {
+          "failed": "A file no longer matches its archiving fingerprint. Do not publish: report it to an administrator.",
+          "error_not_sealed": "This page has no seal to compare with. Report it to an administrator."
+        }
+      },
+      "scopeExact": {
+        "name": "Content matches the scope",
+        "fix": {
+          "failed": "A block outside the scope was found. Abandon this request and prepare a new one."
+        }
+      },
+      "securityAntivirus": {
+        "name": "Clean files",
+        "fix": {
+          "failed": "A file is not clean. It can never be published.",
+          "uncertain_not_scanned": "A file has not been scanned yet. Run the checks again in a few minutes."
+        }
+      },
+      "securityFormats": {
+        "name": "Allowed formats",
+        "fix": {
+          "failed": "A file has a format that is not allowed or holds active content. Prepare a new request without that block.",
+          "uncertain": "A file could not be read in full. Look at it before deciding."
+        }
+      },
+      "privacyPii": {
+        "name": "Personal data",
+        "fix": {
+          "failed": "Personal data is present: {{types}}. Prepare a new request without this block, or correct it with an erratum.",
+          "uncertain": "Personal data may be present: {{types}}. Look at the block before deciding."
+        }
+      },
+      "privacySignatures": {
+        "name": "Handwritten signatures",
+        "fix": {
+          "skipped": "This check will come later. This is not a success."
+        }
+      },
+      "hiddenMetadataStrip": {
+        "name": "Hidden metadata removed",
+        "fix": {
+          "uncertain": "A file carries hidden metadata (author, place, device…). The public copy will not keep it. Check before deciding.",
+          "skipped": "This type of file is not inspected yet. This is not a success."
+        }
+      },
+      "qualityLegibility": {
+        "name": "Legibility",
+        "fix": {
+          "failed_empty_page": "This page has no block. This warning does not stop the publication.",
+          "failed_low_quality": "The recognised text of this page is hard to read. Check it; this warning does not stop the publication."
+        }
+      },
+      "identificationOrgRights": {
+        "name": "Organisation and broadcasting rights",
+        "fix": {
+          "failed": "No licence is chosen. Prepare a new request with a licence."
+        }
+      },
+      "consentRequired": {
+        "name": "Consents",
+        "fix": {
+          "failed": "An identifiable person has no valid consent to publication.",
+          "failed_community": "This community knowledge lacks its community's consent with supporting evidence."
+        }
+      },
+      "consentSacred": {
+        "name": "Sacred or restricted knowledge",
+        "fix": {
+          "failed": "Sacred or restricted knowledge is in the scope. It can never be published."
+        }
+      },
+      "sourcesUnsourced": {
+        "name": "Sources"
       }
     }
   }

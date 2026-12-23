@@ -8,7 +8,16 @@ import type { ArchivedPage, RequestRecord } from "./queries";
 import { type ScopeDraft, type ScopeUpdate, setAll, switchMode } from "./scope";
 import { ScopeTree } from "./ScopeTree";
 
-function Summary({ record, dirty }: { record: RequestRecord | undefined; dirty: boolean }) {
+function Summary({
+  record,
+  dirty,
+  live,
+}: {
+  record: RequestRecord | undefined;
+  dirty: boolean;
+  /** Announced only while the scope can be edited: section 4 has the live region then (QA 5). */
+  live: boolean;
+}) {
   const { t } = useTranslation();
   const resolved = record?.resolved_scope ?? null;
   const warning = (code: string) => record?.warnings.find((w) => w.code === code)?.count ?? 0;
@@ -16,7 +25,7 @@ function Summary({ record, dirty }: { record: RequestRecord | undefined; dirty: 
   const sensitive = warning("SENSITIVE_BLOCKS_EXCLUDED_BY_DEFAULT");
   return (
     <>
-      <p className="pub-sum" aria-live="polite">
+      <p className="pub-sum" aria-live={live ? "polite" : undefined}>
         {resolved !== null && (
           <b>
             {t("publication.scope.summary", { count: resolved.pages.length })}
@@ -119,7 +128,7 @@ export const ScopeSection = memo(function ScopeSection({
             </p>
           </>
         )}
-        <Summary record={record} dirty={editable && dirty} />
+        <Summary record={record} dirty={editable && dirty} live={editable} />
         {editable && <ScopeTree pages={pages} draft={draft} record={record} onChange={onChange} />}
       </div>
     </section>

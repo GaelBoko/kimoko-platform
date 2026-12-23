@@ -78,3 +78,42 @@ export function publicationApi(
     return answer(req, path);
   });
 }
+
+type ResultOut = components["schemas"]["PublicationCheckResultOut"];
+type RunOut = components["schemas"]["PublicationCheckRunOut"];
+
+let results = 0;
+
+/** A check result (E10.5b); each one gets its own id. */
+export function check(
+  policy_code: string,
+  outcome: string,
+  patch: Partial<ResultOut> = {},
+): ResultOut {
+  results += 1;
+  return {
+    id: `0193a000-0000-7000-8000-0000000c${String(results).padStart(4, "0")}`,
+    policy_code,
+    policy_version: 1,
+    severity: "blocking",
+    target: { type: "request" },
+    outcome,
+    details: {},
+    overridable: false,
+    overridden: false,
+    ...patch,
+  };
+}
+
+/** A finished campaign of checks, unless `finished_at` says otherwise. */
+export function checkRun(items: ResultOut[], patch: Partial<RunOut> = {}): RunOut {
+  return {
+    id: "0193a000-0000-7000-8000-0000000000c0",
+    started_at: "2026-12-20T09:00:00Z",
+    finished_at: "2026-12-20T09:01:00Z",
+    engine_version: "1",
+    ready: false,
+    results: items,
+    ...patch,
+  };
+}

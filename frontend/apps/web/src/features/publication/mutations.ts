@@ -1,4 +1,5 @@
-// Writes of the publication screen: save (create or PATCH), submit then authorize, cancel.
+// Writes of the publication screen: save (create or PATCH), submit then authorize, cancel, run
+// the checks again, lift a doubt (E10.5b).
 // Each gesture has its own `Idempotency-Key`, kept for "Réessayer" and renewed after a success
 // (E2.5b); no automatic retry (`If-Match`, frontend/CLAUDE.md). Never queued while offline
 // (`networkMode: "always"`): a write without the network fails at once and is not sent again
@@ -89,6 +90,8 @@ export function usePublicationActions(
     submit: newIdempotencyKey(),
     authorize: newIdempotencyKey(),
     cancel: newIdempotencyKey(),
+    recheck: newIdempotencyKey(),
+    override: newIdempotencyKey(),
   });
   const renew = (gesture: keyof typeof keys.current) => {
     keys.current[gesture] = newIdempotencyKey();
@@ -208,8 +211,79 @@ export function usePublicationActions(
     onSettled: (_data, error) => settled(error),
   });
 
+  /** A refusal that says the results moved: they are read again; not one about a field. */
+  const reread = async (error: unknown, requestId: string) => {
+    if (
+      error instanceof PublicationError &&
+      error.field === null &&
+      (error.status === 404 || error.status === 422 || error.code === "CHECK_NOT_OVERRIDABLE")
+    ) {
+      await queryClient.invalidateQueries({ queryKey: requestKey(org, requestId) });
+    }
+  };
+
+  const recheck = useMutation({
+    retry: false,
+    networkMode: "always",
+    mutationFn: async (requestId: string) => {
+      const { data, error, response } = await api.POST(
+        "/api/v1/publication-requests/{request_id}/recheck",
+        {
+          params: {
+            path: { request_id: requestId },
+            header: { [IDEMPOTENCY_HEADER]: keys.current.recheck },
+          },
+        },
+      );
+      if (data === undefined) throw refuse("recheck", response, error);
+      renew("recheck");
+      await queryClient.invalidateQueries({ queryKey: requestKey(org, requestId) });
+      return data;
+    },
+    onSettled: async (_data, error, requestId) => {
+      await reread(error, requestId);
+      await settled(error);
+    },
+  });
+
+  const override = useMutation({
+    retry: false,
+    networkMode: "always",
+    mutationFn: async ({
+      resultId,
+      reason,
+    }: {
+      resultId: string;
+      requestId: string;
+      reason: string;
+    }) => {
+      const { data, error, response } = await api.POST(
+        "/api/v1/publication-check-results/{result_id}/override",
+        {
+          params: {
+            path: { result_id: resultId },
+            header: { [IDEMPOTENCY_HEADER]: keys.current.override },
+          },
+          body: { reason },
+        },
+      );
+      if (data === undefined) throw refuse("override", response, error);
+      renew("override");
+      return data;
+    },
+    onSettled: async (data, error, { requestId }) => {
+      if (data !== undefined) {
+        await queryClient.invalidateQueries({ queryKey: requestKey(org, requestId) });
+      }
+      await reread(error, requestId);
+      await settled(error);
+    },
+  });
+
   /** Another body under the same key would be refused (`409 IDEMPOTENCY_KEY_REUSED`). */
   const formChanged = () => renew("create");
+  /** Same for the reason of a lifting, and for a lifting of another result. */
+  const reasonChanged = () => renew("override");
 
-  return { save, authorize, cancel, formChanged };
+  return { save, authorize, cancel, recheck, override, formChanged, reasonChanged };
 }
