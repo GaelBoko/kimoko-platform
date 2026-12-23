@@ -43,6 +43,10 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute(
                 "ALTER TABLE app.page_seal DISABLE TRIGGER trg_a_append_only_truncate"
             )
+            # The publication history is append-only (E11.2a, R17): same teardown exception.
+            await conn.execute(
+                "ALTER TABLE app.publication_history DISABLE TRIGGER trg_a_append_only_truncate"
+            )
             await conn.execute(
                 "ALTER TABLE app.page_key DISABLE TRIGGER trg_a_page_key_no_delete_truncate"
             )
@@ -66,7 +70,9 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("TRUNCATE app.notification")
             # No DELETE on a file record (E3.1).
             await conn.execute(
-                "TRUNCATE app.publication_check_result, app.publication_check_run,"  # E10.1
+                "TRUNCATE app.publication_history, app.public_representation,"  # E11.2a
+                " app.publication_page, app.publication,"
+                " app.publication_check_result, app.publication_check_run,"  # E10.1
                 " app.publication_authorization, app.publication_scope_item,"
                 " app.publication_request,"
                 " app.import_page_preview, app.imported_file,"  # E7.1
@@ -101,6 +107,9 @@ async def _clean(pg: KimokoPostgres) -> None:
             )
             await conn.execute(
                 "ALTER TABLE app.page_seal ENABLE TRIGGER trg_a_append_only_truncate"
+            )
+            await conn.execute(
+                "ALTER TABLE app.publication_history ENABLE TRIGGER trg_a_append_only_truncate"
             )
             await conn.execute(
                 "ALTER TABLE app.page_key ENABLE TRIGGER trg_a_page_key_no_delete_truncate"

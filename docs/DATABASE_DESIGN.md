@@ -122,9 +122,12 @@ Par défaut **aucun** droit ; chaque migration qui crée une table accorde expli
 | `block_derivative` | ✔ | ✔ | — | — | Ajout seul (E6.3a, ADR 0043) |
 | `page_withdrawal` | ✔ | ✔ | colonnes d'approbation, d'exécution et `cancelled_at` | — | |
 | `imported_file`, `import_page_preview` | ✔ | ✔ | ✔ | — | |
-| `publication_*`, `publication`, `public_representation` | ✔ | ✔ | ✔ | — | |
+| `publication_request`, `publication_scope_item`, `publication_authorization`, `publication_check_run` | ✔ | ✔ | `publication_request` : état et options ; `publication_check_run` : fin de campagne ; aucune sur les deux autres | `publication_scope_item` (périmètre d'un brouillon) | E10.1, E10.2a |
+| `publication` | ✔ | ✔ | colonnes `state`, `ended_at` | — | E11.2a, ADR 0067 |
+| `publication_page` | ✔ | ✔ | colonne `withdrawn_at` | — | E11.2a, ADR 0067 |
+| `public_representation` | ✔ | ✔ | colonne `deleted_at` | — | E11.2a, ADR 0067 |
 | `publication_check_result` | ✔ | ✔ | colonnes `overridden_by`, `overridden_at`, `override_reason` | — | |
-| `publication_history` | ✔ | ✔ | — | — | Ajout seul |
+| `publication_history` | ✔ | ✔ | — | — | Ajout seul (`trg_a_append_only`, R17) |
 | `publication_report` | ✔ | ✔ | colonnes de traitement | — | |
 | `publication_policy` | ✔ | ✔ | ✔ | — | Règles d'organisation ; règles globales via le service de plateforme |
 | `audit_log` | ✔ | ✔ | — | — | Ajout seul (INV-6) |
@@ -992,6 +995,8 @@ Usage (E10.3a, ADR 0060) : une campagne écrit une ligne `publication_check_run`
 
 Implémentation (E10.2a, migration `e10_2_private_publication_scope`, ADR 0058) : `trg_publication_scope_archived` (§23, oublié en E10.1), aussi pour un élément `excluded`, et `trg_publication_scope_draft` (BEFORE INSERT OR DELETE : le périmètre ne change que tant que la demande est `draft`, `publication_scope_frozen`). Écart au « aucune suppression » ci-dessus : `app_rw` reçoit `DELETE` sur `publication_scope_item`, le périmètre d'un brouillon étant remplacé en bloc.
 
+Implémentation (E11.2a, migration `e11_2a_private_publisher`, ADR 0067) : le type `publication_state` et les quatre tables du publisher (`publication`, `publication_page`, `public_representation`, `publication_history`), au DDL de référence, avec des clés étrangères composites `(id, organization_id)` et la RLS `tenant_isolation`. Ajouts : `ck_publication_download_terms`, `ck_publication_page_sha256`, `ck_public_representation_sha256`, `ck_public_representation_cleaning_version`, index sur les clés étrangères. `trg_publication_page_number` exige une page source `archived`, du document de la publication, de numéro `public_number` (R6). `publication_history` est en ajout seul (`trg_a_append_only`, R17). Droits de `app_rw` : lecture et insertion ; mise à jour limitée à la fin de vie (`publication.state`, `ended_at` ; `publication_page.withdrawn_at` ; `public_representation.deleted_at`) ; aucune suppression (H-23). Pas de trigger de transition : l'état d'une publication est déplacé par le service (E11.3, E12).
+
 ---
 
 ## 13. Base privée — socle : journal, outbox, idempotence, intégrité, notifications
@@ -1204,7 +1209,7 @@ RLS : `audit_log` (§4.4), `fixity_check`, `notification`, `upload`.
 | `trg_a_append_only` (+ `trg_a_append_only_truncate`) | `audit_log`, `page_seal`, `status_change`, `publication_history`, `fixity_check` BEFORE UPDATE, DELETE (et BEFORE TRUNCATE) | Exception par la fonction partagée `app.refuse_append_only()`, propriétaire compris (double garantie avec `REVOKE`). | `append_only` | INV-6 |
 | `trg_page_key_shred_once` | `page_key` BEFORE UPDATE | Seule transition : `wrapped_dek` non NULL → NULL ; jamais l'inverse ; `kek_ref` immuable. | `page_key_immutable` | H-02 |
 | `trg_publication_scope_archived` | `publication_scope_item` BEFORE INSERT | Une cible `page` est `archived` ; une cible `block` appartient à une page `archived`. | `scope_not_archived` | INV-3 |
-| `trg_publication_page_number` | `publication_page` BEFORE INSERT | `public_number = page.number` de la page source ; page source `archived`. | `public_number_mismatch` | R6 |
+| `trg_publication_page_number` | `publication_page` BEFORE INSERT | `public_number = page.number` de la page source ; page source `archived` et du document de la publication (E11.2a, ADR 0067). | `public_number_mismatch` | R6 |
 | `trg_check_result_immutable` | `publication_check_result` BEFORE UPDATE | Seules les colonnes de décision humaine peuvent être renseignées, une fois, sur un `uncertain`. | `check_result_immutable` | INV-11 |
 | `trg_status_change_logged` | — | (pas de trigger : l'insertion dans `status_change` est faite par le service, testée) | — | R19 |
 
@@ -1538,7 +1543,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | E7 | `imported_file`, `import_page_preview` |
 | E8 | Triggers de scellement du document, `v_page_errata` |
 | E10 | `publication_request`, `publication_scope_item`, `publication_authorization`, `publication_policy` (+ règles globales), `publication_check_run`, `publication_check_result`, `v_publication_run_ready` |
-| E11 | Base publique §16 sauf `pub.incoming_report` (E11.1, faite : migration `e11_1_public_tables`, ADR 0066) ; `publication`, `publication_page`, `public_representation`, `publication_history` (E11.2, à venir) |
+| E11 | Base publique §16 sauf `pub.incoming_report` (E11.1, faite : migration `e11_1_public_tables`, ADR 0066) ; `publication`, `publication_page`, `public_representation`, `publication_history` (E11.2a, faite : migration `e11_2a_private_publisher`, ADR 0067) |
 | E12 | `page_withdrawal`, `publication_report`, `pub.incoming_report` |
 | E13 | Fonctions de supervision (§15.3), index d'intégrité |
 

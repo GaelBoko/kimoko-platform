@@ -510,6 +510,54 @@ async def _publication_check_result(conn: asyncpg.Connection, org: UUID) -> None
     )
 
 
+async def _publication(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.publication (id, organization_id, request_id, document_id, public_slug,"
+        " published_at, download_terms) VALUES ($1, $2, $3, $4, 'fictive', now(), 'view_only')",
+        row_id("publication", org),
+        org,
+        row_id("publication_request", org),
+        row_id("document", org),
+    )
+
+
+async def _publication_page(conn: asyncpg.Connection, org: UUID) -> None:
+    # The sealed page of `_page_seal` (number 1), published whole (E11.2a).
+    await conn.execute(
+        "INSERT INTO app.publication_page (id, organization_id, publication_id, source_page_id,"
+        " public_number, included_block_ids, is_full_page, public_sha256, published_at)"
+        " VALUES ($1, $2, $3, $4, 1, '{}', true, repeat('f', 64), now())",
+        row_id("publication_page", org),
+        org,
+        row_id("publication", org),
+        row_id("sealed_page", org),
+    )
+
+
+async def _public_representation(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.public_representation (id, organization_id, publication_page_id, kind,"
+        " public_object_key, sha256, format, cleaning_policy_version)"
+        " VALUES ($1, $2, $3, 'public_copy', $4, repeat('f', 64), 'pdf', 1)",
+        row_id("public_representation", org),
+        org,
+        row_id("publication_page", org),
+        f"{org}/rls-public-copy",
+    )
+
+
+async def _publication_history(conn: asyncpg.Connection, org: UUID) -> None:
+    await conn.execute(
+        "INSERT INTO app.publication_history (id, organization_id, request_id, publication_id,"
+        " event, actor_id) VALUES ($1, $2, $3, $4, 'PUBLISHED', $5)",
+        row_id("publication_history", org),
+        org,
+        row_id("publication_request", org),
+        row_id("publication", org),
+        USERS[org],
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
@@ -542,6 +590,10 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "publication_policy": _publication_policy,
     "publication_check_run": _publication_check_run,
     "publication_check_result": _publication_check_result,
+    "publication": _publication,
+    "publication_page": _publication_page,
+    "public_representation": _public_representation,
+    "publication_history": _publication_history,
 }
 
 
