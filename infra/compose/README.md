@@ -45,6 +45,7 @@ pour `clamav`).
 | `freshclam` | Mise à jour des signatures ClamAV, **seul** service avec une sortie Internet (DEP-05) | egress |
 | `clamav` | `clamd`, sans sortie | private-internal |
 | `api` | API privée (`kimoko api`, image `kimoko-backend` de `backend/Dockerfile`) ; santé `GET /api/v1/ready` | edge, private |
+| `worker-publisher` | File `publication` (`kimoko worker --queue publication`) : **seul** processus avec les identifiants d'écriture de la zone publique (`publisher_writer`, `svc-public-writer`, INV-3) ; pas d'antivirus (ADR 0071) | private, public |
 | `public-api` | API publique en lecture seule (`kimoko public-api`), aucune variable ni réseau privé (INV-3) ; santé `GET /public/v1/ready` | edge, public |
 | `migrate` | `kimoko migrate` : `alembic upgrade head` sur les deux bases (rôle `app_owner`). Profil `tools` : lancé par `make migrate`, jamais par `make dev` | private, public |
 | `proxy` | Caddy : **seul** service qui publie des ports sur l'hôte | ingress, edge |

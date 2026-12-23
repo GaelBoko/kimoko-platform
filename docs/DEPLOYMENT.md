@@ -167,7 +167,7 @@ Le projet Compose s'appelle `kimoko` (`name: kimoko`). Chaque service applicatif
 | `api` | kimoko-backend | `api` | edge, private | 2 | 2 CPU, 2 Go | `GET /api/v1/ready` | postgres, minio, keycloak, openbao, migrate (terminé) |
 | `worker-default` | kimoko-backend | `worker --queue default,outbox,fixity` | private | 1 | 1 CPU, 1 Go | `kimoko worker-healthcheck` (battement, DEP-04) | postgres, minio, openbao |
 | `worker-ingest` | kimoko-backend-ingest | `worker --queue ingest` | private-internal (sans sortie) | 1 | 4 CPU, 8 Go | sonde du worker | postgres, minio, clamav, openbao |
-| `worker-publisher` | kimoko-backend | `worker --queue publication` | private, public | 1 | 2 CPU, 2 Go | sonde du worker | postgres, minio, clamav, openbao |
+| `worker-publisher` | kimoko-backend | `worker --queue publication` | private, public | 1 | 2 CPU, 2 Go | sonde du worker | postgres, minio, openbao (pas d'antivirus, ADR 0071) |
 | `public-api` | kimoko-backend | `public-api` | edge, public | 2 | 1 CPU, 1 Go | `GET /public/v1/ready` | postgres (base publique), minio (bucket public) |
 | `portal` | kimoko-portal | — | edge | 1 | 1 CPU, 1 Go | `GET /api/health` (Next.js) | public-api |
 | `web` | kimoko-web | — | edge | 1 | 0,25 CPU, 128 Mo | `GET /` | — |
@@ -250,6 +250,7 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 | `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT` | api, workers, public-api | Points d'accès interne et public (URL présignées) |
 | `S3_PRIVATE_ACCESS_KEY_FILE`, `S3_PRIVATE_SECRET_KEY_FILE` | api, workers | Clés des buckets `working`, `archive`, `derivatives` |
 | `S3_PUBLIC_WRITER_ACCESS_KEY_FILE`, `…_SECRET_KEY_FILE` | **worker-publisher uniquement** | Écriture du bucket `public` |
+| `PUBLIC_CACHE_PURGE_URL` | **worker-publisher uniquement** (facultative) | Point de purge interne du cache public (DEP-09) ; vide tant qu'aucun cache n'est déployé, la purge est alors seulement journalisée (ADR 0071) |
 | `S3_PUBLIC_READER_ACCESS_KEY_FILE`, `…_SECRET_KEY_FILE` | **public-api uniquement** | Lecture du bucket `public` |
 | `S3_ORPHAN_SWEEPER_ACCESS_KEY_FILE`, `…_SECRET_KEY_FILE` | **worker-default** (tâche `storage.orphan_sweep` seulement) | Seul compte autorisé à contourner la rétention, pour les objets jamais référencés |
 | `ORPHAN_SWEEP_ENABLED` | **worker-default** | Active `storage.orphan_sweep` ; `false` par défaut, à remettre à `false` avant toute restauration de la base (§16.4, ADR 0037) |
@@ -259,7 +260,7 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 | `KEY_PROVIDER` (`openbao` \| `local`), `OPENBAO_ADDR`, `OPENBAO_TOKEN_FILE` / `LOCAL_MASTER_KEY_FILE` | api, workers | Fournisseur de clés (SEC-05) |
 | `ACTION_TOKEN_HMAC_KEY_FILE` | api | Signature des jetons d'archivage |
 | `CURSOR_HMAC_KEY_FILE` | api, public-api | Signature des curseurs de pagination (clés distinctes par service) |
-| `CLAMAV_HOST`, `CLAMAV_PORT` | worker-ingest, worker-publisher | Antivirus |
+| `CLAMAV_HOST`, `CLAMAV_PORT` | worker-ingest | Antivirus ; pas dans worker-publisher, dont la copie publique ne rejoue pas l'antivirus (ADR 0071) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD_FILE`, `MAIL_FROM` | api, worker-default | Notifications par e-mail |
 | `UPLOAD_LIMITS` (JSON) | api | Tailles maximales par usage (SEC §12.2) |
 | `RATE_LIMITS` (JSON) | api, public-api | Limites applicatives (API §10.4) |
@@ -326,7 +327,7 @@ Fonctions assurées :
 - TLS automatique (ACME) ou certificats de l'hébergeur ; redirection HTTP → HTTPS ; HSTS.
 - En-têtes de sécurité de `SECURITY_MODEL.md` §13.4 (CSP distincte pour la PWA et le portail).
 - Limitation de débit par IP (module dédié) en complément des limites applicatives.
-- Purge du cache par clé de publication : point de purge interne appelé par `worker-publisher` (réseau interne uniquement) 🔷 DEP-09.
+- Purge du cache par clé de publication : point de purge interne appelé par `worker-publisher` (réseau interne uniquement) 🔷 DEP-09. Aucun cache n'est encore déployé dans le proxy : sans `PUBLIC_CACHE_PURGE_URL`, le publisher journalise la purge sans l'envoyer ; un échec de purge ne fait pas échouer la publication (ADR 0071).
 - Journaux d'accès JSON, sans chaîne de requête pour `/api/*` (les paramètres de recherche peuvent contenir des termes sensibles) 🔷 DEP-10.
 - Compression `zstd`/`gzip`.
 

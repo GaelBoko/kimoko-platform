@@ -952,7 +952,8 @@ CREATE TABLE app.public_representation (
   format                 text NOT NULL,
   reused_archival_file   boolean NOT NULL DEFAULT false,  -- R16
   cleaning_policy_version integer NOT NULL,               -- régénération si la règle de nettoyage change
-  deleted_at             timestamptz                       -- H-23
+  deleted_at             timestamptz,                      -- H-23
+  block_id               uuid REFERENCES app.block(id)     -- média d'un bloc servi à part ; NULL = fichier de la page (E11.3a, ADR 0070, 0071)
 );
 
 CREATE TABLE app.publication_history (       -- R17, ajout seul
@@ -997,7 +998,7 @@ Implémentation (E10.2a, migration `e10_2_private_publication_scope`, ADR 0058) 
 
 Implémentation (E11.2a, migration `e11_2a_private_publisher`, ADR 0067) : le type `publication_state` et les quatre tables du publisher (`publication`, `publication_page`, `public_representation`, `publication_history`), au DDL de référence, avec des clés étrangères composites `(id, organization_id)` et la RLS `tenant_isolation`. Ajouts : `ck_publication_download_terms`, `ck_publication_page_sha256`, `ck_public_representation_sha256`, `ck_public_representation_cleaning_version`, index sur les clés étrangères. `trg_publication_page_number` exige une page source `archived`, du document de la publication, de numéro `public_number` (R6). `publication_history` est en ajout seul (`trg_a_append_only`, R17). Droits de `app_rw` : lecture et insertion ; mise à jour limitée à la fin de vie (`publication.state`, `ended_at` ; `publication_page.withdrawn_at` ; `public_representation.deleted_at`) ; aucune suppression (H-23). Pas de trigger de transition : l'état d'une publication est déplacé par le service (E11.3, E12).
 
-À venir (E11.3, ADR 0070) : colonne `public_representation.block_id uuid NULL`, clé étrangère composite `(block_id, organization_id)` vers `block`, pour rattacher les médias d'un bloc (images, PDF servis à part) ; H-23 a besoin de toutes les clés pour supprimer une copie.
+Implémentation (E11.3a, migration `e11_3a_private_repr_block`, ADR 0071) : colonne `public_representation.block_id uuid NULL`, clé étrangère composite `fk_public_representation_block` `(block_id, organization_id)` vers `block`, index partiel `ix_public_representation_block` (`WHERE block_id IS NOT NULL`). Elle rattache à leur bloc les médias servis à part (miniature et version légère d'une image, PDF d'un bloc nettoyé, ADR 0069, 0070) ; NULL pour les fichiers de la page entière. H-23 a ainsi toutes les clés pour supprimer une copie. Aucun droit nouveau : `app_rw` insère déjà des lignes entières et ne met jamais à jour cette colonne.
 
 ---
 
@@ -1274,6 +1275,8 @@ Fonctions `SECURITY DEFINER` appartenant à `app_owner`, avec `search_path` fig�
 Elle ne contient **que** ce qui est publié et est **reconstructible** intégralement depuis la base privée (`kimoko publisher rebuild`). Aucune clé étrangère vers la base privée (bases distinctes) ; les identifiants publics sont ceux des objets de publication, **jamais** ceux des pages privées.
 
 Implémentation (E11.1, migration `e11_1_public_tables`, ADR 0066) : toutes les tables ci-dessous sauf `pub.incoming_report`, créée en E12. Pas de RLS sur `pub` (données publiques, `public_reader` en lecture seule). Clés étrangères sans `ON DELETE CASCADE` : le publisher supprime les enfants avant les parents. Pas de `CHECK` sur les valeurs d'enum.
+
+Implémentation (E11.3a, ADR 0071) : les écritures du publisher sont dans `publication/publisher/repositories/public_zone.py`. `write_publication` remplace exactement l'état public d'une publication dans une transaction : upsert de l'organisation, de la publication, des pages, des entrées de recherche et de la notice OAI ; pages absentes du nouveau contenu supprimées (entrée de recherche, blocs, puis page) ; blocs d'une page supprimés puis réécrits avec de nouveaux UUIDv7, jamais l'identifiant d'un bloc privé ; `title_cache` = titre de la page, sinon titre de la publication. `withdraw_publication` applique la règle de retrait H-23 ci-dessous (avec `public_page_count = 0`). `updated_at` et `datestamp` viennent de `core.clock`.
 
 ```sql
 CREATE SCHEMA pub;

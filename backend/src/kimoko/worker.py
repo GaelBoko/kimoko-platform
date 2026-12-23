@@ -42,6 +42,7 @@ from kimoko.core.config import (
 )
 from kimoko.core.jobs import QUEUES
 from kimoko.core.mail import SmtpMailer
+from kimoko.modules.publication.publisher.zone import PublicZone, open_public_zone
 
 __all__ = ["QUEUES", "WorkerPlan", "create_app", "job_resources", "parse_queues", "plan", "run"]
 ISOLATED_QUEUES: Final = frozenset({"ingest", "publication"})
@@ -178,7 +179,12 @@ async def run(worker: WorkerPlan) -> None:
     )
     app = create_app(settings, service=worker.service)
     listener: asyncio.Task[None] | None = None
+    zone: PublicZone | None = None
     try:
+        if isinstance(settings, PublisherSettings):
+            # ARCHITECTURE.md §3.3: stop at start-up rather than take jobs it could not finish.
+            zone = open_public_zone(settings, pool_size=settings.worker_concurrency + 1)
+            await zone.check()
         async with app.open_async(), heartbeat.beating():  # DEP-04
             if "outbox" in worker.queues:
                 listener = asyncio.create_task(dispatcher.OutboxListener(app).listen())
@@ -195,4 +201,6 @@ async def run(worker: WorkerPlan) -> None:
             listener.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await listener
+        if zone is not None:
+            await zone.close()
         await engine.dispose()
