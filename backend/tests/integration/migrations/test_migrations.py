@@ -69,9 +69,9 @@ async def test_up_down_up_on_both_trees(kimoko_postgres: KimokoPostgres):
         "private": (
             "kimoko_private",
             {"app", "procrastinate"},
-            "e10_2_private_publication_scope",
+            "e10_4_private_policy_guard",
         ),
-        "public": ("kimoko_public", {"pub"}, "e0_6_public_foundation"),
+        "public": ("kimoko_public", {"pub"}, "e11_1_public_tables"),
     }
     for tree, (database, schemas, revision) in expected.items():
         await asyncio.to_thread(alembic, pg, tree, "upgrade", "head")
