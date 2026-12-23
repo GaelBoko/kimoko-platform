@@ -80,6 +80,7 @@
 | 0064 | Levée humaine d'un contrôle incertain | proposé | E10.4a | [0064-levee-humaine-d-un-controle-incertain.md](0064-levee-humaine-d-un-controle-incertain.md) |
 | 0065 | Paramétrage des règles de contrôle par l'organisation | proposé | E10.4b | [0065-parametrage-des-regles-par-l-organisation.md](0065-parametrage-des-regles-par-l-organisation.md) |
 | 0066 | Tables de la base publique | proposé | E11.1 | [0066-tables-de-la-base-publique.md](0066-tables-de-la-base-publique.md) |
+| 0068 | Contenu de la copie publique d'une page | proposé | E11.2b | [0068-contenu-de-la-copie-publique.md](0068-contenu-de-la-copie-publique.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
