@@ -57,7 +57,15 @@ function OrganizationOverview() {
       </ul>
       {/* API-04: `can` tells what to offer; the second factor is checked by the API. */}
       {organization.data?.can.manage_members === true && (
-        <Link to="/members">{t("members.open")}</Link>
+        <p>
+          <Link to="/members">{t("members.open")}</Link>
+        </p>
+      )}
+      {/* Hypothesis 1 (E10.5c): the API checks `policy.manage` and the second factor. */}
+      {organization.data?.can.manage_settings === true && (
+        <p>
+          <Link to="/publication-policies">{t("policies.open")}</Link>
+        </p>
       )}
     </section>
   );

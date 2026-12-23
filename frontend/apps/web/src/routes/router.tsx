@@ -32,6 +32,11 @@ const membersRoute = createRoute({
   // Screens other than "Mes documents" (the entry point) load on demand: a smaller first bundle.
   component: lazyRouteComponent(() => import("../features/session/MembersRoute"), "MembersRoute"),
 });
+const policiesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/publication-policies",
+  component: lazyRouteComponent(() => import("../features/session/PoliciesRoute"), "PoliciesRoute"),
+});
 const documentsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/documents",
@@ -163,6 +168,7 @@ const importRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   homeRoute,
   membersRoute,
+  policiesRoute,
   documentsRoute,
   documentRoute,
   timelineRoute,

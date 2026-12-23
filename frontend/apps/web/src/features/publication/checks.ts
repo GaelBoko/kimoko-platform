@@ -25,6 +25,7 @@ export const RULES: Record<string, string> = {
   "identification.org_rights": "identificationOrgRights",
   "consent.required": "consentRequired",
   "consent.sacred": "consentSacred",
+  "consent.living_person_sheet": "consentLivingPersonSheet",
   "sources.unsourced": "sourcesUnsourced",
 };
 const OUTCOMES = ["passed", "failed", "uncertain", "error", "skipped"] as const;

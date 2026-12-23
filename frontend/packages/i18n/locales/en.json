@@ -55,6 +55,91 @@
       "FORBIDDEN_ACTION": "You are not allowed to manage the members of this organization."
     }
   },
+  "policies": {
+    "open": "Publication check rules",
+    "back": "Back to home",
+    "title": "Publication check rules",
+    "intro": "These rules check every publication request before it goes out. You can adjust some thresholds and switch off a rule that does not block.",
+    "caption": "Check rules, grouped by family",
+    "loading": "Loading the check rules…",
+    "empty": "No check rule is available for this organisation. Report it to the platform's technical operator.",
+    "offline": "You are offline. You can read the rules but not change them.",
+    "col": {
+      "rule": "Rule",
+      "severity": "Severity",
+      "state": "State",
+      "origin": "Origin",
+      "threshold": "Threshold",
+      "actions": "Actions"
+    },
+    "family": {
+      "integrity": "Integrity",
+      "scope": "Scope",
+      "security": "Security",
+      "privacy": "Privacy",
+      "hidden_metadata": "Hidden metadata",
+      "quality": "Quality",
+      "identification": "Identification",
+      "consent": "Consents",
+      "sources": "Sources",
+      "unknown": "Other rules"
+    },
+    "ruleUnknown": "Other rule",
+    "state": {
+      "active": "On",
+      "disabled": "Switched off by the organisation",
+      "planned": "Planned for phase 2"
+    },
+    "origin": {
+      "global": "Common rule",
+      "organization": "Organisation setting, version {{version}}"
+    },
+    "threshold": {
+      "value": "{{value}}%",
+      "default": "Default value",
+      "none": "None",
+      "card": "Threshold: {{value}}"
+    },
+    "rejects": "A failure refuses the request for good.",
+    "edit": "Edit",
+    "editLabel": "Edit the rule \"{{rule}}\"",
+    "editBusy": "Finish or cancel the change in progress.",
+    "form": {
+      "legend": "Edit the rule \"{{rule}}\"",
+      "active": "Rule on",
+      "activeHelp": "Switched off, this rule no longer runs for your organisation's next requests. Results already obtained do not change.",
+      "alwaysActive": "This rule is blocking: it always stays on.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "close": "Close",
+      "noChange": "Nothing to save.",
+      "saving": "Saving…",
+      "lowThreshold": "This threshold is below 1%. The threshold is entered from 0 to 100: \"60\" means 60%, \"0.6\" means 0.6%."
+    },
+    "params": {
+      "high_confidence": {
+        "label": "High-confidence threshold (in %)",
+        "help": "From 0 to 100. Leave empty to go back to the default value. From this threshold, personal data found is a failure; below it, a doubt to lift. Either way, publication stays blocked until the point is settled."
+      },
+      "min_quality_score": {
+        "label": "Minimum quality of the recognised text (in %)",
+        "help": "From 0 to 100. Leave empty to go back to the default value. Below this threshold, the page gets a warning: it does not prevent publication."
+      }
+    },
+    "saved": "Rule \"{{rule}}\" saved (version {{version}}).",
+    "errors": {
+      "load": "The rules could not be loaded. Check your connection, then try again.",
+      "loadNotFound": "The check rules cannot be found for this organisation.",
+      "forbidden": "You are not allowed to manage this organisation's check rules. Ask its administrator.",
+      "notFound": "This rule cannot be found. The list has been read again.",
+      "notWeakenable": "Your organisation cannot change this rule's state: a blocking rule stays on, and a rule planned for later cannot be switched on yet. The list has been read again.",
+      "range": "Enter a number from 0 to 100, with one decimal at most.",
+      "unknownParameter": "This setting is not accepted for this rule. Nothing was saved.",
+      "conflict": "Someone else changed this rule at the same time. The list has been read again: check the rule, then save again. Your entry is kept.",
+      "save": "Saving did not go through. Check your connection, then try again: your entry is kept.",
+      "unexpected": "Saving was refused. Nothing was saved. If it happens again, report it to the technical operator."
+    }
+  },
   "invitations": {
     "invite": {
       "title": "Invite someone",
@@ -1255,6 +1340,9 @@
         "fix": {
           "failed": "Sacred or restricted knowledge is in the scope. It can never be published."
         }
+      },
+      "consentLivingPersonSheet": {
+        "name": "Living person records"
       },
       "sourcesUnsourced": {
         "name": "Sources"
