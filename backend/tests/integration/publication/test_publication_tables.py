@@ -112,11 +112,14 @@ async def test_every_organisation_reads_the_global_rules_and_writes_only_its_own
         "INSERT INTO app.publication_policy (id, code, version, organization_id, name_fr, family,"
         " severity) VALUES ($1, $2, $3, $4, 'Règle', 'quality', 'warning')"
     )
-    await _fails(conn, "row-level security", insert, new_id(), "x.global", 1, None)
-    await _fails(conn, "row-level security", insert, new_id(), "x.other", 1, ORG_B)
-    await conn.execute(insert, new_id(), "x.mine", 1, ORG_A)  # an organisation's own rule
-    await _fails(conn, "uq_publication_policy_org", insert, new_id(), "x.mine", 1, ORG_A)
-    await conn.execute(insert, new_id(), "x.mine", 2, ORG_A)  # a change is a new version
+    # The seed gives each organisation version 2 of `quality.legibility`; the guard
+    # (`trg_publication_policy_guard`, E10.4b) wants a real code, same family, not weaker.
+    code = "quality.legibility"
+    await _fails(conn, "row-level security", insert, new_id(), code, 9, None)
+    await _fails(conn, "row-level security", insert, new_id(), code, 3, ORG_B)
+    await conn.execute(insert, new_id(), code, 3, ORG_A)  # an organisation's own rule
+    await _fails(conn, "uq_publication_policy_org", insert, new_id(), code, 3, ORG_A)
+    await conn.execute(insert, new_id(), code, 4, ORG_A)  # a change is a new version
 
 
 async def test_a_rule_is_never_updated_or_deleted_and_has_a_known_family(
@@ -126,16 +129,16 @@ async def test_a_rule_is_never_updated_or_deleted_and_has_a_known_family(
     await _fails(conn, "permission denied", "DELETE FROM app.publication_policy")
     await _fails(
         conn,
-        "ck_publication_policy_family",
+        "policy_family_changed",  # the guard runs before `ck_publication_policy_family`
         "INSERT INTO app.publication_policy (id, code, version, organization_id, name_fr, family,"
-        " severity) VALUES ($1, 'x.y', 1, $2, 'Règle', 'unknown', 'info')",
+        " severity) VALUES ($1, 'quality.legibility', 5, $2, 'Règle', 'unknown', 'warning')",
         new_id(), ORG_A,
     )  # fmt: skip
     await _fails(
         conn,
         "ck_publication_policy_version",
         "INSERT INTO app.publication_policy (id, code, version, organization_id, name_fr, family,"
-        " severity) VALUES ($1, 'x.y', 0, $2, 'Règle', 'quality', 'info')",
+        " severity) VALUES ($1, 'quality.legibility', 0, $2, 'Règle', 'quality', 'warning')",
         new_id(), ORG_A,
     )  # fmt: skip
 

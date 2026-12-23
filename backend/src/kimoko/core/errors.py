@@ -66,6 +66,7 @@ class ErrorCode(StrEnum):
     RIGHTS_REQUIRED = "RIGHTS_REQUIRED"
     PUBLICATION_INVALID_TRANSITION = "PUBLICATION_INVALID_TRANSITION"
     CHECK_NOT_OVERRIDABLE = "CHECK_NOT_OVERRIDABLE"
+    POLICY_NOT_WEAKENABLE = "POLICY_NOT_WEAKENABLE"
     WITHDRAWAL_ALREADY_OPEN = "WITHDRAWAL_ALREADY_OPEN"
     WITHDRAWAL_ALREADY_EXECUTED = "WITHDRAWAL_ALREADY_EXECUTED"
     WITHDRAWAL_APPROVAL_INVALID = "WITHDRAWAL_APPROVAL_INVALID"
@@ -131,6 +132,7 @@ _STATUS_BY_CODE: Final[Mapping[ErrorCode, int]] = {
     ErrorCode.RIGHTS_REQUIRED: 422,
     ErrorCode.PUBLICATION_INVALID_TRANSITION: 409,
     ErrorCode.CHECK_NOT_OVERRIDABLE: 409,
+    ErrorCode.POLICY_NOT_WEAKENABLE: 409,
     ErrorCode.WITHDRAWAL_ALREADY_OPEN: 409,
     ErrorCode.WITHDRAWAL_ALREADY_EXECUTED: 409,
     ErrorCode.WITHDRAWAL_APPROVAL_INVALID: 403,
@@ -245,11 +247,14 @@ _DB_MESSAGE_CODES: Final[Mapping[str, ErrorCode]] = {
     ),
     "scope_not_archived": ErrorCode.SCOPE_NOT_ARCHIVED,
     "publication_scope_frozen": ErrorCode.PUBLICATION_INVALID_TRANSITION,  # E10.2a
+    "policy_blocking_disabled": ErrorCode.POLICY_NOT_WEAKENABLE,  # E10.4b, API-12
+    "policy_inactive_enabled": ErrorCode.POLICY_NOT_WEAKENABLE,
 }
 # Unique constraints a user can meet, by name (a duplicate key is a business outcome there).
 _DB_CONSTRAINT_CODES: Final[Mapping[str, ErrorCode]] = {
     "uq_document_org_slug": ErrorCode.SLUG_TAKEN,
     "uq_imported_file_active_document": ErrorCode.IMPORT_IN_PROGRESS,  # R13
+    "uq_publication_policy_org": ErrorCode.VERSION_CONFLICT,  # E10.4b: two versions at once
 }
 _UNIQUE_VIOLATION_SQLSTATE: Final = "23505"
 _UNIQUE_CONSTRAINT = re.compile(r'unique constraint "([a-z][a-z0-9_]*)"')

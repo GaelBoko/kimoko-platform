@@ -39,6 +39,7 @@ from tests.integration.publication.test_publication_override_api import (
     _set,
     _state,
 )
+from tests.integration.publication.test_publication_policies_api import _list, _put
 from tests.integration.publication.test_publication_requests_service import (  # noqa: F401
     World,
     world,
@@ -233,3 +234,56 @@ async def test_through_the_api_only_an_uncertain_result_is_lifted_and_the_three_
     # `uncertain` only; the request moves to `ready` only through the lifting.
     assert run["ready"] is (outcome in (CheckOutcome.PASSED, CheckOutcome.UNCERTAIN))
     assert (await _state(world, request_id)) == ("ready" if lifted else "needs_correction")
+
+
+async def _readers(world: World, request_id: str) -> tuple[bool, bool, bool]:
+    """The campaign is ready for the service, for the SQL view and for `is_ready`, the blocking
+    rules being those that run for the organisation (the effective ones, E10.4b)."""
+    run = (
+        await world.client.get(
+            f"{PREFIX}/publication-requests/{request_id}", headers=_headers("sub-ben", ORG_B)
+        )
+    ).json()["last_check_run"]
+    results = [
+        CheckResult(
+            r["policy_code"], CheckOutcome(r["outcome"]), Severity(r["severity"]), False,
+            r["overridden"],
+        )
+        for r in run["results"]
+    ]  # fmt: skip
+    rules = (await _list(world)).json()["items"]
+    active = {r["code"] for r in rules if r["severity"] == "blocking" and r["is_active"]}
+    in_view = await world.sql(
+        "SELECT ready FROM app.v_publication_run_ready WHERE run_id = $1", UUID(run["id"])
+    )
+    return bool(run["ready"]), bool(in_view[0][0]), is_ready(results, active)
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [CheckOutcome.UNCERTAIN, CheckOutcome.FAILED, CheckOutcome.ERROR, CheckOutcome.SKIPPED],
+)
+async def test_no_parameter_of_an_organisation_turns_a_blocking_result_into_a_success(
+    world: World, sessions: async_sessionmaker[AsyncSession], outcome: CheckOutcome
+):
+    """API-12: the organisation parameterises a rule, it never weakens it (E10.4b)."""
+    request_id = await _checked(world, sessions)
+    await _set(world, request_id, integrity__hash=outcome.value)
+    before = await _readers(world, request_id)
+    assert before == (False, False, False)
+
+    # Whatever it sets: a threshold, the same rule again, switching it off (refused).
+    assert (
+        await _put(world, "privacy.pii", {"parameters": {"high_confidence": 0.0}})
+    ).status_code == 200
+    assert (await _put(world, "integrity.hash", {"parameters": {}})).status_code == 200
+    off = await _put(world, "integrity.hash", {"is_active": False})
+    assert (off.status_code, off.json()["code"]) == (409, "POLICY_NOT_WEAKENABLE")
+    rules = {r["code"]: r for r in (await _list(world)).json()["items"]}
+    assert (rules["integrity.hash"]["severity"], rules["integrity.hash"]["is_active"]) == (
+        "blocking",
+        True,
+    )
+
+    assert await _readers(world, request_id) == before  # nothing became a success
+    assert await _state(world, request_id) == "needs_correction"

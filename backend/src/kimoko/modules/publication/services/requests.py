@@ -70,6 +70,7 @@ from kimoko.modules.publication.events import (
 )
 from kimoko.modules.publication.repositories import checks, requests
 from kimoko.modules.publication.repositories.checks import LastRun
+from kimoko.modules.publication.repositories.policies import read_active_policies
 from kimoko.modules.publication.repositories.requests import RequestRecord
 
 __all__ = [
@@ -386,7 +387,7 @@ class PublicationRequestService:
             last = await checks.read_last_run(uow.session, organization_id, record.id)
             ready = False
             if last is not None:
-                active = await checks.read_active_policies(uow.session)
+                active = await read_active_policies(uow.session, organization_id)
                 ready = last.ready({p.code for p in active if p.severity is Severity.BLOCKING})
             can_authorize = policy.can(Permission.PUBLICATION_AUTHORIZE, document.target)
         return RequestView(record, items, resolution, error, catalog, last, ready, can_authorize)
@@ -540,7 +541,7 @@ class PublicationRequestService:
                 )
             after = await checks.read_last_run(uow.session, organization_id, request_id)
             assert after is not None  # it was there before the lifting
-            active = await checks.read_active_policies(uow.session)
+            active = await read_active_policies(uow.session, organization_id)
             blocking = {p.code for p in active if p.severity is Severity.BLOCKING}
             to_state = RequestState.NEEDS_CORRECTION
             if after.ready(blocking):
