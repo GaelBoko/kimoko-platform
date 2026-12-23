@@ -986,6 +986,8 @@ RLS : toutes les tables de cette section (règles globales de `publication_polic
 
 Implémentation (E10.1, migration `e10_1_private_publication`, ADR 0057) : les types `publication_request_state`, `scope_item_type`, `check_outcome` et `check_severity` sont créés ici (`publication_state` viendra avec les tables du publisher, E11.2). Six tables et la vue `v_publication_run_ready` (`security_invoker`), au DDL de référence ; les références à une table de l'organisation sont des clés étrangères composites `(id, organization_id)`. `publication_policy` a `policy_read` et `policy_write` (§4.4) et reçoit les 14 règles globales de la phase 1, version 1, identifiants fixes (uuid5 du code) ; aucune gravité n'est modifiée (`privacy.pii` reste bloquante, à revoir en E10.3). Droits de `app_rw` : lecture et insertion partout ; mise à jour limitée à l'état et aux options d'une demande, à la fin d'une campagne et à la levée d'un résultat ; aucune suppression, aucune mise à jour d'une règle (nouvelle version). Pas de trigger : le changement d'état est de la responsabilité du service (E10.2), la machine à états est dans `publication.domain.request_state`.
 
+Implémentation (E10.4b, migration `e10_4_private_policy_guard`, ADR 0065) : le trigger `trg_publication_policy_guard` (`BEFORE INSERT OR UPDATE` sur `publication_policy`, `WHEN organization_id IS NOT NULL`, tout rôle) compare une règle d'organisation à la dernière version globale du même code et refuse (`P0001`, `MESSAGE` en minuscules) : `policy_unknown_rule` (aucune règle globale de ce code), `policy_family_changed`, `policy_severity_weakened` (`blocking` > `warning` > `info`), `policy_rejection_weakened`, `policy_blocking_disabled` (règle bloquante active désactivée), `policy_inactive_enabled` (règle globale inactive activée, DB-27). Durcir une gravité ou changer des paramètres est permis. `uq_publication_policy_org` refuse deux versions simultanées. Les règles globales ne sont pas touchées par le trigger.
+
 Usage (E10.3a, ADR 0060) : une campagne écrit une ligne `publication_check_run` (moteur `1.0.0`), ses `publication_check_result` (un par cible en défaut, ou un `passed` sur la demande), puis renseigne `finished_at` et `overall_outcome` ; les résultats ne changent plus. Seules les règles globales actives sont lues. `details` ne contient que des compteurs et des codes (DB-17).
 
 Implémentation (E10.2a, migration `e10_2_private_publication_scope`, ADR 0058) : `trg_publication_scope_archived` (§23, oublié en E10.1), aussi pour un élément `excluded`, et `trg_publication_scope_draft` (BEFORE INSERT OR DELETE : le périmètre ne change que tant que la demande est `draft`, `publication_scope_frozen`). Écart au « aucune suppression » ci-dessus : `app_rw` reçoit `DELETE` sur `publication_scope_item`, le périmètre d'un brouillon étant remplacé en bloc.
@@ -1264,19 +1266,22 @@ Fonctions `SECURITY DEFINER` appartenant à `app_owner`, avec `search_path` fig�
 
 Elle ne contient **que** ce qui est publié et est **reconstructible** intégralement depuis la base privée (`kimoko publisher rebuild`). Aucune clé étrangère vers la base privée (bases distinctes) ; les identifiants publics sont ceux des objets de publication, **jamais** ceux des pages privées.
 
+Implémentation (E11.1, migration `e11_1_public_tables`, ADR 0066) : toutes les tables ci-dessous sauf `pub.incoming_report`, créée en E12. Pas de RLS sur `pub` (données publiques, `public_reader` en lecture seule). Clés étrangères sans `ON DELETE CASCADE` : le publisher supprime les enfants avant les parents. Pas de `CHECK` sur les valeurs d'enum.
+
 ```sql
 CREATE SCHEMA pub;
 
 CREATE TABLE pub.organization (
   id                 uuid PRIMARY KEY,       -- = organization.id
-  slug               text NOT NULL UNIQUE,
+  slug               text NOT NULL,
   name               text NOT NULL,
-  presentation       jsonb NOT NULL DEFAULT '{}'::jsonb
+  presentation       jsonb NOT NULL DEFAULT '{}'::jsonb,
+  CONSTRAINT uq_pub_organization_slug UNIQUE (slug)
 );
 
 CREATE TABLE pub.publication (
   id                 uuid PRIMARY KEY,       -- = publication.id privé
-  organization_id    uuid NOT NULL REFERENCES pub.organization(id),
+  organization_id    uuid NOT NULL CONSTRAINT fk_pub_publication_organization_id REFERENCES pub.organization(id),
   slug               text NOT NULL,
   title              text NOT NULL,
   description        text,
@@ -1292,13 +1297,14 @@ CREATE TABLE pub.publication (
   license            text,
   public_page_count  integer NOT NULL,
   is_active          boolean NOT NULL DEFAULT true,
-  updated_at         timestamptz NOT NULL DEFAULT now()
+  updated_at         timestamptz NOT NULL DEFAULT now(),   -- fixé par le publisher (core.clock)
+  CONSTRAINT ck_pub_publication_page_count CHECK (public_page_count >= 0)   -- ADR 0066
 );
 CREATE UNIQUE INDEX uq_pub_publication_active_slug ON pub.publication (organization_id, slug) WHERE is_active;
 
 CREATE TABLE pub.page (
   id                 uuid PRIMARY KEY,       -- = publication_page.id (jamais page.id privé)
-  publication_id     uuid NOT NULL REFERENCES pub.publication(id),
+  publication_id     uuid NOT NULL CONSTRAINT fk_pub_page_publication_id REFERENCES pub.publication(id),
   number             integer NOT NULL,       -- numéro définitif (citation stable)
   title              text,
   page_date_start    date,
@@ -1318,13 +1324,15 @@ CREATE TABLE pub.page (
   errata_page_number integer,                -- renvoi vers l'erratum publié
   corrects_page_number integer,
   CONSTRAINT uq_pub_page_number UNIQUE (publication_id, number),
+  CONSTRAINT ck_pub_page_number CHECK (number > 0),                          -- ADR 0066
+  CONSTRAINT ck_pub_page_sha256 CHECK (public_sha256 ~ '^[0-9a-f]{64}$'),    -- ADR 0066
   CONSTRAINT ck_pub_page_notice CHECK (NOT is_withdrawn_notice OR (withdrawn_notice IS NOT NULL
                                    AND public_copy_key IS NULL AND light_copy_key IS NULL))
 );
 
 CREATE TABLE pub.block (
   id                 uuid PRIMARY KEY,
-  page_id            uuid NOT NULL REFERENCES pub.page(id),
+  page_id            uuid NOT NULL CONSTRAINT fk_pub_block_page_id REFERENCES pub.page(id),
   position           integer NOT NULL,
   type               text NOT NULL,
   text_html          text,                   -- HTML assaini
@@ -1343,9 +1351,9 @@ CREATE TABLE pub.block (
 );
 
 CREATE TABLE pub.search_entry (              -- index public distinct ✅
-  page_id            uuid PRIMARY KEY REFERENCES pub.page(id),
-  publication_id     uuid NOT NULL REFERENCES pub.publication(id),
-  organization_id    uuid NOT NULL REFERENCES pub.organization(id),
+  page_id            uuid PRIMARY KEY CONSTRAINT fk_pub_search_entry_page_id REFERENCES pub.page(id),
+  publication_id     uuid NOT NULL CONSTRAINT fk_pub_search_entry_publication_id REFERENCES pub.publication(id),
+  organization_id    uuid NOT NULL CONSTRAINT fk_pub_search_entry_organization_id REFERENCES pub.organization(id),
   category           text,
   doc_type           text,
   page_date_start    date,
@@ -1358,6 +1366,7 @@ CREATE TABLE pub.search_entry (              -- index public distinct ✅
 CREATE INDEX ix_pub_search_fts  ON pub.search_entry USING gin (search_vector);
 CREATE INDEX ix_pub_search_trgm ON pub.search_entry USING gin (public_text gin_trgm_ops);
 CREATE INDEX ix_pub_search_filters ON pub.search_entry (organization_id, category, doc_type, page_date_start);
+CREATE INDEX ix_pub_search_entry_publication_id ON pub.search_entry (publication_id);  -- retrait H-23, ADR 0066
 
 CREATE TABLE pub.oai_record (                -- DB-26 : moissonnage OAI-PMH, y compris les suppressions
   identifier         text PRIMARY KEY,       -- 'oai:<domaine>:<org_slug>/<doc_slug>'
@@ -1365,11 +1374,12 @@ CREATE TABLE pub.oai_record (                -- DB-26 : moissonnage OAI-PMH, y c
   set_spec           text NOT NULL,          -- slug de l'organisation
   datestamp          timestamptz NOT NULL,
   is_deleted         boolean NOT NULL DEFAULT false,
-  metadata_dc        jsonb                   -- Dublin Core ; NULL si supprimé
-);
+  metadata_dc        jsonb,                  -- Dublin Core ; NULL si supprimé
+  CONSTRAINT ck_pub_oai_record_deleted CHECK (is_deleted = (metadata_dc IS NULL))   -- ADR 0066
+);                                           -- pas de clé étrangère : survit à sa publication
 CREATE INDEX ix_pub_oai_datestamp ON pub.oai_record (set_spec, datestamp);
 
-CREATE TABLE pub.incoming_report (           -- ARCH-07 : seule écriture depuis la zone publique
+CREATE TABLE pub.incoming_report (           -- ARCH-07 : seule écriture depuis la zone publique (E12)
   id                 uuid PRIMARY KEY,       -- généré par public-api (UUIDv7)
   publication_id     uuid NOT NULL,
   public_page_number integer,
@@ -1528,7 +1538,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | E7 | `imported_file`, `import_page_preview` |
 | E8 | Triggers de scellement du document, `v_page_errata` |
 | E10 | `publication_request`, `publication_scope_item`, `publication_authorization`, `publication_policy` (+ règles globales), `publication_check_run`, `publication_check_result`, `v_publication_run_ready` |
-| E11 | `publication`, `publication_page`, `public_representation`, `publication_history` ; base publique complète (§16) |
+| E11 | Base publique §16 sauf `pub.incoming_report` (E11.1, faite : migration `e11_1_public_tables`, ADR 0066) ; `publication`, `publication_page`, `public_representation`, `publication_history` (E11.2, à venir) |
 | E12 | `page_withdrawal`, `publication_report`, `pub.incoming_report` |
 | E13 | Fonctions de supervision (§15.3), index d'intégrité |
 

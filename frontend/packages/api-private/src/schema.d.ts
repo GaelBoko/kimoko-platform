@@ -1309,6 +1309,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/publication-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Règles de contrôle qui s'appliquent à l'organisation
+         * @description `policy.manage` (administrateur, second facteur). Chaque règle globale, fusionnée avec la dernière version de l'organisation ; `source` dit d'où vient la règle appliquée.
+         */
+        get: operations["list_policies_api_v1_admin_publication_policies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/publication-policies/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Paramétrer une règle de contrôle (nouvelle version, API-12)
+         * @description `Idempotency-Key` acceptée. `policy.manage`. Crée la version suivante de la règle de l'organisation ; `parameters` remplace les précédents (`422` pour un paramètre que la règle ne lit pas ou hors de 0 à 1). Une règle bloquante ne se désactive pas, une règle inactive ne s'active pas : `409 POLICY_NOT_WEAKENABLE`. Code inconnu : `404`.
+         */
+        put: operations["set_policy_api_v1_admin_publication_policies__code__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/content/{token}": {
         parameters: {
             query?: never;
@@ -3026,6 +3066,50 @@ export interface components {
             page_number?: number | null;
             /** Block Position */
             block_position?: number | null;
+        };
+        /** PublicationPolicyIn */
+        PublicationPolicyIn: {
+            /**
+             * Parameters
+             * @default {}
+             */
+            parameters: {
+                [key: string]: unknown;
+            };
+            /** Is Active */
+            is_active?: boolean | null;
+        };
+        /** PublicationPolicyListOut */
+        PublicationPolicyListOut: {
+            /** Items */
+            items: components["schemas"]["PublicationPolicyOut"][];
+        };
+        /** PublicationPolicyOut */
+        PublicationPolicyOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Family */
+            family: string;
+            /** Severity */
+            severity: string;
+            /** Rejects Definitively */
+            rejects_definitively: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /** Parameters */
+            parameters: {
+                [key: string]: unknown;
+            };
+            /** Source */
+            source: string;
+            /** Version */
+            version: number;
+            /** Global Version */
+            global_version: number;
+            /** Can Disable */
+            can_disable: boolean;
         };
         /** PublicationRequestCan */
         PublicationRequestCan: {
@@ -6352,6 +6436,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicationCheckOverrideOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_policies_api_v1_admin_publication_policies_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationPolicyListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_policy_api_v1_admin_publication_policies__code__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicationPolicyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationPolicyOut"];
                 };
             };
             /** @description Validation Error */

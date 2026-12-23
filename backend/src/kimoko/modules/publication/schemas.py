@@ -129,6 +129,31 @@ class PublicationCheckOverrideOut(BaseModel):
     request_state: str
 
 
+class PublicationPolicyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    parameters: dict[str, object] = {}  # replaces the former ones; only those the rule reads
+    is_active: bool | None = None  # unchanged if absent; a blocking rule stays active
+
+
+class PublicationPolicyOut(BaseModel):
+    code: str
+    name: str
+    family: str
+    severity: str
+    rejects_definitively: bool
+    is_active: bool
+    parameters: dict[str, object]
+    source: str  # `global` or `organization`
+    version: int
+    global_version: int
+    can_disable: bool  # a non-blocking rule that is on
+
+
+class PublicationPolicyListOut(BaseModel):
+    items: list[PublicationPolicyOut]
+
+
 class PublicationCheckTargetOut(BaseModel):
     type: str
     number: int | None = None  # a page

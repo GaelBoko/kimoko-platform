@@ -27,6 +27,7 @@ from kimoko.modules.publication.domain.options import RequestOptions
 from kimoko.modules.publication.domain.request_state import RequestState, can_transition
 from kimoko.modules.publication.domain.scope import ScopeItem, ScopeItemType
 from kimoko.modules.publication.repositories.checks import ResultRecord
+from kimoko.modules.publication.repositories.policies import PolicyRecord
 from kimoko.modules.publication.schemas import (
     PublicationAuthorizedOut,
     PublicationAuthorizeIn,
@@ -35,6 +36,9 @@ from kimoko.modules.publication.schemas import (
     PublicationCheckResultOut,
     PublicationCheckRunOut,
     PublicationCheckTargetOut,
+    PublicationPolicyIn,
+    PublicationPolicyListOut,
+    PublicationPolicyOut,
     PublicationRequestCan,
     PublicationRequestIn,
     PublicationRequestListOut,
@@ -47,6 +51,7 @@ from kimoko.modules.publication.schemas import (
     PublicationScopeItemModel,
     PublicationWarningOut,
 )
+from kimoko.modules.publication.services.policies import PolicyService
 from kimoko.modules.publication.services.requests import (
     AuthorizationStarted,
     OverrideDone,
@@ -476,3 +481,60 @@ async def override_check_result(
         policy, result_id, body.reason, on_commit=respond
     )
     return respond.response(done)
+
+
+def _policy_out(record: PolicyRecord) -> PublicationPolicyOut:
+    rule = record.rule
+    return PublicationPolicyOut(
+        code=record.code,
+        name=record.name_fr,
+        family=record.family,
+        severity=rule.severity.value,
+        rejects_definitively=rule.rejects_definitively,
+        is_active=rule.is_active,
+        parameters=dict(rule.parameters),
+        source=record.source,
+        version=record.version,
+        global_version=record.global_version,
+        can_disable=rule.is_active
+        and record.global_rule.is_active
+        and record.global_rule.severity is not Severity.BLOCKING,
+    )
+
+
+@router.get(
+    "/admin/publication-policies",
+    response_model=PublicationPolicyListOut,
+    summary="Règles de contrôle qui s'appliquent à l'organisation",
+    description="`policy.manage` (administrateur, second facteur). Chaque règle globale, fusionnée "
+    "avec la dernière version de l'organisation ; `source` dit d'où vient la règle appliquée.",
+)
+async def list_policies(policy: Policy, sessions: Sessions) -> PublicationPolicyListOut:
+    records = await PolicyService(sessions).list(policy)
+    return PublicationPolicyListOut(items=[_policy_out(r) for r in records])
+
+
+@router.put(
+    "/admin/publication-policies/{code}",
+    response_model=PublicationPolicyOut,
+    summary="Paramétrer une règle de contrôle (nouvelle version, API-12)",
+    description="`Idempotency-Key` acceptée. `policy.manage`. Crée la version suivante de la "
+    "règle de l'organisation ; `parameters` remplace les précédents (`422` pour un paramètre que "
+    "la règle ne lit pas ou hors de 0 à 1). Une règle bloquante ne se désactive pas, une règle "
+    "inactive ne s'active pas : `409 POLICY_NOT_WEAKENABLE`. Code inconnu : `404`.",
+)
+async def set_policy(
+    code: str,
+    body: PublicationPolicyIn,
+    policy: Policy,
+    sessions: Sessions,
+    key: OptionalKey,
+) -> JSONResponse:
+    def render(record: PolicyRecord) -> StoredResponse:
+        return idempotency.render(200, _policy_out(record))
+
+    respond = IdempotentResponse(key, render)
+    record = await PolicyService(sessions).set(
+        policy, code, parameters=body.parameters, is_active=body.is_active, on_commit=respond
+    )
+    return respond.response(record)

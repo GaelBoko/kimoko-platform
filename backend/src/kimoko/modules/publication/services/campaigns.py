@@ -53,6 +53,7 @@ from kimoko.modules.publication.domain.request_state import RequestState, requir
 from kimoko.modules.publication.domain.rules import REGISTRY
 from kimoko.modules.publication.domain.scope import ScopeItem
 from kimoko.modules.publication.repositories import checks, requests
+from kimoko.modules.publication.repositories.policies import read_active_policies
 from kimoko.modules.publication.repositories.requests import RequestRecord
 from kimoko.modules.publication.services.requests import resolve_items
 from kimoko.modules.storage.api import file_records
@@ -180,7 +181,7 @@ async def run_campaign(
             for c in records
         ),
     )
-    policies = await checks.read_active_policies(uow.session)
+    policies = await read_active_policies(uow.session, request.organization_id)
     results = evaluate(policies, context, REGISTRY)
     overall = overall_outcome(results, policies)
     state = next_state(results, policies)

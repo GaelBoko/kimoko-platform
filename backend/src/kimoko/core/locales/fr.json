@@ -28,6 +28,7 @@
   "errors.ARCHIVE_TOKEN_INVALID.title": "Le jeton d'archivage est invalide",
   "errors.ARCHIVE_TOKEN_STALE.title": "La page a changé depuis l'aperçu",
   "errors.BULK_ORDER_INVALID.title": "Les pages doivent être archivées dans l'ordre affiché",
+  "errors.POLICY_NOT_WEAKENABLE.title": "Une règle de contrôle ne peut pas être affaiblie par l'organisation",
   "errors.CHECK_NOT_OVERRIDABLE.title": "Seul un contrôle incertain peut recevoir une décision humaine",
   "errors.CONSENT_ALREADY_REVOKED.title": "Ce consentement est déjà révoqué",
   "errors.CONSENT_PROOF_REQUIRED.title": "Une preuve de consentement est requise",

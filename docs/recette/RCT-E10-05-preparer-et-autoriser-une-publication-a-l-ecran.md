@@ -1,4 +1,4 @@
-# RCT-E10-04 — Préparer et autoriser une publication à l'écran
+# RCT-E10-05 — Préparer et autoriser une publication à l'écran
 
 | | |
 |---|---|
