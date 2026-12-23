@@ -493,10 +493,12 @@ Précisions de la réalisation (E10.4a, levée d'un contrôle `uncertain`, ADR 0
 | GET | `/admin/fixity-reports?from=&outcome=` | `archivist`, `org_admin` | 200 | Résultats d'intégrité (sans contenu) |
 | GET | `/admin/processing-register` | `org_admin` | 200 | Registre des traitements |
 | PUT | `/admin/processing-register` | `org_admin` | 200 | Remplace le registre (If-Match) |
-| GET | `/admin/publication-policies` | `org_admin` | 200 | Règles actives (globales + organisation) |
-| PUT | `/admin/publication-policies/{code}` | `org_admin` | 200 | Paramètres propres à l'organisation : crée une **nouvelle version** ; ne peut pas désactiver une règle globale bloquante 🔷 API-12 |
+| GET | `/admin/publication-policies` | `policy.manage` (`org_admin`) | 200 | Règles qui s'appliquent à l'organisation (globales fusionnées avec la dernière version de l'organisation) |
+| PUT | `/admin/publication-policies/{code}` | `policy.manage` (`org_admin`) | 200 | Paramètres propres à l'organisation : crée une **nouvelle version** (idem. A) ; erreurs `POLICY_NOT_WEAKENABLE` 409, `VALIDATION_ERROR` 422, `VERSION_CONFLICT` 412 ; ne peut pas désactiver une règle globale bloquante 🔷 API-12 |
 | GET | `/admin/quality-queue` | `archivist` | 200 | File de reprise : pages au score OCR faible |
 | POST | `/admin/pages:rerun-ocr` | `archivist` | 202 | Relance la reconnaissance avec un autre moteur (`{ "page_ids", "engine" }`) |
+
+Précisions de la réalisation (E10.4b, paramétrage des règles par l'organisation, ADR 0065) : droit `policy.manage` (administrateur, second facteur) ; un autre rôle reçoit `403`, un code de règle inconnu `404`. Corps du `PUT` : `{ "parameters": {…}, "is_active"?: bool }` ; `parameters` **remplace** les précédents et n'accepte que ce que la règle lit (`privacy.pii` : `high_confidence`, `quality.legibility` : `min_quality_score`, nombres de 0 à 1 ; sinon `422 VALIDATION_ERROR`, champ `parameters.<clé>`, code `UNKNOWN_PARAMETER` ou `OUT_OF_RANGE`) ; `is_active` absent = inchangé. Pas de `severity` en entrée. `409 POLICY_NOT_WEAKENABLE` : désactiver une règle bloquante, ou activer une règle globale inactive (`consent.living_person_sheet`, phase 2). Chaque `PUT` crée la version suivante de la règle de l'organisation (les précédentes restent) ; deux versions écrites en même temps : `412 VERSION_CONFLICT`. Pas de `If-Match`. Réponse du `PUT` : une règle ; réponse du `GET` : `{ "items": [...] }`, une entrée par règle globale, avec `code`, `name`, `family`, `severity`, `rejects_definitively`, `is_active`, `parameters`, `source` (`global` ou `organization`), `version` (celle qui s'applique), `global_version`, `can_disable` (règle active et non bloquante). La règle effective n'est jamais plus faible que la globale (gravité la plus forte, rejet définitif si l'une des deux le demande). Journal `POLICY_UPDATED` : `code`, `version`, `scope = organization`, `is_active`, noms des paramètres ; jamais leurs valeurs.
 
 ### 8.12 Plateforme (sans contenu privé)
 
@@ -1082,6 +1084,7 @@ Constantes dans `backend/src/kimoko/core/errors.py` ; libellés dans les catalog
 | `RIGHTS_REQUIRED` | 422 | Licence / droits de diffusion absents |
 | `PUBLICATION_INVALID_TRANSITION` | 409 | Transition de publication interdite |
 | `CHECK_NOT_OVERRIDABLE` | 409 | Décision humaine sur autre chose qu'un `uncertain` |
+| `POLICY_NOT_WEAKENABLE` | 409 | Une organisation désactive une règle bloquante ou active une règle globale inactive |
 | `WITHDRAWAL_ALREADY_OPEN` | 409 | Demande de retrait déjà ouverte |
 | `WITHDRAWAL_ALREADY_EXECUTED` | 409 | Retrait déjà exécuté |
 | `WITHDRAWAL_APPROVAL_INVALID` | 403 | Approbation invalide (DOM-14) |

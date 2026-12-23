@@ -118,6 +118,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E10-01](RCT-E10-01-demander-la-publication.md) | Demander la publication : brouillon, périmètre résolu et avertissements, modification avec `If-Match`, soumission, annulation, 404 pour tout autre que l'auteur, brouillon et bloc `sacred` refusés, aucune trace dans les journaux | E10.2a, E10.2b | E10.2b | jouable (non jouée) |
 | [RCT-E10-02](RCT-E10-02-autoriser-et-controler-une-publication.md) | Autoriser une publication : déclaration, licence, droits (404, second facteur), contrôles lancés puis lus sans contenu, demande à corriger tant que des règles manquent, relance | E10.3a, E10.3b | E10.3b | jouable (non jouée) |
 | [RCT-E10-03](RCT-E10-03-lever-un-controle-incertain.md) | Lever un contrôle incertain : droits (404, second facteur), refus de `failed`, `error`, `skipped`, avertissement, déjà levé, ancienne campagne, levée suivie de `ready`, raison absente du journal | E10.4a | E10.4a | jouable (non jouée) |
+| [RCT-E10-04](RCT-E10-04-parametrer-les-regles-de-controle.md) | Paramétrer les règles de contrôle : droit `policy.manage` (second facteur), lecture des 14 règles, nouvelle version par `PUT`, refus de désactiver une règle bloquante ou d'activer une règle de la phase 2, paramètre inconnu, effet d'un seuil sur `privacy.pii`, journal sans valeurs | E10.4b | E10.4b | jouable (non jouée) |
 
 ## Écrire une fiche
 

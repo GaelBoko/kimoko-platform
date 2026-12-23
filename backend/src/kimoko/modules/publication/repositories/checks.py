@@ -16,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kimoko.core import ids
-from kimoko.modules.publication.domain.checking import EvaluatedResult, Policy
+from kimoko.modules.publication.domain.checking import EvaluatedResult
 from kimoko.modules.publication.domain.checks import CheckOutcome, CheckResult, Severity, is_ready
 
 __all__ = [
@@ -26,18 +26,10 @@ __all__ = [
     "insert_results",
     "insert_run",
     "lift_result",
-    "read_active_policies",
     "read_last_run",
     "read_result",
 ]
 
-# The latest version of each global rule that is active. A rule of an organisation only sets
-# parameters of a global one and never turns it off (API-12): that comes with E10.4.
-_POLICIES = text(
-    "SELECT DISTINCT ON (code) id, code, version, severity::text, rejects_definitively, parameters,"
-    " is_active FROM app.publication_policy WHERE organization_id IS NULL"
-    " ORDER BY code, version DESC"
-)
 _INSERT_RUN = text(
     "INSERT INTO app.publication_check_run (id, organization_id, request_id, page_id, started_at,"
     " engine_version) VALUES (:id, :org, :request, :page, :at, :engine)"
@@ -154,23 +146,6 @@ def _record(r: Sequence[object]) -> ResultRecord:
         lifted=bool(r[8]),
         rejects_definitively=bool(r[9]),
     )
-
-
-async def read_active_policies(session: AsyncSession) -> list[Policy]:
-    """The active rules, in the order of their code. A deactivated latest version is not run."""
-    rows = (await session.execute(_POLICIES)).all()
-    return [
-        Policy(
-            id=UUID(str(row[0])),
-            code=str(row[1]),
-            version=int(row[2]),
-            severity=Severity(str(row[3])),
-            rejects_definitively=bool(row[4]),
-            parameters=dict(row[5]),
-        )
-        for row in rows
-        if bool(row[6])
-    ]
 
 
 async def insert_run(

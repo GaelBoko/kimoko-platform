@@ -28,6 +28,7 @@
   "errors.ARCHIVE_TOKEN_INVALID.title": "The archiving token is invalid",
   "errors.ARCHIVE_TOKEN_STALE.title": "The page has changed since the preview",
   "errors.BULK_ORDER_INVALID.title": "Pages must be archived in the displayed order",
+  "errors.POLICY_NOT_WEAKENABLE.title": "An organisation cannot weaken a check rule",
   "errors.CHECK_NOT_OVERRIDABLE.title": "Only an uncertain check can receive a human decision",
   "errors.CONSENT_ALREADY_REVOKED.title": "This consent is already revoked",
   "errors.CONSENT_PROOF_REQUIRED.title": "A proof of consent is required",
