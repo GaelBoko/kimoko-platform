@@ -68,6 +68,25 @@ const timelineRoute = createRoute({
   },
 });
 
+const PublicationScreen = lazyRouteComponent(
+  () => import("../features/publication/PublicationScreen"),
+  "PublicationScreen",
+);
+// `?request=<id>`: an existing request; without it, a new one (created at the first save).
+const publicationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/documents/$documentId/publication",
+  validateSearch: (search: Record<string, unknown>): { request?: string } =>
+    typeof search.request === "string" && search.request !== "" ? { request: search.request } : {},
+  component: function PublicationRoute() {
+    const { documentId } = publicationRoute.useParams();
+    const { request } = publicationRoute.useSearch();
+    // Keyed by document only: the first save puts the new request in the URL without starting
+    // the screen again; the screen starts again itself when the URL names another request.
+    return <PublicationScreen key={documentId} documentId={documentId} requestId={request} />;
+  },
+});
+
 const pageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/pages/$pageId",
@@ -147,6 +166,7 @@ const routeTree = rootRoute.addChildren([
   documentsRoute,
   documentRoute,
   timelineRoute,
+  publicationRoute,
   pageRoute,
   searchRoute,
   importStartRoute,

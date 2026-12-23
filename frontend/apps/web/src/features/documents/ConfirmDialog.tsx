@@ -2,7 +2,7 @@
 // trigger, so the focus is given back to it here.
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { Button } from "@kimoko/ui";
-import { type RefObject, useRef } from "react";
+import { type RefObject, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 export interface Confirmation {
@@ -16,14 +16,19 @@ export function ConfirmDialog({
   request,
   onClose,
   returnFocus,
+  confirmDisabledReason,
 }: {
   request: Confirmation | null;
   onClose: () => void;
   /** Where the focus goes when the opener is gone, because what it removed answered first. */
   returnFocus?: RefObject<HTMLElement | null>;
+  /** When set, the action cannot be confirmed now: said in the dialog, the dialog stays open. */
+  confirmDisabledReason?: string | undefined;
 }) {
   const { t } = useTranslation();
   const opener = useRef<HTMLElement | null>(null);
+  const reasonId = useId();
+  const disabled = confirmDisabledReason !== undefined;
   return (
     <AlertDialog.Root
       open={request !== null}
@@ -49,12 +54,26 @@ export function ConfirmDialog({
               <h2>{request.title}</h2>
             </AlertDialog.Title>
             <AlertDialog.Description>{request.text}</AlertDialog.Description>
+            {disabled && (
+              <p id={reasonId} className="import-offline">
+                {confirmDisabledReason}
+              </p>
+            )}
             <div>
               <AlertDialog.Cancel asChild>
                 <Button>{t("dialog.cancel")}</Button>
               </AlertDialog.Cancel>
               <AlertDialog.Action asChild>
-                <Button variant="primary" onClick={request.onConfirm}>
+                <Button
+                  variant="primary"
+                  aria-disabled={disabled || undefined}
+                  aria-describedby={disabled ? reasonId : undefined}
+                  onClick={(event) => {
+                    // Radix closes the dialog unless the click is prevented.
+                    if (disabled) event.preventDefault();
+                    else request.onConfirm();
+                  }}
+                >
                   {request.action}
                 </Button>
               </AlertDialog.Action>

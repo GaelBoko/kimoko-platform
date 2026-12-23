@@ -896,5 +896,184 @@
         "generic": "La recherche n'est pas valide : vérifiez le texte et les dates."
       }
     }
+  },
+  "publication": {
+    "title": "Publier « {{title}} »",
+    "back": "Retour au document",
+    "loading": "Chargement de la demande…",
+    "saved": "Demande enregistrée.",
+    "offline": "Vous êtes hors connexion. Vous pouvez relire cette demande, mais pas la modifier ni l'autoriser.",
+    "next": {
+      "title": "Prochaine étape",
+      "draft": "Choisir ce qui sera publié, puis autoriser.",
+      "draftHelp": "Rien n'est public tant que vous n'avez pas autorisé et que les contrôles ne sont pas réussis.",
+      "awaiting": "La demande attend l'autorisation.",
+      "checking": "Contrôles en cours, cela peut durer quelques minutes.",
+      "checkingHelp": "Vous pouvez quitter cet écran : les contrôles continuent.",
+      "needsCorrection": "Des points sont à corriger avant la publication.",
+      "ready": "Tous les contrôles sont réussis. La plateforme va publier.",
+      "rejected": "Cette demande est refusée définitivement.",
+      "rejectedHelp": "Un contenu sacré ou un fichier dangereux a été détecté dans le périmètre. Aucun extrait n'est affiché.",
+      "cancelled": "Cette demande est abandonnée. Pour publier, préparez une nouvelle demande."
+    },
+    "states": {
+      "draft": "En préparation",
+      "awaiting_authorization": "En attente d'autorisation",
+      "authorized": "Autorisée",
+      "checking": "Contrôles en cours",
+      "needs_correction": "À corriger",
+      "rejected": "Refusée",
+      "ready": "Prête",
+      "published": "Publiée",
+      "suspended": "Suspendue",
+      "withdrawn": "Retirée",
+      "expired": "Expirée",
+      "cancelled": "Abandonnée"
+    },
+    "scope": {
+      "title": "Ce qui sera publié",
+      "help": "Seules les pages archivées peuvent être publiées. Les blocs « savoir sacré » et « accès restreint » ne le sont jamais.",
+      "mode": {
+        "label": "Périmètre",
+        "all": "Tout le document",
+        "selection": "Une sélection"
+      },
+      "future": "Inclure aussi les pages archivées plus tard",
+      "futureHelp": "Chaque nouvelle page est contrôlée avant d'être publiée. Vous pouvez désactiver cette option à tout moment.",
+      "futureSelectionOnlyAll": "Les pages archivées plus tard ne sont incluses qu'avec « Tout le document ».",
+      "includeAll": "Tout inclure",
+      "excludeAll": "Tout exclure",
+      "summary_one": "{{count}} page publiée",
+      "summary_other": "{{count}} pages publiées",
+      "summaryExcluded_one": "{{count}} page exclue",
+      "summaryExcluded_other": "{{count}} pages exclues",
+      "summaryPending": "Le résumé est calculé par la plateforme à l'enregistrement.",
+      "pages": "Pages archivées",
+      "page": "Page {{number}} : {{title}}",
+      "pageExcluded": "(exclue)",
+      "blocks": "Blocs",
+      "blocksCount_one": "Blocs ({{count}})",
+      "blocksCount_other": "Blocs ({{count}})",
+      "collapsedHint_one": "{{count}} autre page",
+      "collapsedHint_other": "{{count}} autres pages",
+      "expandAll": "Tout déplier",
+      "sacred": "Savoir sacré : jamais publié",
+      "restricted": "Accès restreint : exclu de la publication",
+      "forcedOut": "Exclu d'office, ne peut pas être inclus."
+    },
+    "warnings": {
+      "unsourced_one": "{{count}} bloc n'a pas de source. Il sera publié avec la mention :",
+      "unsourced_other": "{{count}} blocs n'ont pas de source. Ils seront publiés avec la mention :",
+      "sensitive_one": "{{count}} bloc sensible est exclu d'office (savoir sacré, accès restreint). Aucun extrait n'est affiché.",
+      "sensitive_other": "{{count}} blocs sensibles sont exclus d'office (savoir sacré, accès restreint). Aucun extrait n'est affiché.",
+      "help": "Ces avertissements n'empêchent rien."
+    },
+    "options": {
+      "title": "Présentation sur le portail",
+      "publicTitle": "Titre public",
+      "publicTitleHelp": "Seul ce titre est visible du public, pas le titre interne du document.",
+      "description": "Description",
+      "license": "Licence",
+      "licensePlaceholder": "Choisir une licence…",
+      "licenseRequired": "Choisissez la licence ou les droits de diffusion pour pouvoir autoriser.",
+      "licenses": {
+        "ccBy": "CC BY 4.0 : réutilisation libre en citant l'auteur",
+        "ccBySa": "CC BY-SA 4.0 : réutilisation en citant l'auteur, sous la même licence",
+        "ccByNc": "CC BY-NC 4.0 : réutilisation non commerciale en citant l'auteur",
+        "allRightsReserved": "Tous droits réservés, diffusion sur le portail autorisée"
+      },
+      "licenseOther": "Autre licence",
+      "licenseNone": "Aucune licence choisie",
+      "download": {
+        "label": "Téléchargement",
+        "view_only": "Consultation seule",
+        "download_allowed": "Téléchargement autorisé"
+      },
+      "expires": "Fin de la publication",
+      "expiresHelp": "Sans date, la publication dure jusqu'à son retrait. À la date prévue, la copie publique est supprimée.",
+      "required": "(obligatoire)",
+      "optional": "(facultatif)"
+    },
+    "declaration": {
+      "title": "Déclaration de responsabilité",
+      "version": "Version {{version}}",
+      "draftNotice": "Texte provisoire, à valider",
+      "accept": "J'ai lu la déclaration et je l'accepte.",
+      "changed": "La déclaration a été mise à jour. Relisez-la avant d'autoriser.",
+      "2026-11": "Je déclare être l'auteur de ces contenus, ou avoir le droit de les diffuser. Je confirme que les personnes identifiables qui y figurent ont donné leur consentement à la publication, que les savoirs communautaires publiés ont l'accord de leur communauté, et qu'aucun savoir sacré n'est inclus. Je comprends que Kimoko contrôle ces éléments avant toute mise en ligne et que je reste responsable de ma déclaration."
+    },
+    "actions": {
+      "authorize": "Autoriser la publication",
+      "authorizeHint": "Cochez la déclaration et choisissez une licence pour continuer.",
+      "save": "Enregistrer sans autoriser",
+      "cancel": "Abandonner la demande",
+      "prepare": "Préparer une publication",
+      "open": "Voir la demande de publication",
+      "reload": "Recharger la demande"
+    },
+    "confirm": {
+      "authorize": {
+        "title": "Autoriser la publication ?",
+        "recap": {
+          "document": "Document",
+          "scope": "Périmètre",
+          "forcedOut": "Exclus d'office",
+          "license": "Licence",
+          "download": "Téléchargement",
+          "declaration": "Déclaration"
+        },
+        "forcedOutCount_one": "{{count}} bloc sensible",
+        "forcedOutCount_other": "{{count}} blocs sensibles",
+        "declarationAccepted": "Version {{version}}, acceptée",
+        "help": "Les contrôles démarrent aussitôt. La publication n'a lieu que si tous sont réussis.",
+        "confirm": "Autoriser",
+        "back": "Revenir"
+      },
+      "cancel": {
+        "title": "Abandonner cette demande ?",
+        "body": "La demande sera fermée. Les pages archivées ne sont pas touchées. Pour publier, il faudra une nouvelle demande."
+      }
+    },
+    "restricted": {
+      "byRole": "Réservé à l'auteur ou à un administrateur."
+    },
+    "empty": {
+      "noArchivedPage": "Ce document n'a pas encore de page archivée.",
+      "noArchivedPageHelp": "Seules les pages archivées peuvent être publiées. Archivez au moins une page, puis revenez ici.",
+      "noRequest": "Ce document n'est pas publié.",
+      "noRequestHelp": "Rien n'est public par défaut. Vous choisissez ce qui l'est."
+    },
+    "error": {
+      "load": "La demande n'a pas pu être chargée. Vérifiez votre connexion, puis réessayez.",
+      "forbidden": "Vous n'avez pas le droit de faire cette action sur cette demande. Préparer, autoriser et abandonner une publication sont réservés à l'auteur du document et aux administrateurs.",
+      "notFound": "Cette demande est introuvable. Elle n'existe pas, ou vous n'y avez pas accès.",
+      "conflict": "Cette demande a changé depuis que vous l'avez ouverte. Vos modifications n'ont pas été enregistrées.",
+      "transition": "Cette demande a changé d'état. Voici son état actuel.",
+      "action": "L'action n'a pas abouti. Vérifiez votre connexion, puis réessayez : votre saisie est conservée.",
+      "unexpected": "L'action a été refusée. Rechargez la page, puis recommencez : si le refus persiste, signalez-le à un administrateur.",
+      "scopeNotArchived": "Une page choisie n'est pas archivée : page {{numbers}}. Archivez-la ou retirez-la de la sélection.",
+      "scopeNotArchivedUnknown": "Une page choisie n'est plus archivée. Retirez-la de la sélection, puis enregistrez.",
+      "sacred": "Un bloc sacré ou à accès restreint ne peut pas être publié."
+    },
+    "errors": {
+      "field": {
+        "public_title": {
+          "REQUIRED": "Saisissez le titre public.",
+          "TOO_LONG": "Le titre public ne doit pas dépasser 300 caractères."
+        },
+        "public_description": {
+          "TOO_LONG": "La description ne doit pas dépasser 5 000 caractères."
+        },
+        "license": {
+          "TOO_LONG": "La licence ne doit pas dépasser 100 caractères."
+        },
+        "expires_at": {
+          "NOT_IN_THE_FUTURE": "La date de fin doit être dans le futur."
+        },
+        "scope": {
+          "EMPTY": "Le périmètre ne couvre aucune page. Incluez au moins une page."
+        }
+      }
+    }
   }
 }

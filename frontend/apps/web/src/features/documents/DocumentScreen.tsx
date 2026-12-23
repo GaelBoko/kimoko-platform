@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, codeOf } from "../../api/client";
+import { LatestRequest } from "../publication/LatestRequest";
 import { LoadError } from "../session/LoadError";
 import { ScreenTitle } from "../session/ScreenTitle";
 import { useSession } from "../session/SessionProvider";
@@ -96,6 +97,11 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
               {t("documents.readInTime")}
             </Link>
           </p>
+          {/* Hypothesis (spec E10.5a §A.6): offered to whom may change the document, once it has
+              an archived page; the API answers 404 to anyone else who asks. */}
+          {record.can.update === true && record.state !== "in_construction" && (
+            <LatestRequest documentId={documentId} />
+          )}
           {record.can.seal === true && !sealed && (
             <p>
               <SealDocument documentId={documentId} slug={record.slug} />
