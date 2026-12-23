@@ -25,8 +25,10 @@ __all__ = [
     "finish_run",
     "insert_results",
     "insert_run",
+    "lift_result",
     "read_active_policies",
     "read_last_run",
+    "read_result",
 ]
 
 # The latest version of each global rule that is active. A rule of an organisation only sets
@@ -65,6 +67,20 @@ _RESULTS = text(
     " p.rejects_definitively FROM app.publication_check_result res"
     " JOIN app.publication_policy p ON p.id = res.policy_id"
     " WHERE res.organization_id = :org AND res.run_id = :run ORDER BY res.policy_code, res.id"
+)
+_RESULT = text(
+    "SELECT res.id, res.policy_code, res.policy_version, res.severity::text, res.target_type,"
+    " res.target_id, res.outcome::text, res.details, res.overridden_by IS NOT NULL,"
+    " p.rejects_definitively, run.request_id FROM app.publication_check_result res"
+    " JOIN app.publication_policy p ON p.id = res.policy_id"
+    " JOIN app.publication_check_run run ON run.id = res.run_id"
+    " AND run.organization_id = res.organization_id"
+    " WHERE res.organization_id = :org AND res.id = :id"
+)
+_LIFT = text(
+    "UPDATE app.publication_check_result SET overridden_by = :by, overridden_at = :at,"
+    " override_reason = :reason WHERE organization_id = :org AND id = :id"
+    " AND overridden_by IS NULL AND outcome = 'uncertain'"
 )
 
 
@@ -121,21 +137,22 @@ async def read_last_run(
         finished_at=row[2],
         engine_version=str(row[3]),
         overall=None if row[4] is None else CheckOutcome(str(row[4])),
-        results=tuple(
-            ResultRecord(
-                id=UUID(str(r[0])),
-                policy_code=str(r[1]),
-                policy_version=int(r[2]),
-                severity=Severity(str(r[3])),
-                target_type=str(r[4]),
-                target_id=None if r[5] is None else UUID(str(r[5])),
-                outcome=CheckOutcome(str(r[6])),
-                details=dict(r[7]),
-                lifted=bool(r[8]),
-                rejects_definitively=bool(r[9]),
-            )
-            for r in found
-        ),
+        results=tuple(_record(r) for r in found),
+    )
+
+
+def _record(r: Sequence[object]) -> ResultRecord:
+    return ResultRecord(
+        id=UUID(str(r[0])),
+        policy_code=str(r[1]),
+        policy_version=int(str(r[2])),
+        severity=Severity(str(r[3])),
+        target_type=str(r[4]),
+        target_id=None if r[5] is None else UUID(str(r[5])),
+        outcome=CheckOutcome(str(r[6])),
+        details=dict(r[7]),  # type: ignore[call-overload]
+        lifted=bool(r[8]),
+        rejects_definitively=bool(r[9]),
     )
 
 
@@ -216,3 +233,27 @@ async def finish_run(
     await session.execute(
         _FINISH, {"id": run_id, "org": organization_id, "at": at, "outcome": outcome.value}
     )
+
+
+async def read_result(
+    session: AsyncSession, organization_id: UUID, result_id: UUID
+) -> tuple[UUID, ResultRecord] | None:
+    """A result and the request it belongs to (None if the organisation has no such result)."""
+    row = (await session.execute(_RESULT, {"org": organization_id, "id": result_id})).first()
+    return None if row is None else (UUID(str(row[10])), _record(tuple(row)))
+
+
+async def lift_result(
+    session: AsyncSession,
+    organization_id: UUID,
+    result_id: UUID,
+    *,
+    by: UUID,
+    at: datetime,
+    reason: str,
+) -> bool:
+    """Lift an `uncertain` result once (E10.4a). False when it was lifted meanwhile."""
+    done = await session.execute(
+        _LIFT, {"org": organization_id, "id": result_id, "by": by, "at": at, "reason": reason}
+    )
+    return bool(getattr(done, "rowcount", 0))

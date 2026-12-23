@@ -1289,6 +1289,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publication-check-results/{result_id}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lever un contrôle incertain (décision humaine, INV-11)
+         * @description `Idempotency-Key` obligatoire (`428`). Mêmes droits qu'`authorize` ; tout autre appelant : `404`. `{ reason }` de 10 à 1000 caractères (`422`). `409 CHECK_NOT_OVERRIDABLE` (`extensions.reason`) si le résultat n'est pas `uncertain`, n'est pas bloquant, est déjà levé ou n'est pas de la dernière campagne terminée ; `409 PUBLICATION_INVALID_TRANSITION` si la demande n'est pas en `needs_correction`. Si la campagne est alors prête, la demande passe à `ready`, sinon elle reste en `needs_correction`.
+         */
+        post: operations["override_check_result_api_v1_publication_check_results__result_id__override_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/content/{token}": {
         parameters: {
             query?: never;
@@ -2915,6 +2935,40 @@ export interface components {
              * Format: uuid
              */
             check_run_id: string;
+        };
+        /** PublicationCheckOverrideIn */
+        PublicationCheckOverrideIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** PublicationCheckOverrideOut */
+        PublicationCheckOverrideOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Overridden */
+            overridden: boolean;
+            /**
+             * Overridden By
+             * Format: uuid
+             */
+            overridden_by: string;
+            /**
+             * Overridden At
+             * Format: date-time
+             */
+            overridden_at: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Request State */
+            request_state: string;
         };
         /** PublicationCheckResultOut */
         PublicationCheckResultOut: {
@@ -6259,6 +6313,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicationAuthorizedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    override_check_result_api_v1_publication_check_results__result_id__override_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicationCheckOverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationCheckOverrideOut"];
                 };
             };
             /** @description Validation Error */

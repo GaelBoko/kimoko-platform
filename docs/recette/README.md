@@ -117,6 +117,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E9-03](RCT-E9-03-rejouer-le-jeu-d-evaluation-de-la-recherche.md) | Rejouer le jeu d'évaluation de la recherche : `make eval-search`, score par catégorie, ratés listés, échec sous 90 % | E9.4 | E9.4 | jouable (non jouée) |
 | [RCT-E10-01](RCT-E10-01-demander-la-publication.md) | Demander la publication : brouillon, périmètre résolu et avertissements, modification avec `If-Match`, soumission, annulation, 404 pour tout autre que l'auteur, brouillon et bloc `sacred` refusés, aucune trace dans les journaux | E10.2a, E10.2b | E10.2b | jouable (non jouée) |
 | [RCT-E10-02](RCT-E10-02-autoriser-et-controler-une-publication.md) | Autoriser une publication : déclaration, licence, droits (404, second facteur), contrôles lancés puis lus sans contenu, demande à corriger tant que des règles manquent, relance | E10.3a, E10.3b | E10.3b | jouable (non jouée) |
+| [RCT-E10-03](RCT-E10-03-lever-un-controle-incertain.md) | Lever un contrôle incertain : droits (404, second facteur), refus de `failed`, `error`, `skipped`, avertissement, déjà levé, ancienne campagne, levée suivie de `ready`, raison absente du journal | E10.4a | E10.4a | jouable (non jouée) |
 
 ## Écrire une fiche
 

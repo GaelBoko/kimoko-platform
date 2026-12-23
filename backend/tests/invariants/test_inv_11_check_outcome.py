@@ -1,9 +1,11 @@
+# ruff: noqa: F811  (the `world` fixture is imported by name from the service tests)
 """INV-11 — only `passed` is a success: `uncertain`, `error` and `skipped` never are (CLAUDE.md §3).
 
 The rule is written twice: in the domain (`is_ready`, `is_rejected`) and in the view
 `v_publication_run_ready` (E10.1, DATABASE_DESIGN.md §15.1). Both run on the same cases, with
-`app_rw` and with the owner: a campaign is ready exactly when each blocking result is `passed`, or
-`uncertain` and lifted by a person; a lifted `failed` does not exist (the database refuses it).
+`app_rw` and with the owner, and through the API (the lifting of E10.4a, end of the file): a
+campaign is ready exactly when each blocking result is `passed`, or `uncertain` and lifted by a
+person; a lifted `failed` does not exist (the database refuses it).
 """
 
 from __future__ import annotations
@@ -15,8 +17,10 @@ from uuid import UUID
 
 import asyncpg
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core.ids import new_id
+from kimoko.main_api import PREFIX
 from kimoko.modules.publication.api import (
     CheckOutcome,
     CheckResult,
@@ -26,6 +30,19 @@ from kimoko.modules.publication.api import (
 )
 from tests.fixtures.postgres import KimokoPostgres
 from tests.fixtures.tenants import row_id
+from tests.integration.documents.conftest import client, people  # noqa: F401
+from tests.integration.identity.test_me_api import ORG_B, _headers
+from tests.integration.publication.test_publication_override_api import (
+    _checked,
+    _override,
+    _result,
+    _set,
+    _state,
+)
+from tests.integration.publication.test_publication_requests_service import (  # noqa: F401
+    World,
+    world,
+)
 from tests.invariants._archived import ORG_A, USER_A, connection, fails
 
 pytestmark = pytest.mark.docker
@@ -173,3 +190,46 @@ async def test_a_campaign_without_result_is_not_ready_and_a_missing_rule_is_the_
     run, results = await _run(conn, [Case("integrity.archived", CheckOutcome.PASSED)])
     assert (await _view(conn, run))[0] is True
     assert not is_ready(results, {"integrity.archived", "integrity.hash"})
+
+
+@pytest.mark.parametrize("outcome", OUTCOMES)
+async def test_through_the_api_only_an_uncertain_result_is_lifted_and_the_three_readers_agree(
+    world: World,
+    sessions: async_sessionmaker[AsyncSession],
+    outcome: CheckOutcome,
+):
+    """The service, the SQL view and `is_ready` read the same campaign after the API call."""
+    request_id = await _checked(world, sessions)
+    await _set(world, request_id, integrity__hash=outcome.value)
+    result = await _result(world, request_id, "integrity.hash")
+
+    answered = await _override(world, result)
+
+    run = (
+        await world.client.get(
+            f"{PREFIX}/publication-requests/{request_id}",
+            headers=_headers("sub-ben", ORG_B),
+        )
+    ).json()["last_check_run"]
+    results = [
+        CheckResult(r["policy_code"], CheckOutcome(r["outcome"]), Severity(r["severity"]),
+                    False, r["overridden"])
+        for r in run["results"]
+    ]  # fmt: skip
+    active = {
+        str(r[0])
+        for r in await world.sql(
+            "SELECT code FROM app.publication_policy WHERE organization_id IS NULL"
+            " AND is_active AND severity = 'blocking'"
+        )
+    }
+    in_view = await world.sql(
+        "SELECT ready FROM app.v_publication_run_ready WHERE run_id = $1", UUID(run["id"])
+    )
+    lifted = outcome is CheckOutcome.UNCERTAIN
+    assert answered.status_code == (200 if lifted else 409), outcome
+    assert run["ready"] == bool(in_view[0][0]) == is_ready(results, active)
+    # Every other blocking rule is `passed`: the campaign is ready for `passed`, and for a lifted
+    # `uncertain` only; the request moves to `ready` only through the lifting.
+    assert run["ready"] is (outcome in (CheckOutcome.PASSED, CheckOutcome.UNCERTAIN))
+    assert (await _state(world, request_id)) == ("ready" if lifted else "needs_correction")

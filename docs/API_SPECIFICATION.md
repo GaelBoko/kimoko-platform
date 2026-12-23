@@ -461,7 +461,7 @@ Précisions de la réalisation (E4.5c, consentements) : `POST /consents` prend `
 | POST | `/publication-requests/{id}/submit` | `publication.request` | A | | 200 | `PUBLICATION_INVALID_TRANSITION` | `draft → awaiting_authorization` |
 | POST | `/publication-requests/{id}/authorize` | `publication.authorize` | **O** | | 202 | `DECLARATION_REQUIRED`, `RIGHTS_REQUIRED`, `PUBLICATION_INVALID_TRANSITION` | §9.7 ; lance les contrôles |
 | POST | `/publication-requests/{id}/recheck` | `publication.authorize` | A | | 202 | `PUBLICATION_INVALID_TRANSITION` | Nouvelle campagne après correction |
-| POST | `/publication-check-results/{id}/override` | `publication.authorize` | A | | 200 | `CHECK_NOT_OVERRIDABLE` | Décision humaine sur un `uncertain` uniquement, `{ "reason" }` |
+| POST | `/publication-check-results/{id}/override` | `publication.authorize` | **O** | | 200 | `CHECK_NOT_OVERRIDABLE`, `PUBLICATION_INVALID_TRANSITION` | Décision humaine sur un `uncertain` uniquement, `{ "reason" }` (10 à 1000 caractères) |
 | POST | `/publication-requests/{id}/cancel` | `publication.request` | A | | 200 | `PUBLICATION_INVALID_TRANSITION` | Depuis `draft`, `awaiting_authorization`, `needs_correction` (DOM-07) |
 | GET | `/publications?document_id=&state=` | `document.read` | | | 200 | | Publications effectives |
 | GET | `/publications/{id}` | `document.read` | | | 200 | | Détail, pages publiées, lien public |
@@ -472,6 +472,8 @@ Précisions de la réalisation (E4.5c, consentements) : `POST /consents` prend `
 | GET | `/publications/{id}/history` | `document.read` | | | 200 | | Historique (R17) |
 | GET | `/publication-reports?state=open` | `org_admin` | | | 200 | | Signalements reçus (H-12) |
 | POST | `/publication-reports/{id}/resolve` | `org_admin` | A | | 200 | | `{ "resolution", "action": "none"\|"suspend"\|"withdraw" }` |
+
+Précisions de la réalisation (E10.4a, levée d'un contrôle `uncertain`, ADR 0064) : droits d'`authorize` (autre appelant : `404`, résultat inconnu ou d'une autre organisation : `404`). Corps `{ "reason" }`, 10 à 1000 caractères après suppression des espaces de bord (`422 VALIDATION_ERROR`, champ `reason`) ; `Idempotency-Key` obligatoire (`428`). Réponse `200` : `id`, `overridden` (vrai), `overridden_by`, `overridden_at`, `reason`, `request_id`, `request_state`. Refus `409` : `PUBLICATION_INVALID_TRANSITION` si la demande n'est pas en `needs_correction` ; `CHECK_NOT_OVERRIDABLE` (`extensions.reason` : `not_uncertain`, `not_blocking`, `already_lifted`, `not_latest_run`) si le résultat n'est pas `uncertain` (`failed`, `error` et `skipped` ne se lèvent jamais, INV-11), n'est pas bloquant, est déjà levé ou n'appartient pas à la dernière campagne terminée. Si la campagne est alors prête, la demande passe `needs_correction → checking → ready` dans la même transaction, sinon elle reste en `needs_correction`. Un `recheck` ouvre une campagne dont aucun résultat n'est levé. Journal `PUBLICATION_CHECK_OVERRIDDEN` : identifiants, code de règle, longueur de la raison, états ; jamais le texte. La raison figure dans la réponse (donc dans le rejeu d'idempotence) mais pas dans `GET /publication-requests/{id}`, qui n'expose que `overridden` et `overridable`.
 
 `suspend` et `resume` sont aussi accessibles au `platform_operator` via `/platform/publications/{id}/suspend|resume` (contexte de plateforme, sans contenu privé) 🔷 API-11.
 

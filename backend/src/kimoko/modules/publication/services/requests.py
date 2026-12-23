@@ -48,6 +48,11 @@ from kimoko.modules.publication.domain.checking import ENGINE_VERSION
 from kimoko.modules.publication.domain.checks import Severity
 from kimoko.modules.publication.domain.declaration import require_declaration
 from kimoko.modules.publication.domain.options import RequestOptions, validate_options
+from kimoko.modules.publication.domain.override import (
+    OverrideTarget,
+    decide_override,
+    require_reason,
+)
 from kimoko.modules.publication.domain.request_state import RequestState, require_transition
 from kimoko.modules.publication.domain.scope import (
     ScopeBlock,
@@ -69,6 +74,7 @@ from kimoko.modules.publication.repositories.requests import RequestRecord
 
 __all__ = [
     "AuthorizationStarted",
+    "OverrideDone",
     "PublicationRequestService",
     "RequestPage",
     "RequestView",
@@ -137,6 +143,17 @@ class AuthorizationStarted:
 
     request: RequestRecord
     run_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class OverrideDone:
+    """`override`: the result is lifted; the request is `ready` when the campaign now is."""
+
+    result_id: UUID
+    overridden_by: UUID
+    overridden_at: datetime
+    reason: str
+    request: RequestRecord
 
 
 # The role an authoriser acts in, among those the user holds: the author of the document first.
@@ -477,6 +494,82 @@ class PublicationRequestService:
             if on_commit is not None:
                 await on_commit(uow, started)
         return started
+
+    async def override(
+        self,
+        policy: AccessPolicy,
+        result_id: UUID,
+        reason: str,
+        *,
+        on_commit: CommitHook[OverrideDone] | None = None,
+    ) -> OverrideDone:
+        """A person lifts an `uncertain` result of the latest finished campaign (E10.4a; INV-11).
+
+        If the campaign then lets the publication through, the request goes
+        `needs_correction → checking → ready` in the same transaction (DOM-07); otherwise it stays
+        in `needs_correction`. The journal keeps identifiers and the length of the reason, never
+        its text (DB-17)."""
+        text = require_reason(reason)
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            organization_id = self._organization(policy)
+            located = await checks.read_result(uow.session, organization_id, result_id)
+            if located is None:
+                raise NotFoundError()
+            request_id, found = located
+            record, _ = await self._locked(
+                uow, policy, request_id, permission=Permission.PUBLICATION_AUTHORIZE
+            )
+            last = await checks.read_last_run(uow.session, organization_id, request_id)
+            in_latest = (
+                last is not None
+                and last.finished_at is not None
+                and any(r.id == result_id for r in last.results)
+            )
+            decide_override(
+                OverrideTarget(found.outcome, found.severity, found.lifted, in_latest),
+                record.state,
+            )
+            user_id = policy.context.user_id
+            assert user_id is not None  # `publication.authorize` is a member's right
+            now = clock.now()
+            if not await checks.lift_result(
+                uow.session, organization_id, result_id, by=user_id, at=now, reason=text
+            ):  # lifted meanwhile; the lock on the request makes this a safety net
+                raise KimokoError(
+                    ErrorCode.CHECK_NOT_OVERRIDABLE, extensions={"reason": "already_lifted"}
+                )
+            after = await checks.read_last_run(uow.session, organization_id, request_id)
+            assert after is not None  # it was there before the lifting
+            active = await checks.read_active_policies(uow.session)
+            blocking = {p.code for p in active if p.severity is Severity.BLOCKING}
+            to_state = RequestState.NEEDS_CORRECTION
+            if after.ready(blocking):
+                source = RequestState.NEEDS_CORRECTION
+                for step in (RequestState.CHECKING, RequestState.READY):
+                    require_transition(source, step)
+                    await requests.set_state(uow.session, organization_id, request_id, step, at=now)
+                    source = step
+                to_state = RequestState.READY
+            await self._journal(
+                uow,
+                policy,
+                AuditOperation.PUBLICATION_CHECK_OVERRIDDEN,
+                request_id,
+                {
+                    "result_id": str(result_id),
+                    "run_id": str(after.id),
+                    "policy_code": found.policy_code,
+                    "reason_length": len(text),
+                    "from_state": record.state.value,
+                    "to_state": to_state.value,
+                },
+            )
+            done = OverrideDone(
+                result_id, user_id, now, text, await self._read(uow, organization_id, request_id)
+            )
+            if on_commit is not None:
+                await on_commit(uow, done)
+        return done
 
     async def list(
         self,

@@ -77,6 +77,7 @@
 | 0061 | Qui autorise une publication, et qui lit la demande | proposé | E10.3b | [0061-droit-d-autoriser-une-publication.md](0061-droit-d-autoriser-une-publication.md) |
 | 0062 | Règles de contrôle exécutées sur le contenu archivé, avant la copie publique | proposé | E10.3c | [0062-regles-de-controle-sur-les-fichiers-archives.md](0062-regles-de-controle-sur-les-fichiers-archives.md) |
 | 0063 | Contrôles sur les fichiers déchiffrés : empreintes, formats, métadonnées cachées | proposé | E10.3c2 | [0063-controles-sur-les-fichiers-dechiffres.md](0063-controles-sur-les-fichiers-dechiffres.md) |
+| 0064 | Levée humaine d'un contrôle incertain | proposé | E10.4a | [0064-levee-humaine-d-un-controle-incertain.md](0064-levee-humaine-d-un-controle-incertain.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
