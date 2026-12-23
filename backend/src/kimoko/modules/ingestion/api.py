@@ -5,10 +5,17 @@ Uploads (E3.3): `UploadPurpose`, `UploadService`, `UploadRecord`, the announce r
 registration. Verification, antivirus, conversion and OCR join in the following tasks.
 `PageTextUpdated` (E6.1): the event the search index will react to.
 `RecognitionRequests` (E6.4): the command that asks for the text of archived pages to be made again.
+`WebpDerivatives` (E11.2c1): the publisher re-encodes the images of a public copy the same way.
 """
 
 from __future__ import annotations
 
+from kimoko.modules.ingestion.domain.derivatives import (
+    MAX_PIXELS,
+    Derivative,
+    DerivativeError,
+    DerivativeKind,
+)
 from kimoko.modules.ingestion.domain.uploads import (
     UploadPurpose,
     allowed_media_types,
@@ -18,6 +25,7 @@ from kimoko.modules.ingestion.domain.uploads import (
 )
 from kimoko.modules.ingestion.events import PageRecognitionRequested, PageTextUpdated
 from kimoko.modules.ingestion.policies import UploadTarget, register_policies
+from kimoko.modules.ingestion.providers.webp_derivatives import WebpDerivatives
 from kimoko.modules.ingestion.repositories.uploads import UploadRecord
 from kimoko.modules.ingestion.services.ownership import OwnUploads
 from kimoko.modules.ingestion.services.publication_texts import (
@@ -29,6 +37,10 @@ from kimoko.modules.ingestion.services.uploads import PartUrl, UploadPlan, Uploa
 from kimoko.modules.ingestion.services.working_files import WorkingFileUse
 
 __all__ = [
+    "MAX_PIXELS",
+    "Derivative",
+    "DerivativeError",
+    "DerivativeKind",
     "OwnUploads",
     "PageRecognitionRequested",
     "PageTextUpdated",
@@ -41,6 +53,7 @@ __all__ = [
     "UploadRecord",
     "UploadService",
     "UploadTarget",
+    "WebpDerivatives",
     "WorkingFileUse",
     "allowed_media_types",
     "file_limit",

@@ -36,9 +36,10 @@ def _webp(image: object, kind: DerivativeKind, edge: int) -> _Made:
     return kind.value, buffer.getvalue(), reduced.width, reduced.height
 
 
-def image_derivatives(data: bytes, max_pixels: int) -> list[_Made]:
-    """The thumbnail, and the light copy if the image is large, of the first frame of an image;
-    `DerivativeError` if it cannot be read or has more than `max_pixels` (checked on the header)."""
+def image_derivatives(data: bytes, max_pixels: int, always_light: bool = False) -> list[_Made]:
+    """The thumbnail, and the light copy if the image is large (or `always_light`, for the public
+    copy, E11.2c1: never enlarged), of the first frame of an image; `DerivativeError` if it cannot
+    be read or has more than `max_pixels` (checked on the header)."""
     from PIL import Image, ImageOps
 
     try:
@@ -51,7 +52,7 @@ def image_derivatives(data: bytes, max_pixels: int) -> list[_Made]:
             has_alpha = upright.mode in ("RGBA", "LA", "PA") or "transparency" in upright.info
             pixels = upright.convert("RGBA" if has_alpha else "RGB")
             made = [_webp(pixels, DerivativeKind.THUMBNAIL, THUMBNAIL_EDGE)]
-            if wants_light_copy(pixels.width, pixels.height):
+            if always_light or wants_light_copy(pixels.width, pixels.height):
                 made.append(_webp(pixels, DerivativeKind.LIGHT_COPY, LIGHT_EDGE))
             return made
     except DerivativeError:

@@ -128,3 +128,21 @@ def test_a_page_over_the_pixel_limit_is_refused():
     with pytest.raises(DerivativeError) as error:
         worker.pdf_thumbnail(blank_pdf(1), 100)
     assert error.value.code == "too_large"
+
+
+def test_a_small_image_gets_a_light_copy_when_asked_for_the_public_copy_never_enlarged():
+    made = worker.image_derivatives(_image(800, 600), 10**9, always_light=True)
+    assert [(kind, w, h) for kind, _, w, h in made] == [
+        ("thumbnail", 320, 240),
+        ("light_copy", 800, 600),
+    ]
+    assert _webp(made[1][1]).size == (800, 600)
+
+
+def test_without_always_light_a_small_image_still_gets_a_thumbnail_only():
+    assert [kind for kind, *_ in worker.image_derivatives(_image(800, 600), 10**9)] == ["thumbnail"]
+
+
+def test_always_light_on_a_large_image_still_reduces_it():
+    made = worker.image_derivatives(_image(3200, 2000), 10**9, always_light=True)
+    assert [(kind, w, h) for kind, _, w, h in made][1] == ("light_copy", 1600, 1000)
