@@ -30,6 +30,8 @@ from kimoko.modules.publication.repositories.checks import ResultRecord
 from kimoko.modules.publication.schemas import (
     PublicationAuthorizedOut,
     PublicationAuthorizeIn,
+    PublicationCheckOverrideIn,
+    PublicationCheckOverrideOut,
     PublicationCheckResultOut,
     PublicationCheckRunOut,
     PublicationCheckTargetOut,
@@ -47,6 +49,7 @@ from kimoko.modules.publication.schemas import (
 )
 from kimoko.modules.publication.services.requests import (
     AuthorizationStarted,
+    OverrideDone,
     PublicationRequestService,
     RequestView,
 )
@@ -431,3 +434,45 @@ async def recheck_request(
     respond = IdempotentResponse(key, _started)
     started = await _service(sessions, cursors).recheck(policy, request_id, on_commit=respond)
     return respond.response(started)
+
+
+def _overridden(done: OverrideDone) -> StoredResponse:
+    return idempotency.render(
+        200,
+        PublicationCheckOverrideOut(
+            id=done.result_id,
+            overridden=True,
+            overridden_by=done.overridden_by,
+            overridden_at=done.overridden_at,
+            reason=done.reason,
+            request_id=done.request.id,
+            request_state=done.request.state.value,
+        ),
+    )
+
+
+@router.post(
+    "/publication-check-results/{result_id}/override",
+    status_code=200,
+    response_model=PublicationCheckOverrideOut,
+    summary="Lever un contrôle incertain (décision humaine, INV-11)",
+    description="`Idempotency-Key` obligatoire (`428`). Mêmes droits qu'`authorize` ; tout autre "
+    "appelant : `404`. `{ reason }` de 10 à 1000 caractères (`422`). `409 "
+    "CHECK_NOT_OVERRIDABLE` (`extensions.reason`) si le résultat n'est pas `uncertain`, n'est pas "
+    "bloquant, est déjà levé ou n'est pas de la dernière campagne terminée ; `409 "
+    "PUBLICATION_INVALID_TRANSITION` si la demande n'est pas en `needs_correction`. Si la campagne "
+    "est alors prête, la demande passe à `ready`, sinon elle reste en `needs_correction`.",
+)
+async def override_check_result(
+    result_id: UUID,
+    body: PublicationCheckOverrideIn,
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    key: RequiredKey,
+) -> JSONResponse:
+    respond = IdempotentResponse(key, _overridden)
+    done = await _service(sessions, cursors).override(
+        policy, result_id, body.reason, on_commit=respond
+    )
+    return respond.response(done)

@@ -113,6 +113,22 @@ class PublicationAuthorizedOut(BaseModel):
     check_run_id: UUID
 
 
+class PublicationCheckOverrideIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str  # 10 to 1000 characters once trimmed (`422 VALIDATION_ERROR`, field `reason`)
+
+
+class PublicationCheckOverrideOut(BaseModel):
+    id: UUID
+    overridden: bool
+    overridden_by: UUID
+    overridden_at: datetime
+    reason: str
+    request_id: UUID
+    request_state: str
+
+
 class PublicationCheckTargetOut(BaseModel):
     type: str
     number: int | None = None  # a page
