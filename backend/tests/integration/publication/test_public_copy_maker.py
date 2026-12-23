@@ -1,8 +1,10 @@
-"""`PublicCopyMaker` with its real pool of `spawn`ed processes (E11.2c1; R16; INV-11; ADR 0069)."""
+"""`PublicCopyMaker` with its real pool of `spawn`ed processes (E11.2c1, E11.2c2; R16; INV-11;
+ADR 0069, 0070)."""
 
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import AsyncIterator
 from datetime import date
 from io import BytesIO
@@ -11,10 +13,25 @@ from uuid import UUID
 import pytest
 import pytest_asyncio
 from PIL import Image
+from pypdf import PdfReader
 
+from kimoko.modules.archiving.api import (
+    PageLabels,
+    RenditionBlock,
+    RenditionError,
+    RenditionFile,
+    RenditionPage,
+)
 from kimoko.modules.publication.domain.copy_files import PublicCopyError, PublicFileKind
 from kimoko.modules.publication.domain.inspection import inspect
+from kimoko.modules.publication.domain.public_copy import (
+    CopyBlock,
+    CopyPage,
+    PageCopy,
+    select_page_copy,
+)
 from kimoko.modules.publication.providers.public_copy_maker import PublicCopyMaker
+from kimoko.modules.publication.services.copy_labels import public_copy_labels
 from tests.fixtures.dirty_files import CANARY, dirty_pdf, exif_jpeg
 
 PAGE = UUID(int=1)
@@ -139,3 +156,185 @@ async def test_a_real_pdfa_3b_with_an_attached_pdf_is_cleaned(maker: PublicCopyM
     assert copy.reused_archival_file
     assert _clean(copy.data)
     assert b"/EmbeddedFile" not in copy.data
+
+
+# E11.2c2 (ADR 0070): the PDF of a block, the text files and the partial copy.
+
+
+async def test_the_pdf_of_a_block_is_cleaned_and_published_apart(maker: PublicCopyMaker) -> None:
+    files = await maker.pdf_block(PAGE, BLOCK, dirty_pdf(pages=3), today=TODAY)
+    assert [f.kind for f in files] == [PublicFileKind.PUBLIC_COPY, PublicFileKind.THUMBNAIL]
+    copy, thumbnail = files
+    assert (copy.media_type, copy.page_count, copy.reused_archival_file) == (
+        "application/pdf",
+        3,
+        False,
+    )
+    assert thumbnail.media_type == "image/webp"
+    for made in files:
+        assert made.block_id == BLOCK
+        assert _clean(made.data)
+        assert CANARY.encode() not in made.data
+
+
+_PIXEL_POSITIONS: dict[str, object] = {
+    "unit": "pixel",
+    "pages": [
+        {
+            "page": 1,
+            "width": 100,
+            "height": 50,
+            "words": [{"t": "Texte", "o": 0, "b": [1, 2, 3, 4]}],
+        }
+    ],
+}
+_SECOND_POSITIONS: dict[str, object] = {
+    "unit": "second",
+    "words": [{"t": "Texte", "o": 0, "s": 0.0, "e": 0.4}],
+}
+_POSITIONS: dict[str, dict[str, object] | None] = {
+    "none": None,
+    "pixel": _PIXEL_POSITIONS,
+    "second": _SECOND_POSITIONS,  # a transcription: seconds are decimals (ADR 0042)
+}
+
+
+def _page_copy(unit: str) -> PageCopy:
+    positions = _POSITIONS[unit]
+    page = CopyPage(
+        UUID(int=9),
+        4,
+        "archived",
+        (
+            CopyBlock(UUID(int=11), 1, "image", "none", 1, "Texte public", positions),
+            CopyBlock(UUID(int=12), 2, "text", "none", 0, CANARY, positions),
+        ),
+    )
+    copy = select_page_copy(page, {UUID(int=11)})
+    assert copy is not None
+    return copy
+
+
+@pytest.mark.parametrize("unit", ["none", "pixel", "second"])
+def test_the_text_files_of_a_page_copy(unit: str) -> None:
+    copy = _page_copy(unit)
+    files = PublicCopyMaker.text_files(PAGE, copy, today=TODAY)
+    text = files[0]
+    assert (text.kind, text.media_type, text.data) == (
+        PublicFileKind.PUBLIC_TEXT,
+        "text/plain; charset=utf-8",
+        b"Texte public",
+    )
+    if copy.word_positions is None:
+        assert len(files) == 1
+    else:
+        assert len(files) == 2
+        positions = files[1]
+        assert positions.kind is PublicFileKind.WORD_POSITIONS
+        assert positions.media_type == "application/json"
+        assert json.loads(positions.data) == copy.word_positions
+        # Sorted and compact, as ingestion writes its positions; decimal seconds included.
+        assert positions.data == json.dumps(
+            copy.word_positions, ensure_ascii=False, separators=(",", ":"), sort_keys=True
+        ).encode("utf-8")
+    for made in files:
+        assert made.block_id is None
+        assert CANARY.encode() not in made.data
+
+
+def _rendition_page(*, excerpt: str | None, blocks: tuple[RenditionBlock, ...]) -> RenditionPage:
+    return RenditionPage(
+        title="Le marché fictif",
+        language="fr",
+        date_start=date(1958, 3, 12),
+        date_end=None,
+        date_precision="day",
+        author_label="Collecte fictive",
+        section_label=None,
+        blocks=blocks,
+        excerpt=excerpt,
+    )
+
+
+def _text_block(text: str, position: int = 1) -> RenditionBlock:
+    document = {
+        "type": "doc",
+        "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}],
+    }
+    return RenditionBlock(position, "text", "fr", text_content=document)
+
+
+async def test_a_partial_copy_without_its_mention_is_refused(maker: PublicCopyMaker) -> None:
+    labels, _ = public_copy_labels("fr")
+    for excerpt in (None, ""):
+        with pytest.raises(ValueError, match="mention"):
+            await maker.partial_page(
+                PAGE,
+                _rendition_page(excerpt=excerpt, blocks=(_text_block("Texte public"),)),
+                labels,
+                today=TODAY,
+            )
+
+
+class _OverrunningRenderer:
+    async def render(self, page: RenditionPage, labels: PageLabels) -> bytes:
+        raise RenditionError("timeout")
+
+    def close(self) -> None:
+        pass
+
+
+async def test_a_render_that_overruns_gives_no_copy() -> None:
+    made = PublicCopyMaker(renderer=_OverrunningRenderer(), timeout_seconds=60)  # type: ignore[arg-type]
+    labels, excerpt = public_copy_labels("fr")
+    try:
+        with pytest.raises(PublicCopyError) as raised:
+            await made.partial_page(
+                PAGE,
+                _rendition_page(excerpt=excerpt, blocks=(_text_block("Texte public"),)),
+                labels,
+                today=TODAY,
+            )
+    finally:
+        made.close()
+    assert raised.value.code == "timeout"
+
+
+@pytest.mark.skipif(not _weasyprint_available(), reason="WeasyPrint needs Pango (image only)")
+async def test_a_partial_copy_shows_its_mention_and_the_kept_blocks_only(
+    maker: PublicCopyMaker,
+) -> None:
+    from tests.fixtures.dirty_files import plain_pdf
+
+    labels, excerpt = public_copy_labels("fr")
+    attached = plain_pdf()
+    # The excluded block (holding the canary) is not passed to the render: only the kept ones are.
+    page = _rendition_page(
+        excerpt=excerpt,
+        blocks=(
+            _text_block("Texte public du marché"),
+            RenditionBlock(
+                3,
+                "pdf",
+                "fr",
+                "Rapport",
+                file=RenditionFile(
+                    "application/pdf",
+                    hashlib.sha256(attached).hexdigest(),
+                    len(attached),
+                    attached,
+                ),
+            ),
+        ),
+    )
+    files = await maker.partial_page(PAGE, page, labels, today=TODAY)
+    assert [f.kind for f in files] == [PublicFileKind.PUBLIC_COPY, PublicFileKind.THUMBNAIL]
+    copy = files[0]
+    assert not copy.reused_archival_file
+    for made in files:
+        assert made.block_id is None
+        assert _clean(made.data)
+        assert CANARY.encode() not in made.data
+    text = "".join(p.extract_text() for p in PdfReader(BytesIO(copy.data)).pages)
+    assert excerpt in text
+    assert "Texte public du marché" in text

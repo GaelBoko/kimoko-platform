@@ -83,6 +83,7 @@
 | 0067 | Tables privées du publisher | proposé | E11.2a | [0067-tables-privees-du-publisher.md](0067-tables-privees-du-publisher.md) |
 | 0068 | Contenu de la copie publique d'une page | proposé | E11.2b | [0068-contenu-de-la-copie-publique.md](0068-contenu-de-la-copie-publique.md) |
 | 0069 | Fichiers de la copie publique | proposé | E11.2c1 | [0069-fichiers-de-la-copie-publique.md](0069-fichiers-de-la-copie-publique.md) |
+| 0070 | Copie partielle et fichiers texte de la copie publique | proposé | E11.2c2 | [0070-copie-partielle-et-fichiers-texte.md](0070-copie-partielle-et-fichiers-texte.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

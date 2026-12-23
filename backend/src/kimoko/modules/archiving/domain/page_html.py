@@ -125,6 +125,11 @@ def _block(block: RenditionBlock, labels: PageLabels) -> str:
     return f'<div class="block" lang="{language}">{inner}</div>'
 
 
+def _excerpt(page: RenditionPage) -> str:
+    """The mention of a partial public copy; empty for an archived page (ADR 0070)."""
+    return f'<p class="meta"><strong>{escape(page.excerpt)}</strong></p>' if page.excerpt else ""
+
+
 def build_html(page: RenditionPage, labels: PageLabels) -> str:
     if not page.blocks:
         raise RenditionError("page_without_block")
@@ -139,5 +144,6 @@ def build_html(page: RenditionPage, labels: PageLabels) -> str:
         f"<title>{escape(page.title)}</title><style>{_STYLE}</style></head><body>"
         f"<h1>{escape(page.title)}</h1>"
         f'<p class="meta">{" · ".join(escape(part) for part in meta)}</p>'
+        f"{_excerpt(page)}"
         f"{''.join(_block(block, labels) for block in page.blocks)}</body></html>"
     )
