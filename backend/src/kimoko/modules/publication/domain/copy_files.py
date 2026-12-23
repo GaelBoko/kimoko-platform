@@ -12,6 +12,9 @@ file (DB-17).
 The generated file is not an archived one: its role is `public_copy`, so an attachment is hidden
 metadata here (a PDF/A of a page carries its PDF blocks as attachments, ADR 0063; its copy does not,
 ADR 0067).
+
+E11.2c2 (ADR 0070): the partial copy and the PDF of a block are files like the others. The public
+text and the word positions are made from our own strings: only their type and hash are checked.
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ from kimoko.modules.publication.domain.rules import REGISTRY
 __all__ = [
     "CLEANING_POLICY_VERSION",
     "REPLAYED_CHECKS",
+    "TEXT_MEDIA_TYPES",
     "PublicCopyError",
     "PublicFile",
     "PublicFileKind",
@@ -49,6 +53,7 @@ __all__ = [
 CLEANING_POLICY_VERSION: Final = 1
 REPLAYED_CHECKS: Final = ("security.formats", "hidden_metadata.strip")
 _INTEGRITY: Final = "integrity.hash"
+_FORMATS: Final = "security.formats"
 _ROLE: Final = "public_copy"
 
 
@@ -64,6 +69,12 @@ class PublicFileKind(StrEnum):
     THUMBNAIL = "thumbnail"
     PUBLIC_TEXT = "public_text"
     WORD_POSITIONS = "word_positions"
+
+
+TEXT_MEDIA_TYPES: Final = {
+    PublicFileKind.PUBLIC_TEXT: "text/plain; charset=utf-8",
+    PublicFileKind.WORD_POSITIONS: "application/json",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +129,14 @@ def replay_checks(
         for index, file in enumerate(files)
         if _sha256(file.data) != file.sha256
     ]
+    # The text files are made from our own strings (E11.2c2, ADR 0070): no tool reads metadata in
+    # them and `security.formats` would refuse their type; only their type and hash are checked.
+    media = [index for index, file in enumerate(files) if file.kind not in TEXT_MEDIA_TYPES]
+    found.extend(
+        ReplayFinding(_FORMATS, CheckOutcome.FAILED, index)
+        for index, file in enumerate(files)
+        if file.kind in TEXT_MEDIA_TYPES and file.media_type != TEXT_MEDIA_TYPES[file.kind]
+    )
     examination = PageExamination(
         page_id=page_id,
         examined=True,
@@ -125,12 +144,12 @@ def replay_checks(
         files=tuple(
             FileExamination(
                 file_id=UUID(int=index),
-                media_type=file.media_type,
+                media_type=files[index].media_type,
                 role=_ROLE,
                 outcome="ok",
-                inspection=inspect(file.data),
+                inspection=inspect(files[index].data),
             )
-            for index, file in enumerate(files)
+            for index in media
         ),
     )
     context = CheckContext(
@@ -149,7 +168,7 @@ def replay_checks(
                 continue
             target = finding.target
             # A finding on the page or the request (never expected here) refuses every file.
-            indexes = [target.id.int] if target.type == "file" and target.id else range(len(files))
+            indexes = [target.id.int] if target.type == "file" and target.id else media
             found.extend(ReplayFinding(code, finding.outcome, index) for index in indexes)
     return tuple(found)
 

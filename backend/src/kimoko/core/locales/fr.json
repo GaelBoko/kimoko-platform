@@ -91,6 +91,8 @@
   "notifications.email.body": "{title}.\n\nPour la consulter, connectez-vous à {app} :\n{link}\n\nPar sécurité, cet e-mail ne reprend aucun contenu de vos documents. Votre organisation choisit quelles notifications sont aussi envoyées par e-mail.",
   "notifications.email.default_title": "Vous avez une nouvelle notification",
   "notifications.email.subject": "{app} : {title}",
+  "publication.copy.excerpt": "Extrait — blocs publiés",
+  "publication.copy.pdf_block": "Fichier PDF publié à part",
   "publication.declaration.2026-11": "Je déclare être l'auteur de ces contenus, ou avoir le droit de les diffuser. Je confirme que les personnes identifiables qui y figurent ont donné leur consentement à la publication, que les savoirs communautaires publiés ont l'accord de leur communauté, et qu'aucun savoir sacré n'est inclus. Je comprends que Kimoko contrôle ces éléments avant toute mise en ligne et que je reste responsable de ma déclaration.",
   "validation.INVALID": "Cette valeur n'est pas valide",
   "validation.NOT_ALLOWED": "Ce champ n'est pas accepté ici",

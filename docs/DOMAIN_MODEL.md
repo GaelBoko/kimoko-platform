@@ -816,6 +816,8 @@ Réalisation (E11.2b, ADR 0068) : le contenu de la copie est calculé par le dom
 
 Réalisation (E11.2c1, ADR 0069) : `publication/providers/public_copy_maker.py` produit, en mémoire, la copie nettoyée d'une page entière (PDF/A archivé reconstruit sans propriétés, XMP, pièces jointes ni actions), la miniature de la page, ainsi que la miniature et la version légère de chaque bloc image. Chaque fichier repasse `security.formats`, `hidden_metadata.strip` et son empreinte (`publication/domain/copy_files.py`) ; un résultat autre que `passed` refuse la copie de la page (INV-11). Le rendu partiel et les fichiers texte suivent en E11.2c2 ; aucune copie de page n'est produite pour un bloc audio.
 
+Réalisation (E11.2c2, ADR 0070) : `PublicCopyMaker.partial_page` rend de nouveau la page avec ses seuls blocs gardés et la mention « Extrait — blocs publiés » (champ `excerpt` du gabarit d'archivage, jamais renseigné à l'archivage), puis la nettoie comme une page entière (`reused_archival_file` faux) ; `pdf_block` nettoie le PDF d'un bloc gardé, servi à part avec sa miniature ; `text_files` produit `public_text` (texte brut UTF-8) et `word_positions` (JSON trié et compact) à partir de la sélection d'E11.2b. Les règles de fichier sont rejouées sur les PDF et les images ; les fichiers texte ne sont contrôlés que par leur type et leur empreinte.
+
 ### 9.14 Publier les pages futures (R15, H-03)
 
 - **Déclencheur** : archivage d'une page d'un document dont une publication active couvre le document entier avec `include_future_pages = true`, et paramètre d'organisation `publication.auto_publish_future_pages` actif.

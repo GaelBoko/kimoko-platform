@@ -13,6 +13,7 @@ from kimoko.modules.publication.domain.checks import CheckOutcome
 from kimoko.modules.publication.domain.copy_files import (
     CLEANING_POLICY_VERSION,
     REPLAYED_CHECKS,
+    TEXT_MEDIA_TYPES,
     PublicCopyError,
     PublicFile,
     PublicFileKind,
@@ -138,3 +139,59 @@ def test_a_refusal_says_codes_and_outcomes_never_a_value_of_the_file() -> None:
         require_clean(PAGE, [_pdf(dirty_pdf())], TODAY)
     assert "canari" not in repr(caught.value.findings)
     assert "canari" not in str(caught.value)
+
+
+# E11.2c2 (ADR 0070): the text files are made from our own strings, only type and hash are checked.
+
+TEXT = "text/plain; charset=utf-8"
+JSON = "application/json"
+
+
+def _text(data: bytes = "Texte public du marché".encode(), media_type: str = TEXT) -> PublicFile:
+    return PublicFile.of(PublicFileKind.PUBLIC_TEXT, data, media_type)
+
+
+def _positions(data: bytes = b'{"blocks":[],"version":1}', media_type: str = JSON) -> PublicFile:
+    return PublicFile.of(PublicFileKind.WORD_POSITIONS, data, media_type)
+
+
+def test_the_text_media_types_are_fixed() -> None:
+    assert TEXT_MEDIA_TYPES == {
+        PublicFileKind.PUBLIC_TEXT: TEXT,
+        PublicFileKind.WORD_POSITIONS: JSON,
+    }
+
+
+def test_the_text_files_pass_without_inspection() -> None:
+    assert replay_checks(PAGE, [_text(), _positions()], TODAY) == ()
+    require_clean(PAGE, [_text(), _positions()], TODAY)
+
+
+@pytest.mark.parametrize(
+    "made",
+    [
+        _text(media_type="application/pdf"),
+        _text(media_type="text/plain"),
+        _positions(media_type=TEXT),
+    ],
+)
+def test_a_text_file_with_another_type_fails_the_formats(made: PublicFile) -> None:
+    assert replay_checks(PAGE, [made], TODAY) == (
+        ReplayFinding("security.formats", CheckOutcome.FAILED, 0),
+    )
+
+
+def test_an_altered_text_file_fails_the_integrity() -> None:
+    altered = dataclasses.replace(_text(), sha256="0" * 64)
+    assert replay_checks(PAGE, [altered], TODAY) == (
+        ReplayFinding("integrity.hash", CheckOutcome.FAILED, 0),
+    )
+
+
+def test_with_texts_and_media_mixed_the_findings_keep_the_original_indexes() -> None:
+    found = replay_checks(
+        PAGE, [_text(), _pdf(dirty_pdf()), _positions(), _webp(plain_webp())], TODAY
+    )
+    assert found
+    assert {finding.file_index for finding in found} == {1}
+    assert {finding.check for finding in found} == set(REPLAYED_CHECKS)

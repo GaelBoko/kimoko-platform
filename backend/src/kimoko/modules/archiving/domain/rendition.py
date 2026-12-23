@@ -70,6 +70,9 @@ class RenditionPage:
     author_label: str | None
     section_label: str | None
     blocks: tuple[RenditionBlock, ...]
+    # « Extrait — blocs publiés »: the partial public copy only (E11.2c2, ADR 0070); never set by
+    # the archiving, so a sealed page renders exactly as before.
+    excerpt: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

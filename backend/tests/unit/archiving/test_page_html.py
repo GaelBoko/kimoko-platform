@@ -214,3 +214,22 @@ def test_a_page_without_block_or_with_a_file_block_without_file_is_refused() -> 
 def test_every_label_is_in_both_catalogues(locale: str) -> None:
     labels = page_labels(locale)
     assert all(value and not value.startswith("archiving.") for value in asdict(labels).values())
+
+
+def test_an_archived_page_renders_as_before_without_any_trace_of_an_excerpt() -> None:
+    """E11.2c2 (ADR 0070): the archiving never sets `excerpt`; a sealed page renders unchanged."""
+    plain = build_html(page(), LABELS)
+    assert plain == build_html(page(excerpt=None), LABELS)
+    assert plain == build_html(page(excerpt=""), LABELS)
+    assert "<strong>" not in plain
+    marked = build_html(page(excerpt="MENTION"), LABELS)
+    assert marked.replace('<p class="meta"><strong>MENTION</strong></p>', "", 1) == plain
+
+
+def test_the_excerpt_is_printed_once_escaped_under_the_meta_line() -> None:
+    html = build_html(page(excerpt="<b>&</b>"), LABELS)
+    mention = '<p class="meta"><strong>&lt;b&gt;&amp;&lt;/b&gt;</strong></p>'
+    assert html.count(mention) == 1
+    assert "<b>&</b>" not in html
+    meta = html.index('<p class="meta">12 mars 1958')
+    assert meta < html.index(mention) < html.index("<p>Bonjour</p>")

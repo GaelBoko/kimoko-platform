@@ -997,6 +997,8 @@ Implémentation (E10.2a, migration `e10_2_private_publication_scope`, ADR 0058) 
 
 Implémentation (E11.2a, migration `e11_2a_private_publisher`, ADR 0067) : le type `publication_state` et les quatre tables du publisher (`publication`, `publication_page`, `public_representation`, `publication_history`), au DDL de référence, avec des clés étrangères composites `(id, organization_id)` et la RLS `tenant_isolation`. Ajouts : `ck_publication_download_terms`, `ck_publication_page_sha256`, `ck_public_representation_sha256`, `ck_public_representation_cleaning_version`, index sur les clés étrangères. `trg_publication_page_number` exige une page source `archived`, du document de la publication, de numéro `public_number` (R6). `publication_history` est en ajout seul (`trg_a_append_only`, R17). Droits de `app_rw` : lecture et insertion ; mise à jour limitée à la fin de vie (`publication.state`, `ended_at` ; `publication_page.withdrawn_at` ; `public_representation.deleted_at`) ; aucune suppression (H-23). Pas de trigger de transition : l'état d'une publication est déplacé par le service (E11.3, E12).
 
+À venir (E11.3, ADR 0070) : colonne `public_representation.block_id uuid NULL`, clé étrangère composite `(block_id, organization_id)` vers `block`, pour rattacher les médias d'un bloc (images, PDF servis à part) ; H-23 a besoin de toutes les clés pour supprimer une copie.
+
 ---
 
 ## 13. Base privée — socle : journal, outbox, idempotence, intégrité, notifications
