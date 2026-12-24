@@ -27,6 +27,17 @@ class OrganizationDetail:
     settings: Mapping[str, object]
 
 
+@dataclass(frozen=True, slots=True)
+class OrganizationBrief:
+    """What the publisher shows of an organisation (E11.3b1): no settings, no hosting country."""
+
+    id: UUID
+    slug: str
+    name: str
+    public_profile: Mapping[str, object]  # the presentation of the portal
+
+
+_BRIEF = text("SELECT id, slug, name, public_profile FROM app.organization WHERE id = :id")
 _DETAIL = text(
     "SELECT id, slug, name, is_main, hosting_country, public_profile, settings"
     " FROM app.organization WHERE id = :id"
@@ -68,6 +79,15 @@ async def detail(session: AsyncSession, organization_id: UUID) -> OrganizationDe
         hosting_country=row.hosting_country,
         public_profile=dict(row.public_profile),
         settings=dict(row.settings),
+    )
+
+
+async def brief(session: AsyncSession, organization_id: UUID) -> OrganizationBrief | None:
+    row = (await session.execute(_BRIEF, {"id": organization_id})).one_or_none()
+    if row is None:
+        return None
+    return OrganizationBrief(
+        id=row.id, slug=row.slug, name=row.name, public_profile=dict(row.public_profile)
     )
 
 

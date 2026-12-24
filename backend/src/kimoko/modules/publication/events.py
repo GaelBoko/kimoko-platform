@@ -58,3 +58,18 @@ class PublicationRecheckRequested(DomainEvent):
     request_id: UUID
     document_id: UUID
     run_id: UUID
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationReady(DomainEvent):
+    """Every blocking rule of the campaign `run_id` is `passed` (INV-11): the request is `ready`,
+    the publisher may make its public copy (E11.3b, ADR 0072). Sent by `complete_campaign` and by
+    the lifting of a doubt, the two ways into `ready`."""
+
+    event_type: ClassVar[str] = "PublicationReady"
+    aggregate_type: ClassVar[str] = "publication_request"
+    aggregate_field: ClassVar[str] = "request_id"
+
+    request_id: UUID
+    document_id: UUID
+    run_id: UUID

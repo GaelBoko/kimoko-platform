@@ -818,6 +818,8 @@ Réalisation (E11.2c1, ADR 0069) : `publication/providers/public_copy_maker.py` 
 
 Réalisation (E11.2c2, ADR 0070) : `PublicCopyMaker.partial_page` rend de nouveau la page avec ses seuls blocs gardés et la mention « Extrait — blocs publiés » (champ `excerpt` du gabarit d'archivage, jamais renseigné à l'archivage), puis la nettoie comme une page entière (`reused_archival_file` faux) ; `pdf_block` nettoie le PDF d'un bloc gardé, servi à part avec sa miniature ; `text_files` produit `public_text` (texte brut UTF-8) et `word_positions` (JSON trié et compact) à partir de la sélection d'E11.2b. Les règles de fichier sont rejouées sur les PDF et les images ; les fichiers texte ne sont contrôlés que par leur type et leur empreinte.
 
+Réalisation (E11.3b, ADR 0072) : la publication est déclenchée par l'événement `PublicationReady`, émis aux deux passages à `ready`. Le publisher relit la demande verrouillée et sa dernière campagne (INV-11), résout de nouveau le périmètre (INV-3), lit et déchiffre les fichiers par la vérification de sceau d'`archiving`, produit la copie, puis écrit le bucket `public`, `pub` et enfin la zone privée (`publication`, `publication_page`, `public_representation`, `publication_history` `PUBLISHED`, `PUBLICATION_PUBLISHED`, `PublicationPublished`, `ready → published`). Le renvoi d'erratum n'est copié dans `pub` que si l'autre page est publiée dans la même publication (INV-9). Une seconde publication active du même document est refusée par `uq_publication_active_slug` (point ouvert).
+
 ### 9.14 Publier les pages futures (R15, H-03)
 
 - **Déclencheur** : archivage d'une page d'un document dont une publication active couvre le document entier avec `include_future_pages = true`, et paramètre d'organisation `publication.auto_publish_future_pages` actif.
@@ -924,6 +926,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `PublicationRequestSubmitted` | Une demande est envoyée à l'autorisation (E10.2a) | `request_id`, `document_id` | — |
 | `PublicationRequestCancelled` | Une demande est abandonnée avant autorisation (E10.2a) | `request_id`, `document_id` | — |
 | `PublicationAuthorized` | Une demande est autorisée | `request_id`, `document_id` | Publication (contrôles) |
+| `PublicationReady` | Toutes les règles bloquantes de la campagne sont `passed` : la demande passe à `ready` (fin de campagne ou levée d'un doute, E11.3b1) | `request_id`, `document_id`, `run_id` | Publication (publisher) |
 | `PublicationPublished` | Une publication (ou une page future) est en ligne | `publication_id`, `page_ids` | Veille (ph. 3) |
 | `PublicationWithdrawn` | Une publication est retirée | `publication_id` | Publication (publisher) |
 | `PublicationExpired` | Une publication a expiré | `publication_id` | Publication (publisher) |

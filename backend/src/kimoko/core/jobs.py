@@ -8,6 +8,9 @@
   from `sessions` (ARCHITECTURE.md §10.2). `worker-default` also hands its `mailer` (DEP-06) and
   the address of the private application (`app_url`, links in e-mails); other workers have none.
   `settings` carries the worker's configuration for the tasks that open the object store.
+  `public_zone` is the publisher's `PublicZone` in `worker-publisher` only (E11.3b, ADR 0072):
+  typed `object` because `core` may not name the publisher (`publisher-only`); the publisher's
+  handlers narrow it with `isinstance`.
 """
 
 from __future__ import annotations
@@ -36,6 +39,7 @@ class JobResources:
     mailer: Mailer | None = None
     app_url: str | None = None
     settings: WorkerSettings | None = None  # storage and key access of `worker-ingest` (E3.3c)
+    public_zone: object | None = None  # `PublicZone` of `worker-publisher` (ADR 0072)
 
 
 def resources(context: procrastinate.JobContext) -> JobResources:

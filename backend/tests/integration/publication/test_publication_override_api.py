@@ -23,6 +23,7 @@ from tests.integration.publication.test_publication_authorize_api import (
     _authorize,
     _get,
     _post,
+    _ready_events,
     _run_checks,
     _submitted,
 )
@@ -116,6 +117,14 @@ async def test_the_author_lifts_the_only_uncertain_result_and_the_request_is_rea
     lifted_row = next(r for r in seen["last_check_run"]["results"] if r["id"] == result)
     assert (lifted_row["overridden"], lifted_row["overridable"]) == (True, False)
     assert lifted_row["outcome"] == "uncertain"  # the outcome is kept, the decision is added
+    # E11.3b1, ADR 0072: the publisher is called with the campaign the lifting completed.
+    assert await _ready_events(world) == [
+        {
+            "request_id": request_id,
+            "document_id": str(world.document),
+            "run_id": seen["last_check_run"]["id"],
+        }
+    ]
 
 
 async def test_a_remaining_uncertain_result_keeps_the_request_in_needs_correction(
@@ -129,8 +138,10 @@ async def test_a_remaining_uncertain_result_keeps_the_request_in_needs_correctio
     one = await _override(world, first)
     assert (one.status_code, one.json()["request_state"]) == (200, "needs_correction")
     assert await _state(world, request_id) == "needs_correction"
+    assert await _ready_events(world) == []
     two = await _override(world, second)
     assert (two.status_code, two.json()["request_state"]) == (200, "ready")
+    assert len(await _ready_events(world)) == 1
 
 
 async def test_a_failed_result_next_to_the_lifted_one_keeps_the_request_in_needs_correction(
@@ -143,6 +154,7 @@ async def test_a_failed_result_next_to_the_lifted_one_keeps_the_request_in_needs
 
     assert (lifted.status_code, lifted.json()["request_state"]) == (200, "needs_correction")
     assert (await _get(world, request_id)).json()["last_check_run"]["ready"] is False
+    assert await _ready_events(world) == []
 
 
 @pytest.mark.parametrize("outcome", ["failed", "error", "skipped", "passed"])
@@ -317,3 +329,19 @@ async def test_the_reason_never_reaches_the_journal_or_the_outbox(
     assert f'"reason_length": {len(reason)}' in entry[0][0]
     assert '"policy_code": "integrity.hash"' in entry[0][0]
     assert 'reason":' not in entry[0][0].replace("reason_length", "")
+
+
+async def test_a_replayed_lifting_that_makes_the_request_ready_calls_the_publisher_once(
+    world: World, sessions: async_sessionmaker[AsyncSession]
+):
+    # E11.3b1, ADR 0072: the replay answers from the stored response, no second event.
+    request_id = await _checked(world, sessions)
+    await _set(world, request_id, integrity__hash="uncertain")
+    result = await _result(world, request_id, "integrity.hash")
+    key = str(new_id())
+
+    first = await _override(world, result, key=key)
+    replay = await _override(world, result, key=key)
+
+    assert (first.json()["request_state"], replay.status_code) == ("ready", 200)
+    assert len(await _ready_events(world)) == 1

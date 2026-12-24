@@ -1,5 +1,6 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
+E11.3b1: `read_publication_source`, what the publisher reads to make the public copy.
 E10.2a: `read_publishable_document` and `read_scope_catalog`, for a publication request.
 E9.2: `citation_text`, the citation of a search result.
 E9.1: `readable_document_ids` and `visible_draft_page_ids`, the rights of the private search.
@@ -71,6 +72,14 @@ from kimoko.modules.documents.services.publication_scope import (
     read_publishable_document,
     read_scope_catalog,
 )
+from kimoko.modules.documents.services.publication_source import (
+    PublicationSource,
+    SourceBlock,
+    SourceDocument,
+    SourcePage,
+    SourcePageWithBlocks,
+    read_publication_source,
+)
 from kimoko.modules.documents.services.sealed import (
     SealedBlock,
     SealedContent,
@@ -118,6 +127,7 @@ __all__ = [
     "PageSeals",
     "PageService",
     "PageView",
+    "PublicationSource",
     "PublishableDocument",
     "ScopeCatalog",
     "SealOut",
@@ -126,6 +136,10 @@ __all__ = [
     "SealedBlock",
     "SealedContent",
     "SensitivityOut",
+    "SourceBlock",
+    "SourceDocument",
+    "SourcePage",
+    "SourcePageWithBlocks",
     "SourceService",
     "SourceView",
     "UploadedFiles",
@@ -145,6 +159,7 @@ __all__ = [
     "read_block_texts",
     "read_bulk_selection",
     "read_draft_snapshot",
+    "read_publication_source",
     "read_publishable_document",
     "read_scope_catalog",
     "read_sealed_content",

@@ -85,6 +85,7 @@
 | 0069 | Fichiers de la copie publique | proposé | E11.2c1 | [0069-fichiers-de-la-copie-publique.md](0069-fichiers-de-la-copie-publique.md) |
 | 0070 | Copie partielle et fichiers texte de la copie publique | proposé | E11.2c2 | [0070-copie-partielle-et-fichiers-texte.md](0070-copie-partielle-et-fichiers-texte.md) |
 | 0071 | Zone publique du publisher : clés, écritures, purge du cache et démarrage | proposé | E11.3a | [0071-zone-publique-du-publisher.md](0071-zone-publique-du-publisher.md) |
+| 0072 | Publication d'une demande prête : événement, raccordements, rejeu et transaction | proposé | E11.3b | [0072-publication-d-une-demande-prete.md](0072-publication-d-une-demande-prete.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

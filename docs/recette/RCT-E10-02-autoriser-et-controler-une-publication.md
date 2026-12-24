@@ -34,6 +34,7 @@ Vérifier, par l'API, qu'une demande soumise s'autorise avec la déclaration en 
 | 10b | Dans une page, ajouter un bloc image JPEG avec EXIF (auteur, GPS), l'archiver, l'ajouter à une nouvelle demande, autoriser | `hidden_metadata.strip` à `uncertain` (`kinds` : `exif`, `gps`…, `count`, aucune valeur) ; `state = needs_correction`, `ready = false`. | | |
 | 10c | Altérer l'objet du PDF/A de la page dans MinIO, puis `recheck` | `integrity.hash` à `failed` (`MISMATCH`), cible le fichier ; `state = needs_correction`. | | |
 | 11 | Journal d'audit | `PUBLICATION_AUTHORIZED` puis `PUBLICATION_CHECKED` (compteurs seulement) ; aucune trace de `canarie10`. | | |
+| 12 | Outbox (E11.3b1) : `SELECT event_type, payload FROM app.outbox_event WHERE aggregate_id = '<id de la demande>' ORDER BY occurred_at` | Après l'étape 7 : `PublicationAuthorized` puis une ligne `PublicationReady` dont `payload` ne contient que `request_id`, `document_id` et le `run_id` de la campagne ; après l'étape 10, une seconde `PublicationReady` avec le nouveau `run_id`. Aucune `PublicationReady` pour les demandes des étapes 10b et 10c (`needs_correction`). | | |
 
 Aucune écriture de `fixity_check` ni d'entrée `FIXITY_CHECKED` par les contrôles : ils relisent sans enregistrer.
 
@@ -47,3 +48,4 @@ Aucune écriture de `fixity_check` ni d'entrée `FIXITY_CHECKED` par les contrô
 |---|---|---|---|
 | 22/12/2026 | task/E10.3b-publication-authorize | non jouée | Couverte par `test_publication_authorize_api.py` et `test_publication_check_campaign.py`. Une publication `ready` attend les règles à outils (E10.3c). |
 | 22/12/2026 | task/E10.3c2-publication-file-checks | non jouée | Couverte par `test_file_rules.py`, `test_inspection.py`, `test_examine_page.py` (MinIO réel) et le PDF/A réel (`test_rendition.py`). Les étapes 10b et 10c ne sont jouées qu'à la main. |
+| 23/12/2026 | task/E11.3b1-publication-ready | non jouée | Étape 12 ajoutée : l'événement `PublicationReady` (ADR 0072). |
