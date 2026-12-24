@@ -51,6 +51,11 @@ E11.3a (ADR 0071) a posé les briques d'écriture de la zone publique. E11.3b pu
 9. **OAI.** Un Dublin Core minimal (titre, organisation, identifiant, date, langue, licence) est écrit dès E11.3b. Le format complet et sa validation viennent en E11.5.
 10. **Découpage** : E11.3b1 (événement, raccordements, façades de lecture), E11.3b2 (assemblage pur de `PublicationContent` et des lignes `public_representation`, écritures privées), E11.3b3 (service, handler, tests canari, « Non sourcé » (INV-8), idempotence et rendu WeasyPrint réel).
 
+**Garde de slug (E11.3b3, validée par Gael).** Elle complète les décisions 1, 5 et 7 :
+
+- Avant toute écriture, une publication privée active (`published`, `suspended`) de même organisation et même slug, mais d'une autre demande, refuse la publication (`slug_taken`).
+- Les identifiants d'une publication `pub` active de même slug ne sont repris que si aucune ligne privée d'une autre demande ne les porte. Sinon, le publisher écraserait le contenu `pub` d'une autre publication avant que l'insertion privée n'échoue sur `uq_publication_active_slug`. Ce cas refuse aussi (`slug_taken`).
+
 ## Options écartées
 
 - **Handler dans `publication/handlers.py`** : il ne peut pas importer le publisher (`publisher-only`). Assouplir la règle ouvrirait les identifiants publics à tout le module.
@@ -66,5 +71,14 @@ E11.3a (ADR 0071) a posé les briques d'écriture de la zone publique. E11.3b pu
 - **Données** : aucune migration en E11.3b1. Les écritures privées et publiques arrivent en E11.3b2 et E11.3b3.
 - **Exploitation** : une transaction privée peut rester ouverte pendant le rendu, soit environ 120 s par page partielle au plus. À surveiller quand un délai d'inactivité sera fixé (DEPLOYMENT).
 - **E11.3b2** : `publisher/assembly.py` (pur) construit `PublicationContent`, les lignes `publication_page` et `public_representation`, et les fichiers à téléverser avec leurs clés. `media_key` = `light_copy` pour une image, copie nettoyée pour un PDF de bloc ; audio refusé ; un média ou une copie manquants refusent la page. Citation sous le titre public de la demande. `validated_by_name` = `display_name` du membre. Sources publiques et attributions vides en phase 1. Errata (décision 8) : le plus récent si plusieurs. Dublin Core minimal : `title`, `publisher`, `identifier`, `date`, `language`, et `rights` si licence. `resolve_ids` applique la décision 1. `publisher/repositories/private_writes.py` écrit les lignes privées (`insert_publication`, `existing_publication`).
+- **E11.3b3** : `publisher/service.py` (`publish_ready_request`) et le handler `publication.generate_public_copy` (file `publication`, `worker-publisher`). Étapes, dans la transaction privée, la demande verrouillée :
+  1. rien ne se passe si la demande n'est plus `ready` ou si la campagne de l'événement n'est plus la dernière ;
+  2. les règles bloquantes de la campagne doivent être `passed` (INV-11) ;
+  3. le périmètre est résolu de nouveau (INV-3) et la source privée lue ;
+  4. garde de slug (complément de la décision 7) ;
+  5. copie du contenu : choix des blocs (INV-8, INV-12), lecture des fichiers par `SealVerification.examine`, fichiers publics par le `PublicCopyMaker` ;
+  6. assemblage, puis écritures dans l'ordre d'ARCHITECTURE §12.6 : bucket `public`, `pub`, lignes privées, journal, outbox, `ready → published`, purge du cache.
+
+  Codes de `PublishError` : `slug_taken`, `checks_not_ready`, `source_missing`, `organization_missing`, `nothing_to_publish`, `archived_files_not_intact`, `block_type_not_publishable`. Acteur système `system:publisher`. Journal `PUBLICATION_PUBLISHED` (objet `publication` ; `request_id`, `run_id`, `pages`, `partial_pages`, `files`) et événement `PublicationPublished` (`publication_id`, `request_id`, `document_id`) dans la même transaction. Les positions des mots viennent de `ingestion.api.read_word_positions`, car elles sont hors du sceau (H-20) : le seau `derivatives` et la clé de l'organisation sont lus par le publisher, et le copieur les filtre avant tout (ADR 0068). Un `PublicCopyMaker` est créé par job et fermé à la fin (`finally`). Une zone sans réglages ou sans `public_zone` fait échouer le job (`RuntimeError`), jamais une publication vide.
 - **Réversibilité** : l'événement sans abonné est inoffensif. Retirer `EXTRA_HANDLERS` ou `public_zone` ne touche aucune donnée.
 - **Points ouverts** : seconde publication active du même document (décision 7) ; audio non publiable (ADR 0067) ; XMP des images incluses dans un PDF non parcourus (ADR 0069) ; dates de la publication NULL (`app.document` n'a pas de dates).

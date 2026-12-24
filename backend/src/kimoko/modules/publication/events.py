@@ -73,3 +73,17 @@ class PublicationReady(DomainEvent):
     request_id: UUID
     document_id: UUID
     run_id: UUID
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationPublished(DomainEvent):
+    """The public copy of the request is online (E11.3b3, ADR 0072): `pub` and the bucket hold it,
+    the request is `published`. Sent by the publisher, in the transaction of the private rows."""
+
+    event_type: ClassVar[str] = "PublicationPublished"
+    aggregate_type: ClassVar[str] = "publication"
+    aggregate_field: ClassVar[str] = "publication_id"
+
+    publication_id: UUID
+    request_id: UUID
+    document_id: UUID

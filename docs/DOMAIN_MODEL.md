@@ -927,7 +927,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `PublicationRequestCancelled` | Une demande est abandonnée avant autorisation (E10.2a) | `request_id`, `document_id` | — |
 | `PublicationAuthorized` | Une demande est autorisée | `request_id`, `document_id` | Publication (contrôles) |
 | `PublicationReady` | Toutes les règles bloquantes de la campagne sont `passed` : la demande passe à `ready` (fin de campagne ou levée d'un doute, E11.3b1) | `request_id`, `document_id`, `run_id` | Publication (publisher) |
-| `PublicationPublished` | Une publication (ou une page future) est en ligne | `publication_id`, `page_ids` | Veille (ph. 3) |
+| `PublicationPublished` | Une publication est en ligne : la demande passe à `published` (E11.3b3) ; les pages futures (H-03) sont à venir | `publication_id`, `request_id`, `document_id` | Veille (ph. 3) |
 | `PublicationWithdrawn` | Une publication est retirée | `publication_id` | Publication (publisher) |
 | `PublicationExpired` | Une publication a expiré | `publication_id` | Publication (publisher) |
 | `PublicationSuspended` / `PublicationResumed` | Modération | `publication_id` | Publication (publisher) |

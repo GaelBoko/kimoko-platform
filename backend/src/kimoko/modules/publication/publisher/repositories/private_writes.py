@@ -21,7 +21,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from kimoko.core import ids
 from kimoko.modules.publication.publisher.assembly import AssembledPublication, PrivateIds
 
-__all__ = ["existing_publication", "insert_publication"]
+__all__ = [
+    "active_slug_holder",
+    "existing_publication",
+    "insert_publication",
+    "request_of_publication",
+]
 
 PUBLISHED: Final = "PUBLISHED"
 
@@ -31,6 +36,14 @@ _EXISTING: Final = text(
 _EXISTING_PAGES: Final = text(
     "SELECT source_page_id, id FROM app.publication_page"
     " WHERE organization_id = :org AND publication_id = :publication"
+)
+# `uq_publication_active_slug`: the states that hold a public slug.
+_SLUG_HOLDER: Final = text(
+    "SELECT request_id FROM app.publication WHERE organization_id = :org AND public_slug = :slug"
+    " AND state IN ('published', 'suspended')"
+)
+_REQUEST_OF: Final = text(
+    "SELECT request_id FROM app.publication WHERE organization_id = :org AND id = :publication"
 )
 _INSERT_PUBLICATION: Final = text(
     "INSERT INTO app.publication (id, organization_id, request_id, document_id, public_slug,"
@@ -71,6 +84,26 @@ async def existing_publication(
         _EXISTING_PAGES, {"org": organization_id, "publication": publication_id}
     )
     return PrivateIds(publication_id, {row[0]: row[1] for row in rows.all()})
+
+
+async def active_slug_holder(
+    session: AsyncSession, organization_id: UUID, slug: str
+) -> UUID | None:
+    """The request whose publication holds `slug` (published or suspended), if any: another
+    request refuses the publication before anything is written (ADR 0072, decision 7)."""
+    params = {"org": organization_id, "slug": slug}
+    found: UUID | None = (await session.execute(_SLUG_HOLDER, params)).scalar_one_or_none()
+    return found
+
+
+async def request_of_publication(
+    session: AsyncSession, organization_id: UUID, publication_id: UUID
+) -> UUID | None:
+    """The request of a private publication: the ids of a `pub` publication are taken again only
+    when no other request owns them (a remainder of a rolled-back transaction, decision 1)."""
+    params = {"org": organization_id, "publication": publication_id}
+    found: UUID | None = (await session.execute(_REQUEST_OF, params)).scalar_one_or_none()
+    return found
 
 
 async def insert_publication(
