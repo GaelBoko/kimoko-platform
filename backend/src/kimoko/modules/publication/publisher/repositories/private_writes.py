@@ -1,0 +1,153 @@
+"""Private rows of a publication (DATABASE_DESIGN.md §12; E11.3b2, ADR 0072): `publication`,
+`publication_page`, `public_representation` and the `PUBLISHED` entry of `publication_history`.
+
+Run as `app_rw` in the publisher's `UnitOfWork` (the organisation of the request: RLS isolates,
+INV-5). `trg_publication_page_number` refuses a page that is not archived, of another document or
+under another number (R6); `publication_history` is append only (R17). The caller sets the clock
+(`core.clock`, never `now()`); identifiers come from `core.ids`. No rights check: the publisher is
+the system actor, called on a `ready` request it has locked (ADR 0072, decision 6).
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime
+from typing import Final
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kimoko.core import ids
+from kimoko.modules.publication.publisher.assembly import AssembledPublication, PrivateIds
+
+__all__ = ["existing_publication", "insert_publication"]
+
+PUBLISHED: Final = "PUBLISHED"
+
+_EXISTING: Final = text(
+    "SELECT id FROM app.publication WHERE organization_id = :org AND request_id = :request"
+)
+_EXISTING_PAGES: Final = text(
+    "SELECT source_page_id, id FROM app.publication_page"
+    " WHERE organization_id = :org AND publication_id = :publication"
+)
+_INSERT_PUBLICATION: Final = text(
+    "INSERT INTO app.publication (id, organization_id, request_id, document_id, public_slug,"
+    " state, published_at, expires_at, download_terms)"
+    " VALUES (:id, :org, :request, :document, :slug, 'published', :published_at, :expires_at,"
+    " :terms)"
+)
+_INSERT_PAGE: Final = text(
+    "INSERT INTO app.publication_page (id, organization_id, publication_id, source_page_id,"
+    " public_number, included_block_ids, is_full_page, public_sha256, published_at)"
+    " VALUES (:id, :org, :publication, :source, :number, CAST(:blocks AS uuid[]), :full,"
+    " :sha256, :at)"
+)
+_INSERT_REPRESENTATION: Final = text(
+    "INSERT INTO app.public_representation (id, organization_id, publication_page_id, kind,"
+    " public_object_key, sha256, page_count, format, reused_archival_file,"
+    " cleaning_policy_version, block_id)"
+    " VALUES (:id, :org, :page, :kind, :key, :sha256, :page_count, :format, :reused,"
+    " :cleaning, :block)"
+)
+_INSERT_HISTORY: Final = text(
+    "INSERT INTO app.publication_history (id, organization_id, request_id, publication_id,"
+    " event, actor_id, occurred_at, details)"
+    " VALUES (:id, :org, :request, :publication, :event, NULL, :at, CAST(:details AS jsonb))"
+)
+
+
+async def existing_publication(
+    session: AsyncSession, organization_id: UUID, request_id: UUID
+) -> PrivateIds | None:
+    """The publication already made for the request (`request_id` is unique) and its pages by
+    source page: a replay takes their ids again (ADR 0072, decision 1)."""
+    params = {"org": organization_id, "request": request_id}
+    publication_id = (await session.execute(_EXISTING, params)).scalar_one_or_none()
+    if publication_id is None:
+        return None
+    rows = await session.execute(
+        _EXISTING_PAGES, {"org": organization_id, "publication": publication_id}
+    )
+    return PrivateIds(publication_id, {row[0]: row[1] for row in rows.all()})
+
+
+async def insert_publication(
+    session: AsyncSession,
+    *,
+    organization_id: UUID,
+    request_id: UUID,
+    document_id: UUID,
+    assembled: AssembledPublication,
+    at: datetime,
+) -> None:
+    """The publication, its pages, their files and the `PUBLISHED` history entry, in the
+    caller's transaction. The history holds counts only, never content (DB-17)."""
+    org = organization_id
+    publication_id = assembled.publication_id
+    await session.execute(
+        _INSERT_PUBLICATION,
+        {
+            "id": publication_id,
+            "org": org,
+            "request": request_id,
+            "document": document_id,
+            "slug": assembled.public_slug,
+            "published_at": assembled.published_at,
+            "expires_at": assembled.expires_at,
+            "terms": assembled.download_terms,
+        },
+    )
+    pages = [
+        {
+            "id": page.publication_page_id,
+            "org": org,
+            "publication": publication_id,
+            "source": page.source_page_id,
+            "number": page.number,
+            "blocks": list(page.included_block_ids),
+            "full": page.is_full_page,
+            "sha256": page.public_sha256,
+            "at": at,
+        }
+        for page in assembled.pages
+    ]
+    if pages:
+        await session.execute(_INSERT_PAGE, pages)
+    representations = [
+        {
+            "id": ids.new_id(),
+            "org": org,
+            "page": row.publication_page_id,
+            "kind": row.kind.value,
+            "key": row.public_object_key,
+            "sha256": row.sha256,
+            "page_count": row.page_count,
+            "format": row.format,
+            "reused": row.reused_archival_file,
+            "cleaning": row.cleaning_policy_version,
+            "block": row.block_id,
+        }
+        for page in assembled.pages
+        for row in page.representations
+    ]
+    if representations:
+        await session.execute(_INSERT_REPRESENTATION, representations)
+    details = {
+        "page_count": len(assembled.pages),
+        "partial_page_count": sum(not page.is_full_page for page in assembled.pages),
+        "file_count": len(representations),
+    }
+    await session.execute(
+        _INSERT_HISTORY,
+        {
+            "id": ids.new_id(),
+            "org": org,
+            "request": request_id,
+            "publication": publication_id,
+            "event": PUBLISHED,
+            "at": at,
+            "details": json.dumps(details, sort_keys=True, separators=(",", ":")),
+        },
+    )

@@ -1000,6 +1000,8 @@ Implémentation (E11.2a, migration `e11_2a_private_publisher`, ADR 0067) : le ty
 
 Implémentation (E11.3a, migration `e11_3a_private_repr_block`, ADR 0071) : colonne `public_representation.block_id uuid NULL`, clé étrangère composite `fk_public_representation_block` `(block_id, organization_id)` vers `block`, index partiel `ix_public_representation_block` (`WHERE block_id IS NOT NULL`). Elle rattache à leur bloc les médias servis à part (miniature et version légère d'une image, PDF d'un bloc nettoyé, ADR 0069, 0070) ; NULL pour les fichiers de la page entière. H-23 a ainsi toutes les clés pour supprimer une copie. Aucun droit nouveau : `app_rw` insère déjà des lignes entières et ne met jamais à jour cette colonne.
 
+Usage (E11.3b2, ADR 0072) : les écritures privées sont dans `publication/publisher/repositories/private_writes.py`, en `app_rw` dans le `UnitOfWork` de l'organisation (RLS). `insert_publication` écrit `publication` (`state` `published`, `public_slug` = slug du document), `publication_page` (`included_block_ids` vide = page entière, `public_sha256` = empreinte de la copie publique de la page), `public_representation` (un id UUIDv7 par fichier, `block_id` pour les médias d'un bloc, `cleaning_policy_version`) et une ligne `publication_history` `PUBLISHED` (acteur NULL, `details` : compteurs seulement, DB-17). L'heure vient de `core.clock`. `existing_publication` relit la publication d'une demande et ses pages par page source, pour reprendre leurs identifiants au rejeu.
+
 ---
 
 ## 13. Base privée — socle : journal, outbox, idempotence, intégrité, notifications
@@ -1277,6 +1279,8 @@ Elle ne contient **que** ce qui est publié et est **reconstructible** intégral
 Implémentation (E11.1, migration `e11_1_public_tables`, ADR 0066) : toutes les tables ci-dessous sauf `pub.incoming_report`, créée en E12. Pas de RLS sur `pub` (données publiques, `public_reader` en lecture seule). Clés étrangères sans `ON DELETE CASCADE` : le publisher supprime les enfants avant les parents. Pas de `CHECK` sur les valeurs d'enum.
 
 Implémentation (E11.3a, ADR 0071) : les écritures du publisher sont dans `publication/publisher/repositories/public_zone.py`. `write_publication` remplace exactement l'état public d'une publication dans une transaction : upsert de l'organisation, de la publication, des pages, des entrées de recherche et de la notice OAI ; pages absentes du nouveau contenu supprimées (entrée de recherche, blocs, puis page) ; blocs d'une page supprimés puis réécrits avec de nouveaux UUIDv7, jamais l'identifiant d'un bloc privé ; `title_cache` = titre de la page, sinon titre de la publication. `withdraw_publication` applique la règle de retrait H-23 ci-dessous (avec `public_page_count = 0`). `updated_at` et `datestamp` viennent de `core.clock`.
+
+E11.3b2 : `active_publication_by_slug` lit la publication active d'une organisation et d'un slug, avec ses pages par numéro (reprise des identifiants au rejeu, ADR 0072 décision 1).
 
 ```sql
 CREATE SCHEMA pub;

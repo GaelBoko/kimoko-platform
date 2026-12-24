@@ -20,6 +20,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kimoko.core import ids
+from kimoko.modules.publication.publisher.assembly import PublicIds
 from kimoko.modules.publication.publisher.rows import (
     PubBlock,
     PublicationContent,
@@ -29,7 +30,12 @@ from kimoko.modules.publication.publisher.rows import (
     PubPublication,
 )
 
-__all__ = ["active_publication_ids", "withdraw_publication", "write_publication"]
+__all__ = [
+    "active_publication_by_slug",
+    "active_publication_ids",
+    "withdraw_publication",
+    "write_publication",
+]
 
 _UPSERT_ORGANIZATION: Final = text(
     "INSERT INTO pub.organization (id, slug, name, presentation)"
@@ -127,6 +133,13 @@ _WITHDRAW: Final = (
         " WHERE publication_id = :publication_id AND NOT is_deleted"
     ),
 )
+_ACTIVE_BY_SLUG: Final = text(
+    "SELECT id FROM pub.publication WHERE organization_id = :organization_id AND slug = :slug"
+    " AND is_active"
+)
+_PAGES_BY_NUMBER: Final = text(
+    "SELECT number, id FROM pub.page WHERE publication_id = :publication_id"
+)
 _ACTIVE: Final = text(
     "SELECT id FROM pub.publication WHERE organization_id = :organization_id AND is_active"
     " ORDER BY id"
@@ -159,6 +172,20 @@ async def withdraw_publication(
     error."""
     for statement in _WITHDRAW:
         await session.execute(statement, {"publication_id": publication_id, "at": at})
+
+
+async def active_publication_by_slug(
+    session: AsyncSession, organization_id: UUID, slug: str
+) -> PublicIds | None:
+    """The active publication of this organisation and slug, with its page ids by number: a
+    replay after `pub` was written but the private transaction rolled back takes them again
+    (ADR 0072, decision 1). At most one (`uq_pub_publication_active_slug`)."""
+    params = {"organization_id": organization_id, "slug": slug}
+    publication_id = (await session.execute(_ACTIVE_BY_SLUG, params)).scalar_one_or_none()
+    if publication_id is None:
+        return None
+    rows = await session.execute(_PAGES_BY_NUMBER, {"publication_id": publication_id})
+    return PublicIds(publication_id, {row[0]: row[1] for row in rows.all()})
 
 
 async def active_publication_ids(session: AsyncSession, organization_id: UUID) -> list[UUID]:

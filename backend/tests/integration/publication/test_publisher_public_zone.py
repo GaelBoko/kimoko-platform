@@ -21,9 +21,11 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from kimoko.core import db
+from kimoko.modules.publication.publisher.assembly import PublicIds
 from kimoko.modules.publication.publisher.bucket import PublicBucket
 from kimoko.modules.publication.publisher.cache import NullCachePurger
 from kimoko.modules.publication.publisher.repositories.public_zone import (
+    active_publication_by_slug,
     active_publication_ids,
     withdraw_publication,
     write_publication,
@@ -466,3 +468,22 @@ async def test_the_bucket_check_passes_on_the_bucket_and_fails_without_it(
     await _bucket(kimoko_minio, public_bucket).check()
     with pytest.raises(Exception, match="NoSuchBucket"):
         await _bucket(kimoko_minio, "t-absent").check()
+
+
+# --- active_publication_by_slug (E11.3b2, ADR 0072 decision 1) ------------------------------
+
+
+async def test_the_active_publication_of_a_slug_gives_its_pages_by_number(writer: AsyncSession):
+    assert await active_publication_by_slug(writer, ORG, "journal") is None
+    await write_publication(writer, _content(*PAGES), at=AT)
+    assert await active_publication_by_slug(writer, ORG, "journal") == PublicIds(
+        PUBLICATION, {1: PAGE_1, 2: PAGE_2}
+    )
+    assert await active_publication_by_slug(writer, ORG, "autre") is None
+    assert await active_publication_by_slug(writer, OTHER_ORG, "journal") is None
+
+
+async def test_a_withdrawn_publication_is_not_taken_again(writer: AsyncSession):
+    await write_publication(writer, _content(*PAGES), at=AT)
+    await withdraw_publication(writer, PUBLICATION, at=LATER)
+    assert await active_publication_by_slug(writer, ORG, "journal") is None
