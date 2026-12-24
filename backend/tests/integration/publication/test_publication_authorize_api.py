@@ -9,6 +9,7 @@ administrator (both with a second factor, `+mfa`), Fay an author of organisation
 
 from __future__ import annotations
 
+import json
 from typing import Any, cast
 from uuid import UUID
 
@@ -22,7 +23,9 @@ from kimoko.core.ids import new_id
 from kimoko.core.jobs import JobResources
 from kimoko.main_api import PREFIX
 from kimoko.modules.publication import handlers
+from kimoko.modules.publication.domain.request_state import RequestState
 from kimoko.modules.publication.events import PublicationAuthorized, PublicationRecheckRequested
+from kimoko.modules.publication.services import campaigns
 from tests.integration.identity.test_me_api import ORG_B, ORG_C, _headers
 from tests.integration.publication.test_publication_requests_service import (  # noqa: F401
     CANARY,
@@ -113,6 +116,15 @@ async def _run_checks(
     return ran
 
 
+async def _ready_events(world: World) -> list[dict[str, Any]]:
+    """The payloads of the `PublicationReady` in the outbox (E11.3b1, ADR 0072)."""
+    rows = await world.sql(
+        "SELECT payload::text FROM app.outbox_event WHERE event_type = 'PublicationReady'"
+        " ORDER BY occurred_at"
+    )
+    return [cast(dict[str, Any], json.loads(row[0])) for row in rows]
+
+
 async def _get(world: World, request_id: str, subject: str = "sub-ben", org: UUID = ORG_B):
     return await world.client.get(f"{BASE}/{request_id}", headers=_headers(subject, org))
 
@@ -160,6 +172,7 @@ async def test_authorize_opens_the_checks_and_the_handler_fills_them(
     assert done["can"]["recheck"] is True
     assert done["can"]["authorize"] is False
     assert CANARY not in str(done)
+    assert await _ready_events(world) == []  # not `ready`: the publisher is not called
 
 
 async def test_the_declaration_the_licence_and_the_state_are_checked(world: World):
@@ -299,3 +312,30 @@ async def test_a_worker_with_the_store_and_the_keys_runs_the_rules_on_the_files(
     for code in ("integrity.hash", "security.formats", "hidden_metadata.strip"):
         assert by_code[code]["outcome"] == "error", code
     assert CANARY not in str(done)
+
+
+@pytest.mark.parametrize(
+    ("state", "sent"),
+    [(RequestState.READY, True), (RequestState.REJECTED, False)],
+)
+async def test_a_campaign_that_lets_the_request_through_calls_the_publisher_once(
+    world: World,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+    state: RequestState,
+    sent: bool,
+):
+    # E11.3b1, ADR 0072: `PublicationReady` goes with the move to `ready`, in the same transaction.
+    # The rules on files cannot pass here (no tools, INV-11): the decision of the campaign is
+    # forced, the way the domain would give it when every blocking rule is `passed`.
+    monkeypatch.setattr(campaigns, "next_state", lambda *_: state)
+    await world.page(_text("un"))
+    request_id = await _submitted(world)
+    run_id = (await _authorize(world, request_id)).json()["check_run_id"]
+
+    assert await _run_checks(world, sessions) == 1
+    assert await _run_checks(world, sessions) == 0  # a replayed handler sends nothing again
+
+    assert (await _get(world, request_id)).json()["state"] == state.value
+    expected = [{"request_id": request_id, "document_id": str(world.document), "run_id": run_id}]
+    assert await _ready_events(world) == (expected if sent else [])

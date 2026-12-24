@@ -532,7 +532,7 @@ Réalisation (E6.1a) : `ingestion.recognize_page` ne traite que le **texte natif
 | `ingestion.make_derivatives` | ingest | `PageArchived` | Miniatures et versions légères des images, miniature de la première page des PDF → `block_derivative` (E6.3a, ADR 0043) ; copie légère Opus 48 kbps des enregistrements, jamais plus lourde que l'original (E6.3b, ADR 0044) |
 | `ingestion.rerun_ocr` | ingest | `PageRecognitionRequested` (commande `kimoko ingestion rerun`, E6.4, ADR 0045) | Nouvelle version de `page_text` pour un moteur ou une version nouveaux, page scellée intacte |
 | `publication.run_checks` | publication | `PublicationAuthorized`, recontrôle | Campagne de contrôles |
-| `publication.generate_public_copy` | publication | Campagne `ready` | Copie publique + écriture `pub` + bucket `public` → `PublicationPublished` |
+| `publication.generate_public_copy` | publication | `PublicationReady` (demande passée à `ready`, E11.3b, ADR 0072) | Copie publique + écriture `pub` + bucket `public` → `PublicationPublished` |
 | `publication.on_page_archived` | publication | `PageArchived` | Pages futures (H-03) |
 | `archiving.on_seal_verification_requested` | fixity | `SealVerificationRequested` | Recalcule les empreintes d'une page et les compare à son manifeste → `fixity_check` |
 | `publication.on_document_sealed` | publication | `DocumentSealed` | Désactive l'inclusion des pages futures |
@@ -573,6 +573,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `PublicationRequestSubmitted`, `PublicationRequestCancelled` | `publication` (E10.2a) | aucun abonné en phase 1 | 1 |
 | `PublicationAuthorized` | `publication` (`POST …/authorize`, E10.3b) | `publication` (`publication.on_authorized` : remplit la campagne de contrôles et fait sortir la demande de `checking`) | 1 |
 | `PublicationRecheckRequested` | `publication` (`POST …/recheck`, E10.3b) | `publication` (`publication.on_recheck_requested`, même effet) | 1 |
+| `PublicationReady` | `publication` (fin de campagne `complete_campaign`, levée d'un doute `POST …/override`, E11.3b1) | publisher (`publication.generate_public_copy`, file `publication`, `worker-publisher`, E11.3b3) | 1 |
 | `PublicationPublished` | `publication` | `watch` (ph. 3) | 1 |
 | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` | `publication` | `publication` (publisher) | 1 |
 | `FixityFailed` | `storage` | `admin` (alerte) | 1 |
@@ -581,7 +582,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `ActiveAccountInvited` | `identity` (`POST /organizations/{id}/invitations`, compte déjà actif) | `identity` (`identity.on_active_account_invited` : e-mail « une invitation vous attend », E2.6c) | 1 |
 | `NotificationCreated` | `core.notifications` (`Notifier.notify`, pour le module producteur) | `identity` (`identity.on_notification_created` : copie par e-mail si le type et l'organisation la demandent, H-31, E2.6b) | 1 |
 
-🔷 **ARCH-06** — Les événements `UploadCompleted`, `ImportUploaded`, `ImportConverted`, `PageTextUpdated`, `PublicationPublished`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` et `FixityFailed` complètent la liste du dossier technique (qui nommait `PageArchived`, `PublicationAuthorized`, `PublicationWithdrawn`, `DocumentSealed`, `PageWithdrawn`, `ConsentRevoked`). Ils formalisent des enchaînements qui y étaient décrits.
+🔷 **ARCH-06** — Les événements `UploadCompleted`, `ImportUploaded`, `ImportConverted`, `PageTextUpdated`, `PublicationReady`, `PublicationPublished`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` et `FixityFailed` complètent la liste du dossier technique (qui nommait `PageArchived`, `PublicationAuthorized`, `PublicationWithdrawn`, `DocumentSealed`, `PageWithdrawn`, `ConsentRevoked`). Ils formalisent des enchaînements qui y étaient décrits.
 
 Un module qui émet un événement le déclare dans `core.events` (classe : dataclass figée dérivant de `DomainEvent`, avec `event_type`, `version`, `aggregate_type`, `aggregate_field`, enregistrée à la déclaration ; E2.3a) dans l'epic qui l'émet pour la première fois, et dans son `README.md` ; un module qui l'écoute l'enregistre dans son `handlers.py` (`subscribe`, `blueprint` : §9.2). Un événement n'est jamais utilisé pour une requête synchrone (pas de « demande-réponse » par événement).
 
@@ -701,6 +702,8 @@ Propriétés :
 - La copie publique est **générée une seule fois** par page (la page archivée ne change plus) ; régénération seulement si une règle de nettoyage change de version (commande dédiée). Réalisation (E11.2c1, ADR 0069) : les fichiers sont produits par `PublicCopyMaker` dans un processus `spawn` borné, puis chacun repasse les règles `security.formats` et `hidden_metadata.strip` et son empreinte avant de pouvoir sortir.
 - L'écriture dans `kimoko_public` est **idempotente** (`upsert` par identifiant) ; un échec entre l'écriture publique et la mise à jour privée est rattrapé par rejeu.
 - Ordre d'écriture : objets du bucket `public` d'abord, lignes `pub` ensuite, état privé `published` en dernier. Ainsi, aucune ligne publique ne référence un objet absent, et l'état privé ne dit jamais « publié » avant que ce soit vrai.
+
+Réalisation (E11.3b1, ADR 0072) : les deux passages d'une demande à `ready` (fin de campagne par `complete_campaign`, levée d'un doute qui rend la campagne passante) écrivent `PublicationReady` (`request_id`, `document_id`, `run_id`) dans l'outbox, dans la même transaction. Le handler du publisher vit dans `publication/publisher/handlers.py`, que seul le publisher et les points d'entrée peuvent importer (`publisher-only`) : `worker.EXTRA_HANDLERS` le charge en plus des `handlers.py` des modules. `worker-publisher` passe sa `PublicZone` aux tâches par `JobResources.public_zone` (typé `object` : `core` ne nomme pas le publisher), et `PublicZone.settings` lui donne le stockage privé et le service de clés pour lire et déchiffrer les fichiers archivés. Le service de publication (E11.3b3) s'exécute dans la transaction privée du handler, la demande verrouillée ; un rejeu reprend les identifiants de la publication privée, ou à défaut ceux de `pub` (publication active de même organisation et même slug, pages par numéro).
 
 ### 12.7 Pages futures (H-03)
 

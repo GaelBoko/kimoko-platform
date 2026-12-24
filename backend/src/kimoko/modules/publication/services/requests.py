@@ -64,6 +64,7 @@ from kimoko.modules.publication.domain.scope import (
 )
 from kimoko.modules.publication.events import (
     PublicationAuthorized,
+    PublicationReady,
     PublicationRecheckRequested,
     PublicationRequestCancelled,
     PublicationRequestSubmitted,
@@ -551,6 +552,13 @@ class PublicationRequestService:
                     await requests.set_state(uow.session, organization_id, request_id, step, at=now)
                     source = step
                 to_state = RequestState.READY
+                await Outbox().add(  # the publisher takes over (E11.3b, ADR 0072)
+                    uow,
+                    AuditActor.of(policy.context),
+                    PublicationReady(
+                        request_id=request_id, document_id=record.document_id, run_id=after.id
+                    ),
+                )
             await self._journal(
                 uow,
                 policy,

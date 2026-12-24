@@ -33,6 +33,7 @@ Vérifier qu'une personne autorisée peut lever un résultat `uncertain` bloquan
 | 10 | Une demande avec deux résultats `uncertain` : lever le premier | 200, `request_state = needs_correction`. Lever le second : 200, `ready`. | | |
 | 11 | Une demande à corriger : `recheck`, puis tenter de lever un résultat de la **première** campagne | 409 `CHECK_NOT_OVERRIDABLE`, `reason = not_latest_run`. Les résultats de la nouvelle campagne ne sont pas levés. | | |
 | 12 | Journal d'audit | `PUBLICATION_CHECK_OVERRIDDEN` avec `result_id`, `policy_code`, `reason_length`, `from_state`, `to_state` ; aucune trace de `canarie10`, ni dans l'outbox. | | |
+| 13 | Outbox (E11.3b1) : `SELECT event_type, payload FROM app.outbox_event WHERE aggregate_id = '<id de la demande>' ORDER BY occurred_at` | Une ligne `PublicationReady` (`request_id`, `document_id`, `run_id` de la dernière campagne) après la levée de l'étape 5, une seule malgré le rejeu de l'étape 7 ; pour la demande de l'étape 10, aucune après la première levée (`needs_correction`), une après la seconde. Aucune trace de la raison. | | |
 
 ## Remise en état
 
@@ -43,3 +44,4 @@ Vérifier qu'une personne autorisée peut lever un résultat `uncertain` bloquan
 | Date | Version | Résultat | Observations |
 |---|---|---|---|
 | 22/12/2026 | task/E10.4a-publication-override | non jouée | Couverte par `test_override.py`, `test_publication_override_api.py` et l'extension d'INV-11. |
+| 23/12/2026 | task/E11.3b1-publication-ready | non jouée | Étape 13 ajoutée : l'événement `PublicationReady` (ADR 0072). |

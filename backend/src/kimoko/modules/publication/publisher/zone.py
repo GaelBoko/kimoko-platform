@@ -3,6 +3,8 @@
 Opened once by `worker-publisher` from `PublisherSettings`, the only configuration carrying these
 credentials (ARCHITECTURE.md §3.3, DEPLOYMENT.md §8). `check` runs at start-up: a worker that
 cannot write to the public zone stops instead of taking publication jobs it would fail.
+`settings` also gives the publisher its private store and key service (to read and decrypt the
+archived files, E11.3b): `JobResources.settings` is typed for the other workers only.
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ class PublicZone:
     sessions: async_sessionmaker[AsyncSession]
     bucket: PublicBucket
     purger: CachePurger
+    settings: PublisherSettings | None = None  # None in tests of the public writes alone
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[AsyncSession]:
@@ -70,4 +73,5 @@ def open_public_zone(settings: PublisherSettings, *, pool_size: int = 5) -> Publ
         sessions=db.session_factory(engine),
         bucket=bucket,
         purger=cache_purger(str(purge_url) if purge_url is not None else None),
+        settings=settings,
     )

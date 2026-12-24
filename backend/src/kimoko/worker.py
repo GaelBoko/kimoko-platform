@@ -46,6 +46,9 @@ from kimoko.modules.publication.publisher.zone import PublicZone, open_public_zo
 
 __all__ = ["QUEUES", "WorkerPlan", "create_app", "job_resources", "parse_queues", "plan", "run"]
 ISOLATED_QUEUES: Final = frozenset({"ingest", "publication"})
+# Handlers outside `kimoko.modules.<m>.handlers`: those of the publisher live in its own package,
+# which no other module may import (`publisher-only`, E11.3b, ADR 0072).
+EXTRA_HANDLERS: Final = ("kimoko.modules.publication.publisher.handlers",)
 _DEFAULT_REQUIRES: Final = (
     "smtp_host",
     "smtp_port",
@@ -106,23 +109,25 @@ def plan(raw_queues: Sequence[str]) -> WorkerPlan:
 
 
 def module_blueprints() -> Iterator[procrastinate.Blueprint]:
-    """The `blueprint` of every `kimoko.modules.<m>.handlers` (ARCH-02) and `.tasks`; importing a
-    handlers module also registers its subscriptions (`core.events.subscribe`)."""
+    """The `blueprint` of every `kimoko.modules.<m>.handlers` (ARCH-02) and `.tasks`, then of
+    `EXTRA_HANDLERS`; importing a handlers module also registers its subscriptions
+    (`core.events.subscribe`)."""
     modules = list(pkgutil.iter_modules(kimoko.modules.__path__))
     for module in modules:  # every event is declared before a handler looks one up by name
         if importlib.util.find_spec(f"kimoko.modules.{module.name}.events") is not None:
             importlib.import_module(f"kimoko.modules.{module.name}.events")
-    for module in modules:
-        for part in ("handlers", "tasks"):
-            name = f"kimoko.modules.{module.name}.{part}"
-            if importlib.util.find_spec(name) is None:
-                continue
-            found = getattr(importlib.import_module(name), "blueprint", None)
-            if not isinstance(found, procrastinate.Blueprint):
-                raise ConfigurationError(
-                    f"{name} must define a procrastinate Blueprint `blueprint`"
-                )
-            yield found
+    names = [
+        f"kimoko.modules.{module.name}.{part}"
+        for module in modules
+        for part in ("handlers", "tasks")
+    ]
+    for name in (*names, *EXTRA_HANDLERS):
+        if importlib.util.find_spec(name) is None:
+            continue
+        found = getattr(importlib.import_module(name), "blueprint", None)
+        if not isinstance(found, procrastinate.Blueprint):
+            raise ConfigurationError(f"{name} must define a procrastinate Blueprint `blueprint`")
+        yield found
 
 
 def create_app(settings: WorkerSettings | PublisherSettings, *, service: str) -> procrastinate.App:
@@ -141,12 +146,16 @@ def create_app(settings: WorkerSettings | PublisherSettings, *, service: str) ->
 
 
 def job_resources(
-    worker: WorkerPlan, sessions: async_sessionmaker[AsyncSession]
+    worker: WorkerPlan,
+    sessions: async_sessionmaker[AsyncSession],
+    *,
+    public_zone: PublicZone | None = None,
 ) -> jobs.JobResources:
-    """What the tasks receive; the mailer only where `default` runs (SMTP required, DEP-06)."""
+    """What the tasks receive; the mailer only where `default` runs (SMTP required, DEP-06), the
+    public zone only in `worker-publisher` (ADR 0072)."""
     settings = worker.settings
     if not isinstance(settings, WorkerSettings):
-        return jobs.JobResources(sessions)
+        return jobs.JobResources(sessions, public_zone=public_zone)
     if "default" not in worker.queues:
         return jobs.JobResources(sessions, settings=settings)
     # `plan` required them for `default`.
@@ -193,7 +202,7 @@ async def run(worker: WorkerPlan) -> None:
                 concurrency=settings.worker_concurrency,
                 delete_jobs="successful",
                 additional_context=jobs.additional_context(
-                    job_resources(worker, db.session_factory(engine))
+                    job_resources(worker, db.session_factory(engine), public_zone=zone)
                 ),
             )
     finally:

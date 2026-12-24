@@ -12,11 +12,19 @@
 - `WorkingPurge` (E5.7b): removes the files of `working` that nothing needs, through the port
   `FileUse`; `hold_file` locks a file about to be attached;
 - `FileService`: records a stored file in `app.file_object`; `FileRecord` is its DTO.
+
+E11.3b1: `object_store` and `key_provider` take any settings with the right attributes
+(`PrivateStorageSettings`, `KeySettings`), so that `worker-publisher` passes its own without this
+module naming `PublisherSettings` (rule `publisher-only`).
 """
 
 from __future__ import annotations
 
-from kimoko.core.config import ApiSettings, WorkerSettings
+from typing import Literal, Protocol
+
+from pydantic import SecretStr
+
+from kimoko.core.config import WorkerSettings
 from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.modules.storage.domain.envelope import (
     DEK_BYTES,
@@ -76,6 +84,7 @@ __all__ = [
     "FixityService",
     "KeyProvider",
     "KeyProviderError",
+    "KeySettings",
     "LocalKeyProvider",
     "ObjectExistsError",
     "ObjectInfo",
@@ -86,6 +95,7 @@ __all__ = [
     "OrganizationKeys",
     "OrphanSweep",
     "PageKeys",
+    "PrivateStorageSettings",
     "S3ArchiveSweeper",
     "S3ObjectStore",
     "ScanState",
@@ -111,11 +121,45 @@ __all__ = [
 ]
 
 
-def object_store(settings: ApiSettings | WorkerSettings) -> S3ObjectStore:
-    """The private store with the service account of the process (`svc-private`)."""
+class PrivateStorageSettings(Protocol):
+    """What `object_store` reads: `ApiSettings`, `WorkerSettings`, `PublisherSettings`."""
+
+    @property
+    def s3_endpoint(self) -> object: ...
+    @property
+    def kimoko_storage_bucket_working(self) -> str: ...
+    @property
+    def kimoko_storage_bucket_archive(self) -> str: ...
+    @property
+    def kimoko_storage_bucket_derivatives(self) -> str: ...
+    @property
+    def s3_private_access_key_file(self) -> SecretStr: ...
+    @property
+    def s3_private_secret_key_file(self) -> SecretStr: ...
+
+
+class KeySettings(Protocol):
+    """What `key_provider` reads: `ApiSettings`, `WorkerSettings`, `PublisherSettings`."""
+
+    @property
+    def key_provider(self) -> Literal["openbao", "local"]: ...
+    @property
+    def openbao_addr(self) -> object | None: ...
+    @property
+    def openbao_token_file(self) -> SecretStr | None: ...
+    @property
+    def local_master_key_file(self) -> SecretStr | None: ...
+
+
+def object_store(settings: PrivateStorageSettings) -> S3ObjectStore:
+    """The private store with the service account of the process (`svc-private`).
+
+    Settings without `s3_presign_endpoint` (`worker-publisher`, which hands no link out) sign
+    against the internal endpoint."""
+    presign = getattr(settings, "s3_presign_endpoint", None) or settings.s3_endpoint
     return S3ObjectStore(
         endpoint=str(settings.s3_endpoint).rstrip("/"),
-        presign_endpoint=str(settings.s3_presign_endpoint).rstrip("/"),
+        presign_endpoint=str(presign).rstrip("/"),
         buckets={
             Bucket.WORKING: settings.kimoko_storage_bucket_working,
             Bucket.ARCHIVE: settings.kimoko_storage_bucket_archive,
@@ -156,7 +200,7 @@ def organization_keys(state: object) -> OrganizationKeys:
     return OrganizationKeys(provider)
 
 
-def key_provider(settings: ApiSettings | WorkerSettings) -> KeyProvider:
+def key_provider(settings: KeySettings) -> KeyProvider:
     """OpenBao transit, or `LocalKeyProvider` in dev and pilot (`KEY_PROVIDER`, SEC-05)."""
     if settings.key_provider == "openbao":
         # The settings validator guarantees both.

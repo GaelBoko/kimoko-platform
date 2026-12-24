@@ -17,6 +17,8 @@ FastAPI dependencies of the private API (API_SPECIFICATION.md §3.1, ARCHITECTUR
   (E1.5c), for the use cases that create accounts or change the `mfa-required` group.
 
 None of them checks a permission (CLAUDE.md §10.1): services call `AccessPolicy`.
+
+E11.3b1: `organization_brief`, the slug, name and portal presentation the publisher writes.
 """
 
 from __future__ import annotations
@@ -40,8 +42,11 @@ from kimoko.modules.identity.domain.second_factor import (
     requires_second_factor,
 )
 from kimoko.modules.identity.providers.keycloak import KeycloakAdminClient, KeycloakAdminSettings
-from kimoko.modules.identity.repositories import memberships
-from kimoko.modules.identity.repositories.organizations import OrganizationRecord
+from kimoko.modules.identity.repositories import memberships, organizations
+from kimoko.modules.identity.repositories.organizations import (
+    OrganizationBrief,
+    OrganizationRecord,
+)
 from kimoko.modules.identity.services.authentication import (
     AuthenticatedUser,
     AuthenticationService,
@@ -214,6 +219,13 @@ async def display_names(
     return await memberships.display_names(uow.session, organization_id, user_ids)
 
 
+async def organization_brief(uow: UnitOfWork, organization_id: UUID) -> OrganizationBrief | None:
+    """Slug, name and portal presentation of an organisation, for the publisher (E11.3b1). No
+    rights check: `organization` is a global table without RLS (DATABASE_DESIGN.md §6) and holds
+    no private content; the caller asks for the organisation of the request it publishes."""
+    return await organizations.brief(uow.session, organization_id)
+
+
 def identity_provider(request: Request) -> IdentityProvider:
     provider = getattr(request.app.state, "identity_provider", None)
     if provider is None:
@@ -235,6 +247,7 @@ __all__ = (
     "KeycloakAdminClient",
     "KeycloakAdminSettings",
     "MainOrganizationConflictError",
+    "OrganizationBrief",
     "OrganizationDirectory",
     "OrganizationRecord",
     "Signatory",
@@ -246,6 +259,7 @@ __all__ = (
     "find_active_member",
     "identity_provider",
     "member_policy",
+    "organization_brief",
     "organization_context",
     "organization_settings",
     "platform_access_policy",

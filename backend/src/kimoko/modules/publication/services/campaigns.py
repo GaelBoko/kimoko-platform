@@ -27,6 +27,7 @@ from kimoko.core import clock
 from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
+from kimoko.core.events import Outbox
 from kimoko.modules.archiving.api import ExaminedPage
 from kimoko.modules.documents.api import read_block_texts, read_scope_catalog
 from kimoko.modules.ingestion.api import read_recognized_texts
@@ -52,6 +53,7 @@ from kimoko.modules.publication.domain.inspection import Inspection, inspect
 from kimoko.modules.publication.domain.request_state import RequestState, require_transition
 from kimoko.modules.publication.domain.rules import REGISTRY
 from kimoko.modules.publication.domain.scope import ScopeItem
+from kimoko.modules.publication.events import PublicationReady
 from kimoko.modules.publication.repositories import checks, requests
 from kimoko.modules.publication.repositories.policies import read_active_policies
 from kimoko.modules.publication.repositories.requests import RequestRecord
@@ -254,4 +256,12 @@ async def complete_campaign(
     await requests.set_state(
         uow.session, organization_id, request_id, outcome.next_state, at=clock.now()
     )
+    if outcome.next_state is RequestState.READY:  # the publisher takes over (E11.3b, ADR 0072)
+        await Outbox().add(
+            uow,
+            actor,
+            PublicationReady(
+                request_id=request_id, document_id=request.document_id, run_id=outcome.run_id
+            ),
+        )
     return outcome
