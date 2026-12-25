@@ -38,10 +38,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/v1/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Organizations */
+        get: operations["list_organizations_public_v1_organizations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/v1/organizations/{org_slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Organization */
+        get: operations["read_organization_public_v1_organizations__org_slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/v1/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Publications */
+        get: operations["list_publications_public_v1_publications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/v1/publications/{org_slug}/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Publication */
+        get: operations["read_publication_public_v1_publications__org_slug___slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** DateRange */
+        DateRange: {
+            /** Start */
+            start: string | null;
+            /** End */
+            end: string | null;
+            /** Precision */
+            precision: string | null;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** HealthStatus */
         HealthStatus: {
             /**
@@ -49,6 +131,94 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** OrganizationBrief */
+        OrganizationBrief: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+        };
+        /** OrganizationList */
+        OrganizationList: {
+            /** Items */
+            items: components["schemas"]["OrganizationBrief"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** OrganizationPage */
+        OrganizationPage: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Presentation */
+            presentation: {
+                [key: string]: unknown;
+            };
+        };
+        /** PublicationDetail */
+        PublicationDetail: {
+            org: components["schemas"]["OrganizationBrief"];
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** Category */
+            category: string | null;
+            /** Doc Type */
+            doc_type: string | null;
+            /** Language */
+            language: string | null;
+            date: components["schemas"]["DateRange"];
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Public Page Count */
+            public_page_count: number;
+            /** License */
+            license: string | null;
+            /** Download Terms */
+            download_terms: string;
+            /** Download Allowed */
+            download_allowed: boolean;
+            /** Expires At */
+            expires_at: string | null;
+        };
+        /** PublicationList */
+        PublicationList: {
+            /** Items */
+            items: components["schemas"]["PublicationSummary"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** PublicationSummary */
+        PublicationSummary: {
+            org: components["schemas"]["OrganizationBrief"];
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** Category */
+            category: string | null;
+            /** Doc Type */
+            doc_type: string | null;
+            /** Language */
+            language: string | null;
+            date: components["schemas"]["DateRange"];
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Public Page Count */
+            public_page_count: number;
         };
         /** ReadinessStatus */
         ReadinessStatus: {
@@ -61,6 +231,19 @@ export interface components {
             checks: {
                 [key: string]: "ok" | "unavailable";
             };
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -116,6 +299,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadinessStatus"];
+                };
+            };
+        };
+    };
+    list_organizations_public_v1_organizations_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_organization_public_v1_organizations__org_slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationPage"];
+                };
+            };
+            /** @description Organisation inconnue ou sans publication active */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_publications_public_v1_publications_get: {
+        parameters: {
+            query?: {
+                org?: string | null;
+                type?: string | null;
+                category?: string | null;
+                from?: string | null;
+                to?: string | null;
+                q?: string | null;
+                sort?: "recent" | "title" | "date";
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_publication_public_v1_publications__org_slug___slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_slug: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationDetail"];
+                };
+            };
+            /** @description Publication inconnue, retirée, suspendue ou expirée */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

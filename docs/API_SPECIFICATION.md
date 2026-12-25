@@ -938,6 +938,17 @@ Servie par `public-api`, lecture seule sur `kimoko_public` et le bucket `public`
 | POST | `/reports` | 202 | Signalement (§10.3) |
 | GET | `/health` | 200 | Santé du service public |
 
+Précisions de la réalisation (E11.4a, ADR 0074) :
+
+- `limit` : 1 à 200, 50 par défaut (hors plage : `422 VALIDATION_ERROR`). `cursor` : curseur signé, lié à l'endpoint, au tri et aux filtres ; un curseur altéré, expiré ou d'une autre requête est refusé (`400 INVALID_CURSOR`). Réponse des listes : `{ "items": [...], "next_cursor": chaîne ou null }`.
+- `/organizations` : tri par slug, pagination par curseur ; seules les organisations ayant au moins une publication active (non expirée) y figurent, sinon `404` sur `/organizations/{org_slug}`.
+- `/publications` : `org` (slug), `type` (type de document) et `category` : égalité exacte. `q` : sous-chaîne du titre ou de la description, sans casse ; `%` et `_` sont des caractères littéraux. `from` et `to` (dates `AAAA-MM-JJ`) : la période des dates du document chevauche l'intervalle ; une publication sans date est exclue dès qu'un filtre de date est donné.
+- `sort` : `recent` (défaut, date de publication décroissante), `title` (titre croissant), `date` (début de la période du document croissant, publications sans date en dernier). L'identifiant interne départage les ex æquo sans être exposé.
+- Aucun compteur exact n'est exposé, sauf `public_page_count` d'une publication.
+- Réponses `200` : `Cache-Control: public, s-maxage=300`, `ETag` faible (`If-None-Match` correspondant : `304` sans corps), `Surrogate-Key: pub-<publication_id>` sur le détail et sur la liste (une clé par publication listée). CORS : `GET` depuis toute origine, sans cookie.
+- Une publication inactive, ou dont `expires_at` est dépassé, répond `404` dès maintenant, sans attendre la tâche quotidienne d'expiration (E12).
+- `GET /ready` sonde la base publique et le bucket `public` (compte lecteur).
+
 Une publication **retirée ou expirée** répond `404` ; une publication **suspendue** répond `404` également (aucune mention publique de la modération) 🔷 API-17. Une **page retirée** (H-02) répond `200` avec `withdrawn_notice` et sans blocs.
 
 ### 10.2 Page publique
@@ -1001,6 +1012,8 @@ Une publication **retirée ou expirée** répond `404` ; une publication **suspe
 | `POST /public/v1/reports` | 5 / heure / IP |
 | `/oai` | 30 requêtes / minute / IP |
 | API privée (par utilisateur) | 600 requêtes / minute ; `archive:preview` 30 / minute |
+
+Réalisation (ADR 0074) : compteur en fenêtre fixe dans la mémoire de chaque instance, par adresse (celle de `X-Forwarded-For` posé par le proxy) ; la limite effective est multipliée par le nombre d'instances. Dépassement : `429 RATE_LIMITED` avec `Retry-After`. `POST /reports` (E12.2) et `/oai` (E11.5) rejoindront les règles avec leur endpoint.
 
 ---
 

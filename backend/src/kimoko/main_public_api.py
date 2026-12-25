@@ -1,29 +1,86 @@
-"""Public read-only FastAPI application (`kimoko public-api`, API_SPECIFICATION.md §11).
+"""Public read-only FastAPI application (`kimoko public-api`, API_SPECIFICATION.md §10).
 
 Never imports `kimoko.modules` (import-linter contract `public-api-isolation`, ADR 0003). It
-connects to `kimoko_public` as `public_reader` only (`PublicApiSettings`, INV-3).
+connects to `kimoko_public` as `public_reader` only and reads the bucket `public` with its reader
+account (`PublicApiSettings`, INV-3): no private variable reaches it.
+
+The entry point builds what `public_api` may not import itself (`public-api-subset`): the
+sessions, the cursor signer (`core.pagination`), the problem handlers and the rate limits
+(`core.rate_limit`, ADR 0074); the routers reach them through `app.state`.
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from typing import Final
 
+import aioboto3
+from aiobotocore.config import AioConfig
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from kimoko.core import db
-from kimoko.core.config import PublicApiSettings
-from kimoko.core.health import database_probe, health_router
+from kimoko.core.config import PublicApiSettings, RateLimits, secret_lines
+from kimoko.core.health import ReadinessProbe, database_probe, health_router
 from kimoko.core.observability import CorrelationMiddleware
+from kimoko.core.pagination import CursorCodec, CursorPosition
 from kimoko.core.problem_handlers import install_problem_handlers
+from kimoko.core.rate_limit import FixedWindowLimiter, RateLimitMiddleware, RateRule, parse_rate
+from kimoko.public_api.dependencies import CursorValue
+from kimoko.public_api.routers import publications
 
 SERVICE: Final = "public-api"
 PREFIX: Final = "/public/v1"
 
 
-def build_app(engine: AsyncEngine) -> FastAPI:
+class _Cursors:
+    """`public_api.dependencies.CursorSigner` over the codec of `core.pagination`."""
+
+    def __init__(self, codec: CursorCodec) -> None:
+        self._codec = codec
+
+    def encode(self, scope: str, after: Sequence[CursorValue]) -> str:
+        return self._codec.encode(CursorPosition(scope=scope, after=tuple(after)))
+
+    def decode(self, cursor: str, scope: str) -> tuple[CursorValue, ...]:
+        position = self._codec.decode(cursor, scope=scope)
+        return tuple(v if isinstance(v, str | int) or v is None else str(v) for v in position.after)
+
+
+def rate_rules(limits: RateLimits) -> list[RateRule]:
+    """API_SPECIFICATION.md §10.4: search first (more specific), then every other `GET`."""
+    return [
+        RateRule(f"{PREFIX}/search", FixedWindowLimiter(parse_rate(limits.public_search))),
+        RateRule(PREFIX, FixedWindowLimiter(parse_rate(limits.public_get))),
+    ]
+
+
+def bucket_probe(settings: PublicApiSettings) -> ReadinessProbe:
+    session = aioboto3.Session(
+        aws_access_key_id=settings.s3_public_reader_access_key_file.get_secret_value().strip(),
+        aws_secret_access_key=settings.s3_public_reader_secret_key_file.get_secret_value().strip(),
+        region_name="us-east-1",
+    )
+    config = AioConfig(s3={"addressing_style": "path"}, retries={"max_attempts": 1})
+
+    async def check() -> None:
+        async with session.client(
+            "s3", endpoint_url=str(settings.s3_endpoint).rstrip("/"), config=config
+        ) as client:
+            await client.head_bucket(Bucket=settings.kimoko_storage_bucket_public)
+
+    return ReadinessProbe("bucket", check)
+
+
+def build_app(
+    engine: AsyncEngine,
+    *,
+    cursors: CursorCodec | None = None,
+    rate_limits: RateLimits | None = None,
+    extra_probes: Sequence[ReadinessProbe] = (),
+) -> FastAPI:
     """Application around an existing engine (disposed when the application stops)."""
 
     @asynccontextmanager
@@ -41,10 +98,19 @@ def build_app(engine: AsyncEngine) -> FastAPI:
         redoc_url=None,
         openapi_url=None,
     )
+    app.state.public_sessions = db.session_factory(engine)
+    if cursors is not None:
+        app.state.public_cursors = _Cursors(cursors)
     install_problem_handlers(app)
+    # API_SPECIFICATION.md §2: public GETs open to any origin; no cookie read nor set (§3.2).
+    app.add_middleware(
+        CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_credentials=False
+    )
+    if rate_limits is not None:
+        app.add_middleware(RateLimitMiddleware, rules=rate_rules(rate_limits))
     app.add_middleware(CorrelationMiddleware)
-    # The public bucket probe joins with the public storage client (E11).
-    app.include_router(health_router([database_probe(engine)]), prefix=PREFIX)
+    app.include_router(health_router([database_probe(engine), *extra_probes]), prefix=PREFIX)
+    app.include_router(publications.router, prefix=PREFIX)
     return app
 
 
@@ -54,4 +120,9 @@ def create_app(settings: PublicApiSettings) -> FastAPI:
         settings.public_database_reader_password_file,
         application_name="kimoko-public-api",
     )
-    return build_app(engine)
+    return build_app(
+        engine,
+        cursors=CursorCodec(secret_lines(settings.cursor_hmac_key_file)),
+        rate_limits=settings.rate_limits,
+        extra_probes=[bucket_probe(settings)],
+    )
