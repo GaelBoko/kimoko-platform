@@ -564,6 +564,9 @@ services:
       S3_PUBLIC_READER_SECRET_KEY_FILE: ${S3_PUBLIC_READER_SECRET_KEY_FILE:?}
       CURSOR_HMAC_KEY_FILE: ${CURSOR_HMAC_KEY_FILE:?}
       RATE_LIMITS: ${RATE_LIMITS:?}
+      # Reached through the proxy only (no published port): uvicorn takes the client address
+      # from the proxy's X-Forwarded-For, which the per-address rate limits count (ADR 0074).
+      FORWARDED_ALLOW_IPS: "*"
     secrets:
       - public_database_reader_password
       - s3_public_reader_access_key

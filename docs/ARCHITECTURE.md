@@ -217,7 +217,7 @@ Hors modules :
 |---|---|
 | `kimoko.core` | Socle transverse (§7). Ne dépend d'aucun module. |
 | `kimoko.public_api` | Service public séparé : ses propres modèles du schéma `pub`, ses routeurs, ses schémas. N'importe **que** `core.config`, `core.errors`, `core.ids`, `core.clock`. |
-| `kimoko.cli`, `main_api.py`, `main_public_api.py`, `worker.py` | Points d'entrée ; assemblent les routeurs et les tâches des modules. |
+| `kimoko.cli`, `main_api.py`, `main_public_api.py`, `worker.py` | Points d'entrée ; assemblent les routeurs et les tâches des modules. `main_public_api.py` injecte aussi dans `public_api` ce qu'il n'a pas le droit d'importer (sessions, curseurs, gestionnaires d'erreurs, limitation de débit). |
 
 🔷 **ARCH-01** — Les tables `page` et `block` sont **créées** par `documents` (brouillons), mais la **transition vers `archived`** et l'écriture de `page_seal` appartiennent à `archiving`. Pour éviter que deux modules écrivent la même table, `documents` expose dans sa façade une opération interne réservée (`mark_page_archived(...)`) appelée uniquement par `archiving` dans la même transaction ; `check_module_boundaries.py` vérifie qu'aucun autre module ne l'appelle.
 
@@ -809,7 +809,7 @@ Les positions des mots (OCR, transcription, texte natif) sont conservées dans l
 |---|---|---|
 | Schéma `pub` de `kimoko_public` | `backend/migrations/public/` | Ne contient que ce qui est publié ; dénormalisé pour la lecture |
 | Publisher | `backend/src/kimoko/modules/publication/publisher/` | Seul code qui écrit dans `pub` et dans le bucket `public` ; au démarrage, `worker-publisher` vérifie qu'il est connecté en `publisher_writer` à `kimoko_public` et qu'il atteint le bucket, sinon il s'arrête ; purge du cache par `Surrogate-Key: pub-<publication_id>`, seulement journalisée tant qu'aucun cache n'est déployé (ADR 0071) |
-| API publique | `backend/src/kimoko/public_api/` (`routers/` : publications, search, cite, reports, oai_pmh) | Lecture seule ; modèles propres ; n'importe aucun module privé |
+| API publique | `backend/src/kimoko/public_api/` (`routers/` : publications, search, cite, reports, oai_pmh) | Lecture seule ; modèles propres ; n'importe aucun module privé. Ce que `public_api` ne peut pas importer (sessions en lecture seule, signature des curseurs, gestionnaires d'erreurs, limitation de débit) est construit par `main_public_api.py` et lu par les routeurs dans `app.state` (`public_api/dependencies.py`) ; la limitation de débit est en mémoire par instance (ADR 0074) |
 | Portail | `frontend/apps/portal` | N'appelle que `/public/v1` ; n'importe jamais `packages/api-private` |
 
 ### 15.2 Propriété de sécurité recherchée

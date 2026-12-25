@@ -87,6 +87,8 @@
 | 0071 | Zone publique du publisher : clés, écritures, purge du cache et démarrage | proposé | E11.3a | [0071-zone-publique-du-publisher.md](0071-zone-publique-du-publisher.md) |
 | 0072 | Publication d'une demande prête : événement, raccordements, rejeu et transaction | proposé | E11.3b | [0072-publication-d-une-demande-prete.md](0072-publication-d-une-demande-prete.md) |
 | 0073 | Reconstruction de la zone publique (`publisher rebuild`) | proposé | E11.3c | [0073-reconstruction-de-la-zone-publique.md](0073-reconstruction-de-la-zone-publique.md) |
+| 0074 | Limitation de débit en mémoire et adresse du client | proposé | E11.4a | [0074-limitation-de-debit-en-memoire.md](0074-limitation-de-debit-en-memoire.md) |
+| 0075 | Pages publiques : médias de bloc, redirections et positions | proposé | E11.4b | [0075-pages-publiques-medias-et-redirections.md](0075-pages-publiques-medias-et-redirections.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
