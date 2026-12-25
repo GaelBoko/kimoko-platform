@@ -78,6 +78,9 @@ class FakeBucket:
     async def delete(self, key: str) -> None:
         self.objects.pop(key, None)
 
+    async def list_keys(self, prefix: str) -> list[str]:
+        return sorted(key for key in self.objects if key.startswith(prefix))
+
     async def check(self) -> None:
         return None
 

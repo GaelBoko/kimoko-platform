@@ -25,6 +25,7 @@ __all__ = [
     "active_slug_holder",
     "existing_publication",
     "insert_publication",
+    "lock_publisher",
     "request_of_publication",
 ]
 
@@ -45,6 +46,10 @@ _SLUG_HOLDER: Final = text(
 _REQUEST_OF: Final = text(
     "SELECT request_id FROM app.publication WHERE organization_id = :org AND id = :publication"
 )
+# The publisher lock of an organisation (ADR 0073): shared by each publication, exclusive for
+# `publisher rebuild`. Transaction scoped: released at the commit or rollback.
+_LOCK_SHARED: Final = text("SELECT pg_advisory_xact_lock_shared(hashtextextended(:key, 0))")
+_LOCK_EXCLUSIVE: Final = text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
 _INSERT_PUBLICATION: Final = text(
     "INSERT INTO app.publication (id, organization_id, request_id, document_id, public_slug,"
     " state, published_at, expires_at, download_terms)"
@@ -69,6 +74,12 @@ _INSERT_HISTORY: Final = text(
     " event, actor_id, occurred_at, details)"
     " VALUES (:id, :org, :request, :publication, :event, NULL, :at, CAST(:details AS jsonb))"
 )
+
+
+async def lock_publisher(session: AsyncSession, organization_id: UUID, *, exclusive: bool) -> None:
+    """Waits for the publisher lock of the organisation, until the end of the transaction."""
+    statement = _LOCK_EXCLUSIVE if exclusive else _LOCK_SHARED
+    await session.execute(statement, {"key": f"kimoko.publisher:{organization_id}"})
 
 
 async def existing_publication(

@@ -18,6 +18,7 @@ from uuid import UUID
 import procrastinate
 import structlog
 
+from kimoko.core.config import PublisherSettings
 from kimoko.core.db import UnitOfWork
 from kimoko.core.handlers import ReceivedEvent, event_handler
 from kimoko.modules.archiving.api import SealVerification
@@ -32,7 +33,7 @@ from kimoko.modules.publication.publisher.service import (
 from kimoko.modules.publication.publisher.zone import PublicZone
 from kimoko.modules.storage.api import KeyProvider, ObjectStore, key_provider, object_store
 
-__all__ = ["blueprint", "generate_public_copy"]
+__all__ = ["blueprint", "generate_public_copy", "publish_tools"]
 
 blueprint = procrastinate.Blueprint()
 _log = structlog.get_logger(__name__)
@@ -47,6 +48,21 @@ def _positions_reader(store: ObjectStore, provider: KeyProvider) -> WordPosition
     return read
 
 
+def publish_tools(settings: PublisherSettings, maker: PublicCopyMaker) -> PublishTools:
+    """The tools of the publisher from its settings: shared by the handler and `publisher
+    rebuild` (E11.3c), so both make the same files."""
+    store, provider = object_store(settings), key_provider(settings)
+    host = urlsplit(str(settings.kimoko_public_url)).hostname
+    if not host:
+        raise RuntimeError("KIMOKO_PUBLIC_URL has no host")
+    return PublishTools(
+        maker=maker,
+        archived=SealVerification(store, provider),
+        word_positions=_positions_reader(store, provider),
+        oai_domain=host,
+    )
+
+
 @event_handler(
     blueprint, PublicationReady, name="publication.generate_public_copy", queue="publication"
 )
@@ -55,22 +71,12 @@ async def generate_public_copy(uow: UnitOfWork, received: ReceivedEvent[Publicat
     zone = received.resources.public_zone
     if not isinstance(zone, PublicZone) or zone.settings is None:
         raise RuntimeError("publication.generate_public_copy runs in worker-publisher only")
-    settings = zone.settings
-    store, provider = object_store(settings), key_provider(settings)
-    host = urlsplit(str(settings.kimoko_public_url)).hostname
-    if not host:
-        raise RuntimeError("KIMOKO_PUBLIC_URL has no host")
     maker = PublicCopyMaker()
     try:
         outcome = await publish_ready_request(
             uow,
             zone,
-            PublishTools(
-                maker=maker,
-                archived=SealVerification(store, provider),
-                word_positions=_positions_reader(store, provider),
-                oai_domain=host,
-            ),
+            publish_tools(zone.settings, maker),
             organization_id=received.organization_id,
             request_id=received.event.request_id,
             run_id=received.event.run_id,

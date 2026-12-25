@@ -14,6 +14,8 @@ All in the handler's private transaction, the request locked (`FOR UPDATE`, deci
    cache purge. A replay takes the same ids (decision 1) and writes the same keys.
 
 Any refusal raises `PublishError` (or the error of the copy): the job fails and stays visible.
+The organisation's publisher lock is taken shared first: `publisher rebuild` (E11.3c, ADR 0073)
+holds it exclusively, so no publication runs while the public zone is rebuilt.
 """
 
 from __future__ import annotations
@@ -76,7 +78,9 @@ __all__ = [
     "PublishOutcome",
     "PublishTools",
     "WordPositionsReader",
+    "build_page_inputs",
     "publish_ready_request",
+    "write_public",
 ]
 
 PUBLISHER_ACTOR: Final = AuditActor.system_actor("system:publisher")
@@ -168,6 +172,7 @@ async def publish_ready_request(
 ) -> PublishOutcome | None:
     """None when there is nothing to publish (no longer `ready`, or a newer campaign)."""
     org = organization_id
+    await private_writes.lock_publisher(uow.session, org, exclusive=False)
     request = await requests.read(uow.session, org, request_id, lock=True)
     if request is None or request.state is not RequestState.READY:
         return None
@@ -190,14 +195,12 @@ async def publish_ready_request(
 
     private, public = await _existing_ids(uow, zone, org, request_id, source.document.slug)
 
-    copies = await _copies(uow, tools, org, source, resolution.page_ids, resolution.block_ids)
-    if not copies:
-        raise PublishError("nothing_to_publish")  # no page keeps a block: nothing to show
     now = clock.now()
-    inputs = [
-        PageInput(page, copy, await _files(uow, tools, org, page, copy, source, now.date()))
-        for page, copy in _paired(source, copies)
-    ]
+    inputs = await build_page_inputs(
+        uow, tools, org, source, resolution.page_ids, resolution.block_ids, today=now.date()
+    )
+    if not inputs:
+        raise PublishError("nothing_to_publish")  # no page keeps a block: nothing to show
     publication_ids = resolve_ids(
         [(page.source.page.id, page.copy.number) for page in inputs],
         private=private,
@@ -221,7 +224,7 @@ async def publish_ready_request(
         oai_domain=tools.oai_domain,
     )
 
-    await _write_public(zone, assembled)
+    await write_public(zone, assembled)
     await private_writes.insert_publication(
         uow.session,
         organization_id=org,
@@ -275,6 +278,25 @@ async def _existing_ids(
         if owner is not None and owner != request_id:
             raise PublishError("slug_taken")
     return private, public
+
+
+async def build_page_inputs(
+    uow: UnitOfWork,
+    tools: PublishTools,
+    org: UUID,
+    source: PublicationSource,
+    page_ids: Sequence[UUID],
+    block_ids: Sequence[UUID],
+    *,
+    today: date,
+) -> list[PageInput]:
+    """The copy of each covered page that keeps a block, with its public files made from the
+    intact archived files. Shared by the publication and `publisher rebuild` (E11.3c)."""
+    copies = await _copies(uow, tools, org, source, page_ids, block_ids)
+    return [
+        PageInput(page, copy, await _files(uow, tools, org, page, copy, source, today))
+        for page, copy in _paired(source, copies)
+    ]
 
 
 async def _copies(
@@ -395,7 +417,7 @@ def _rendition_file(media_type: str, data: bytes) -> RenditionFile:
     return RenditionFile(media_type, hashlib.sha256(data).hexdigest(), len(data), data)
 
 
-async def _write_public(zone: PublicZone, assembled: AssembledPublication) -> None:
+async def write_public(zone: PublicZone, assembled: AssembledPublication) -> None:
     """The bucket first (content addressed: a replay rewrites nothing), then `pub`."""
     for page in assembled.pages:
         for key, file in page.uploads:

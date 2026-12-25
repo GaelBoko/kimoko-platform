@@ -126,6 +126,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E11-02](RCT-E11-02-tables-privees-du-publisher.md) | Tables privées du publisher : numéro public égal au numéro archivé (R6), page d'un autre document refusée, historique en ajout seul, mises à jour limitées à la fin de vie, slug réutilisable après retrait, isolation | E11.2a | E11.2a | jouable (non jouée) |
 | [RCT-E11-03](RCT-E11-03-demarrer-le-publisher.md) | Démarrer le publisher : conteneur sain, connecté en `publisher_writer`, seul porteur des identifiants d'écriture publics, réseaux `private` et `public`, arrêt au démarrage si une variable manque ou si le bucket est absent, colonne `public_representation.block_id` | E11.3a | E11.3a | jouable (non jouée) |
 | [RCT-E11-04](RCT-E11-04-publier-une-demande-prete.md) | Publier une demande prête : bloc exclu absent de `pub` et du bucket, lignes privées, journal `PUBLICATION_PUBLISHED`, rejeu sans doublon, slug déjà pris refusé sans rien écraser | E11.3b3 | E11.3b3 | jouable (non jouée) |
+| [RCT-E11-05](RCT-E11-05-reconstruire-la-zone-publique.md) | Reconstruire la zone publique : état identique, orphelin supprimé, suspendue absente, journal `PUBLIC_ZONE_REBUILT`, codes de sortie 0/1/2, verrou d'organisation | E11.3c | E11.3c | jouable (non jouée) |
 
 ## Écrire une fiche
 

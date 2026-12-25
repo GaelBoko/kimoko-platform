@@ -457,7 +457,7 @@ Mises à jour sans migration : redémarrage progressif des réplicas, sans inter
 | PostgreSQL (toutes les bases) | pgBackRest : complète hebdomadaire, différentielle quotidienne, **WAL en continu** | continu / quotidien / hebdo | 35 jours | Dépôt pgBackRest au site secondaire + copie restic hors site |
 | Objets `archive` | Réplication de site MinIO (temps réel) + restic | continu / hebdo | Illimitée (Object Lock sur la réplique) ; restic : 12 hebdomadaires, 24 mensuelles, annuelles illimitées | Site secondaire + hors site |
 | Objets `working`, `derivatives` | Réplication de site | continu | Selon le cycle de vie | Site secondaire |
-| Bucket `public` | Non sauvegardé : **reconstructible** (`publisher rebuild`) | — | — | — |
+| Bucket `public` | Non sauvegardé : **reconstructible** (`publisher rebuild`, voir §16.3) | — | — | — |
 | OpenBao | Instantané chiffré | quotidien | 90 jours | Dépôt de sauvegarde + hors site |
 | Configuration (`infra/`, realm) | Dépôt Git | à chaque modification | Historique Git | — |
 | Secrets et clés de sauvegarde | Coffre hors ligne | à chaque rotation | — | Hors hôte |
@@ -472,6 +472,7 @@ Mises à jour sans migration : redémarrage progressif des réplicas, sans inter
 ### 16.3 Tests
 
 - **Mensuel (automatisé en `staging`)** : restauration PostgreSQL (PITR) + MinIO sur environnement vierge, puis `kimoko audit verify` sur toutes les chaînes, vérification d'intégrité complète d'un échantillon, `publisher rebuild` et comparaison.
+- **Reconstruction de la zone publique** (ADR 0073) : `docker compose exec worker-publisher kimoko publisher rebuild --org <slug>` (le conteneur `worker-publisher` est le seul à porter les identifiants d'écriture publics). Code de sortie 0 : complète ; 1 : une publication refusée (`mismatch`, `source_missing`, `archived_files_not_intact`…), les autres sont refaites ; 2 : erreur de configuration ou slug inconnu. Aucune publication ne tourne pendant l'opération (verrou d'organisation).
 - **Trimestriel** : restauration d'OpenBao depuis instantané et descellement par deux porteurs.
 - **Annuel** : exercice complet de reprise après sinistre à partir du seul hors site, chronométré, compte rendu dans `docs/runbooks/`.
 - **Export** : vérification d'un export de document scellé avec `verify_export.py` hors plateforme.
