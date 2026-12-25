@@ -532,7 +532,7 @@ Réalisation (E6.1a) : `ingestion.recognize_page` ne traite que le **texte natif
 | `ingestion.make_derivatives` | ingest | `PageArchived` | Miniatures et versions légères des images, miniature de la première page des PDF → `block_derivative` (E6.3a, ADR 0043) ; copie légère Opus 48 kbps des enregistrements, jamais plus lourde que l'original (E6.3b, ADR 0044) |
 | `ingestion.rerun_ocr` | ingest | `PageRecognitionRequested` (commande `kimoko ingestion rerun`, E6.4, ADR 0045) | Nouvelle version de `page_text` pour un moteur ou une version nouveaux, page scellée intacte |
 | `publication.run_checks` | publication | `PublicationAuthorized`, recontrôle | Campagne de contrôles |
-| `publication.generate_public_copy` | publication | `PublicationReady` (demande passée à `ready`, E11.3b, ADR 0072) | Copie publique + écriture `pub` + bucket `public` → `PublicationPublished` |
+| `publication.generate_public_copy` | publication (`worker-publisher`) | `PublicationReady` (demande passée à `ready`, E11.3b, ADR 0072) | Copie publique + écriture bucket `public`, `pub`, lignes privées, journal `PUBLICATION_PUBLISHED` → `PublicationPublished` (E11.3b3) |
 | `publication.on_page_archived` | publication | `PageArchived` | Pages futures (H-03) |
 | `archiving.on_seal_verification_requested` | fixity | `SealVerificationRequested` | Recalcule les empreintes d'une page et les compare à son manifeste → `fixity_check` |
 | `publication.on_document_sealed` | publication | `DocumentSealed` | Désactive l'inclusion des pages futures |
@@ -574,7 +574,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `PublicationAuthorized` | `publication` (`POST …/authorize`, E10.3b) | `publication` (`publication.on_authorized` : remplit la campagne de contrôles et fait sortir la demande de `checking`) | 1 |
 | `PublicationRecheckRequested` | `publication` (`POST …/recheck`, E10.3b) | `publication` (`publication.on_recheck_requested`, même effet) | 1 |
 | `PublicationReady` | `publication` (fin de campagne `complete_campaign`, levée d'un doute `POST …/override`, E11.3b1) | publisher (`publication.generate_public_copy`, file `publication`, `worker-publisher`, E11.3b3) | 1 |
-| `PublicationPublished` | `publication` | `watch` (ph. 3) | 1 |
+| `PublicationPublished` | `publication` (publisher, E11.3b3) | `watch` (ph. 3) | 1 |
 | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` | `publication` | `publication` (publisher) | 1 |
 | `FixityFailed` | `storage` | `admin` (alerte) | 1 |
 | `AuditVerificationRequested` | `admin` (`POST /audit:verify`, `/platform/audit:verify`) | `admin` (`admin.on_audit_verification_requested` : vérifie la chaîne et termine le rapport, E2.2b) | 1 |

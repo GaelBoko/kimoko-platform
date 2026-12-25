@@ -1,12 +1,84 @@
 """Event handlers of the publisher (ARCH-02), on the queue `publication` (E11.3b, ADR 0072).
 
 Outside `publication/handlers.py` because only the publisher and the entry points may import the
-publisher (`publisher-only`): `worker.EXTRA_HANDLERS` loads this module. The handler of
-`PublicationReady`, `publication.generate_public_copy`, comes with the publish service (E11.3b3).
+publisher (`publisher-only`): `worker.EXTRA_HANDLERS` loads this module.
+
+`publication.generate_public_copy` (E11.3b3) publishes a request that became `ready`
+(`PublicationReady`). It runs in `worker-publisher` only: the public zone and its settings (the
+private store and the key service, to read the archived files) are required; without them the job
+fails and stays visible instead of publishing nothing in silence.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+from urllib.parse import urlsplit
+from uuid import UUID
+
 import procrastinate
+import structlog
+
+from kimoko.core.db import UnitOfWork
+from kimoko.core.handlers import ReceivedEvent, event_handler
+from kimoko.modules.archiving.api import SealVerification
+from kimoko.modules.ingestion.api import read_word_positions
+from kimoko.modules.publication.events import PublicationReady
+from kimoko.modules.publication.providers.public_copy_maker import PublicCopyMaker
+from kimoko.modules.publication.publisher.service import (
+    PublishTools,
+    WordPositionsReader,
+    publish_ready_request,
+)
+from kimoko.modules.publication.publisher.zone import PublicZone
+from kimoko.modules.storage.api import KeyProvider, ObjectStore, key_provider, object_store
+
+__all__ = ["blueprint", "generate_public_copy"]
 
 blueprint = procrastinate.Blueprint()
+_log = structlog.get_logger(__name__)
+
+
+def _positions_reader(store: ObjectStore, provider: KeyProvider) -> WordPositionsReader:
+    async def read(
+        uow: UnitOfWork, organization_id: UUID, page_ids: Sequence[UUID]
+    ) -> Mapping[UUID, Mapping[str, object]]:
+        return await read_word_positions(uow, store, provider, organization_id, page_ids)
+
+    return read
+
+
+@event_handler(
+    blueprint, PublicationReady, name="publication.generate_public_copy", queue="publication"
+)
+async def generate_public_copy(uow: UnitOfWork, received: ReceivedEvent[PublicationReady]) -> None:
+    assert received.organization_id is not None  # a request belongs to an organisation
+    zone = received.resources.public_zone
+    if not isinstance(zone, PublicZone) or zone.settings is None:
+        raise RuntimeError("publication.generate_public_copy runs in worker-publisher only")
+    settings = zone.settings
+    store, provider = object_store(settings), key_provider(settings)
+    host = urlsplit(str(settings.kimoko_public_url)).hostname
+    if not host:
+        raise RuntimeError("KIMOKO_PUBLIC_URL has no host")
+    maker = PublicCopyMaker()
+    try:
+        outcome = await publish_ready_request(
+            uow,
+            zone,
+            PublishTools(
+                maker=maker,
+                archived=SealVerification(store, provider),
+                word_positions=_positions_reader(store, provider),
+                oai_domain=host,
+            ),
+            organization_id=received.organization_id,
+            request_id=received.event.request_id,
+            run_id=received.event.run_id,
+        )
+    finally:
+        maker.close()
+    _log.info(
+        "publication_published" if outcome else "publication_skipped",
+        request_id=str(received.event.request_id),
+        publication_id=str(outcome.publication_id) if outcome else None,
+    )
