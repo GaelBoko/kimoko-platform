@@ -56,6 +56,18 @@ def test_process_refuses_missing_configuration(monkeypatch, command):
     assert served == []
 
 
+def test_publisher_rebuild_refuses_missing_configuration(monkeypatch):
+    monkeypatch.setenv("KIMOKO_ENVIRONMENT", "test")
+    result = runner.invoke(cli.app, ["publisher", "rebuild", "--org", "plateforme"])
+    assert result.exit_code == cli.CONFIGURATION_EXIT_CODE
+
+
+def test_publisher_rebuild_requires_an_organisation():
+    result = runner.invoke(cli.app, ["publisher", "rebuild"])
+    assert result.exit_code != 0
+    assert "publisher" in runner.invoke(cli.app, ["--help"]).output
+
+
 def test_cli_lists_every_command():
     result = runner.invoke(cli.app, ["--help"])
     commands = ("api", "public-api", "worker", "migrate", "seed-dev", "healthcheck")

@@ -33,6 +33,7 @@ from kimoko.core.config import (
     EnvironmentSettings,
     MigrateSettings,
     PublicApiSettings,
+    PublisherSettings,
     WorkerSettings,
     load,
 )
@@ -45,6 +46,8 @@ storage_app = typer.Typer(name="storage", no_args_is_help=True, help="Stored fil
 app.add_typer(storage_app)
 ingestion_app = typer.Typer(name="ingestion", no_args_is_help=True, help="Recognised text.")
 app.add_typer(ingestion_app)
+publisher_app = typer.Typer(name="publisher", no_args_is_help=True, help="Public zone.")
+app.add_typer(publisher_app)
 
 _log = structlog.get_logger("kimoko.cli")
 
@@ -427,6 +430,61 @@ def ingestion_rerun(
 
     pages = asyncio.run(run())
     _log.info("recognition_requested", pages=pages, dry_run=dry_run)
+
+
+REBUILD_INCOMPLETE_EXIT_CODE: Final = 1
+
+
+@publisher_app.command("rebuild")
+def publisher_rebuild(
+    org: Annotated[str, typer.Option(help="Slug of the organisation.")],
+) -> None:
+    """Rebuild the public zone of an organisation from the private zone (E11.3c, ADR 0073).
+
+    Run in `worker-publisher`, the only process holding the public-zone credentials. Every
+    `published` publication is made again and checked against its recorded hashes; what is no
+    longer published leaves `pub` and the bucket `public`. Exit code 0 when complete, 1 when a
+    publication could not be made again (left as it was), 2 for a configuration error or an
+    unknown slug.
+    """
+    from kimoko.modules.identity.api import OrganizationDirectory
+    from kimoko.modules.publication.providers.public_copy_maker import PublicCopyMaker
+    from kimoko.modules.publication.publisher.handlers import publish_tools
+    from kimoko.modules.publication.publisher.rebuild import rebuild_organization
+    from kimoko.modules.publication.publisher.zone import open_public_zone
+
+    try:
+        settings = load(PublisherSettings)
+    except ConfigurationError as exc:
+        raise _configuration_error("publisher-rebuild", exc) from None
+    _start("publisher-rebuild", settings)
+
+    async def run() -> bool:
+        engine = db.create_engine(
+            settings.private_database_url,
+            settings.private_database_password_file,
+            application_name="kimoko-publisher-rebuild",
+        )
+        zone = open_public_zone(settings, pool_size=2)
+        maker = PublicCopyMaker()
+        try:
+            await zone.check()
+            sessions = db.session_factory(engine)
+            found = await OrganizationDirectory(sessions).by_slug(org)
+            if found is None:
+                _log.error("publisher_rebuild_unknown_organization", slug=org)
+                raise typer.Exit(CONFIGURATION_EXIT_CODE)
+            report = await rebuild_organization(
+                sessions, zone, publish_tools(settings, maker), found.id
+            )
+            return report.complete
+        finally:
+            maker.close()
+            await zone.close()
+            await engine.dispose()
+
+    if not asyncio.run(run()):
+        raise typer.Exit(REBUILD_INCOMPLETE_EXIT_CODE)
 
 
 CONTRACT_FILES: Final = {

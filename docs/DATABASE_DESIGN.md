@@ -1280,6 +1280,8 @@ Implémentation (E11.1, migration `e11_1_public_tables`, ADR 0066) : toutes les 
 
 Implémentation (E11.3a, ADR 0071) : les écritures du publisher sont dans `publication/publisher/repositories/public_zone.py`. `write_publication` remplace exactement l'état public d'une publication dans une transaction : upsert de l'organisation, de la publication, des pages, des entrées de recherche et de la notice OAI ; pages absentes du nouveau contenu supprimées (entrée de recherche, blocs, puis page) ; blocs d'une page supprimés puis réécrits avec de nouveaux UUIDv7, jamais l'identifiant d'un bloc privé ; `title_cache` = titre de la page, sinon titre de la publication. `withdraw_publication` applique la règle de retrait H-23 ci-dessous (avec `public_page_count = 0`). `updated_at` et `datestamp` viennent de `core.clock`.
 
+E11.3c (ADR 0073) : `publisher rebuild` relit les lignes privées enregistrées (`publisher/repositories/recorded.py`) et ne réécrit une publication que si les clés et empreintes refaites sont identiques à `public_representation` et `publication_page.public_sha256` (sinon `mismatch`, rien d'écrit). Les publications `pub` actives non `published` côté privé sont retirées (H-23) et les objets du bucket `public` non enregistrés sont supprimés. Les identifiants de `pub.block` sont réattribués à chaque écriture : la reproduction exacte les exclut.
+
 E11.3b2 : `active_publication_by_slug` lit la publication active d'une organisation et d'un slug, avec ses pages par numéro (reprise des identifiants au rejeu, ADR 0072 décision 1).
 
 ```sql

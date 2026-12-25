@@ -635,7 +635,7 @@ Détails : `DEPLOYMENT.md`.
 |---|---|---|
 | Rupture de la chaîne d'audit | `audit.verify_chain`, alerte critique | Gel des opérations sensibles de l'organisation (archivage, publication), analyse, runbook « incident d'intégrité » |
 | Échec d'intégrité d'un objet archivé | `fixity_sweep`, `FixityFailed` | Restauration depuis une copie saine, vérification des autres copies, rapport |
-| Fuite suspectée vers le public | Canari de production 🔷 SEC-19, signalement | Suspension des publications concernées, régénération de la base publique (`publisher rebuild`), analyse |
+| Fuite suspectée vers le public | Canari de production 🔷 SEC-19, signalement | Suspension des publications concernées, régénération de la base publique (`publisher rebuild`, ADR 0073 : journal `PUBLIC_ZONE_REBUILT`, objets orphelins du bucket `public` supprimés), analyse |
 | Compromission de compte | Alerte Keycloak, signalement | Désactivation, révocation des sessions, revue du journal de l'utilisateur |
 | Vulnérabilité critique d'une dépendance | CI, veille | Correctif sous 48 h, sinon atténuation documentée |
 | Perte de clé | — | Procédure de descellement 2 sur 3 ; restauration de la configuration OpenBao |

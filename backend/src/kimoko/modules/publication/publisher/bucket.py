@@ -69,6 +69,15 @@ class PublicBucket:
         async with self._client() as client:
             await client.delete_object(Bucket=self.name, Key=key)
 
+    async def list_keys(self, prefix: str) -> list[str]:
+        """Every key under `prefix` (one organisation: `{organization_id}/`), for the rebuild."""
+        keys: list[str] = []
+        async with self._client() as client:
+            paginator = client.get_paginator("list_objects_v2")
+            async for page in paginator.paginate(Bucket=self.name, Prefix=prefix):
+                keys.extend(item["Key"] for item in page.get("Contents", []) if "Key" in item)
+        return keys
+
     async def check(self) -> None:
         """At start-up: the bucket exists and the account reaches it (ARCHITECTURE.md §3.3)."""
         async with self._client() as client:
