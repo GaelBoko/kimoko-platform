@@ -8,13 +8,23 @@ from datetime import date, datetime
 from pydantic import BaseModel
 
 __all__ = [
+    "BlockMedia",
+    "Citation",
     "DateRange",
     "OrganizationBrief",
     "OrganizationList",
     "OrganizationPage",
+    "PageBlock",
+    "PageLink",
+    "PageList",
+    "PageNavigation",
+    "PageSummary",
+    "PublicPage",
+    "PublicationBrief",
     "PublicationDetail",
     "PublicationList",
     "PublicationSummary",
+    "Trust",
 ]
 
 
@@ -63,3 +73,84 @@ class PublicationDetail(PublicationSummary):
     download_terms: str
     download_allowed: bool
     expires_at: datetime | None
+
+
+class PageSummary(BaseModel):
+    number: int
+    title: str | None
+    date: DateRange
+    is_partial: bool
+    withdrawn: bool
+    thumbnail: str | None  # API path of the thumbnail, when there is one
+
+
+class PageList(BaseModel):
+    items: list[PageSummary]
+    next_cursor: str | None
+
+
+class Trust(BaseModel):
+    status: str
+    origin: str
+    validation_level: str
+    validated_by: str | None
+    validated_at: datetime | None
+
+
+class BlockMedia(BaseModel):
+    light: str  # API path: `302` to the light copy of an image, the cleaned PDF of a PDF block
+    thumbnail: None = None  # no thumbnail per block in phase 1 (ADR 0075)
+
+
+class PageBlock(BaseModel):
+    position: int
+    type: str
+    html: str | None
+    media: BlockMedia | None
+    caption: str | None
+    language: str | None
+    trust: Trust
+    unsourced: bool  # INV-8: always present
+    sources: list[dict[str, object]]
+    attribution_labels: list[dict[str, object]]
+
+
+class PublicationBrief(BaseModel):
+    org: OrganizationBrief
+    slug: str
+    title: str
+
+
+class Citation(BaseModel):
+    text: str
+    public_identifier: str
+
+
+class PageLink(BaseModel):
+    number: int
+    permalink: str
+
+
+class PageNavigation(BaseModel):
+    previous_number: int | None
+    next_number: int | None
+
+
+class PublicPage(BaseModel):
+    """API_SPECIFICATION.md §10.2."""
+
+    publication: PublicationBrief
+    number: int
+    title: str | None
+    date: DateRange
+    archived_at: datetime
+    citation: Citation
+    permalink: str
+    is_partial: bool
+    blocks: list[PageBlock]
+    erratum: PageLink | None
+    corrects: PageLink | None
+    withdrawn_notice: str | None
+    download_allowed: bool
+    public_sha256: str | None
+    navigation: PageNavigation

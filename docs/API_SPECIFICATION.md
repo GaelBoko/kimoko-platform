@@ -932,6 +932,7 @@ Servie par `public-api`, lecture seule sur `kimoko_public` et le bucket `public`
 | GET | `/publications/{org_slug}/{slug}/pages?order=number\|chronology&cursor=` | 200 | Pages publiques (P8) |
 | GET | `/publications/{org_slug}/{slug}/pages/{number}` | 200 | Page publique (§10.2) |
 | GET | `/publications/{org_slug}/{slug}/pages/{number}/files/{kind}` | 302 | Redirection vers l'objet public (`light_copy`, `thumbnail`, `public_copy` seulement si téléchargement autorisé, sinon `404`) |
+| GET | `/publications/{org_slug}/{slug}/pages/{number}/blocks/{position}/media` | 302 | Redirection vers le média d'un bloc (copie légère d'une image, PDF nettoyé d'un bloc PDF) ; `404` s'il n'y en a pas (ADR 0075) |
 | GET | `/publications/{org_slug}/{slug}/pages/{number}/positions` | 200 | Positions publiques des mots (surlignage) |
 | GET | `/search?q=&org=&type=&category=&from=&to=&cursor=` | 200 | Recherche multi-organisations (P9) |
 | GET | `/cite/{org_slug}/{slug}/{number}?format=text\|ris\|bibtex\|csl-json` | 200 | Citation stable |
@@ -988,6 +989,16 @@ Une publication **retirée ou expirée** répond `404` ; une publication **suspe
 - Les numéros publics sont les **numéros définitifs** : si les pages 12 et 13 ne sont pas publiées, la navigation saute ces numéros ; la citation reste identique à la citation privée.
 - `html` est assaini à la génération (liste blanche de balises) ; aucun script, aucun style en ligne.
 - Le statut, l'origine, la validation et « Non sourcé » sont **toujours** présents (INV-8).
+
+Précisions de la réalisation (E11.4b, ADR 0075) :
+
+- **Média** : `pub.block` ne garde qu'un fichier par bloc. `media.light` pointe vers `…/pages/{number}/blocks/{position}/media` (et non vers `…/files/light_copy`, qui ne distingue pas deux images d'une page) ; `media.thumbnail` vaut `null` en phase 1. Écart à l'exemple ci-dessus.
+- **`date.label`** n'est pas renvoyé : `start`, `end` et `precision` suffisent, le formatage est laissé au client (énumérations traduites côté client, §2). Écart à l'exemple ci-dessus.
+- **Redirections** (`files/{kind}` et média de bloc) : `302` vers une URL présignée du bucket `public` (compte lecteur, valide 300 s) avec `Cache-Control: no-store`. `public_copy` seulement si `download_terms = download_allowed`, sinon `404` ; une clé absente répond `404` (la copie légère d'une page n'existe pas en phase 1, ADR 0069).
+- **Positions** : lues dans le bucket par l'API et renvoyées en JSON (`200`, en-têtes de cache publics, `ETag`), sans redirection ; `404` s'il n'y en a pas ; un objet de plus de 20 Mio est traité comme absent.
+- **Liste des pages** : `order=number` (défaut) ou `chronology` (pages sans date en dernier, puis par numéro), pagination par curseur ; champs : `number`, `title`, `date`, `is_partial`, `withdrawn`, `thumbnail`.
+- **Page** : `erratum` et `corrects` valent `{ "number", "permalink" }` ; permalien `{KIMOKO_PUBLIC_URL}/p/{org}/{slug}/{numéro}` ; la citation est celle enregistrée (H-18).
+- **`/cite`** : `format=text` (`text/plain`, citation et permalien), `ris` (`application/x-research-info-systems`, fins de ligne CRLF, `TY  - GEN`), `bibtex` (`application/x-bibtex`, `@misc`, caractères échappés), `csl-json` (`application/vnd.citationstyles.csl+json`, type `document`, `issued` en `date-parts` selon la précision de la date).
 
 ### 10.3 Signalement
 

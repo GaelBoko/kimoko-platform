@@ -106,10 +106,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/v1/publications/{org_slug}/{slug}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Pages */
+        get: operations["list_pages_public_v1_publications__org_slug___slug__pages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/v1/publications/{org_slug}/{slug}/pages/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Page */
+        get: operations["read_page_public_v1_publications__org_slug___slug__pages__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/v1/publications/{org_slug}/{slug}/pages/{number}/files/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page File */
+        get: operations["page_file_public_v1_publications__org_slug___slug__pages__number__files__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/v1/publications/{org_slug}/{slug}/pages/{number}/blocks/{position}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Block Media
+         * @description ADR 0075: the media of one block (light copy of an image, cleaned PDF of a PDF block).
+         */
+        get: operations["block_media_public_v1_publications__org_slug___slug__pages__number__blocks__position__media_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/v1/publications/{org_slug}/{slug}/pages/{number}/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Page Positions
+         * @description The public word positions of the page (highlighting), as the publisher filtered them.
+         */
+        get: operations["page_positions_public_v1_publications__org_slug___slug__pages__number__positions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/v1/cite/{org_slug}/{slug}/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cite Page */
+        get: operations["cite_page_public_v1_cite__org_slug___slug___number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BlockMedia */
+        BlockMedia: {
+            /** Light */
+            light: string;
+            /** Thumbnail */
+            thumbnail?: null;
+        };
+        /** Citation */
+        Citation: {
+            /** Text */
+            text: string;
+            /** Public Identifier */
+            public_identifier: string;
+        };
         /** DateRange */
         DateRange: {
             /** Start */
@@ -156,6 +278,107 @@ export interface components {
             presentation: {
                 [key: string]: unknown;
             };
+        };
+        /** PageBlock */
+        PageBlock: {
+            /** Position */
+            position: number;
+            /** Type */
+            type: string;
+            /** Html */
+            html: string | null;
+            media: components["schemas"]["BlockMedia"] | null;
+            /** Caption */
+            caption: string | null;
+            /** Language */
+            language: string | null;
+            trust: components["schemas"]["Trust"];
+            /** Unsourced */
+            unsourced: boolean;
+            /** Sources */
+            sources: {
+                [key: string]: unknown;
+            }[];
+            /** Attribution Labels */
+            attribution_labels: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** PageLink */
+        PageLink: {
+            /** Number */
+            number: number;
+            /** Permalink */
+            permalink: string;
+        };
+        /** PageList */
+        PageList: {
+            /** Items */
+            items: components["schemas"]["PageSummary"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** PageNavigation */
+        PageNavigation: {
+            /** Previous Number */
+            previous_number: number | null;
+            /** Next Number */
+            next_number: number | null;
+        };
+        /** PageSummary */
+        PageSummary: {
+            /** Number */
+            number: number;
+            /** Title */
+            title: string | null;
+            date: components["schemas"]["DateRange"];
+            /** Is Partial */
+            is_partial: boolean;
+            /** Withdrawn */
+            withdrawn: boolean;
+            /** Thumbnail */
+            thumbnail: string | null;
+        };
+        /**
+         * PublicPage
+         * @description API_SPECIFICATION.md §10.2.
+         */
+        PublicPage: {
+            publication: components["schemas"]["PublicationBrief"];
+            /** Number */
+            number: number;
+            /** Title */
+            title: string | null;
+            date: components["schemas"]["DateRange"];
+            /**
+             * Archived At
+             * Format: date-time
+             */
+            archived_at: string;
+            citation: components["schemas"]["Citation"];
+            /** Permalink */
+            permalink: string;
+            /** Is Partial */
+            is_partial: boolean;
+            /** Blocks */
+            blocks: components["schemas"]["PageBlock"][];
+            erratum: components["schemas"]["PageLink"] | null;
+            corrects: components["schemas"]["PageLink"] | null;
+            /** Withdrawn Notice */
+            withdrawn_notice: string | null;
+            /** Download Allowed */
+            download_allowed: boolean;
+            /** Public Sha256 */
+            public_sha256: string | null;
+            navigation: components["schemas"]["PageNavigation"];
+        };
+        /** PublicationBrief */
+        PublicationBrief: {
+            org: components["schemas"]["OrganizationBrief"];
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
         };
         /** PublicationDetail */
         PublicationDetail: {
@@ -231,6 +454,19 @@ export interface components {
             checks: {
                 [key: string]: "ok" | "unavailable";
             };
+        };
+        /** Trust */
+        Trust: {
+            /** Status */
+            status: string;
+            /** Origin */
+            origin: string;
+            /** Validation Level */
+            validation_level: string;
+            /** Validated By */
+            validated_by: string | null;
+            /** Validated At */
+            validated_at: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -434,6 +670,257 @@ export interface operations {
                 };
             };
             /** @description Publication inconnue, retirée, suspendue ou expirée */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pages_public_v1_publications__org_slug___slug__pages_get: {
+        parameters: {
+            query?: {
+                order?: "number" | "chronology";
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                org_slug: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageList"];
+                };
+            };
+            /** @description Publication ou page absente du portail */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_page_public_v1_publications__org_slug___slug__pages__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_slug: string;
+                slug: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPage"];
+                };
+            };
+            /** @description Publication ou page absente du portail */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_file_public_v1_publications__org_slug___slug__pages__number__files__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_slug: string;
+                slug: string;
+                number: number;
+                kind: "thumbnail" | "light_copy" | "public_copy";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirection vers l'objet public */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Publication ou page absente du portail */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    block_media_public_v1_publications__org_slug___slug__pages__number__blocks__position__media_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_slug: string;
+                slug: string;
+                number: number;
+                position: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirection vers le média du bloc */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Publication ou page absente du portail */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_positions_public_v1_publications__org_slug___slug__pages__number__positions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_slug: string;
+                slug: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Publication ou page absente du portail */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cite_page_public_v1_cite__org_slug___slug___number__get: {
+        parameters: {
+            query?: {
+                format?: "text" | "ris" | "bibtex" | "csl-json";
+            };
+            header?: never;
+            path: {
+                org_slug: string;
+                slug: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/plain; charset=utf-8": unknown;
+                    "application/x-research-info-systems; charset=utf-8": unknown;
+                    "application/x-bibtex; charset=utf-8": unknown;
+                    "application/vnd.citationstyles.csl+json": unknown;
+                };
+            };
+            /** @description Publication ou page absente du portail */
             404: {
                 headers: {
                     [name: string]: unknown;

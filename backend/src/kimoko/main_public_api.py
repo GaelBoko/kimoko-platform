@@ -15,8 +15,6 @@ from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from typing import Final
 
-import aioboto3
-from aiobotocore.config import AioConfig
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -28,11 +26,12 @@ from kimoko.core.observability import CorrelationMiddleware
 from kimoko.core.pagination import CursorCodec, CursorPosition
 from kimoko.core.problem_handlers import install_problem_handlers
 from kimoko.core.rate_limit import FixedWindowLimiter, RateLimitMiddleware, RateRule, parse_rate
-from kimoko.public_api.dependencies import CursorValue
-from kimoko.public_api.routers import publications
+from kimoko.public_api.bucket import PublicReaderBucket
+from kimoko.public_api.dependencies import PREFIX, CursorValue, PublicLinks
+from kimoko.public_api.routers import pages, publications
 
 SERVICE: Final = "public-api"
-PREFIX: Final = "/public/v1"
+__all__ = ["PREFIX", "SERVICE", "build_app", "create_app", "rate_rules"]
 
 
 class _Cursors:
@@ -57,21 +56,14 @@ def rate_rules(limits: RateLimits) -> list[RateRule]:
     ]
 
 
-def bucket_probe(settings: PublicApiSettings) -> ReadinessProbe:
-    session = aioboto3.Session(
-        aws_access_key_id=settings.s3_public_reader_access_key_file.get_secret_value().strip(),
-        aws_secret_access_key=settings.s3_public_reader_secret_key_file.get_secret_value().strip(),
-        region_name="us-east-1",
+def public_reader_bucket(settings: PublicApiSettings) -> PublicReaderBucket:
+    return PublicReaderBucket(
+        endpoint=str(settings.s3_endpoint).rstrip("/"),
+        presign_endpoint=str(settings.s3_presign_endpoint).rstrip("/"),
+        bucket=settings.kimoko_storage_bucket_public,
+        access_key=settings.s3_public_reader_access_key_file.get_secret_value().strip(),
+        secret_key=settings.s3_public_reader_secret_key_file.get_secret_value().strip(),
     )
-    config = AioConfig(s3={"addressing_style": "path"}, retries={"max_attempts": 1})
-
-    async def check() -> None:
-        async with session.client(
-            "s3", endpoint_url=str(settings.s3_endpoint).rstrip("/"), config=config
-        ) as client:
-            await client.head_bucket(Bucket=settings.kimoko_storage_bucket_public)
-
-    return ReadinessProbe("bucket", check)
 
 
 def build_app(
@@ -79,7 +71,8 @@ def build_app(
     *,
     cursors: CursorCodec | None = None,
     rate_limits: RateLimits | None = None,
-    extra_probes: Sequence[ReadinessProbe] = (),
+    bucket: PublicReaderBucket | None = None,
+    portal_url: str | None = None,
 ) -> FastAPI:
     """Application around an existing engine (disposed when the application stops)."""
 
@@ -101,6 +94,13 @@ def build_app(
     app.state.public_sessions = db.session_factory(engine)
     if cursors is not None:
         app.state.public_cursors = _Cursors(cursors)
+    if bucket is not None:
+        app.state.public_bucket = bucket
+    if portal_url is not None:
+        app.state.public_links = PublicLinks(portal_url)
+    probes = [database_probe(engine)]
+    if bucket is not None:
+        probes.append(ReadinessProbe("bucket", bucket.check))
     install_problem_handlers(app)
     # API_SPECIFICATION.md §2: public GETs open to any origin; no cookie read nor set (§3.2).
     app.add_middleware(
@@ -109,8 +109,9 @@ def build_app(
     if rate_limits is not None:
         app.add_middleware(RateLimitMiddleware, rules=rate_rules(rate_limits))
     app.add_middleware(CorrelationMiddleware)
-    app.include_router(health_router([database_probe(engine), *extra_probes]), prefix=PREFIX)
+    app.include_router(health_router(probes), prefix=PREFIX)
     app.include_router(publications.router, prefix=PREFIX)
+    app.include_router(pages.router, prefix=PREFIX)
     return app
 
 
@@ -124,5 +125,6 @@ def create_app(settings: PublicApiSettings) -> FastAPI:
         engine,
         cursors=CursorCodec(secret_lines(settings.cursor_hmac_key_file)),
         rate_limits=settings.rate_limits,
-        extra_probes=[bucket_probe(settings)],
+        bucket=public_reader_bucket(settings),
+        portal_url=str(settings.kimoko_public_url),
     )

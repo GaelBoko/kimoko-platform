@@ -17,8 +17,20 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core.errors import ErrorCode, KimokoError
+from kimoko.public_api.bucket import PublicReaderBucket
 
-__all__ = ["CursorSigner", "cursor_scope", "cursor_signer", "public_session"]
+PREFIX = "/public/v1"
+
+__all__ = [
+    "PREFIX",
+    "CursorSigner",
+    "PublicLinks",
+    "cursor_scope",
+    "cursor_signer",
+    "public_bucket",
+    "public_links",
+    "public_session",
+]
 
 type CursorValue = str | int | None
 
@@ -29,6 +41,34 @@ class CursorSigner(Protocol):
     def encode(self, scope: str, after: Sequence[CursorValue]) -> str: ...
 
     def decode(self, cursor: str, scope: str) -> tuple[CursorValue, ...]: ...
+
+
+class PublicLinks:
+    """The links a public response carries: API paths and the portal's permalinks."""
+
+    def __init__(self, portal_url: str) -> None:
+        self._portal = portal_url.rstrip("/")
+
+    def permalink(self, org: str, slug: str, number: int) -> str:
+        return f"{self._portal}/p/{org}/{slug}/{number}"
+
+    @staticmethod
+    def page(org: str, slug: str, number: int) -> str:
+        return f"{PREFIX}/publications/{org}/{slug}/pages/{number}"
+
+
+def public_links(request: Request) -> PublicLinks:
+    links = getattr(request.app.state, "public_links", None)
+    if not isinstance(links, PublicLinks):
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    return links
+
+
+def public_bucket(request: Request) -> PublicReaderBucket:
+    bucket = getattr(request.app.state, "public_bucket", None)
+    if not isinstance(bucket, PublicReaderBucket):
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    return bucket
 
 
 def cursor_scope(endpoint: str, **parameters: CursorValue) -> str:

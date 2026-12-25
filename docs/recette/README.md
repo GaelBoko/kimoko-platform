@@ -128,6 +128,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E11-04](RCT-E11-04-publier-une-demande-prete.md) | Publier une demande prête : bloc exclu absent de `pub` et du bucket, lignes privées, journal `PUBLICATION_PUBLISHED`, rejeu sans doublon, slug déjà pris refusé sans rien écraser | E11.3b3 | E11.3b3 | jouable (non jouée) |
 | [RCT-E11-05](RCT-E11-05-reconstruire-la-zone-publique.md) | Reconstruire la zone publique : état identique, orphelin supprimé, suspendue absente, journal `PUBLIC_ZONE_REBUILT`, codes de sortie 0/1/2, verrou d'organisation | E11.3c | E11.3c | jouable (non jouée) |
 | [RCT-E11-06](RCT-E11-06-consulter-le-catalogue-public.md) | Consulter le catalogue public : organisations, publications, filtres, tris, curseurs, cache et `ETag`, CORS, `404` à la fin de vie, `429` avec `Retry-After`, canari | E11.4a | E11.4a | jouable (non jouée) |
+| [RCT-E11-07](RCT-E11-07-consulter-une-page-publique.md) | Consulter une page publique : liste, ordre numéro ou chronologie, page, navigation, média de bloc (`302`, `no-store`), positions, citation (4 formats), page retirée, canari | E11.4b | E11.4b | jouable (non jouée) |
 
 ## Écrire une fiche
 
