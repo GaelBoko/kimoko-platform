@@ -7,7 +7,7 @@ All in the handler's private transaction, the request locked (`FOR UPDATE`, deci
 2. The slug guard (decision 7): a publication of another request holding the slug of the
    document refuses before anything is written; so do `pub` ids owned by another request.
 3. The scope is resolved again (INV-3), less the pages archived after the start of the campaign
-   (INV-11: not checked by it; they follow the future pages, E11.7a, ADR 0078), and the archived
+   (INV-11: not checked by it; they follow the future pages, E11.7a, ADR 0079), and the archived
    files read through the seal verification: a seal or a file not intact refuses. The copy
    domain chooses the blocks (INV-8, INV-12) and the copy maker makes and checks the files
    (ADR 0069, 0070).
@@ -274,7 +274,7 @@ def checked_pages(
 ) -> tuple[UUID, ...]:
     """The covered pages the campaign checked (INV-11): a page archived after the campaign
     started was not in it. It is left out here and follows the future pages (R15, H-03;
-    E11.7a, ADR 0078) once the request is published. Equal times count as checked: the campaign
+    E11.7a, ADR 0079) once the request is published. Equal times count as checked: the campaign
     reads the document after its start."""
     archived_at = {page.page.id: page.page.archived_at for page in source.pages}
     return tuple(

@@ -70,7 +70,7 @@ portail.{$KIMOKO_DOMAIN:kimoko.localhost} {
 		reverse_proxy public-api:8000
 	}
 	handle {
-		# The portal container joins the stack with E11.
+		# The portal container (Next.js), which calls public-api only (E11.6).
 		reverse_proxy portal:3000
 	}
 }

@@ -1,7 +1,7 @@
 // Shared display components. Tokens and fonts: "@kimoko/ui/theme.css".
 export { Button, buttonVariants, type ButtonProps } from "./Button";
+export { Citation } from "./Citation";
 export {
-  Citation,
   ContentBadges,
   type ContentOrigin,
   type ContentStatus,

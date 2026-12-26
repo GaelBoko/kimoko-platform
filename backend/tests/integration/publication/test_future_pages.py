@@ -1,5 +1,5 @@
 # ruff: noqa: F811  (the `world` fixture is imported by name from the service tests)
-"""The campaign of a future page of a publication « document entier » (E11.7a, ADR 0078; R15,
+"""The campaign of a future page of a publication « document entier » (E11.7a, ADR 0079; R15,
 H-03; INV-3, INV-5, INV-11, DB-17).
 
 Real private database (`app_rw` through the services). The publication is written by SQL, the way

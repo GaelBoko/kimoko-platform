@@ -1,4 +1,4 @@
-"""The future pages of a publication « document entier » (R15, H-03; E11.7a, ADR 0078)."""
+"""The future pages of a publication « document entier » (R15, H-03; E11.7a, ADR 0079)."""
 
 from __future__ import annotations
 

@@ -7,7 +7,7 @@ const config: NextConfig = {
   ...(process.platform === "win32" ? {} : { output: "standalone" as const }),
   poweredByHeader: false,
   reactStrictMode: true,
-  transpilePackages: ["@kimoko/i18n"],
+  transpilePackages: ["@kimoko/api-public", "@kimoko/i18n", "@kimoko/ui"],
 };
 
 export default config;

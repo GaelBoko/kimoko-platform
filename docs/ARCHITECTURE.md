@@ -533,10 +533,10 @@ Réalisation (E6.1a) : `ingestion.recognize_page` ne traite que le **texte natif
 | `ingestion.rerun_ocr` | ingest | `PageRecognitionRequested` (commande `kimoko ingestion rerun`, E6.4, ADR 0045) | Nouvelle version de `page_text` pour un moteur ou une version nouveaux, page scellée intacte |
 | `publication.run_checks` | publication | `PublicationAuthorized`, recontrôle | Campagne de contrôles |
 | `publication.generate_public_copy` | publication (`worker-publisher`) | `PublicationReady` (demande passée à `ready`, E11.3b, ADR 0072) | Copie publique + écriture bucket `public`, `pub`, lignes privées, journal `PUBLICATION_PUBLISHED` → `PublicationPublished` (E11.3b3) |
-| `publication.on_page_archived` | publication (`default`) | `PageArchived` | Pages futures (H-03) : campagne limitée à la page (E11.7a, ADR 0078) |
-| `publication.on_publication_published` | publication (`default`) | `PublicationPublished` | Rattrapage des pages futures écartées de la publication car archivées pendant sa campagne (E11.7a, ADR 0078) |
+| `publication.on_page_archived` | publication (`default`) | `PageArchived` | Pages futures (H-03) : campagne limitée à la page (E11.7a, ADR 0079) |
+| `publication.on_publication_published` | publication (`default`) | `PublicationPublished` | Rattrapage des pages futures écartées de la publication car archivées pendant sa campagne (E11.7a, ADR 0079) |
 | `archiving.on_seal_verification_requested` | fixity | `SealVerificationRequested` | Recalcule les empreintes d'une page et les compare à son manifeste → `fixity_check` |
-| `publication.on_document_sealed` | publication | `DocumentSealed` | Non codé (E11.7a, ADR 0078) : après le scellement, plus aucune page ne s'archive (INV-10), donc plus de page future |
+| `publication.on_document_sealed` | publication | `DocumentSealed` | Non codé (E11.7a, ADR 0079) : après le scellement, plus aucune page ne s'archive (INV-10), donc plus de page future |
 | `publication.on_page_withdrawn` | publication | `PageWithdrawn` | Remplace la page publique par la mention de retrait |
 | `publication.on_consent_revoked` | publication | `ConsentRevoked` | Retire les pages concernées |
 | `publication.unpublish` | publication | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended` | Désactive / supprime la copie publique, purge le cache, OAI-PMH `deleted` |
@@ -666,7 +666,7 @@ stateDiagram-v2
 
 ### 12.4 Sceller un document (P6)
 
-`POST /documents/{id}/seal` avec la confirmation forte → `DocumentSealService` (une transaction) : verrou du document, vérification de l'absence de brouillons, droit, `sealed_at`, journal `DOCUMENT_SEALED`, outbox `DocumentSealed` (aucun handler de publication : plus aucune page ne s'archive, donc plus de page future, ADR 0078). Le trigger de base refuse ensuite toute insertion de page (INV-10).
+`POST /documents/{id}/seal` avec la confirmation forte → `DocumentSealService` (une transaction) : verrou du document, vérification de l'absence de brouillons, droit, `sealed_at`, journal `DOCUMENT_SEALED`, outbox `DocumentSealed` (aucun handler de publication : plus aucune page ne s'archive, donc plus de page future, ADR 0079). Le trigger de base refuse ensuite toute insertion de page (INV-10).
 
 ### 12.5 Corriger une erreur (P7)
 
@@ -713,7 +713,7 @@ Reconstruction (E11.3c, ADR 0073) : `kimoko publisher rebuild --org <slug>` (dan
 
 `PageArchived` → `publication.on_page_archived` : pour chaque publication active du document avec `include_future_pages = true` (et si le paramètre d'organisation `publication.auto_publish_future_pages` est actif), campagne de contrôles limitée à la page ; tout `passed` → génération et publication de la page ; sinon la page reste non publiée, la demande passe en `needs_correction` pour cette page, l'auteur est notifié, les pages déjà publiées ne sont pas affectées.
 
-Réalisation (E11.7a, ADR 0078) : H-03 vit dans `publication/services/future_pages.py` (`check_future_pages`), pas dans un module `workflows`. Les handlers `publication.on_page_archived` et `publication.on_publication_published` tournent sur la file `default` et n'écrivent jamais la zone publique (INV-3). La demande **reste `published`** (aucune transition vers `needs_correction`) : une page bloquée donne une entrée `publication_history` `CHECK_FAILED` et la notification `publication_needs_correction` à `requested_by`. Une page qui passe tout émet `PublicationPageReady`, que le publisher consommera en E11.7b. `publication.on_publication_published` rattrape les pages archivées pendant la campagne de la demande, que `publish_ready_request` écarte (`checked_pages`, INV-11). Une publication suspendue n'en reçoit pas (rattrapage à la reprise, E12.1). `publication.on_document_sealed` n'est pas codé : après le scellement, plus aucune page ne s'archive (INV-10).
+Réalisation (E11.7a, ADR 0079) : H-03 vit dans `publication/services/future_pages.py` (`check_future_pages`), pas dans un module `workflows`. Les handlers `publication.on_page_archived` et `publication.on_publication_published` tournent sur la file `default` et n'écrivent jamais la zone publique (INV-3). La demande **reste `published`** (aucune transition vers `needs_correction`) : une page bloquée donne une entrée `publication_history` `CHECK_FAILED` et la notification `publication_needs_correction` à `requested_by`. Une page qui passe tout émet `PublicationPageReady`, que le publisher consommera en E11.7b. `publication.on_publication_published` rattrape les pages archivées pendant la campagne de la demande, que `publish_ready_request` écarte (`checked_pages`, INV-11). Une publication suspendue n'en reçoit pas (rattrapage à la reprise, E12.1). `publication.on_document_sealed` n'est pas codé : après le scellement, plus aucune page ne s'archive (INV-10).
 
 ### 12.8 Retirer, expirer, suspendre une publication
 
@@ -860,6 +860,8 @@ Dépendances autorisées : `web` → `ui`, `api-private`, `i18n` ; `portal` → 
 ### 16.3 Portail (`apps/portal`)
 
 Rendu serveur, cache HTTP court (`s-maxage=300`) avec clés de purge par publication, poids cible < 300 Ko par page hors image, accessibilité WCAG 2.1 AA / RGAA. Routes : accueil, résultats, organisation, publication, page (`p/[org]/[slug]/[number]`), mentions légales.
+
+Mise en œuvre (E11.6a) : routes `/` (publications récentes et organisations, curseurs `cursor` et `organizations`) et `/o/[org]` (tri `sort=recent|title|date`), liens simples `<a>`, tri et pagination sans JavaScript. Le portail appelle `public-api` directement (`KIMOKO_PUBLIC_API_URL`) et lui transmet le seul en-tête `X-Forwarded-For` du visiteur. **Aucun cache pour l'instant**, en écart au `s-maxage=300` ci-dessus, tant qu'aucun cache avec purge n'est déployé ([ADR 0078](adr/0078-portail-sans-cache-et-adresse-du-visiteur.md)). Les autres routes viennent avec E11.6b et E11.6c.
 
 ### 16.4 Composants de confiance (uniques)
 

@@ -1,4 +1,4 @@
-# 0078 — Pages futures : campagne limitée à la page, demande laissée `published`
+# 0079 — Pages futures : campagne limitée à la page, demande laissée `published`
 
 - Statut : proposé
 - Date : 26/12/2026

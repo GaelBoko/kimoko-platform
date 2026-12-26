@@ -6,7 +6,7 @@ that `authorize` or `recheck` opened, then move the request out of `checking`. T
 decrypted files (E10.3c2, ADR 0063) run there, through the seal verification of `archiving`. The
 publisher (E11) replays them on the public copy.
 
-`publication.on_page_archived` and `publication.on_publication_published` (E11.7a, ADR 0078) run
+`publication.on_page_archived` and `publication.on_publication_published` (E11.7a, ADR 0079) run
 the campaign of each future page of a publication « document entier » (R15, H-03): the page just
 archived, and the pages archived while the request was checked, which the publisher left out
 (INV-11). Also on `default`, for the same rules on files.

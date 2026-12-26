@@ -93,7 +93,7 @@ class PublicationPublished(DomainEvent):
 class PublicationPageReady(DomainEvent):
     """Every blocking rule of the campaign `run_id` of the future page `page_id` is `passed`
     (INV-11): the publisher may add the page to the publication online (R15, H-03; E11.7a,
-    ADR 0078). Sent by the campaign of a future page, in its transaction."""
+    ADR 0079). Sent by the campaign of a future page, in its transaction."""
 
     event_type: ClassVar[str] = "PublicationPageReady"
     aggregate_type: ClassVar[str] = "publication_request"

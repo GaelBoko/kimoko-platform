@@ -1,4 +1,4 @@
-"""The future pages of a publication « document entier » (R15, H-03; E11.7a, ADR 0078). Pure.
+"""The future pages of a publication « document entier » (R15, H-03; E11.7a, ADR 0079). Pure.
 
 A page archived after the campaign that led to the publication was not checked by it: the
 publisher leaves it out (INV-11) and it follows this path instead. It joins the publication only

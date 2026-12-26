@@ -1,11 +1,11 @@
-# RCT-E11-10 — Contrôler une page future d'une publication « document entier »
+# RCT-E11-11 — Contrôler une page future d'une publication « document entier »
 
 | | |
 |---|---|
 | Tâche | E11.7a |
 | Version minimale | `main` après fusion d'E11.7a |
 | Durée | ~40 min |
-| Règles vérifiées | R15, H-03, H-31, INV-3, INV-6, INV-9, INV-11, ADR 0078 |
+| Règles vérifiées | R15, H-03, H-31, INV-3, INV-6, INV-9, INV-11, ADR 0079 |
 
 ## Objectif
 

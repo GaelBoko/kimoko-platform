@@ -577,7 +577,7 @@ async def test_a_replay_after_a_private_rollback_takes_the_pub_ids_again(
     assert await _state(world, request_id) == "published"
 
 
-# --- Pages archived during the campaign (INV-11; E11.7a, ADR 0078) -------------------------
+# --- Pages archived during the campaign (INV-11; E11.7a, ADR 0079) -------------------------
 
 
 async def test_inv11_a_page_archived_after_the_campaign_started_is_left_to_the_future_pages(

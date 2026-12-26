@@ -91,7 +91,8 @@
 | 0075 | Pages publiques : médias de bloc, redirections et positions | proposé | E11.4b | [0075-pages-publiques-medias-et-redirections.md](0075-pages-publiques-medias-et-redirections.md) |
 | 0076 | Recherche publique : correspondance par le texte, estimation plafonnée, pas de surlignage | proposé | E11.4c | [0076-recherche-publique.md](0076-recherche-publique.md) |
 | 0077 | OAI-PMH : statut lu avec la publication, Dublin Core sans donnée personnelle | proposé | E11.5 | [0077-oai-pmh.md](0077-oai-pmh.md) |
-| 0078 | Pages futures : campagne limitée à la page, demande laissée `published` | proposé | E11.7a | [0078-pages-futures-campagne-par-page.md](0078-pages-futures-campagne-par-page.md) |
+| 0078 | Portail sans cache et adresse du visiteur transmise à l'API publique | proposé | E11.6a | [0078-portail-sans-cache-et-adresse-du-visiteur.md](0078-portail-sans-cache-et-adresse-du-visiteur.md) |
+| 0079 | Pages futures : campagne limitée à la page, demande laissée `published` | proposé | E11.7a | [0079-pages-futures-campagne-par-page.md](0079-pages-futures-campagne-par-page.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

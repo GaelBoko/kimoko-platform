@@ -14,7 +14,7 @@ may be given up (DOM-07). The states after `ready` are reached by the publisher,
 
 A published request never goes back to `needs_correction` for a future page (H-03): the request
 stays `published` and the page alone « needs correction », carried by its own campaign, a
-`CHECK_FAILED` entry of the history and a notification (E11.7a, ADR 0078).
+`CHECK_FAILED` entry of the history and a notification (E11.7a, ADR 0079).
 
 The transitions are data; the database carries no copy of them (a service moves the state).
 """

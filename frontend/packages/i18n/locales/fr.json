@@ -1348,5 +1348,66 @@
         "name": "Sources"
       }
     }
+  },
+  "portal": {
+    "skip": "Aller au contenu",
+    "navigation": "Navigation principale",
+    "home": "Accueil",
+    "footer": "{{app}}, portail public des archives publiées",
+    "tagline": "{{app}} commence par la source et se poursuit par la conversation.",
+    "intro": "Des archives publiées page par page par les organisations qui les conservent. Chaque contenu montre son origine, son statut et son niveau de validation.",
+    "publications": {
+      "title": "Publications",
+      "recent": "Publications récentes",
+      "older": "Publications plus anciennes",
+      "next": "Publications suivantes",
+      "first": "Revenir au début de la liste",
+      "none": "Aucune publication pour le moment. Les archives apparaîtront ici dès qu’une organisation en publiera.",
+      "noneFrom": "Cette organisation n’a aucune publication pour le moment.",
+      "noneHere": "Aucune autre publication dans cette liste.",
+      "document": "Document : {{date}}",
+      "undated": "Document sans date",
+      "undatedShort": "Sans date",
+      "pages_one": "{{count}} page publiée",
+      "pages_other": "{{count}} pages publiées"
+    },
+    "dates": {
+      "range": "{{start}} – {{end}}",
+      "decade": "années {{year}}"
+    },
+    "sort": {
+      "label": "Trier les publications",
+      "by": "Trier par",
+      "recent": "Publication récente",
+      "title": "Titre",
+      "date": "Date du document"
+    },
+    "organizations": {
+      "title": "Organisations",
+      "one": "Organisation",
+      "next": "Organisations suivantes",
+      "first": "Premières organisations",
+      "back": "Retour à l’accueil"
+    },
+    "errors": {
+      "retry": "Réessayer",
+      "notFound": {
+        "title": "Page introuvable",
+        "text": "Cette adresse ne correspond à aucun contenu publié. Vérifiez-la, ou repartez de l’accueil.",
+        "action": "Aller à l’accueil"
+      },
+      "unavailable": {
+        "title": "Le portail ne répond pas",
+        "text": "Les archives publiées n’ont pas pu être chargées. Réessayez dans quelques instants."
+      },
+      "rateLimited": {
+        "title": "Trop de demandes",
+        "text": "Vous avez ouvert beaucoup de pages en peu de temps. Attendez une minute, puis réessayez."
+      },
+      "staleList": {
+        "title": "Cette suite de liste n’est plus valable",
+        "text": "Le lien a expiré ou a été modifié. Reprenez la liste depuis le début."
+      }
+    }
   }
 }

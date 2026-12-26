@@ -47,10 +47,12 @@ pour `clamav`).
 | `api` | API privée (`kimoko api`, image `kimoko-backend` de `backend/Dockerfile`) ; santé `GET /api/v1/ready` | edge, private |
 | `worker-publisher` | File `publication` (`kimoko worker --queue publication`) : **seul** processus avec les identifiants d'écriture de la zone publique (`publisher_writer`, `svc-public-writer`, INV-3) ; pas d'antivirus (ADR 0071) | private, public |
 | `public-api` | API publique en lecture seule (`kimoko public-api`), aucune variable ni réseau privé (INV-3) ; santé `GET /public/v1/ready` | edge, public |
+| `portal` | Portail public (Next.js, image `kimoko-portal`) : appelle `public-api` seulement, aucune variable ni réseau privé (INV-3) ; santé `GET /api/health` | edge |
 | `migrate` | `kimoko migrate` : `alembic upgrade head` sur les deux bases (rôle `app_owner`). Profil `tools` : lancé par `make migrate`, jamais par `make dev` | private, public |
 | `proxy` | Caddy : **seul** service qui publie des ports sur l'hôte | ingress, edge |
 
-Les workers, `web` et `portal` rejoignent la stack avec les epics qui les créent (E2.3, E4, E11).
+Les workers et `web` rejoignent la stack avec les epics qui les créent (E2.3, E4) ; `portal` l'a
+rejointe avec E11.6a.
 Chaque service backend reçoit exactement les variables de sa classe de configuration
 (`kimoko.core.config`), ce que vérifie aussi `test_compose_isolation.py`.
 
@@ -80,8 +82,6 @@ Le proxy sert quatre sites sous `KIMOKO_DOMAIN` (par défaut `kimoko.localhost`)
 
 Les navigateurs résolvent `*.localhost` vers `127.0.0.1` sans configuration. Pour `curl`, ajouter
 au besoin `--resolve app.kimoko.localhost:443:127.0.0.1`.
-
-Tant que l'API et les fronts n'existent pas, `app.` et `portail.` répondent 502 : c'est attendu.
 
 ### Ports
 

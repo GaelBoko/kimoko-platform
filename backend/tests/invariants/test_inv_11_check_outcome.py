@@ -299,7 +299,7 @@ async def test_no_parameter_of_an_organisation_turns_a_blocking_result_into_a_su
 async def test_a_future_page_with_an_uncertain_blocking_result_is_never_sent_to_the_publisher(
     world: World,
 ):
-    """H-03 (E11.7a, ADR 0078): a future page is published without a new human validation only
+    """H-03 (E11.7a, ADR 0079): a future page is published without a new human validation only
     when every blocking rule of its own campaign is `passed`; `uncertain` is not."""
     await world.page(_text("première"))
     await published(world)

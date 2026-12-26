@@ -1,4 +1,4 @@
-"""The campaign of a future page (R15, H-03; DOMAIN_MODEL.md §9.14; E11.7a, ADR 0078).
+"""The campaign of a future page (R15, H-03; DOMAIN_MODEL.md §9.14; E11.7a, ADR 0079).
 
 The place of H-03 that the pack names `publication.workflows.future_pages`. Called by the
 handlers of `PageArchived` and `PublicationPublished`, in their transaction: for each publication

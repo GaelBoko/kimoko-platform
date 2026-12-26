@@ -439,7 +439,10 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 | E11.4b | Pages publiques : liste (ordre numéro ou chronologie), page (§10.2), fichiers et médias de bloc (`302`), positions des mots, citation (`/cite`) | `API_SPECIFICATION.md` §10.1, §10.2 ; API-17 ; INV-8 ; ADR 0075 |
 | E11.4c | Recherche publique `/search` sur `pub.search_entry` (P9) : publications actives et non expirées seulement, page trouvée par son texte (titre en bonus), extrait `<mark>`, `total_estimate` plafonné à 1 000, pas de `highlights` ; débit 60/min/IP ; test canari | `API_SPECIFICATION.md` §10.1 ; INV-9 ; P9 ; ADR 0076 |
 | E11.5 | OAI-PMH `oai_dc` (`GET` et `POST`, six verbes, sets par organisation, `resumptionToken` signé), suppressions exposées (publication retirée, suspendue ou expirée servie comme supprimée), Dublin Core complété par le publisher, débit 30/min/IP | `API_SPECIFICATION.md` §11 ; DB-26 ; API-17 ; ADR 0077 |
-| E11.6 | Portail Next.js : accueil, recherche multi-organisations + filtres, organisation, publication (ordre / chronologie), page, citer, signaler | `ARCHITECTURE.md` (zone publique, portail) |
+| E11.6a | Portail Next.js, socle : accueil (publications récentes, organisations), page d'une organisation (tris), page introuvable et pannes, rendu serveur sans cache, conteneur `portal` | `ARCHITECTURE.md` §16.3 ; INV-3 ; ADR 0003, 0078 |
+| E11.6b | Portail : publication (ordre / chronologie), page, citer | `ARCHITECTURE.md` §16.3, §16.4 ; H-18 ; INV-8 |
+| E11.6c | Portail : recherche multi-organisations, filtres, surlignage | P9 ; INV-9 ; ADR 0076 |
+| E11.6d | Portail : tests de bout en bout P8 et P9, canari (« Signaler » : E12.2) | P8, P9 ; INV-3, INV-9 |
 | E11.7 | Pages futures d'une publication « document entier » | H-03 |
 | E11.8 🔷 ROAD-05 | Organisation canari (seed `dev` et `staging`) et test canari anti-fuite exécuté en CI | SEC-19 ; `dossier-technique.md` §12.4 |
 
