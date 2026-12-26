@@ -10,6 +10,15 @@
     ],
     "jsx": "preserve"
   },
-  "include": ["next-env.d.ts", "app", "tests", "next.config.ts", ".next/types/**/*.ts"],
+  "include": [
+    "next-env.d.ts",
+    "app",
+    "components",
+    "lib",
+    "tests",
+    "next.config.ts",
+    "vitest.config.ts",
+    ".next/types/**/*.ts"
+  ],
   "exclude": ["node_modules"]
 }

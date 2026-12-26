@@ -3,11 +3,8 @@
 // applications can use them, server or client side. A colour never carries a meaning alone.
 import { defaultLanguage, type Language, resources } from "@kimoko/i18n";
 import { clsx } from "clsx";
-import { useState } from "react";
 
-import { Button } from "./Button";
-
-const words = (lang: Language) => resources[lang].translation.trust;
+export const words = (lang: Language) => resources[lang].translation.trust;
 
 export type ContentStatus = keyof ReturnType<typeof words>["statuses"];
 export type ContentOrigin = keyof ReturnType<typeof words>["origins"];
@@ -96,35 +93,5 @@ export function Unsourced({ lang = defaultLanguage }: { lang?: Language }) {
     <span className="inline-block rounded-full border border-dashed border-late px-2 text-sm text-late">
       {words(lang).unsourced}
     </span>
-  );
-}
-
-/**
- * Stable reference of a published page (H-18) and its "Citer" button. Not shown anywhere yet:
- * the private API gives no public identifier.
- */
-export function Citation({
-  identifier,
-  lang = defaultLanguage,
-}: {
-  identifier: string;
-  lang?: Language;
-}) {
-  const t = words(lang);
-  const [outcome, setOutcome] = useState<string | null>(null);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(identifier);
-      setOutcome(t.copied);
-    } catch {
-      setOutcome(t.copyFailed);
-    }
-  };
-  return (
-    <p className="flex flex-wrap items-center gap-3">
-      <code className="[overflow-wrap:anywhere] select-all">{identifier}</code>
-      <Button onClick={() => void copy()}>{t.cite}</Button>
-      <span role="status">{outcome}</span>
-    </p>
   );
 }

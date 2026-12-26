@@ -603,6 +603,26 @@ services:
       resources:
         limits: { cpus: "0.25", memory: 128m }
 
+  # Public portal: calls public-api only, through `edge`; no private variable, secret or network
+  # (INV-3, ADR 0003).
+  portal:
+    <<: *hardening
+    build:
+      context: ../../frontend
+      dockerfile: apps/portal/Dockerfile
+    image: kimoko-portal:dev
+    container_name: kimoko-portal
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      KIMOKO_PUBLIC_API_URL: http://public-api:8000
+    networks: [edge]
+    depends_on:
+      public-api: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 1g }
+
   # One-shot `alembic upgrade head` on both databases (`make migrate`). Profile `tools`: not
   # started by `make dev`; `docker compose run migrate` enables it.
   migrate:
