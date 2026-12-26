@@ -6,4 +6,4 @@ Socle visuel « Le Registre » et composants d'affichage partagés par la PWA et
 - `src/fonts/` : sous-ensembles hébergés dans le dépôt (aucun CDN), français et lingala, licence OFL. « Registre Titre » dérive de Noto Serif, « Registre Texte » de Source Sans 3 (nom réservé par la licence, d'où le renommage). Reconstruction : `build_fonts.py`.
 - `<Button>` : variantes `primary` (une seule par écran), `outline`, `quiet` ; `asChild` pour un lien.
 
-- Composants de confiance uniques (`CLAUDE.md` §9.3, `docs/ARCHITECTURE.md` §16.4) : `<ContentBadges>`, `<Unsourced>`, `<Citation>` (prêt, affiché nulle part tant que l'API ne donne pas d'identifiant public). Ils lisent leurs textes dans `@kimoko/i18n`. `<SealBadge>` viendra avec l'archivage (E5).
+- Composants de confiance uniques (`CLAUDE.md` §9.3, `docs/ARCHITECTURE.md` §16.4) : `<ContentBadges>`, `<Unsourced>`, `<Citation>`, `<SealBadge>`. Ils lisent leurs textes dans `@kimoko/i18n`. `<Citation published={…}>` (portail) ajoute l'identifiant public, le lien permanent et les formats bibliographiques ; seul son bouton de copie s'exécute dans le navigateur.

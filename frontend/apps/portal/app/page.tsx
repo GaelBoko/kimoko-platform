@@ -1,7 +1,7 @@
-import { buttonVariants } from "@kimoko/ui/button";
 import type { Metadata } from "next";
 
 import { Notice } from "../components/Notice";
+import { Pager } from "../components/Pager";
 import { PublicationRegister } from "../components/PublicationRegister";
 import { failureOf, listOrganizations, listPublications } from "../lib/api";
 import { organizationPath, type SearchParams, single, withQuery } from "../lib/links";
@@ -56,20 +56,14 @@ export default async function HomePage({ searchParams }: Props) {
           ) : (
             <PublicationRegister items={items} showOrganization />
           )}
-          {(cursor !== undefined || next !== null) && (
-            <p className="more">
-              {next !== null && (
-                <a className={buttonVariants()} href={withQuery("/", { cursor: next })}>
-                  {t.publications.older}
-                </a>
-              )}
-              {cursor !== undefined && (
-                <a className={buttonVariants({ variant: "link" })} href="/">
-                  {t.publications.first}
-                </a>
-              )}
-            </p>
-          )}
+          <Pager
+            next={
+              next === null
+                ? null
+                : { href: withQuery("/", { cursor: next }), label: t.publications.older }
+            }
+            first={cursor === undefined ? null : { href: "/", label: t.publications.first }}
+          />
         </section>
         {(orgs.length > 0 || organizationsCursor !== undefined) && (
           <section aria-labelledby="organizations">

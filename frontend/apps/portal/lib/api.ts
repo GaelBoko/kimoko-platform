@@ -3,8 +3,12 @@ import { type components, createPublicApiClient } from "@kimoko/api-public";
 import { headers } from "next/headers";
 import { cache } from "react";
 
+export type { components };
 export type PublicationSummary = components["schemas"]["PublicationSummary"];
 export type OrganizationBrief = components["schemas"]["OrganizationBrief"];
+export type PageSummary = components["schemas"]["PageSummary"];
+export type PublicPage = components["schemas"]["PublicPage"];
+export type PageBlock = components["schemas"]["PageBlock"];
 export type DateRange = components["schemas"]["DateRange"];
 
 export type Failure = "notFound" | "staleList" | "rateLimited" | "unavailable";
@@ -13,8 +17,13 @@ export type Outcome<T> = { ok: true; data: T } | { ok: false; failure: Failure }
 export const SORTS = ["recent", "title", "date"] as const;
 export type Sort = (typeof SORTS)[number];
 
+export const ORDERS = ["number", "chronology"] as const;
+export type Order = (typeof ORDERS)[number];
+
 const TIMEOUT_MS = 10_000;
 const PAGE_SIZE = 20;
+/** Pages of a publication: short rows, read in sequence. */
+const PAGES_SIZE = 50;
 
 async function client() {
   // The API counts requests per address (ADR 0074): without the visitor's own address, as set by
@@ -75,6 +84,39 @@ export const readOrganization = cache(async (slug: string) => {
   return outcome(
     api.GET("/public/v1/organizations/{org_slug}", {
       params: { path: { org_slug: slug } },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }),
+  );
+});
+
+export const readPublication = cache(async (org: string, slug: string) => {
+  const api = await client();
+  return outcome(
+    api.GET("/public/v1/publications/{org_slug}/{slug}", {
+      params: { path: { org_slug: org, slug } },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }),
+  );
+});
+
+export const listPages = cache(async (org: string, slug: string, order: Order, cursor?: string) => {
+  const api = await client();
+  return outcome(
+    api.GET("/public/v1/publications/{org_slug}/{slug}/pages", {
+      params: {
+        path: { org_slug: org, slug },
+        query: { order, limit: PAGES_SIZE, ...(cursor !== undefined && { cursor }) },
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }),
+  );
+});
+
+export const readPage = cache(async (org: string, slug: string, number: number) => {
+  const api = await client();
+  return outcome(
+    api.GET("/public/v1/publications/{org_slug}/{slug}/pages/{number}", {
+      params: { path: { org_slug: org, slug, number } },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }),
   );

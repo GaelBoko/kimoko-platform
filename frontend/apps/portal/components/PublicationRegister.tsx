@@ -1,16 +1,8 @@
-import { fill, language, messages } from "../app/i18n";
+import { fill, messages } from "../app/i18n";
 import type { PublicationSummary, Sort } from "../lib/api";
+import { publishedPages } from "../lib/counts";
 import { documentDate, documentYear, folioDate } from "../lib/dates";
 import { organizationPath, publicationPath } from "../lib/links";
-
-const plural = new Intl.PluralRules(language);
-const count = new Intl.NumberFormat(language);
-
-function pages(total: number): string {
-  const t = messages.portal.publications;
-  const text = plural.select(total) === "one" ? t.pages_one : t.pages_other;
-  return fill(text, { count: count.format(total) });
-}
 
 /** The margin shows what the list is sorted by: the date of publication, or of the document. */
 function Folio({ publication, sort }: { publication: PublicationSummary; sort: Sort }) {
@@ -56,7 +48,7 @@ export function PublicationRegister({
                 {showOrganization && <a href={organizationPath(item.org.slug)}>{item.org.name}</a>}
                 {item.doc_type && <span>{item.doc_type}</span>}
                 <span>{date === null ? t.undated : fill(t.document, { date })}</span>
-                <span>{pages(item.public_page_count)}</span>
+                <span>{publishedPages(item.public_page_count)}</span>
               </p>
             </article>
           </li>

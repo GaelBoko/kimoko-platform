@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
-import axe from "axe-core";
-import type { ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import NotFound from "../app/not-found";
 import OrganizationPage, { generateMetadata } from "../app/o/[org]/page";
 import HomePage, { generateMetadata as homeMetadata } from "../app/page";
 import { type Answer, list, publication, stubApi } from "./fixtures";
+import { dom, expectAccessible, href, text } from "./support";
 
 const visitor = vi.hoisted(() => ({ headers: new Headers() }));
 vi.mock("next/headers", () => ({ headers: () => Promise.resolve(visitor.headers) }));
@@ -22,12 +20,6 @@ const ORGANIZATIONS = "/public/v1/organizations";
 const LOKANDA = `${ORGANIZATIONS}/lokanda`;
 const org = { slug: "lokanda", name: "Communauté des piroguiers de Lokanda" };
 
-function dom(element: ReactNode): Document {
-  document.documentElement.lang = "fr";
-  document.title = "x";
-  document.body.innerHTML = renderToStaticMarkup(<main>{element}</main>);
-  return document;
-}
 const home = async (query = {}) => dom(await HomePage({ searchParams: Promise.resolve(query) }));
 const organization = async (query = {}) =>
   dom(
@@ -36,18 +28,6 @@ const organization = async (query = {}) =>
       searchParams: Promise.resolve(query),
     }),
   );
-const text = (node: ParentNode | null, selector: string) =>
-  [...(node?.querySelectorAll(selector) ?? [])].map((found) => found.textContent?.trim());
-const href = (node: Document, label: string) =>
-  [...node.querySelectorAll("a")].find((link) => link.textContent === label)?.getAttribute("href");
-
-async function expectAccessible(page: Document) {
-  const { violations } = await axe.run(page, {
-    rules: { "color-contrast": { enabled: false } }, // no layout in jsdom
-  });
-  expect(violations.map((violation) => violation.id)).toEqual([]);
-}
-
 beforeEach(() => {
   visitor.headers = new Headers({ "x-forwarded-for": "203.0.113.7", cookie: "secret=1" });
   vi.stubEnv("KIMOKO_PUBLIC_API_URL", "http://public-api:8000");

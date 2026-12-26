@@ -32,7 +32,7 @@ Compte `author@dev.local`, un document à soi avec une page en construction cont
 
 - Le statut et la validation ne se changent pas encore à l'écran ([RCT-E4-05](RCT-E4-05-qualifier-et-valider-un-bloc.md) par l'API).
 - La confirmation du type par un archiviste n'a pas d'écran.
-- La référence stable d'une page (« Citer ») viendra avec la publication.
+- La référence stable d'une page (« Citer ») n'est pas jouée ici : voir [RCT-E5-04](RCT-E5-04-archiver-depuis-l-editeur.md) et, sur le portail, [RCT-E11-12](RCT-E11-12-lire-et-citer-une-page-publiee.md).
 
 ## Remise en état
 
@@ -43,3 +43,4 @@ Aucune.
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
 | 08/12/2026 | `task/E4.7f-trust-sources` | Claude | non jouée | Couvert par `apps/web/tests/sources.test.tsx` (API simulée) ; étapes 1, 3 et 4 (liste) essayées par un navigateur piloté contre l'API réelle sur une pile jetable (`frontend/e2e`, 375 px et bureau) |
+| 26/12/2026 | task/E11.6b-publication-page | | non jouée | Limite « Citer » mise à jour. |

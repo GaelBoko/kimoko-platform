@@ -861,7 +861,9 @@ Dépendances autorisées : `web` → `ui`, `api-private`, `i18n` ; `portal` → 
 
 Rendu serveur, cache HTTP court (`s-maxage=300`) avec clés de purge par publication, poids cible < 300 Ko par page hors image, accessibilité WCAG 2.1 AA / RGAA. Routes : accueil, résultats, organisation, publication, page (`p/[org]/[slug]/[number]`), mentions légales.
 
-Mise en œuvre (E11.6a) : routes `/` (publications récentes et organisations, curseurs `cursor` et `organizations`) et `/o/[org]` (tri `sort=recent|title|date`), liens simples `<a>`, tri et pagination sans JavaScript. Le portail appelle `public-api` directement (`KIMOKO_PUBLIC_API_URL`) et lui transmet le seul en-tête `X-Forwarded-For` du visiteur. **Aucun cache pour l'instant**, en écart au `s-maxage=300` ci-dessus, tant qu'aucun cache avec purge n'est déployé ([ADR 0078](adr/0078-portail-sans-cache-et-adresse-du-visiteur.md)). Les autres routes viennent avec E11.6b et E11.6c.
+Mise en œuvre (E11.6a) : routes `/` (publications récentes et organisations, curseurs `cursor` et `organizations`) et `/o/[org]` (tri `sort=recent|title|date`), liens simples `<a>`, tri et pagination sans JavaScript. Le portail appelle `public-api` directement (`KIMOKO_PUBLIC_API_URL`) et lui transmet le seul en-tête `X-Forwarded-For` du visiteur. **Aucun cache pour l'instant**, en écart au `s-maxage=300` ci-dessus, tant qu'aucun cache avec purge n'est déployé ([ADR 0078](adr/0078-portail-sans-cache-et-adresse-du-visiteur.md)).
+
+Mise en œuvre (E11.6b) : routes `/p/[org]/[slug]` (termes de la publication, pages `order=number|chronology`, 50 par liste, curseur) et `/p/[org]/[slug]/[number]` (blocs et marques de confiance, erratum, pages voisines, citation et exports, PDF et empreinte si le téléchargement est autorisé ; lien canonique = permalien). Un numéro non canonique (`012`, `0`, `12a`) répond `404` sans appel à l'API. La recherche vient avec E11.6c ; les mentions légales restent à faire.
 
 ### 16.4 Composants de confiance (uniques)
 
@@ -869,7 +871,7 @@ Mise en œuvre (E11.6a) : routes `/` (publications récentes et organisations, c
 |---|---|---|
 | `<ContentBadges status origin validation>` | Statut, origine, niveau de validation | Couleur + icône + texte, jamais la couleur seule |
 | `<Unsourced>` | « Non sourcé » | Obligatoire pour tout contenu sans source |
-| `<Citation>` | Référence stable et bouton « Citer » | Identifiant public H-18 |
+| `<Citation>` | Référence stable et bouton « Citer » ; avec la propriété `published` (portail) : identifiant public, « Copier la citation » (avec le permalien) et formats d'export. Seul le bouton de copie s'exécute dans le navigateur | Identifiant public H-18 |
 | `<SealBadge>` | Cadenas, empreinte courte, date d'archivage | Pages archivées |
 
 Ils vivent dans `packages/ui` et sont utilisés par les deux applications. Aucune autre implémentation n'est admise.

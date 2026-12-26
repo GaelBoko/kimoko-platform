@@ -133,6 +133,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E11-09](RCT-E11-09-moissonner-en-oai-pmh.md) | Moissonner en OAI-PMH : six verbes, `GET` et `POST`, sets, Dublin Core, moissonnage sélectif, `resumptionToken`, enregistrements supprimés (retrait, suspension, expiration), erreurs du protocole, débit, validateur externe, canari | E11.5 | E11.5 | jouable (non jouée) |
 | [RCT-E11-10](RCT-E11-10-consulter-l-accueil-et-une-organisation-du-portail.md) | Consulter le portail : accueil, organisation, trois tris, pagination, dates, pannes et `404`, `429`, clavier, 375 px, mode sombre, retrait visible au rechargement, conteneur sans variable privée, canari | E11.6a | E11.6a | jouable (non jouée) |
 | [RCT-E11-11](RCT-E11-11-controler-une-page-future.md) | Contrôler une page future d'une publication « document entier » : campagne limitée à la page, `PublicationPageReady` si tout passe, sinon demande toujours `published`, `CHECK_FAILED` et notification `publication_needs_correction`, réglage d'organisation, `include_future_pages` et périmètre restreint, page archivée pendant la campagne écartée puis rattrapée, canari | E11.7a | E11.7a | jouable (non jouée) |
+| [RCT-E11-12](RCT-E11-12-lire-et-citer-une-page-publiee.md) | Lire et citer une page publiée : publication (deux ordres, numéros sautés), blocs et marques de confiance, « Non sourcé », erratum, image et PDF, citation et exports, téléchargement et empreinte, page retirée, `404`, clavier, 375 px, sans JavaScript, canari | E11.6b | E11.6b | jouable (non jouée) |
 
 ## Écrire une fiche
 

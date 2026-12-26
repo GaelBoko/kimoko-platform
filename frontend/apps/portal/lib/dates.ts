@@ -30,6 +30,9 @@ export function documentYear({ start, end }: DateRange): string | null {
   return (start ?? end)?.slice(0, 4) ?? null;
 }
 
+/** A moment, as a day in full ("23 novembre 2026"). */
+export const fullDay = (value: string) => DAY.format(new Date(value));
+
 /** The date of publication, as the margin of the register shows it. */
 export function folioDate(value: string): { day: string; month: string } {
   const date = new Date(value);
