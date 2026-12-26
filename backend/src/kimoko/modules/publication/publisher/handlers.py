@@ -7,6 +7,9 @@ publisher (`publisher-only`): `worker.EXTRA_HANDLERS` loads this module.
 (`PublicationReady`). It runs in `worker-publisher` only: the public zone and its settings (the
 private store and the key service, to read the archived files) are required; without them the job
 fails and stays visible instead of publishing nothing in silence.
+
+`publication.add_future_page` (E11.7b, ADR 0080) adds to its publication online a future page
+whose own campaign is ready (`PublicationPageReady`, R15, H-03), with the same requirements.
 """
 
 from __future__ import annotations
@@ -23,8 +26,9 @@ from kimoko.core.db import UnitOfWork
 from kimoko.core.handlers import ReceivedEvent, event_handler
 from kimoko.modules.archiving.api import SealVerification
 from kimoko.modules.ingestion.api import read_word_positions
-from kimoko.modules.publication.events import PublicationReady
+from kimoko.modules.publication.events import PublicationPageReady, PublicationReady
 from kimoko.modules.publication.providers.public_copy_maker import PublicCopyMaker
+from kimoko.modules.publication.publisher.future_pages import add_future_page
 from kimoko.modules.publication.publisher.service import (
     PublishTools,
     WordPositionsReader,
@@ -33,7 +37,7 @@ from kimoko.modules.publication.publisher.service import (
 from kimoko.modules.publication.publisher.zone import PublicZone
 from kimoko.modules.storage.api import KeyProvider, ObjectStore, key_provider, object_store
 
-__all__ = ["blueprint", "generate_public_copy", "publish_tools"]
+__all__ = ["add_page", "blueprint", "generate_public_copy", "publish_tools"]
 
 blueprint = procrastinate.Blueprint()
 _log = structlog.get_logger(__name__)
@@ -88,4 +92,34 @@ async def generate_public_copy(uow: UnitOfWork, received: ReceivedEvent[Publicat
         "publication_published" if outcome else "publication_skipped",
         request_id=str(received.event.request_id),
         publication_id=str(outcome.publication_id) if outcome else None,
+    )
+
+
+@event_handler(
+    blueprint, PublicationPageReady, name="publication.add_future_page", queue="publication"
+)
+async def add_page(uow: UnitOfWork, received: ReceivedEvent[PublicationPageReady]) -> None:
+    assert received.organization_id is not None  # a request belongs to an organisation
+    zone = received.resources.public_zone
+    if not isinstance(zone, PublicZone) or zone.settings is None:
+        raise RuntimeError("publication.add_future_page runs in worker-publisher only")
+    event = received.event
+    maker = PublicCopyMaker()
+    try:
+        added = await add_future_page(
+            uow,
+            zone,
+            publish_tools(zone.settings, maker),
+            organization_id=received.organization_id,
+            request_id=event.request_id,
+            publication_id=event.publication_id,
+            page_id=event.page_id,
+            run_id=event.run_id,
+        )
+    finally:
+        maker.close()
+    _log.info(
+        "publication_page_added" if added else "publication_page_skipped",
+        publication_id=str(event.publication_id),
+        page_id=str(event.page_id),
     )
