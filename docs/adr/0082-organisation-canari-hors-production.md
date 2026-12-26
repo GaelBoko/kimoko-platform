@@ -25,7 +25,7 @@ Deux écarts de documentation :
 3. **Le mot fixe `kimokocanari`** permet à la sonde d'E15.6 de chercher ce seul mot dans la recherche publique et OAI-PMH, sans stocker les chaînes aléatoires.
 4. **Aucune migration.** L'organisation est « non visible » parce qu'elle ne publie rien (INV-3) ; aucun drapeau n'est ajouté.
 5. **Journal (INV-6)** : nouvelle opération `ORGANIZATION_CREATED` dans la chaîne de l'organisation canari, acteur système `system:canary` ; `USER_PROVISIONED` et `ROLE_GRANTED` comme pour `bootstrap`.
-6. **Test `tests/security/test_canary_leak.py`** (livré en E11.8b, seconde PR de la tâche), exécuté en CI à chaque PR. Il démarre l'organisation canari par le vrai service, et une autre organisation publie une page avec un bloc exclu canari par le publisher réel. Il vérifie l'absence des chaînes :
+6. **Test `tests/security/test_canary_leak.py`**, exécuté en CI à chaque PR. Il démarre l'organisation canari par le vrai service, et une autre organisation publie une page avec un bloc exclu canari par le publisher réel. Il vérifie l'absence des chaînes :
    - dans toutes les réponses de l'API publique (catalogue, organisations, publications, pages, page, positions des mots, `/cite`, `/search`) et les six verbes OAI-PMH ;
    - dans toutes les colonnes `text`, `jsonb` et `text[]` de toutes les tables de `pub` (liste lue dans `information_schema`) ;
    - dans les objets du bucket public (octets, texte et métadonnées des PDF) ;
@@ -48,8 +48,8 @@ Deux écarts de documentation :
 - Le document canari est en `internal_visibility = restricted` (H-21) : même les autres auteurs de l'organisation ne le lisent pas.
 - Codes de sortie de la commande : 0 succès (journal technique `canary_organization_ready`, identifiants seulement) ; 1 refus d'environnement (`bootstrap_canary_refused`) ou organisation principale absente (`bootstrap_canary_main_organization_missing`) ; 2 configuration ou arguments invalides. `seed-dev` reste limité à `dev` et journalise `seeded=["canary_organization"]`.
 - Modules : `admin` dépend désormais aussi de `documents` et `archiving`, par leurs `api.py` (autorisé par les couches ; `backend/scripts/check_module_boundaries.py` mis à jour, `ARCHITECTURE.md` §5.1).
-- Test (E11.8b) : `tests/security/test_canary_leak.py` utilise le vrai rendu WeasyPrint quand il est disponible, sinon un double qui produit un vrai PDF avec tout ce qu'il reçoit (texte et métadonnées) ; il n'est jamais sauté. Il ne publie qu'une page partielle.
+- Test : `tests/security/test_canary_leak.py` utilise le vrai rendu WeasyPrint quand il est disponible, sinon un double qui produit un vrai PDF avec tout ce qu'il reçoit (texte et métadonnées) ; il n'est jamais sauté. Il ne publie qu'une page partielle.
 - Données : une organisation canari en `dev` et `staging` ; rejouer la commande ne change rien.
 - Journal : nouvelle opération `ORGANIZATION_CREATED` au catalogue (`DOMAIN_MODEL.md` §12).
-- Documentation : `SECURITY_MODEL.md` §19 (§20 avec E11.8b), `DEPLOYMENT.md` §5 et §16, `DATABASE_DESIGN.md` §18.3.
+- Documentation : `SECURITY_MODEL.md` §19 et §20, `DEPLOYMENT.md` §5 et §16, `DATABASE_DESIGN.md` §18.3.
 - Réversibilité : la commande n'a pas d'effet en production ; E15.6 lèvera la restriction et ajoutera la sonde.

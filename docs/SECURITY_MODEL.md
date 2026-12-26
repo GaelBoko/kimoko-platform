@@ -653,7 +653,7 @@ Toute réponse à incident est journalisée ; les incidents touchant des donnée
 | Test | Emplacement / outil | Fréquence |
 |---|---|---|
 | Invariants INV-1 à INV-12 (API **et** SQL direct) | `tests/invariants/` | Chaque PR |
-| Canaris anti-fuite : API publique (toutes routes, OAI, citations), base publique (toutes colonnes), bucket public (contenu et métadonnées des fichiers), recherche d'une autre organisation, brouillons d'autrui, compteurs, notifications ; (ph. 2) charges utiles IA, fiches, alertes | `tests/security/` | Chaque PR |
+| Canaris anti-fuite : API publique (toutes routes, OAI, citations), base publique (toutes colonnes), bucket public (contenu et métadonnées des fichiers), recherche d'une autre organisation, brouillons d'autrui, compteurs, notifications ; (ph. 2) charges utiles IA, fiches, alertes | `tests/security/` (organisation canari et zone publique : `tests/security/test_canary_leak.py`, E11.8b) | Chaque PR |
 | Isolation RLS, couverture RLS, droits, séparation des bases | `tests/security/` (`DATABASE_DESIGN.md` §22) | Chaque PR |
 | Matrice des permissions : un test paramétré par cellule de §5.3 (autorisé → succès, interdit → 404 ou 403 selon API-02) | `tests/security/test_permission_matrix.py` | Chaque PR |
 | Parité 404 | `test_not_found_parity.py` | Chaque PR |

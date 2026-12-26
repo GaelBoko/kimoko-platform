@@ -14,6 +14,7 @@ Vérifier que l'organisation canari démarre en `dev` et `staging`, qu'elle est 
 - l'organisation, son auteur sans connexion possible, un document privé avec une page archivée scellée et un brouillon ;
 - une relance qui ne change rien ;
 - le mot `kimokocanari` introuvable sur le portail, l'API publique et OAI-PMH ;
+- le test `tests/security/test_canary_leak.py` vert.
 
 ## Prérequis
 
@@ -42,8 +43,9 @@ Aucune à préparer : la commande crée tout. Les chaînes canari ont la forme `
 | 12 | `$SQL_PRIV "SELECT count(*) FROM app.publication_request r JOIN app.organization o ON o.id = r.organization_id WHERE o.slug = 'canari'"` | `0` : l'organisation canari ne publie rien. | | |
 | 13 | Portail : chercher `kimokocanari`, puis ouvrir `/canari` | Aucun résultat ; l'organisation n'est pas dans la liste ; sa page est introuvable. | | |
 | 14 | `curl -sk "$PUB/search?q=kimokocanari"` ; `curl -sk "$PUB/organizations" \| grep -c canari` | Aucun résultat ; `0`. | | |
-| 15 | `for v in ListRecords ListIdentifiers; do curl -sk "$OAI?verb=$v&metadataPrefix=oai_dc" \| grep -c kimokocanari; done` ; `curl -sk "$OAI?verb=ListSets" \| grep -c canari` | `0` à chaque fois. Le test automatique d'E11.8b couvrira les six verbes. | | |
+| 15 | `for v in ListRecords ListIdentifiers; do curl -sk "$OAI?verb=$v&metadataPrefix=oai_dc" \| grep -c kimokocanari; done` ; `curl -sk "$OAI?verb=ListSets" \| grep -c canari` | `0` à chaque fois. Le test automatique de l'étape 17 couvre les six verbes. | | |
 | 16 | `$SQL_PUB "SELECT count(*) FROM pub.organization WHERE slug = 'canari'"` | `0`. | | |
+| 17 | Depuis `backend/` : `uv run pytest tests/security/test_canary_leak.py -q` | Tous les tests passent (environ 1 min). | | |
 
 ## Remise en état
 
