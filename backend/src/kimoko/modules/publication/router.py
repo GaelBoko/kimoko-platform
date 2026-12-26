@@ -23,10 +23,11 @@ from kimoko.modules.identity.api import (
     required_idempotency_key,
 )
 from kimoko.modules.publication.domain.checks import CheckOutcome, Severity
+from kimoko.modules.publication.domain.future_pages import FuturePageState
 from kimoko.modules.publication.domain.options import RequestOptions
 from kimoko.modules.publication.domain.request_state import RequestState, can_transition
 from kimoko.modules.publication.domain.scope import ScopeItem, ScopeItemType
-from kimoko.modules.publication.repositories.checks import ResultRecord
+from kimoko.modules.publication.repositories.checks import LastRun, ResultRecord
 from kimoko.modules.publication.repositories.policies import PolicyRecord
 from kimoko.modules.publication.schemas import (
     PublicationAuthorizedOut,
@@ -36,6 +37,8 @@ from kimoko.modules.publication.schemas import (
     PublicationCheckResultOut,
     PublicationCheckRunOut,
     PublicationCheckTargetOut,
+    PublicationFuturePageOut,
+    PublicationPageRecheckOut,
     PublicationPolicyIn,
     PublicationPolicyListOut,
     PublicationPolicyOut,
@@ -51,6 +54,7 @@ from kimoko.modules.publication.schemas import (
     PublicationScopeItemModel,
     PublicationWarningOut,
 )
+from kimoko.modules.publication.services.future_page_decisions import PageRecheckStarted
 from kimoko.modules.publication.services.policies import PolicyService
 from kimoko.modules.publication.services.requests import (
     AuthorizationStarted,
@@ -130,11 +134,32 @@ def _resolved(view: RequestView) -> PublicationResolvedScopeOut | None:
 
 
 def _check_run(view: RequestView) -> PublicationCheckRunOut | None:
-    """The latest campaign with its results. A target is named by what the author sees (the
-    number of a page, the position of a block), never by content (DB-17)."""
-    run, catalog = view.last_run, view.catalog
-    if run is None:
+    """The latest campaign of the request with its results."""
+    if view.last_run is None:
         return None
+    return _run_out(view, view.last_run, view.ready)
+
+
+def _future_pages(view: RequestView) -> list[PublicationFuturePageOut]:
+    """The latest campaign of each future page (E11.7c, ADR 0081)."""
+    return [
+        PublicationFuturePageOut(
+            page_id=page.page_id,
+            number=page.number,
+            state=page.state.value,
+            last_check_run=_run_out(view, page.last_run, page.ready),
+            can_recheck=view.can_authorize
+            and view.request.state is RequestState.PUBLISHED
+            and page.state is FuturePageState.BLOCKED,
+        )
+        for page in view.future_pages
+    ]
+
+
+def _run_out(view: RequestView, run: LastRun, ready: bool) -> PublicationCheckRunOut:
+    """A campaign with its results. A target is named by what the author sees (the number of a
+    page, the position of a block), never by content (DB-17)."""
+    catalog = view.catalog
     numbers = {p.id: p.number for p in catalog.pages} if catalog else {}
     blocks = {b.id: b for b in catalog.blocks} if catalog else {}
 
@@ -153,7 +178,7 @@ def _check_run(view: RequestView) -> PublicationCheckRunOut | None:
         started_at=run.started_at,
         finished_at=run.finished_at,
         engine_version=run.engine_version,
-        ready=view.ready,
+        ready=ready,
         results=[
             PublicationCheckResultOut(
                 id=r.id,
@@ -203,6 +228,7 @@ def _out(view: RequestView) -> PublicationRequestOut:
         else PublicationScopeErrorOut(code=view.scope_error.value),
         warnings=warnings,
         last_check_run=_check_run(view),
+        future_pages=_future_pages(view),
         can=PublicationRequestCan(
             update=record.state is RequestState.DRAFT,
             submit=can_transition(record.state, RequestState.AWAITING_AUTHORIZATION),
@@ -441,6 +467,48 @@ async def recheck_request(
     return respond.response(started)
 
 
+def _page_recheck(started: PageRecheckStarted) -> StoredResponse:
+    request_id = started.request_id
+    return idempotency.render(
+        202,
+        PublicationPageRecheckOut(
+            request_id=request_id,
+            page_id=started.page_id,
+            check_run_id=started.run_id,
+            state=started.state.value,
+        ),
+        {"Location": f"/api/v1/publication-requests/{request_id}"},
+    )
+
+
+@router.post(
+    "/publication-requests/{request_id}/pages/{page_id}/recheck",
+    status_code=202,
+    response_model=PublicationPageRecheckOut,
+    summary="Relancer les contrôles d'une page future bloquée (E11.7c)",
+    description="`Idempotency-Key` acceptée. Mêmes droits qu'`authorize` ; tout autre appelant, ou "
+    "une page hors du document : `404`. La demande reste `published`. `409 "
+    "PUBLICATION_INVALID_TRANSITION` si la demande ou sa publication n'est pas `published`, ou "
+    "(`extensions.reason`) si les pages futures sont coupées (`future_pages_off`), si la page est "
+    "publiée (`page_published`), si sa campagne court (`run_in_progress`) ou si elle n'est pas "
+    "bloquée (`page_not_blocked`). Ouvre une campagne limitée à la page ; tout `passed` : la page "
+    "est ajoutée par le publisher, sinon l'auteur est notifié.",
+)
+async def recheck_future_page(
+    request_id: UUID,
+    page_id: UUID,
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    key: OptionalKey,
+) -> JSONResponse:
+    respond = IdempotentResponse(key, _page_recheck)
+    started = await _service(sessions, cursors).recheck_page(
+        policy, request_id, page_id, on_commit=respond
+    )
+    return respond.response(started)
+
+
 def _overridden(done: OverrideDone) -> StoredResponse:
     return idempotency.render(
         200,
@@ -452,6 +520,8 @@ def _overridden(done: OverrideDone) -> StoredResponse:
             reason=done.reason,
             request_id=done.request.id,
             request_state=done.request.state.value,
+            page_id=done.page_id,
+            page_ready=done.page_ready,
         ),
     )
 
@@ -466,7 +536,10 @@ def _overridden(done: OverrideDone) -> StoredResponse:
     "CHECK_NOT_OVERRIDABLE` (`extensions.reason`) si le résultat n'est pas `uncertain`, n'est pas "
     "bloquant, est déjà levé ou n'est pas de la dernière campagne terminée ; `409 "
     "PUBLICATION_INVALID_TRANSITION` si la demande n'est pas en `needs_correction`. Si la campagne "
-    "est alors prête, la demande passe à `ready`, sinon elle reste en `needs_correction`.",
+    "est alors prête, la demande passe à `ready`, sinon elle reste en `needs_correction`. Pour un "
+    "résultat de la campagne d'une page future (E11.7c) : la demande et sa publication doivent "
+    "être `published` et la demande ne bouge pas ; si la campagne de la page est alors prête "
+    "(`page_ready`), le publisher ajoute la page.",
 )
 async def override_check_result(
     result_id: UUID,

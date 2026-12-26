@@ -12,6 +12,7 @@ from kimoko.modules.publication.domain.override import (
     OverrideRefusal,
     OverrideTarget,
     decide_override,
+    decide_page_override,
     require_reason,
 )
 from kimoko.modules.publication.domain.request_state import RequestState
@@ -84,3 +85,55 @@ def test_the_reason_is_trimmed_and_between_10_and_1000_characters():
         with pytest.raises(KimokoError) as caught:
             require_reason(bad)
         assert caught.value.field_errors[0].field == "reason"
+
+
+# --- The campaign of a future page (E11.7c, ADR 0081) ---------------------------------------
+
+
+def test_a_doubt_of_a_future_page_is_lifted_while_the_request_stays_published():
+    decide_page_override(OK, RequestState.PUBLISHED, publication_online=True)
+
+
+@pytest.mark.parametrize(
+    ("state", "online"),
+    [
+        (RequestState.PUBLISHED, False),  # suspended, withdrawn, expired
+        (RequestState.NEEDS_CORRECTION, True),
+        (RequestState.READY, True),
+    ],
+)
+def test_a_future_page_is_decided_only_on_a_publication_online(state: RequestState, online: bool):
+    with pytest.raises(KimokoError) as caught:
+        decide_page_override(OK, state, publication_online=online)
+    assert caught.value.code is ErrorCode.PUBLICATION_INVALID_TRANSITION
+
+
+@pytest.mark.parametrize(
+    ("target", "reason"),
+    [
+        (OverrideTarget(OUT.FAILED, Severity.BLOCKING, False, True), OverrideRefusal.NOT_UNCERTAIN),
+        (
+            OverrideTarget(OUT.SKIPPED, Severity.BLOCKING, False, True),
+            OverrideRefusal.NOT_UNCERTAIN,
+        ),
+        (
+            OverrideTarget(OUT.UNCERTAIN, Severity.WARNING, False, True),
+            OverrideRefusal.NOT_BLOCKING,
+        ),
+        (
+            OverrideTarget(OUT.UNCERTAIN, Severity.BLOCKING, True, True),
+            OverrideRefusal.ALREADY_LIFTED,
+        ),
+        (
+            OverrideTarget(OUT.UNCERTAIN, Severity.BLOCKING, False, False),
+            OverrideRefusal.NOT_LATEST_RUN,
+        ),
+    ],
+)
+def test_a_future_page_follows_the_same_rules_on_results(
+    target: OverrideTarget, reason: OverrideRefusal
+):
+    with pytest.raises(KimokoError) as caught:
+        decide_page_override(target, RequestState.PUBLISHED, publication_online=True)
+    assert caught.value.code is ErrorCode.CHECK_NOT_OVERRIDABLE
+    assert caught.value.extensions["reason"] == reason.value

@@ -537,6 +537,7 @@ Réalisation (E6.1a) : `ingestion.recognize_page` ne traite que le **texte natif
 | `publication.on_publication_published` | publication (`default`) | `PublicationPublished` | Rattrapage des pages futures écartées de la publication car archivées pendant sa campagne (E11.7a, ADR 0079) |
 | `archiving.on_seal_verification_requested` | fixity | `SealVerificationRequested` | Recalcule les empreintes d'une page et les compare à son manifeste → `fixity_check` |
 | `publication.add_future_page` | publication (`worker-publisher`) | `PublicationPageReady` (page future dont la campagne est `passed`, E11.7a) | Ajout de la page à la publication en ligne : bucket `public`, `pub`, lignes privées, historique `PAGE_ADDED`, journal `PUBLICATION_PAGE_ADDED` (E11.7b, ADR 0080) |
+| `publication.on_page_recheck_requested` | publication (`default`) | `PublicationPageRecheckRequested` (nouveau contrôle d'une page future bloquée) | Remplit la campagne de la page ; tout `passed` → `PublicationPageReady`, sinon `CHECK_FAILED` et notification (E11.7c, ADR 0081) |
 | `publication.on_document_sealed` | publication | `DocumentSealed` | Non codé (E11.7a, ADR 0079) : après le scellement, plus aucune page ne s'archive (INV-10), donc plus de page future |
 | `publication.on_page_withdrawn` | publication | `PageWithdrawn` | Remplace la page publique par la mention de retrait |
 | `publication.on_consent_revoked` | publication | `ConsentRevoked` | Retire les pages concernées |
@@ -717,6 +718,13 @@ Reconstruction (E11.3c, ADR 0073) : `kimoko publisher rebuild --org <slug>` (dan
 Réalisation (E11.7a, ADR 0079) : H-03 vit dans `publication/services/future_pages.py` (`check_future_pages`), pas dans un module `workflows`. Les handlers `publication.on_page_archived` et `publication.on_publication_published` tournent sur la file `default` et n'écrivent jamais la zone publique (INV-3). La demande **reste `published`** (aucune transition vers `needs_correction`) : une page bloquée donne une entrée `publication_history` `CHECK_FAILED` et la notification `publication_needs_correction` à `requested_by`. Une page qui passe tout émet `PublicationPageReady`, que le publisher consomme depuis E11.7b. `publication.on_publication_published` rattrape les pages archivées pendant la campagne de la demande, que `publish_ready_request` écarte (`checked_pages`, INV-11). Une publication suspendue n'en reçoit pas (rattrapage à la reprise, E12.1). `publication.on_document_sealed` n'est pas codé : après le scellement, plus aucune page ne s'archive (INV-10).
 
 Réalisation (E11.7b, ADR 0080) : `publication.add_future_page` (file `publication`, `worker-publisher`) ajoute la page à la publication en ligne, sous le verrou d'organisation partagé, après avoir revérifié l'état de la demande et de la publication, H-03, la campagne de la page (INV-11) et le périmètre (INV-3, INV-12). Ordre d'écriture de §12.6 : bucket `public`, `pub` (`add_page`, qui ne touche pas les autres pages), puis `publication_page`, `public_representation`, `PAGE_ADDED` et `PUBLICATION_PAGE_ADDED`, enfin la purge. Un rejeu reprend l'identifiant `pub` de la page de même numéro. Une reconstruction (`publisher rebuild`) refait le même état.
+
+Réalisation (E11.7c, ADR 0081) : une page future bloquée se débloque par une décision humaine.
+
+- **Levée d'un doute** sur un résultat de sa dernière campagne. Si la campagne devient prête, `PublicationPageReady` part.
+- **Nouveau contrôle de la page** : l'API ouvre la campagne et émet `PublicationPageRecheckRequested`, et `publication.on_page_recheck_requested` (file `default`) la remplit hors de la requête HTTP.
+
+La demande reste `published`.
 
 ### 12.8 Retirer, expirer, suspendre une publication
 

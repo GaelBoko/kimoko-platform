@@ -20,6 +20,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Final
 from uuid import UUID
 
@@ -28,9 +29,13 @@ from kimoko.modules.publication.domain.scope import ScopeItem, ScopeItemType
 __all__ = [
     "AUTO_PUBLISH_SETTING",
     "FuturePage",
+    "FuturePageState",
+    "RecheckRefusal",
     "auto_publish_enabled",
     "follows_whole_document",
+    "future_page_state",
     "future_pages",
+    "recheck_refusal",
 ]
 
 # H-03: isolated in the organisation's settings.
@@ -77,3 +82,47 @@ def future_pages(
         and page.archived_at > campaign_started_at
         and page.id not in skip
     )
+
+
+class FuturePageState(StrEnum):
+    """Where a future page stands (E11.7c, ADR 0081), from its latest campaign."""
+
+    CHECKING = "checking"  # its campaign runs
+    BLOCKED = "blocked"  # a blocking rule is not `passed`: a person decides (lift, recheck)
+    READY = "ready"  # every blocking rule `passed`: the publisher adds it
+    PUBLISHED = "published"  # in the publication
+
+
+class RecheckRefusal(StrEnum):
+    FUTURE_PAGES_OFF = "future_pages_off"
+    PAGE_PUBLISHED = "page_published"
+    RUN_IN_PROGRESS = "run_in_progress"
+    PAGE_NOT_BLOCKED = "page_not_blocked"
+
+
+def future_page_state(*, published: bool, finished: bool, ready: bool) -> FuturePageState:
+    if published:
+        return FuturePageState.PUBLISHED
+    if not finished:
+        return FuturePageState.CHECKING
+    return FuturePageState.READY if ready else FuturePageState.BLOCKED
+
+
+def recheck_refusal(
+    *,
+    follows: bool,
+    state: FuturePageState | None,
+    archived: bool,
+    excluded: bool,
+) -> RecheckRefusal | None:
+    """A new campaign of a future page (E11.7c): only for a blocked page of a request that still
+    follows the whole document (H-03). `state` None: the page never had a campaign of its own."""
+    if not follows:
+        return RecheckRefusal.FUTURE_PAGES_OFF
+    if state is FuturePageState.PUBLISHED:
+        return RecheckRefusal.PAGE_PUBLISHED
+    if state is FuturePageState.CHECKING:
+        return RecheckRefusal.RUN_IN_PROGRESS
+    if state is not FuturePageState.BLOCKED or not archived or excluded:
+        return RecheckRefusal.PAGE_NOT_BLOCKED
+    return None

@@ -1289,6 +1289,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publication-requests/{request_id}/pages/{page_id}/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Relancer les contrôles d'une page future bloquée (E11.7c)
+         * @description `Idempotency-Key` acceptée. Mêmes droits qu'`authorize` ; tout autre appelant, ou une page hors du document : `404`. La demande reste `published`. `409 PUBLICATION_INVALID_TRANSITION` si la demande ou sa publication n'est pas `published`, ou (`extensions.reason`) si les pages futures sont coupées (`future_pages_off`), si la page est publiée (`page_published`), si sa campagne court (`run_in_progress`) ou si elle n'est pas bloquée (`page_not_blocked`). Ouvre une campagne limitée à la page ; tout `passed` : la page est ajoutée par le publisher, sinon l'auteur est notifié.
+         */
+        post: operations["recheck_future_page_api_v1_publication_requests__request_id__pages__page_id__recheck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/publication-check-results/{result_id}/override": {
         parameters: {
             query?: never;
@@ -1300,7 +1320,7 @@ export interface paths {
         put?: never;
         /**
          * Lever un contrôle incertain (décision humaine, INV-11)
-         * @description `Idempotency-Key` obligatoire (`428`). Mêmes droits qu'`authorize` ; tout autre appelant : `404`. `{ reason }` de 10 à 1000 caractères (`422`). `409 CHECK_NOT_OVERRIDABLE` (`extensions.reason`) si le résultat n'est pas `uncertain`, n'est pas bloquant, est déjà levé ou n'est pas de la dernière campagne terminée ; `409 PUBLICATION_INVALID_TRANSITION` si la demande n'est pas en `needs_correction`. Si la campagne est alors prête, la demande passe à `ready`, sinon elle reste en `needs_correction`.
+         * @description `Idempotency-Key` obligatoire (`428`). Mêmes droits qu'`authorize` ; tout autre appelant : `404`. `{ reason }` de 10 à 1000 caractères (`422`). `409 CHECK_NOT_OVERRIDABLE` (`extensions.reason`) si le résultat n'est pas `uncertain`, n'est pas bloquant, est déjà levé ou n'est pas de la dernière campagne terminée ; `409 PUBLICATION_INVALID_TRANSITION` si la demande n'est pas en `needs_correction`. Si la campagne est alors prête, la demande passe à `ready`, sinon elle reste en `needs_correction`. Pour un résultat de la campagne d'une page future (E11.7c) : la demande et sa publication doivent être `published` et la demande ne bouge pas ; si la campagne de la page est alors prête (`page_ready`), le publisher ajoute la page.
          */
         post: operations["override_check_result_api_v1_publication_check_results__result_id__override_post"];
         delete?: never;
@@ -3009,6 +3029,13 @@ export interface components {
             request_id: string;
             /** Request State */
             request_state: string;
+            /** Page Id */
+            page_id?: string | null;
+            /**
+             * Page Ready
+             * @default false
+             */
+            page_ready: boolean;
         };
         /** PublicationCheckResultOut */
         PublicationCheckResultOut: {
@@ -3066,6 +3093,41 @@ export interface components {
             page_number?: number | null;
             /** Block Position */
             block_position?: number | null;
+        };
+        /** PublicationFuturePageOut */
+        PublicationFuturePageOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Number */
+            number: number | null;
+            /** State */
+            state: string;
+            last_check_run: components["schemas"]["PublicationCheckRunOut"];
+            /** Can Recheck */
+            can_recheck: boolean;
+        };
+        /** PublicationPageRecheckOut */
+        PublicationPageRecheckOut: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /**
+             * Check Run Id
+             * Format: uuid
+             */
+            check_run_id: string;
+            /** State */
+            state: string;
         };
         /** PublicationPolicyIn */
         PublicationPolicyIn: {
@@ -3202,6 +3264,8 @@ export interface components {
             /** Warnings */
             warnings: components["schemas"]["PublicationWarningOut"][];
             last_check_run: components["schemas"]["PublicationCheckRunOut"] | null;
+            /** Future Pages */
+            future_pages?: components["schemas"]["PublicationFuturePageOut"][];
             can: components["schemas"]["PublicationRequestCan"];
         };
         /**
@@ -6397,6 +6461,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicationAuthorizedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recheck_future_page_api_v1_publication_requests__request_id__pages__page_id__recheck_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                request_id: string;
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationPageRecheckOut"];
                 };
             };
             /** @description Validation Error */

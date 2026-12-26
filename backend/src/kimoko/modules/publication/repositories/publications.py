@@ -24,13 +24,24 @@ from kimoko.core.hashing import JsonValue
 
 __all__ = [
     "CHECK_FAILED",
+    "CHECK_OVERRIDDEN",
     "FollowingPublication",
     "following_publications",
     "insert_history",
+    "online_publication",
+    "publication_of_request",
     "published_pages",
 ]
 
 CHECK_FAILED: Final = "CHECK_FAILED"
+CHECK_OVERRIDDEN: Final = "CHECK_OVERRIDDEN"
+_ONLINE: Final = text(
+    "SELECT id FROM app.publication WHERE organization_id = :org AND request_id = :request"
+    " AND state = 'published'"
+)
+_OF_REQUEST: Final = text(
+    "SELECT id FROM app.publication WHERE organization_id = :org AND request_id = :request"
+)
 
 # A request still `published`, whose publication is online, that takes the future pages (R15).
 _FOLLOWING: Final = text(
@@ -47,7 +58,7 @@ _PUBLISHED_PAGES: Final = text(
 _INSERT_HISTORY: Final = text(
     "INSERT INTO app.publication_history (id, organization_id, request_id, publication_id,"
     " event, actor_id, occurred_at, details)"
-    " VALUES (:id, :org, :request, :publication, :event, NULL, :at, CAST(:details AS jsonb))"
+    " VALUES (:id, :org, :request, :publication, :event, :actor, :at, CAST(:details AS jsonb))"
 )
 
 
@@ -62,6 +73,24 @@ async def following_publications(
 ) -> list[FollowingPublication]:
     rows = await session.execute(_FOLLOWING, {"org": organization_id, "document": document_id})
     return [FollowingPublication(UUID(str(r)), UUID(str(p))) for r, p in rows]
+
+
+async def online_publication(
+    session: AsyncSession, organization_id: UUID, request_id: UUID
+) -> UUID | None:
+    """The publication of the request when it is online (`published`), else None (E11.7c)."""
+    params = {"org": organization_id, "request": request_id}
+    found = (await session.execute(_ONLINE, params)).scalar_one_or_none()
+    return None if found is None else UUID(str(found))
+
+
+async def publication_of_request(
+    session: AsyncSession, organization_id: UUID, request_id: UUID
+) -> UUID | None:
+    """The publication of the request, in any state (`request_id` is unique)."""
+    params = {"org": organization_id, "request": request_id}
+    found = (await session.execute(_OF_REQUEST, params)).scalar_one_or_none()
+    return None if found is None else UUID(str(found))
 
 
 async def published_pages(
@@ -83,8 +112,9 @@ async def insert_history(
     event: str,
     at: datetime,
     details: Mapping[str, JsonValue],
+    actor_id: UUID | None = None,
 ) -> None:
-    """A system entry (no `actor_id`)."""
+    """An entry of the history; `actor_id` None for the system, else the member who decided."""
     await session.execute(
         _INSERT_HISTORY,
         {
@@ -93,6 +123,7 @@ async def insert_history(
             "request": request_id,
             "publication": publication_id,
             "event": event,
+            "actor": actor_id,
             "at": at,
             "details": json.dumps(dict(details), sort_keys=True, separators=(",", ":")),
         },

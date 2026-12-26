@@ -26,6 +26,7 @@ __all__ = [
     "finish_run",
     "insert_results",
     "insert_run",
+    "last_page_runs",
     "lift_result",
     "read_last_page_run",
     "read_last_run",
@@ -60,6 +61,13 @@ _LAST_PAGE_RUN = text(
     " FROM app.publication_check_run WHERE organization_id = :org AND request_id = :request"
     " AND page_id = :page ORDER BY started_at DESC, id DESC LIMIT 1"
 )
+# The latest campaign of each future page of a request (E11.7c, ADR 0081).
+_LAST_PAGE_RUNS = text(
+    "SELECT DISTINCT ON (page_id) id, started_at, finished_at, engine_version,"
+    " overall_outcome::text, page_id FROM app.publication_check_run"
+    " WHERE organization_id = :org AND request_id = :request AND page_id IS NOT NULL"
+    " ORDER BY page_id, started_at DESC, id DESC"
+)
 _FUTURE_PAGES_CHECKED = text(
     "SELECT DISTINCT page_id FROM app.publication_check_run WHERE organization_id = :org"
     " AND request_id = :request AND page_id IS NOT NULL"
@@ -74,7 +82,7 @@ _RESULTS = text(
 _RESULT = text(
     "SELECT res.id, res.policy_code, res.policy_version, res.severity::text, res.target_type,"
     " res.target_id, res.outcome::text, res.details, res.overridden_by IS NOT NULL,"
-    " p.rejects_definitively, run.request_id FROM app.publication_check_result res"
+    " p.rejects_definitively, run.request_id, run.page_id FROM app.publication_check_result res"
     " JOIN app.publication_policy p ON p.id = res.policy_id"
     " JOIN app.publication_check_run run ON run.id = res.run_id"
     " AND run.organization_id = res.organization_id"
@@ -240,10 +248,36 @@ async def finish_run(
 
 async def read_result(
     session: AsyncSession, organization_id: UUID, result_id: UUID
-) -> tuple[UUID, ResultRecord] | None:
-    """A result and the request it belongs to (None if the organisation has no such result)."""
+) -> tuple[UUID, UUID | None, ResultRecord] | None:
+    """A result, the request it belongs to and the future page its campaign checked (None for a
+    campaign of the request); None if the organisation has no such result."""
     row = (await session.execute(_RESULT, {"org": organization_id, "id": result_id})).first()
-    return None if row is None else (UUID(str(row[10])), _record(tuple(row)))
+    if row is None:
+        return None
+    page_id = None if row[11] is None else UUID(str(row[11]))
+    return UUID(str(row[10])), page_id, _record(tuple(row))
+
+
+async def last_page_runs(
+    session: AsyncSession, organization_id: UUID, request_id: UUID
+) -> dict[UUID, LastRun]:
+    """The latest campaign of each future page of the request, with its results (E11.7c)."""
+    rows = (
+        await session.execute(_LAST_PAGE_RUNS, {"org": organization_id, "request": request_id})
+    ).all()
+    found: dict[UUID, LastRun] = {}
+    for row in rows:
+        run_id = UUID(str(row[0]))
+        results = (await session.execute(_RESULTS, {"org": organization_id, "run": run_id})).all()
+        found[UUID(str(row[5]))] = LastRun(
+            id=run_id,
+            started_at=row[1],
+            finished_at=row[2],
+            engine_version=str(row[3]),
+            overall=None if row[4] is None else CheckOutcome(str(row[4])),
+            results=tuple(_record(r) for r in results),
+        )
+    return found
 
 
 async def lift_result(
