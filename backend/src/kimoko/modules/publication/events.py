@@ -104,3 +104,19 @@ class PublicationPageReady(DomainEvent):
     document_id: UUID
     page_id: UUID
     run_id: UUID
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationPageRecheckRequested(DomainEvent):
+    """A person asked a new campaign `run_id` of the blocked future page `page_id` (E11.7c,
+    ADR 0081): the handler fills it, then the page follows its outcome like a future page."""
+
+    event_type: ClassVar[str] = "PublicationPageRecheckRequested"
+    aggregate_type: ClassVar[str] = "publication_request"
+    aggregate_field: ClassVar[str] = "request_id"
+
+    request_id: UUID
+    publication_id: UUID
+    document_id: UUID
+    page_id: UUID
+    run_id: UUID

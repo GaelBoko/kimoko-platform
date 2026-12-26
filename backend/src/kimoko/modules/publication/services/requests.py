@@ -73,6 +73,13 @@ from kimoko.modules.publication.repositories import checks, requests
 from kimoko.modules.publication.repositories.checks import LastRun
 from kimoko.modules.publication.repositories.policies import read_active_policies
 from kimoko.modules.publication.repositories.requests import RequestRecord
+from kimoko.modules.publication.services.future_page_decisions import (
+    FuturePageView,
+    PageRecheckStarted,
+    future_page_views,
+    open_page_recheck,
+    override_page_result,
+)
 
 __all__ = [
     "AuthorizationStarted",
@@ -94,6 +101,7 @@ class RequestView:
     last_run: LastRun | None = None  # the latest campaign of checks (E10.3b), on a read
     ready: bool = False  # that campaign lets the publication through (INV-11)
     can_authorize: bool = False  # the caller may authorise or recheck (API-04)
+    future_pages: tuple[FuturePageView, ...] = ()  # the campaigns of its future pages (E11.7c)
 
     @property
     def etag(self) -> str:
@@ -149,13 +157,16 @@ class AuthorizationStarted:
 
 @dataclass(frozen=True, slots=True)
 class OverrideDone:
-    """`override`: the result is lifted; the request is `ready` when the campaign now is."""
+    """`override`: the result is lifted; the request is `ready` when the campaign now is. For a
+    result of a future page (E11.7c), `page_id` and `page_ready`: the request does not move."""
 
     result_id: UUID
     overridden_by: UUID
     overridden_at: datetime
     reason: str
     request: RequestRecord
+    page_id: UUID | None = None
+    page_ready: bool = False
 
 
 # The role an authoriser acts in, among those the user holds: the author of the document first.
@@ -391,7 +402,10 @@ class PublicationRequestService:
                 active = await read_active_policies(uow.session, organization_id)
                 ready = last.ready({p.code for p in active if p.severity is Severity.BLOCKING})
             can_authorize = policy.can(Permission.PUBLICATION_AUTHORIZE, document.target)
-        return RequestView(record, items, resolution, error, catalog, last, ready, can_authorize)
+            future = await future_page_views(uow, record, catalog)
+        return RequestView(
+            record, items, resolution, error, catalog, last, ready, can_authorize, future
+        )
 
     async def authorize(
         self,
@@ -517,10 +531,26 @@ class PublicationRequestService:
             located = await checks.read_result(uow.session, organization_id, result_id)
             if located is None:
                 raise NotFoundError()
-            request_id, found = located
+            request_id, page_id, found = located
             record, _ = await self._locked(
                 uow, policy, request_id, permission=Permission.PUBLICATION_AUTHORIZE
             )
+            if page_id is not None:  # a future page (E11.7c, ADR 0081): the request stays
+                lifted = await override_page_result(
+                    uow, policy, record, page_id, result_id, found, text
+                )
+                done = OverrideDone(
+                    result_id,
+                    lifted.user_id,
+                    lifted.at,
+                    text,
+                    await self._read(uow, organization_id, request_id),
+                    page_id,
+                    lifted.page_ready,
+                )
+                if on_commit is not None:
+                    await on_commit(uow, done)
+                return done
             last = await checks.read_last_run(uow.session, organization_id, request_id)
             in_latest = (
                 last is not None
@@ -579,6 +609,24 @@ class PublicationRequestService:
             if on_commit is not None:
                 await on_commit(uow, done)
         return done
+
+    async def recheck_page(
+        self,
+        policy: AccessPolicy,
+        request_id: UUID,
+        page_id: UUID,
+        *,
+        on_commit: CommitHook[PageRecheckStarted] | None = None,
+    ) -> PageRecheckStarted:
+        """A new campaign of a blocked future page (E11.7c, ADR 0081): rights of `authorize`."""
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            record, _ = await self._locked(
+                uow, policy, request_id, permission=Permission.PUBLICATION_AUTHORIZE
+            )
+            started = await open_page_recheck(uow, policy, record, page_id)
+            if on_commit is not None:
+                await on_commit(uow, started)
+        return started
 
     async def list(
         self,

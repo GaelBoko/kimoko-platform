@@ -11,9 +11,13 @@ from kimoko.core.ids import new_id
 from kimoko.modules.publication.domain.future_pages import (
     AUTO_PUBLISH_SETTING,
     FuturePage,
+    FuturePageState,
+    RecheckRefusal,
     auto_publish_enabled,
     follows_whole_document,
+    future_page_state,
     future_pages,
+    recheck_refusal,
 )
 from kimoko.modules.publication.domain.scope import ScopeItem, ScopeItemType
 
@@ -107,3 +111,46 @@ class TestFuturePages:
     def test_order_of_the_pages_is_kept(self) -> None:
         pages = [_page(at=START + timedelta(minutes=n)) for n in (3, 1, 2)]
         assert _pending(pages) == tuple(page.id for page in pages)
+
+
+# --- Where a future page stands, and its recheck (E11.7c, ADR 0081) --------------------------
+
+S = FuturePageState
+
+
+@pytest.mark.parametrize(
+    ("published", "finished", "ready", "state"),
+    [
+        (True, True, True, S.PUBLISHED),
+        (True, False, False, S.PUBLISHED),
+        (False, False, False, S.CHECKING),
+        (False, True, True, S.READY),
+        (False, True, False, S.BLOCKED),
+    ],
+)
+def test_the_state_of_a_future_page(published: bool, finished: bool, ready: bool, state: S):
+    assert future_page_state(published=published, finished=finished, ready=ready) is state
+
+
+@pytest.mark.parametrize(
+    ("follows", "state", "archived", "excluded", "refusal"),
+    [
+        (True, S.BLOCKED, True, False, None),
+        (False, S.BLOCKED, True, False, RecheckRefusal.FUTURE_PAGES_OFF),
+        (True, S.PUBLISHED, True, False, RecheckRefusal.PAGE_PUBLISHED),
+        (True, S.CHECKING, True, False, RecheckRefusal.RUN_IN_PROGRESS),
+        (True, S.READY, True, False, RecheckRefusal.PAGE_NOT_BLOCKED),
+        (True, None, True, False, RecheckRefusal.PAGE_NOT_BLOCKED),  # never a future page
+        (True, S.BLOCKED, False, False, RecheckRefusal.PAGE_NOT_BLOCKED),  # withdrawn
+        (True, S.BLOCKED, True, True, RecheckRefusal.PAGE_NOT_BLOCKED),
+    ],
+)
+def test_only_a_blocked_page_of_a_request_that_follows_the_document_is_rechecked(
+    follows: bool,
+    state: S | None,
+    archived: bool,
+    excluded: bool,
+    refusal: RecheckRefusal | None,
+):
+    found = recheck_refusal(follows=follows, state=state, archived=archived, excluded=excluded)
+    assert found is refusal

@@ -40,13 +40,19 @@ from kimoko.modules.publication.domain.request_state import RequestState
 from kimoko.modules.publication.domain.scope import ScopeItem, ScopeItemType
 from kimoko.modules.publication.events import PublicationPageReady
 from kimoko.modules.publication.repositories import checks, publications, requests
-from kimoko.modules.publication.services.campaigns import PageExaminer, run_campaign
+from kimoko.modules.publication.repositories.requests import RequestRecord
+from kimoko.modules.publication.services.campaigns import (
+    CampaignOutcome,
+    PageExaminer,
+    run_campaign,
+)
 
 __all__ = [
     "FUTURE_PAGES_ACTOR",
     "NEEDS_CORRECTION",
     "FuturePageOutcome",
     "check_future_pages",
+    "fill_page_recheck",
 ]
 
 FUTURE_PAGES_ACTOR: Final = AuditActor.system_actor("system:future-pages")
@@ -115,44 +121,98 @@ async def _check_request(
             page_id=page_id,
             examiner=examiner,
         )
-        ready = campaign.next_state is RequestState.READY
-        if ready:
-            await Outbox().add(
-                uow,
-                FUTURE_PAGES_ACTOR,
-                PublicationPageReady(
-                    request_id=request.id,
-                    publication_id=following.publication_id,
-                    document_id=request.document_id,
-                    page_id=page_id,
-                    run_id=campaign.run_id,
-                ),
+        outcomes.append(
+            await _conclude(
+                uow, request, following.publication_id, page_id, campaign, numbers.get(page_id)
             )
-        else:
-            await publications.insert_history(
-                uow.session,
-                organization_id=org,
-                request_id=request.id,
-                publication_id=following.publication_id,
-                event=publications.CHECK_FAILED,
-                at=clock.now(),
-                details={
-                    "page_id": str(page_id),
-                    "run_id": str(campaign.run_id),
-                    "outcome": campaign.overall.value,
-                },
-            )
-            await Notifier().notify(
-                uow,
-                FUTURE_PAGES_ACTOR,
-                recipient=request.requested_by,
-                kind=NEEDS_CORRECTION,
-                object_type="publication_request",
-                object_id=request.id,
-                params={"page_id": str(page_id), "page_number": numbers.get(page_id)},
-            )
-        outcomes.append(FuturePageOutcome(request.id, page_id, campaign.run_id, ready))
+        )
     return outcomes
+
+
+async def fill_page_recheck(
+    uow: UnitOfWork,
+    organization_id: UUID,
+    *,
+    request_id: UUID,
+    publication_id: UUID,
+    page_id: UUID,
+    run_id: UUID,
+    examiner: PageExaminer | None,
+) -> FuturePageOutcome | None:
+    """The handler of `PublicationPageRecheckRequested` (E11.7c, ADR 0081): fills the campaign a
+    person opened for a blocked future page, then the page follows its outcome. None when there is
+    nothing to fill (the request or the publication left `published`, a newer campaign)."""
+    org = organization_id
+    request = await requests.read(uow.session, org, request_id, lock=True)
+    if request is None or request.state is not RequestState.PUBLISHED:
+        return None
+    if await publications.online_publication(uow.session, org, request_id) != publication_id:
+        return None
+    last = await checks.read_last_page_run(uow.session, org, request_id, page_id)
+    if last is None or last.id != run_id or last.finished_at is not None:
+        return None
+    catalog = await read_scope_catalog(uow, org, request.document_id)
+    campaign = await run_campaign(
+        uow,
+        FUTURE_PAGES_ACTOR,
+        request,
+        [ScopeItem(ScopeItemType.PAGE, page_id=page_id)],
+        page_id=page_id,
+        run_id=run_id,
+        examiner=examiner,
+    )
+    number = next((page.number for page in catalog.pages if page.id == page_id), None)
+    return await _conclude(uow, request, publication_id, page_id, campaign, number)
+
+
+async def _conclude(
+    uow: UnitOfWork,
+    request: RequestRecord,
+    publication_id: UUID,
+    page_id: UUID,
+    campaign: CampaignOutcome,
+    number: int | None,
+) -> FuturePageOutcome:
+    """Every blocking rule `passed`: `PublicationPageReady` for the publisher. Otherwise the page
+    is not published: `CHECK_FAILED` and the author told (H-03, H-31)."""
+    org = request.organization_id
+    ready = campaign.next_state is RequestState.READY
+    if ready:
+        await Outbox().add(
+            uow,
+            FUTURE_PAGES_ACTOR,
+            PublicationPageReady(
+                request_id=request.id,
+                publication_id=publication_id,
+                document_id=request.document_id,
+                page_id=page_id,
+                run_id=campaign.run_id,
+            ),
+        )
+    else:
+        await publications.insert_history(
+            uow.session,
+            organization_id=org,
+            request_id=request.id,
+            publication_id=publication_id,
+            event=publications.CHECK_FAILED,
+            at=clock.now(),
+            details={
+                "page_id": str(page_id),
+                "run_id": str(campaign.run_id),
+                "outcome": campaign.overall.value,
+            },
+        )
+        await Notifier().notify(
+            uow,
+            FUTURE_PAGES_ACTOR,
+            recipient=request.requested_by,
+            kind=NEEDS_CORRECTION,
+            object_type="publication_request",
+            object_id=request.id,
+            params={"page_id": str(page_id), "page_number": number},
+        )
+    return FuturePageOutcome(request.id, page_id, campaign.run_id, ready)
 
 
 def _excluded_pages(items: Sequence[ScopeItem]) -> set[UUID]:

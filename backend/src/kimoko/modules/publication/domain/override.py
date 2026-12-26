@@ -22,6 +22,7 @@ __all__ = [
     "OverrideRefusal",
     "OverrideTarget",
     "decide_override",
+    "decide_page_override",
     "require_reason",
 ]
 
@@ -48,6 +49,22 @@ def decide_override(target: OverrideTarget, request_state: RequestState) -> None
     """Raise unless the result may be lifted. The state of the request is checked first: a
     request that is not in `needs_correction` is `PUBLICATION_INVALID_TRANSITION`."""
     if request_state is not RequestState.NEEDS_CORRECTION:
+        raise KimokoError(
+            ErrorCode.PUBLICATION_INVALID_TRANSITION,
+            extensions={"from": request_state.value, "to": "override"},
+        )
+    refusal = _refusal(target)
+    if refusal is not None:
+        raise KimokoError(ErrorCode.CHECK_NOT_OVERRIDABLE, extensions={"reason": refusal.value})
+
+
+def decide_page_override(
+    target: OverrideTarget, request_state: RequestState, *, publication_online: bool
+) -> None:
+    """The same rules for a result of the campaign of a future page (E11.7c, ADR 0081): the
+    request stays `published` (ADR 0079) and its publication must be online; the campaign must be
+    the latest finished one of that page."""
+    if request_state is not RequestState.PUBLISHED or not publication_online:
         raise KimokoError(
             ErrorCode.PUBLICATION_INVALID_TRANSITION,
             extensions={"from": request_state.value, "to": "override"},

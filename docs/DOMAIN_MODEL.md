@@ -831,6 +831,13 @@ Réalisation (E11.7a, ADR 0079) : `publication.on_page_archived` (et `publicatio
 
 Réalisation (E11.7b, ADR 0080) : `publication.add_future_page` (file `publication`, `worker-publisher`) consomme `PublicationPageReady`. Sous le verrou d'organisation partagé (ADR 0073), la demande puis la publication verrouillées, il revérifie que la demande et la publication sont `published`, que H-03 est toujours active (`include_future_pages`, périmètre « document entier », `publication.auto_publish_future_pages`), que la campagne de l'événement est la plus récente de la page et que toutes ses règles bloquantes sont `passed` (INV-11), et que la page n'a jamais été dans la publication. Le périmètre de la demande est résolu de nouveau, seule la page est gardée (INV-3, INV-12). Il écrit le bucket `public`, puis `pub` (`add_page` : page, blocs, `search_entry`, `public_page_count` recompté, `updated_at` et `datestamp` OAI), puis `publication_page`, `public_representation`, l'historique `PAGE_ADDED` et le journal `PUBLICATION_PAGE_ADDED`. Les renvois d'erratum sont posés dans les deux sens, seulement entre pages publiées de la même publication (INV-9). La demande reste `published` ; aucune autre page ne change ; `publisher rebuild` refait le même état.
 
+Réalisation (E11.7c, ADR 0081) : une page future bloquée attend une décision humaine, avec les droits d'`authorize` :
+
+- **lever un doute** : résultat `uncertain` bloquant de la dernière campagne terminée de la page, par `POST /publication-check-results/{id}/override`. L'historique reçoit `CHECK_OVERRIDDEN` avec le membre, le journal `PUBLICATION_CHECK_OVERRIDDEN`. Si la campagne devient prête, `PublicationPageReady` part ;
+- **relancer les contrôles de la page** : `POST /publication-requests/{id}/pages/{page_id}/recheck`, nouvelle campagne remplie par `publication.on_page_recheck_requested`, avec la même sortie qu'une page future.
+
+La demande ne change jamais d'état. `GET /publication-requests/{id}` montre où en est chaque page future (`checking`, `blocked`, `ready`, `published`).
+
 ### 9.15 Retirer, laisser expirer, suspendre, reprendre une publication (R17)
 
 | Action | Qui | Effet sur le portail | Journal |

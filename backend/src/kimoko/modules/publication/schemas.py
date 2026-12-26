@@ -127,6 +127,15 @@ class PublicationCheckOverrideOut(BaseModel):
     reason: str
     request_id: UUID
     request_state: str
+    page_id: UUID | None = None  # a result of the campaign of a future page (E11.7c)
+    page_ready: bool = False  # that page now goes to the publisher
+
+
+class PublicationPageRecheckOut(BaseModel):
+    request_id: UUID
+    page_id: UUID
+    check_run_id: UUID
+    state: str  # `checking`
 
 
 class PublicationPolicyIn(BaseModel):
@@ -182,6 +191,14 @@ class PublicationCheckRunOut(BaseModel):
     results: list[PublicationCheckResultOut]
 
 
+class PublicationFuturePageOut(BaseModel):
+    page_id: UUID
+    number: int | None
+    state: str  # `checking`, `blocked`, `ready`, `published` (E11.7c, ADR 0081)
+    last_check_run: PublicationCheckRunOut
+    can_recheck: bool  # the caller may ask a new campaign of this blocked page
+
+
 class PublicationRequestOut(BaseModel):
     id: UUID
     document_id: UUID
@@ -199,6 +216,8 @@ class PublicationRequestOut(BaseModel):
     scope_error: PublicationScopeErrorOut | None
     warnings: list[PublicationWarningOut]
     last_check_run: PublicationCheckRunOut | None
+    # E11.7c; optional in the contract so that older clients keep reading the request.
+    future_pages: list[PublicationFuturePageOut] = Field(default_factory=list)
     can: PublicationRequestCan
 
 

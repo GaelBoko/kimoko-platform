@@ -5938,13 +5938,102 @@
         }
       }
     },
+    "/api/v1/publication-requests/{request_id}/pages/{page_id}/recheck": {
+      "post": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Relancer les contrôles d'une page future bloquée (E11.7c)",
+        "description": "`Idempotency-Key` acceptée. Mêmes droits qu'`authorize` ; tout autre appelant, ou une page hors du document : `404`. La demande reste `published`. `409 PUBLICATION_INVALID_TRANSITION` si la demande ou sa publication n'est pas `published`, ou (`extensions.reason`) si les pages futures sont coupées (`future_pages_off`), si la page est publiée (`page_published`), si sa campagne court (`run_in_progress`) ou si elle n'est pas bloquée (`page_not_blocked`). Ouvre une campagne limitée à la page ; tout `passed` : la page est ajoutée par le publisher, sinon l'auteur est notifié.",
+        "operationId": "recheck_future_page_api_v1_publication_requests__request_id__pages__page_id__recheck_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationPageRecheckOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/publication-check-results/{result_id}/override": {
       "post": {
         "tags": [
           "publication"
         ],
         "summary": "Lever un contrôle incertain (décision humaine, INV-11)",
-        "description": "`Idempotency-Key` obligatoire (`428`). Mêmes droits qu'`authorize` ; tout autre appelant : `404`. `{ reason }` de 10 à 1000 caractères (`422`). `409 CHECK_NOT_OVERRIDABLE` (`extensions.reason`) si le résultat n'est pas `uncertain`, n'est pas bloquant, est déjà levé ou n'est pas de la dernière campagne terminée ; `409 PUBLICATION_INVALID_TRANSITION` si la demande n'est pas en `needs_correction`. Si la campagne est alors prête, la demande passe à `ready`, sinon elle reste en `needs_correction`.",
+        "description": "`Idempotency-Key` obligatoire (`428`). Mêmes droits qu'`authorize` ; tout autre appelant : `404`. `{ reason }` de 10 à 1000 caractères (`422`). `409 CHECK_NOT_OVERRIDABLE` (`extensions.reason`) si le résultat n'est pas `uncertain`, n'est pas bloquant, est déjà levé ou n'est pas de la dernière campagne terminée ; `409 PUBLICATION_INVALID_TRANSITION` si la demande n'est pas en `needs_correction`. Si la campagne est alors prête, la demande passe à `ready`, sinon elle reste en `needs_correction`. Pour un résultat de la campagne d'une page future (E11.7c) : la demande et sa publication doivent être `published` et la demande ne bouge pas ; si la campagne de la page est alors prête (`page_ready`), le publisher ajoute la page.",
         "operationId": "override_check_result_api_v1_publication_check_results__result_id__override_post",
         "parameters": [
           {
@@ -10313,6 +10402,23 @@
           "request_state": {
             "type": "string",
             "title": "Request State"
+          },
+          "page_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Id"
+          },
+          "page_ready": {
+            "type": "boolean",
+            "title": "Page Ready",
+            "default": false
           }
         },
         "type": "object",
@@ -10477,6 +10583,77 @@
           "type"
         ],
         "title": "PublicationCheckTargetOut"
+      },
+      "PublicationFuturePageOut": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "last_check_run": {
+            "$ref": "#/components/schemas/PublicationCheckRunOut"
+          },
+          "can_recheck": {
+            "type": "boolean",
+            "title": "Can Recheck"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "number",
+          "state",
+          "last_check_run",
+          "can_recheck"
+        ],
+        "title": "PublicationFuturePageOut"
+      },
+      "PublicationPageRecheckOut": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "check_run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Check Run Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "page_id",
+          "check_run_id",
+          "state"
+        ],
+        "title": "PublicationPageRecheckOut"
       },
       "PublicationPolicyIn": {
         "properties": {
@@ -10832,6 +11009,13 @@
                 "type": "null"
               }
             ]
+          },
+          "future_pages": {
+            "items": {
+              "$ref": "#/components/schemas/PublicationFuturePageOut"
+            },
+            "type": "array",
+            "title": "Future Pages"
           },
           "can": {
             "$ref": "#/components/schemas/PublicationRequestCan"

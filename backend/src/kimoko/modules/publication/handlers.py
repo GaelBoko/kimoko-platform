@@ -10,6 +10,9 @@ publisher (E11) replays them on the public copy.
 the campaign of each future page of a publication « document entier » (R15, H-03): the page just
 archived, and the pages archived while the request was checked, which the publisher left out
 (INV-11). Also on `default`, for the same rules on files.
+
+`publication.on_page_recheck_requested` (E11.7c, ADR 0081) fills the campaign a person opened for
+a blocked future page; the page then follows its outcome like any future page.
 """
 
 from __future__ import annotations
@@ -22,11 +25,12 @@ from kimoko.core.handlers import ReceivedEvent, event_handler
 from kimoko.modules.archiving.api import PageArchived, SealVerification
 from kimoko.modules.publication.events import (
     PublicationAuthorized,
+    PublicationPageRecheckRequested,
     PublicationPublished,
     PublicationRecheckRequested,
 )
 from kimoko.modules.publication.services.campaigns import PageExaminer, complete_campaign
-from kimoko.modules.publication.services.future_pages import check_future_pages
+from kimoko.modules.publication.services.future_pages import check_future_pages, fill_page_recheck
 from kimoko.modules.storage.api import key_provider, object_store
 
 blueprint = procrastinate.Blueprint()
@@ -92,4 +96,26 @@ async def on_publication_published(
     assert received.organization_id is not None
     await check_future_pages(
         uow, received.organization_id, received.event.document_id, examiner=_examiner(received)
+    )
+
+
+@event_handler(
+    blueprint,
+    PublicationPageRecheckRequested,
+    name="publication.on_page_recheck_requested",
+    queue="default",
+)
+async def on_page_recheck_requested(
+    uow: UnitOfWork, received: ReceivedEvent[PublicationPageRecheckRequested]
+) -> None:
+    assert received.organization_id is not None
+    event = received.event
+    await fill_page_recheck(
+        uow,
+        received.organization_id,
+        request_id=event.request_id,
+        publication_id=event.publication_id,
+        page_id=event.page_id,
+        run_id=event.run_id,
+        examiner=_examiner(received),
     )
