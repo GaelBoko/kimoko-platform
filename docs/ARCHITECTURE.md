@@ -533,9 +533,10 @@ Réalisation (E6.1a) : `ingestion.recognize_page` ne traite que le **texte natif
 | `ingestion.rerun_ocr` | ingest | `PageRecognitionRequested` (commande `kimoko ingestion rerun`, E6.4, ADR 0045) | Nouvelle version de `page_text` pour un moteur ou une version nouveaux, page scellée intacte |
 | `publication.run_checks` | publication | `PublicationAuthorized`, recontrôle | Campagne de contrôles |
 | `publication.generate_public_copy` | publication (`worker-publisher`) | `PublicationReady` (demande passée à `ready`, E11.3b, ADR 0072) | Copie publique + écriture bucket `public`, `pub`, lignes privées, journal `PUBLICATION_PUBLISHED` → `PublicationPublished` (E11.3b3) |
-| `publication.on_page_archived` | publication | `PageArchived` | Pages futures (H-03) |
+| `publication.on_page_archived` | publication (`default`) | `PageArchived` | Pages futures (H-03) : campagne limitée à la page (E11.7a, ADR 0079) |
+| `publication.on_publication_published` | publication (`default`) | `PublicationPublished` | Rattrapage des pages futures écartées de la publication car archivées pendant sa campagne (E11.7a, ADR 0079) |
 | `archiving.on_seal_verification_requested` | fixity | `SealVerificationRequested` | Recalcule les empreintes d'une page et les compare à son manifeste → `fixity_check` |
-| `publication.on_document_sealed` | publication | `DocumentSealed` | Désactive l'inclusion des pages futures |
+| `publication.on_document_sealed` | publication | `DocumentSealed` | Non codé (E11.7a, ADR 0079) : après le scellement, plus aucune page ne s'archive (INV-10), donc plus de page future |
 | `publication.on_page_withdrawn` | publication | `PageWithdrawn` | Remplace la page publique par la mention de retrait |
 | `publication.on_consent_revoked` | publication | `ConsentRevoked` | Retire les pages concernées |
 | `publication.unpublish` | publication | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended` | Désactive / supprime la copie publique, purge le cache, OAI-PMH `deleted` |
@@ -574,6 +575,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `PublicationAuthorized` | `publication` (`POST …/authorize`, E10.3b) | `publication` (`publication.on_authorized` : remplit la campagne de contrôles et fait sortir la demande de `checking`) | 1 |
 | `PublicationRecheckRequested` | `publication` (`POST …/recheck`, E10.3b) | `publication` (`publication.on_recheck_requested`, même effet) | 1 |
 | `PublicationReady` | `publication` (fin de campagne `complete_campaign`, levée d'un doute `POST …/override`, E11.3b1) | publisher (`publication.generate_public_copy`, file `publication`, `worker-publisher`, E11.3b3) | 1 |
+| `PublicationPageReady` | `publication` (`publication.on_page_archived`, `publication.on_publication_published`, E11.7a) | publisher (E11.7b) ; aucun abonné avant | 1 |
 | `PublicationPublished` | `publication` (publisher, E11.3b3) | `watch` (ph. 3) | 1 |
 | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` | `publication` | `publication` (publisher) | 1 |
 | `FixityFailed` | `storage` | `admin` (alerte) | 1 |
@@ -664,7 +666,7 @@ stateDiagram-v2
 
 ### 12.4 Sceller un document (P6)
 
-`POST /documents/{id}/seal` avec la confirmation forte → `DocumentSealService` (une transaction) : verrou du document, vérification de l'absence de brouillons, droit, `sealed_at`, journal `DOCUMENT_SEALED`, outbox `DocumentSealed` → `publication.on_document_sealed` désactive l'inclusion des pages futures. Le trigger de base refuse ensuite toute insertion de page (INV-10).
+`POST /documents/{id}/seal` avec la confirmation forte → `DocumentSealService` (une transaction) : verrou du document, vérification de l'absence de brouillons, droit, `sealed_at`, journal `DOCUMENT_SEALED`, outbox `DocumentSealed` (aucun handler de publication : plus aucune page ne s'archive, donc plus de page future, ADR 0079). Le trigger de base refuse ensuite toute insertion de page (INV-10).
 
 ### 12.5 Corriger une erreur (P7)
 
@@ -710,6 +712,8 @@ Reconstruction (E11.3c, ADR 0073) : `kimoko publisher rebuild --org <slug>` (dan
 ### 12.7 Pages futures (H-03)
 
 `PageArchived` → `publication.on_page_archived` : pour chaque publication active du document avec `include_future_pages = true` (et si le paramètre d'organisation `publication.auto_publish_future_pages` est actif), campagne de contrôles limitée à la page ; tout `passed` → génération et publication de la page ; sinon la page reste non publiée, la demande passe en `needs_correction` pour cette page, l'auteur est notifié, les pages déjà publiées ne sont pas affectées.
+
+Réalisation (E11.7a, ADR 0079) : H-03 vit dans `publication/services/future_pages.py` (`check_future_pages`), pas dans un module `workflows`. Les handlers `publication.on_page_archived` et `publication.on_publication_published` tournent sur la file `default` et n'écrivent jamais la zone publique (INV-3). La demande **reste `published`** (aucune transition vers `needs_correction`) : une page bloquée donne une entrée `publication_history` `CHECK_FAILED` et la notification `publication_needs_correction` à `requested_by`. Une page qui passe tout émet `PublicationPageReady`, que le publisher consommera en E11.7b. `publication.on_publication_published` rattrape les pages archivées pendant la campagne de la demande, que `publish_ready_request` écarte (`checked_pages`, INV-11). Une publication suspendue n'en reçoit pas (rattrapage à la reprise, E12.1). `publication.on_document_sealed` n'est pas codé : après le scellement, plus aucune page ne s'archive (INV-10).
 
 ### 12.8 Retirer, expirer, suspendre une publication
 

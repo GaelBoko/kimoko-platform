@@ -22,6 +22,7 @@ from kimoko.modules.publication.domain.checks import CheckOutcome, CheckResult, 
 __all__ = [
     "LastRun",
     "ResultRecord",
+    "checked_future_pages",
     "finish_run",
     "insert_results",
     "insert_run",
@@ -52,6 +53,10 @@ _LAST_RUN = text(
     "SELECT id, started_at, finished_at, engine_version, overall_outcome::text"
     " FROM app.publication_check_run WHERE organization_id = :org AND request_id = :request"
     " AND page_id IS NULL ORDER BY started_at DESC, id DESC LIMIT 1"
+)
+_FUTURE_PAGES_CHECKED = text(
+    "SELECT DISTINCT page_id FROM app.publication_check_run WHERE organization_id = :org"
+    " AND request_id = :request AND page_id IS NOT NULL"
 )
 _RESULTS = text(
     "SELECT res.id, res.policy_code, res.policy_version, res.severity::text, res.target_type,"
@@ -232,3 +237,13 @@ async def lift_result(
         _LIFT, {"org": organization_id, "id": result_id, "by": by, "at": at, "reason": reason}
     )
     return bool(getattr(done, "rowcount", 0))
+
+
+async def checked_future_pages(
+    session: AsyncSession, organization_id: UUID, request_id: UUID
+) -> set[UUID]:
+    """The future pages of the request that already have a campaign of their own (H-03)."""
+    rows = await session.execute(
+        _FUTURE_PAGES_CHECKED, {"org": organization_id, "request": request_id}
+    )
+    return {UUID(str(row[0])) for row in rows}

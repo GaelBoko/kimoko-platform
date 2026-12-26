@@ -87,3 +87,20 @@ class PublicationPublished(DomainEvent):
     publication_id: UUID
     request_id: UUID
     document_id: UUID
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationPageReady(DomainEvent):
+    """Every blocking rule of the campaign `run_id` of the future page `page_id` is `passed`
+    (INV-11): the publisher may add the page to the publication online (R15, H-03; E11.7a,
+    ADR 0079). Sent by the campaign of a future page, in its transaction."""
+
+    event_type: ClassVar[str] = "PublicationPageReady"
+    aggregate_type: ClassVar[str] = "publication_request"
+    aggregate_field: ClassVar[str] = "request_id"
+
+    request_id: UUID
+    publication_id: UUID
+    document_id: UUID
+    page_id: UUID
+    run_id: UUID

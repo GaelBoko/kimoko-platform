@@ -31,7 +31,14 @@ from kimoko.modules.publication.api import (
 from tests.fixtures.postgres import KimokoPostgres
 from tests.fixtures.tenants import row_id
 from tests.integration.documents.conftest import client, people  # noqa: F401
+from tests.integration.documents.test_blocks_api import _text
 from tests.integration.identity.test_me_api import ORG_B, _headers
+from tests.integration.publication.test_future_pages import (
+    UNCERTAIN,
+    check,
+    page_ready_events,
+    published,
+)
 from tests.integration.publication.test_publication_override_api import (
     _checked,
     _override,
@@ -287,3 +294,22 @@ async def test_no_parameter_of_an_organisation_turns_a_blocking_result_into_a_su
 
     assert await _readers(world, request_id) == before  # nothing became a success
     assert await _state(world, request_id) == "needs_correction"
+
+
+async def test_a_future_page_with_an_uncertain_blocking_result_is_never_sent_to_the_publisher(
+    world: World,
+):
+    """H-03 (E11.7a, ADR 0079): a future page is published without a new human validation only
+    when every blocking rule of its own campaign is `passed`; `uncertain` is not."""
+    await world.page(_text("première"))
+    await published(world)
+    await world.page(_text("ajoutée plus tard"))
+
+    (done,) = await check(world, UNCERTAIN)
+
+    assert done.ready is False
+    assert await page_ready_events(world) == []
+    (row,) = await world.sql(
+        "SELECT ready FROM app.v_publication_run_ready WHERE run_id = $1", done.run_id
+    )
+    assert row["ready"] is not True  # the view agrees with the service
