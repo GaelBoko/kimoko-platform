@@ -1000,6 +1000,14 @@ Précisions de la réalisation (E11.4b, ADR 0075) :
 - **Page** : `erratum` et `corrects` valent `{ "number", "permalink" }` ; permalien `{KIMOKO_PUBLIC_URL}/p/{org}/{slug}/{numéro}` ; la citation est celle enregistrée (H-18).
 - **`/cite`** : `format=text` (`text/plain`, citation et permalien), `ris` (`application/x-research-info-systems`, fins de ligne CRLF, `TY  - GEN`), `bibtex` (`application/x-bibtex`, `@misc`, caractères échappés), `csl-json` (`application/vnd.citationstyles.csl+json`, type `document`, `issued` en `date-parts` selon la précision de la date).
 
+Précisions de la réalisation (E11.4c, ADR 0076) :
+
+- **`/search`** : `q` obligatoire, 1 à 200 caractères après suppression des blancs (`422` sur `q`) ; `limit` de 1 à 100 (défaut 50) ; `type` filtre sur le type de document, `category` sur la catégorie ; `from` et `to` portent sur la date de début de la page (une page sans date est exclue dès qu'un des deux est donné ; `from` postérieur à `to` : `422` sur `from`). Curseur lié à `q` et aux filtres (`400 INVALID_CURSOR` sinon).
+- **Périmètre** : pages de publications actives et non expirées à l'heure de la requête, mentions de pages retirées exclues ; tout est calculé dans une seule requête filtrée (INV-4, INV-9).
+- **Classement** : une page n'est trouvée que par son texte publié ; son titre ajoute 0,5 au rang (`ts_rank_cd`), comme en privé.
+- **Réponse** : `{ "items": [...], "next_cursor", "total_estimate" }` ; chaque résultat : `publication` (`org`, `slug`, `title`), `number`, `title`, `date`, `snippet` (seule balise `<mark>`), `citation`, `permalink`, `page` (chemin de la page dans l'API). Pas de `highlights` en phase 1 (le portail utilise `…/positions`). `total_estimate` est plafonné à 1 000.
+- En-têtes de cache publics ; `Surrogate-Key` des publications présentes. `q` n'est jamais journalisé (DEP-10).
+
 ### 10.3 Signalement
 
 ```json
