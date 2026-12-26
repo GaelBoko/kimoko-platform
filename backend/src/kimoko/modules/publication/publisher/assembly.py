@@ -183,6 +183,7 @@ def assemble(
     validator_names: Mapping[UUID, str],
     published_at: datetime,
     oai_domain: str,
+    portal_url: str,
 ) -> AssembledPublication:
     ordered = sorted(pages, key=lambda page: page.copy.number)
     numbers = {page.source.page.id: page.copy.number for page in ordered}
@@ -232,7 +233,7 @@ def assemble(
         ),
         publication=publication,
         pages=tuple(pub_pages),
-        oai_record=_oai(organization, document, options, published_at, oai_domain),
+        oai_record=_oai(organization, document, options, published_at, oai_domain, portal_url),
     )
     return AssembledPublication(
         publication_id=publication_ids.publication_id,
@@ -384,16 +385,25 @@ def _oai(
     options: RequestOptions,
     published_at: datetime,
     domain: str,
+    portal_url: str,
 ) -> PubOaiRecord:
-    """Minimal Dublin Core (ADR 0072, decision 9); the full format comes with E11.5."""
+    """Dublin Core of the publication (ADR 0072, decision 9; ADR 0077). No `creator`: no personal
+    data goes out (the organisation is the publisher). The portal URL is the second identifier."""
     local = f"{organization.slug}/{document.slug}"
     metadata: dict[str, object] = {
         "title": [options.public_title],
         "publisher": [organization.name],
-        "identifier": [local],
+        "identifier": [local, f"{portal_url.rstrip('/')}/p/{local}"],
         "date": [published_at.date().isoformat()],
         "language": [document.language],
+        "format": ["text/html"],
     }
+    if options.public_description:
+        metadata["description"] = [options.public_description]
+    if document.doc_type:
+        metadata["type"] = [document.doc_type]
+    if document.category:
+        metadata["subject"] = [document.category]
     if options.license is not None:
         metadata["rights"] = [options.license]
     return PubOaiRecord(

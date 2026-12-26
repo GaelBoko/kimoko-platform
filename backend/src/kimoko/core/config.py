@@ -268,6 +268,12 @@ class PublicApiSettings(_PublicUrls, _ObjectStorage, _Presign):
     s3_public_reader_secret_key_file: SecretFile
     cursor_hmac_key_file: SecretFile
     rate_limits: RateLimits
+    # The proxies whose X-Forwarded-For gives the client address counted by the rate limits
+    # (ADR 0074); `public-api` is reached through the proxy only. Passed to uvicorn by the CLI.
+    forwarded_allow_ips: str = "127.0.0.1"
+    # OAI-PMH `Identify` (ADR 0077): the protocol requires a name and an administrator address.
+    kimoko_oai_repository_name: str = Field(default="Kimoko", min_length=1, max_length=200)
+    kimoko_oai_admin_email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=320)
 
 
 class MigrateSettings(_Settings):

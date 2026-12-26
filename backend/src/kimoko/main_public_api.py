@@ -28,7 +28,8 @@ from kimoko.core.problem_handlers import install_problem_handlers
 from kimoko.core.rate_limit import FixedWindowLimiter, RateLimitMiddleware, RateRule, parse_rate
 from kimoko.public_api.bucket import PublicReaderBucket
 from kimoko.public_api.dependencies import PREFIX, CursorValue, PublicLinks
-from kimoko.public_api.routers import pages, publications, search
+from kimoko.public_api.oai_protocol import Repository
+from kimoko.public_api.routers import oai, pages, publications, search
 
 SERVICE: Final = "public-api"
 __all__ = ["PREFIX", "SERVICE", "build_app", "create_app", "rate_rules"]
@@ -53,6 +54,11 @@ def rate_rules(limits: RateLimits) -> list[RateRule]:
     return [
         RateRule(f"{PREFIX}/search", FixedWindowLimiter(parse_rate(limits.public_search))),
         RateRule(PREFIX, FixedWindowLimiter(parse_rate(limits.public_get))),
+        RateRule(
+            oai.OAI_PATH,
+            FixedWindowLimiter(parse_rate(limits.oai)),
+            methods=frozenset({"GET", "HEAD", "POST"}),
+        ),
     ]
 
 
@@ -73,6 +79,7 @@ def build_app(
     rate_limits: RateLimits | None = None,
     bucket: PublicReaderBucket | None = None,
     portal_url: str | None = None,
+    oai_repository: Repository | None = None,
 ) -> FastAPI:
     """Application around an existing engine (disposed when the application stops)."""
 
@@ -98,6 +105,8 @@ def build_app(
         app.state.public_bucket = bucket
     if portal_url is not None:
         app.state.public_links = PublicLinks(portal_url)
+    if oai_repository is not None:
+        app.state.oai_repository = oai_repository
     probes = [database_probe(engine)]
     if bucket is not None:
         probes.append(ReadinessProbe("bucket", bucket.check))
@@ -113,6 +122,7 @@ def build_app(
     app.include_router(publications.router, prefix=PREFIX)
     app.include_router(pages.router, prefix=PREFIX)
     app.include_router(search.router, prefix=PREFIX)
+    app.include_router(oai.router)  # `/oai`, outside `/public/v1` (API_SPECIFICATION.md §11)
     return app
 
 
@@ -128,4 +138,9 @@ def create_app(settings: PublicApiSettings) -> FastAPI:
         rate_limits=settings.rate_limits,
         bucket=public_reader_bucket(settings),
         portal_url=str(settings.kimoko_public_url),
+        oai_repository=Repository(
+            name=settings.kimoko_oai_repository_name,
+            base_url=str(settings.kimoko_public_url).rstrip("/") + oai.OAI_PATH,
+            admin_email=settings.kimoko_oai_admin_email,
+        ),
     )

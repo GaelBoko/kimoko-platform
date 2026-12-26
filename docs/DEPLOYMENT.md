@@ -264,7 +264,8 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD_FILE`, `MAIL_FROM` | api, worker-default | Notifications par e-mail |
 | `UPLOAD_LIMITS` (JSON) | api | Tailles maximales par usage (SEC §12.2) |
 | `RATE_LIMITS` (JSON) | api, public-api | Limites applicatives (API §10.4). Sur `public-api`, compteur en mémoire de chaque réplica : la limite effective est multipliée par le nombre de réplicas (ADR 0074) |
-| `FORWARDED_ALLOW_IPS` | **public-api uniquement** | Vaut `*` : uvicorn prend l'adresse du client dans `X-Forwarded-For` posé par le proxy, que comptent les limites par adresse. Sûr seulement tant que `public-api` n'a aucun port publié et n'est joignable que par le proxy (ADR 0074) |
+| `KIMOKO_OAI_REPOSITORY_NAME`, `KIMOKO_OAI_ADMIN_EMAIL` | **public-api uniquement** | `Identify` d'OAI-PMH : nom du dépôt (`Kimoko` par défaut) et adresse de contact, obligatoire (ADR 0077) |
+| `FORWARDED_ALLOW_IPS` | **public-api uniquement** | Réglage de `public-api`, transmis à uvicorn par `kimoko public-api` (E11.5) ; vaut `*` : uvicorn prend l'adresse du client dans `X-Forwarded-For` posé par le proxy, que comptent les limites par adresse. Sûr seulement tant que `public-api` n'a aucun port publié et n'est joignable que par le proxy (ADR 0074) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `LOG_LEVEL` | tous | Observabilité |
 | `WORKER_CONCURRENCY` | workers | Concurrence par file |
 | `PREVIEW_POOL_SIZE`, `PREVIEW_TIMEOUT_SECONDS` | api | Pool de rendu d'aperçu |

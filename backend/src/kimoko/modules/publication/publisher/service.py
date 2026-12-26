@@ -147,6 +147,7 @@ class PublishTools:
     archived: ArchivedPageReader
     word_positions: WordPositionsReader  # `ingestion.api.read_word_positions`, store and keys bound
     oai_domain: str  # the host of the portal (`KIMOKO_PUBLIC_URL`)
+    portal_url: str  # `KIMOKO_PUBLIC_URL`, for the portal identifier in Dublin Core
     locale: str = "fr"  # the labels of a partial copy (H-16)
 
 
@@ -222,6 +223,7 @@ async def publish_ready_request(
         validator_names=names,
         published_at=now,
         oai_domain=tools.oai_domain,
+        portal_url=tools.portal_url,
     )
 
     await write_public(zone, assembled)

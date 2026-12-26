@@ -552,6 +552,7 @@ async def test_the_application_runs_from_the_public_settings_alone(
             ' "public_reports": "5/hour/ip", "oai": "30/minute/ip",'
             ' "private_per_user": "600/minute", "archive_preview": "30/minute"}'
         ),
+        "KIMOKO_OAI_ADMIN_EMAIL": "oai@example.org",
     }
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -563,6 +564,9 @@ async def test_the_application_runs_from_the_public_settings_alone(
             f"{PREFIX}/publications", params={"limit": 1, "cursor": listed.json()["next_cursor"]}
         )
         ready = await http.get(f"{PREFIX}/ready")
+        identify = await http.get("/oai", params={"verb": "Identify"})
     assert listed.status_code == walked.status_code == 200
+    assert identify.status_code == 200
+    assert "<baseURL>https://portail.example/oai</baseURL>" in identify.text
     assert ready.status_code == 503  # nothing listens on the bucket endpoint
     assert ready.json()["checks"] == {"database": "ok", "bucket": "unavailable"}

@@ -555,6 +555,8 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       KIMOKO_PUBLIC_URL: ${KIMOKO_PUBLIC_URL:?}
       KIMOKO_APP_URL: ${KIMOKO_APP_URL:?}
+      KIMOKO_OAI_REPOSITORY_NAME: ${KIMOKO_OAI_REPOSITORY_NAME:-Kimoko}
+      KIMOKO_OAI_ADMIN_EMAIL: ${KIMOKO_OAI_ADMIN_EMAIL:?}
       PUBLIC_DATABASE_READER_URL: ${PUBLIC_DATABASE_READER_URL:?}
       PUBLIC_DATABASE_READER_PASSWORD_FILE: ${PUBLIC_DATABASE_READER_PASSWORD_FILE:?}
       S3_ENDPOINT: ${S3_ENDPOINT:?}
@@ -566,7 +568,7 @@ services:
       RATE_LIMITS: ${RATE_LIMITS:?}
       # Reached through the proxy only (no published port): uvicorn takes the client address
       # from the proxy's X-Forwarded-For, which the per-address rate limits count (ADR 0074).
-      FORWARDED_ALLOW_IPS: "*"
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-*}
     secrets:
       - public_database_reader_password
       - s3_public_reader_access_key

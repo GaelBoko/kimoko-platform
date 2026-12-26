@@ -60,6 +60,7 @@ def publish_tools(settings: PublisherSettings, maker: PublicCopyMaker) -> Publis
         archived=SealVerification(store, provider),
         word_positions=_positions_reader(store, provider),
         oai_domain=host,
+        portal_url=str(settings.kimoko_public_url),
     )
 
 

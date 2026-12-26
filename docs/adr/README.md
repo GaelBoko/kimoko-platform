@@ -90,6 +90,7 @@
 | 0074 | Limitation de débit en mémoire et adresse du client | proposé | E11.4a | [0074-limitation-de-debit-en-memoire.md](0074-limitation-de-debit-en-memoire.md) |
 | 0075 | Pages publiques : médias de bloc, redirections et positions | proposé | E11.4b | [0075-pages-publiques-medias-et-redirections.md](0075-pages-publiques-medias-et-redirections.md) |
 | 0076 | Recherche publique : correspondance par le texte, estimation plafonnée, pas de surlignage | proposé | E11.4c | [0076-recherche-publique.md](0076-recherche-publique.md) |
+| 0077 | OAI-PMH : statut lu avec la publication, Dublin Core sans donnée personnelle | proposé | E11.5 | [0077-oai-pmh.md](0077-oai-pmh.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
