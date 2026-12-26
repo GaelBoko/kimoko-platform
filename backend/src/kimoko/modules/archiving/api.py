@@ -18,6 +18,7 @@ from kimoko.modules.archiving.domain.rendition import (
     RenditionPage,
 )
 from kimoko.modules.archiving.domain.richtext_html import to_html
+from kimoko.modules.archiving.events import PageArchived
 from kimoko.modules.archiving.providers.verapdf_validator import VeraPdfValidator
 from kimoko.modules.archiving.providers.weasyprint_renderer import WeasyPrintRenderer
 from kimoko.modules.archiving.services.labels import page_labels
@@ -34,6 +35,7 @@ __all__ = [
     "ExaminedFile",
     "ExaminedPage",
     "PageArchiveService",
+    "PageArchived",
     "PageLabels",
     "PageSealer",
     "RecordedSeals",

@@ -540,7 +540,7 @@ Règles :
 - L'auteur peut soumettre et autoriser dans le même geste (« Publier ») ; les deux transitions restent distinctes et journalisées.
 - `rejected`, `withdrawn`, `expired`, `cancelled` sont terminaux. Republier = nouvelle demande.
 - `needs_correction → cancelled` : précision 🔷 DOM-07 (abandon d'une demande bloquée).
-- Pour une page future (H-03), un échec ne fait passer en `needs_correction` **que pour cette page** ; les pages déjà publiées restent publiées.
+- Pour une page future (H-03), un échec ne fait passer en `needs_correction` **que pour cette page** ; les pages déjà publiées restent publiées. Réalisation (E11.7a, ADR 0078) : la demande reste `published` (aucune transition `published → needs_correction`) ; l'état « à corriger » de la page est porté par sa campagne, l'entrée d'historique `CHECK_FAILED` et la notification `publication_needs_correction`.
 
 ### 6.5 Publication
 
@@ -827,6 +827,8 @@ Réalisation (E11.3b, ADR 0072) : la publication est déclenchée par l'événem
 - L'auteur peut désactiver l'inclusion à tout moment.
 - **Journal** : `PUBLICATION_PAGE_ADDED`. **Historique** : `PAGE_ADDED`.
 
+Réalisation (E11.7a, ADR 0078) : `publication.on_page_archived` (et `publication.on_publication_published`, qui rattrape les pages archivées avant la publication) lance, pour chaque publication `published` du document, une campagne limitée à la page (`publication_check_run.page_id`, acteur `system:future-pages`) si les conditions du domaine pur `publication/domain/future_pages.py` sont réunies (réglage `publication.auto_publish_future_pages` vrai ou absent, périmètre « document entier » sans élément page ou bloc, page archivée après le début de la campagne de la demande, ni exclue ni déjà publiée). Tout `passed` : événement `PublicationPageReady`, sans abonné jusqu'à E11.7b. Sinon : la page n'est pas publiée, la demande **reste `published`**, `publication_history` `CHECK_FAILED` et notification `publication_needs_correction` à `requested_by` (H-31). Une publication suspendue ne reçoit aucune page future. Le publisher écarte désormais de la publication d'une demande toute page archivée après le début de sa campagne (INV-11). Le journal `PUBLICATION_PAGE_ADDED` et l'historique `PAGE_ADDED` viennent avec E11.7b.
+
 ### 9.15 Retirer, laisser expirer, suspendre, reprendre une publication (R17)
 
 | Action | Qui | Effet sur le portail | Journal |
@@ -927,6 +929,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `PublicationRequestCancelled` | Une demande est abandonnée avant autorisation (E10.2a) | `request_id`, `document_id` | — |
 | `PublicationAuthorized` | Une demande est autorisée | `request_id`, `document_id` | Publication (contrôles) |
 | `PublicationReady` | Toutes les règles bloquantes de la campagne sont `passed` : la demande passe à `ready` (fin de campagne ou levée d'un doute, E11.3b1) | `request_id`, `document_id`, `run_id` | Publication (publisher) |
+| `PublicationPageReady` | Une page future a passé toutes les règles bloquantes de sa campagne (E11.7a, ADR 0078) | `request_id`, `publication_id`, `document_id`, `page_id`, `run_id` | Publication (publisher, E11.7b) |
 | `PublicationPublished` | Une publication est en ligne : la demande passe à `published` (E11.3b3) ; les pages futures (H-03) sont à venir | `publication_id`, `request_id`, `document_id` | Veille (ph. 3) |
 | `PublicationWithdrawn` | Une publication est retirée | `publication_id` | Publication (publisher) |
 | `PublicationExpired` | Une publication a expiré | `publication_id` | Publication (publisher) |

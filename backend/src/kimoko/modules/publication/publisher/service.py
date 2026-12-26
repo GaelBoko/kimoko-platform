@@ -6,9 +6,11 @@ All in the handler's private transaction, the request locked (`FOR UPDATE`, deci
    otherwise nothing happens (a replay, a cancelled request, a newer campaign).
 2. The slug guard (decision 7): a publication of another request holding the slug of the
    document refuses before anything is written; so do `pub` ids owned by another request.
-3. The scope is resolved again (INV-3) and the archived files read through the seal
-   verification: a seal or a file not intact refuses. The copy domain chooses the blocks
-   (INV-8, INV-12) and the copy maker makes and checks the files (ADR 0069, 0070).
+3. The scope is resolved again (INV-3), less the pages archived after the start of the campaign
+   (INV-11: not checked by it; they follow the future pages, E11.7a, ADR 0078), and the archived
+   files read through the seal verification: a seal or a file not intact refuses. The copy
+   domain chooses the blocks (INV-8, INV-12) and the copy maker makes and checks the files
+   (ADR 0069, 0070).
 4. Writes in the order of ARCHITECTURE.md §12.6: the bucket `public`, then `pub` (one public
    transaction), then the private rows, the journal, the outbox and `ready → published`; then the
    cache purge. A replay takes the same ids (decision 1) and writes the same keys.
@@ -23,7 +25,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Final, Protocol
 from uuid import UUID
 
@@ -79,6 +81,7 @@ __all__ = [
     "PublishTools",
     "WordPositionsReader",
     "build_page_inputs",
+    "checked_pages",
     "publish_ready_request",
     "write_public",
 ]
@@ -197,8 +200,9 @@ async def publish_ready_request(
     private, public = await _existing_ids(uow, zone, org, request_id, source.document.slug)
 
     now = clock.now()
+    checked = checked_pages(source, resolution.page_ids, last.started_at)
     inputs = await build_page_inputs(
-        uow, tools, org, source, resolution.page_ids, resolution.block_ids, today=now.date()
+        uow, tools, org, source, checked, resolution.block_ids, today=now.date()
     )
     if not inputs:
         raise PublishError("nothing_to_publish")  # no page keeps a block: nothing to show
@@ -263,6 +267,21 @@ async def publish_ready_request(
     await requests.set_state(uow.session, org, request_id, RequestState.PUBLISHED, at=now)
     await zone.purger.purge(assembled.publication_id)  # never fails the publication (ADR 0071)
     return PublishOutcome(assembled.publication_id, len(assembled.pages), file_count)
+
+
+def checked_pages(
+    source: PublicationSource, page_ids: Sequence[UUID], campaign_started_at: datetime
+) -> tuple[UUID, ...]:
+    """The covered pages the campaign checked (INV-11): a page archived after the campaign
+    started was not in it. It is left out here and follows the future pages (R15, H-03;
+    E11.7a, ADR 0078) once the request is published. Equal times count as checked: the campaign
+    reads the document after its start."""
+    archived_at = {page.page.id: page.page.archived_at for page in source.pages}
+    return tuple(
+        page_id
+        for page_id in page_ids
+        if (at := archived_at.get(page_id)) is not None and at <= campaign_started_at
+    )
 
 
 async def _existing_ids(

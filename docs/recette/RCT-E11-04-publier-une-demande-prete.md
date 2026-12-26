@@ -5,7 +5,7 @@
 | Tâche | E11.3b3 |
 | Version minimale | `main` après fusion d'E11.3b3 |
 | Durée | ~30 min |
-| Règles vérifiées | INV-3, INV-6, INV-8, INV-9, INV-11, INV-12, R16, H-18, ADR 0072 |
+| Règles vérifiées | INV-3, INV-6, INV-8, INV-9, INV-11, INV-12, R16, H-18, ADR 0072, ADR 0078 |
 
 ## Objectif
 
@@ -38,6 +38,7 @@ Vérifier que le `worker-publisher` publie une demande passée à `ready` : la c
 | 14 | Slug déjà pris : créer une seconde demande de Ben sur un autre document de même slug public dans la même organisation (ou le même document, une seconde demande de la même page), la mener à `ready` | Le job échoue sur `slug_taken` : `$SQL_PRIV "SELECT status, attempts FROM procrastinate.procrastinate_jobs WHERE task_name = 'publication.generate_public_copy'"` montre `todo` (nouvel essai) ou `failed`. La demande reste `ready`. | | |
 | 15 | Après l'étape 14, relire `pub.publication`, `pub.block`, `pub.search_entry` | Inchangés : une seule publication, le contenu de la première intact, aucune ligne de la seconde (rien n'est écrit avant le refus). | | |
 | 16 | Après l'étape 14, `$SQL_PRIV "SELECT count(*) FROM app.publication"` et le journal | Toujours 1 publication ; aucun second `PUBLICATION_PUBLISHED`. | | |
+| 17 | Page archivée pendant la campagne (E11.7a, ADR 0078) : sur une demande au périmètre `document`, arrêter `kimoko-worker-default`, autoriser, archiver une nouvelle page, relancer le worker | La demande est publiée **sans** cette page (absente de `app.publication_page` et de `pub.page`, INV-11) ; elle reçoit ensuite sa propre campagne (voir RCT-E11-10, étapes 12 et 13). | | |
 
 ## Remise en état
 
@@ -48,3 +49,4 @@ Base de développement seulement : `make reset-dev` puis `make migrate seed`. À
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
 | 24/12/2026 | task/E11.3b3-publish-service | | non jouée | Écrite avec la tâche (démos en pause). |
+| 26/12/2026 | task/E11.7a-future-page-checks | | non jouée | Étape 17 ajoutée : page archivée pendant la campagne écartée. |

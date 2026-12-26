@@ -40,6 +40,7 @@ from kimoko.modules.publication.publisher.service import (
     publish_ready_request,
 )
 from kimoko.modules.publication.publisher.zone import PublicZone
+from kimoko.modules.publication.services.future_pages import check_future_pages
 from tests.fixtures.identity import owner_connection
 from tests.fixtures.postgres import KimokoPostgres
 from tests.integration.documents.test_blocks_api import _text
@@ -574,6 +575,40 @@ async def test_a_replay_after_a_private_rollback_takes_the_pub_ids_again(
     assert len(await zone.sql("SELECT 1 FROM pub.publication WHERE is_active")) == 1
     assert set(zone.bucket.objects) == keys  # content addressed: the same keys
     assert await _state(world, request_id) == "published"
+
+
+# --- Pages archived during the campaign (INV-11; E11.7a, ADR 0078) -------------------------
+
+
+async def test_inv11_a_page_archived_after_the_campaign_started_is_left_to_the_future_pages(
+    world: World, zone: Zone
+):
+    """The campaign did not check it: the publisher leaves it out, then the future pages run
+    its own campaign once the request is published."""
+    first, _ = await _page(world, _text("un"))
+    request_id, run_id = await _ready(world)
+    late, _ = await _page(world, _text("archivee apres le debut de la campagne"))
+
+    outcome = await _publish(world, zone, request_id, run_id)
+
+    assert outcome is not None
+    assert outcome.page_count == 1
+    rows = await world.sql("SELECT source_page_id FROM app.publication_page")
+    assert [r["source_page_id"] for r in rows] == [first]
+    assert [r["number"] for r in await zone.sql("SELECT number FROM pub.page")] == [1]
+    (publication,) = await zone.sql("SELECT public_page_count FROM pub.publication")
+    assert publication["public_page_count"] == 1
+    assert "archivee apres" not in await zone.dump()
+    assert all(b"archivee apres" not in data for data in zone.bucket.objects.values())
+
+    async with UnitOfWork(world.sessions, DbScope.for_organization(ORG_B)) as uow:
+        followed = await check_future_pages(uow, ORG_B, world.document, examiner=None)
+
+    assert [(o.request_id, o.page_id) for o in followed] == [(request_id, late)]
+    runs = await world.sql(
+        "SELECT page_id FROM app.publication_check_run WHERE page_id IS NOT NULL"
+    )
+    assert [r["page_id"] for r in runs] == [late]
 
 
 # --- Slug guard (decision 7) ---------------------------------------------------------------

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import text
@@ -21,6 +22,7 @@ class CatalogPage:
     number: int | None  # None for a draft (INV-2: the number comes with the archiving)
     state: str
     archival_file_id: UUID | None = None  # the PDF/A of an archived page
+    archived_at: datetime | None = None  # the pages archived after a campaign (H-03, E11.7)
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,7 +36,7 @@ class CatalogBlock:
 
 
 _PAGES = text(
-    "SELECT id, number, state::text, archival_file_id FROM app.page"
+    "SELECT id, number, state::text, archival_file_id, archived_at FROM app.page"
     " WHERE organization_id = :org AND document_id = :document"
     " ORDER BY number NULLS LAST, draft_position, id"
 )

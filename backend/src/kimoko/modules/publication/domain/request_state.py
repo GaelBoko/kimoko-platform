@@ -12,8 +12,9 @@ draft -> awaiting_authorization -> authorized -> checking -> ready -> published
 `cancelled`, `rejected`, `withdrawn` and `expired` are terminal. A request in `needs_correction`
 may be given up (DOM-07). The states after `ready` are reached by the publisher, in E11.
 
-The transition of a published request to `needs_correction` for a future page (H-03) is not here:
-it concerns one page, not the request, and is settled with the future pages (E11.7).
+A published request never goes back to `needs_correction` for a future page (H-03): the request
+stays `published` and the page alone « needs correction », carried by its own campaign, a
+`CHECK_FAILED` entry of the history and a notification (E11.7a, ADR 0078).
 
 The transitions are data; the database carries no copy of them (a service moves the state).
 """
