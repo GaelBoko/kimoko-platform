@@ -11,7 +11,7 @@
 
 Vérifier que le portail affiche l'accueil et la page d'une organisation à partir de la seule API publique, avec ses tris, sa pagination et ses messages d'erreur, qu'il reste utilisable au clavier, sur petit écran et en mode sombre, qu'un retrait est visible au rechargement, et que le conteneur ne reçoit rien de la zone privée.
 
-Limites connues de cette tâche : pas de recherche sur l'accueil (E11.6c) ; les écrans de publication et de page (`/p/…`, E11.6b) sont joués par [RCT-E11-13](RCT-E11-13-lire-et-citer-une-page-publiee.md) ; pas de « Signaler » (E12.2) ; pas de mentions légales (texte attendu) ; la présentation d'une organisation n'est pas affichée (aucun format défini pour `public_profile`).
+Limites connues de cette tâche : la recherche, dont le champ de l'accueil, est jouée par [RCT-E11-15](RCT-E11-15-rechercher-dans-le-portail.md) ; les écrans de publication et de page (`/p/…`, E11.6b) sont joués par [RCT-E11-13](RCT-E11-13-lire-et-citer-une-page-publiee.md) ; pas de « Signaler » (E12.2) ; pas de mentions légales (texte attendu) ; la présentation d'une organisation n'est pas affichée (aucun format défini pour `public_profile`).
 
 ## Prérequis
 
@@ -40,7 +40,7 @@ La pagination des organisations (plus de 20 organisations publiantes) n'est pas 
 
 | N° | Action | Résultat attendu | OK/KO | Observé |
 |---|---|---|---|---|
-| 1 | Ouvrir `$PORTAL/` | Signature de Kimoko en titre, « Publications récentes » (20 au plus, la plus récemment publiée d'abord), liste « Organisations », pied de page « Kimoko, portail public des archives publiées ». | | |
+| 1 | Ouvrir `$PORTAL/` | Menu « Accueil » (page active) et « Recherche » ; signature de Kimoko en titre, champ « Chercher dans les pages publiées », « Publications récentes » (20 au plus, la plus récemment publiée d'abord), liste « Organisations », pied de page « Kimoko, portail public des archives publiées ». | | |
 | 2 | Lire les entrées | Marge : jour, mois et année **de publication**. Sous le titre : description, organisation, type, « Document : … » (à sa précision ; `recette-3` : « 1958 – 1962 »), « 1 page publiée » ou « n pages publiées ». | | |
 | 3 | Repérer `recette-1` et `recette-2` | « Document sans date » ; le titre très long passe à la ligne, sans barre de défilement horizontale. | | |
 | 4 | « Publications plus anciennes », puis « Revenir au début de la liste » | La suite s'affiche (`?cursor=…`), sans doublon ni oubli ; retour à `/`. | | |
@@ -75,3 +75,4 @@ Base de développement seulement : `$SQL_PUB "DELETE FROM pub.publication WHERE 
 |---|---|---|---|---|
 | 26/12/2026 | task/E11.6a-portal-foundation | | non jouée | Écrite avec la tâche (démos en pause). |
 | 26/12/2026 | task/E11.6b-publication-page | | non jouée | Limites et étape 11 : les écrans `/p/…` existent. |
+| 26/12/2026 | task/E11.6c1-search | | non jouée | Limites et étape 1 : menu « Recherche » et champ de l'accueil. |

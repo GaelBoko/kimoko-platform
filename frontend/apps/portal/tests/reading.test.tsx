@@ -74,6 +74,21 @@ describe("publication", () => {
     await expectAccessible(page);
   });
 
+  it("leads from its type and its category to the publications that share them", async () => {
+    const long = "t".repeat(101); // the API refuses to filter on it
+    stubApi({
+      [PUBLICATION]: { body: detail({ doc_type: "Récits & chants" }) },
+      [PAGES]: list([]),
+    });
+    const page = await readPublication();
+    expect(href(page, "Récits & chants")).toBe("/recherche?type=R%C3%A9cits+%26+chants");
+    expect(href(page, "histoire")).toBe("/recherche?category=histoire");
+    stubApi({ [PUBLICATION]: { body: detail({ doc_type: long }) }, [PAGES]: list([]) });
+    const other = await readPublication();
+    expect(text(other, ".terms li")).toContain(long);
+    expect(href(other, long)).toBeUndefined();
+  });
+
   it("reads by chronology, with the years in the margin", async () => {
     const requests = stubApi({
       [PUBLICATION]: { body: detail() },

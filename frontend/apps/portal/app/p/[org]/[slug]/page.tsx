@@ -17,6 +17,7 @@ import {
 import { publishedPages } from "../../../../lib/counts";
 import { documentDate, fullDay } from "../../../../lib/dates";
 import { publicationPath, type SearchParams, single, withQuery } from "../../../../lib/links";
+import { isSearchable, searchPath } from "../../../../lib/search";
 import { fill, messages } from "../../../i18n";
 
 type Props = { params: Promise<{ org: string; slug: string }>; searchParams: SearchParams };
@@ -53,16 +54,21 @@ const LICENSES: Record<string, string> = {
   "LicenseRef-all-rights-reserved": words.allRightsReserved,
 };
 
+/** A type or a category, leading to the publications that share it. */
+function Shared({ name, value }: { name: "type" | "category"; value: string }) {
+  return isSearchable(value) ? <a href={searchPath({ [name]: value })}>{value}</a> : value;
+}
+
 function Terms({ publication }: { publication: Detail }) {
   const t = messages.portal;
-  const { license, expires_at: end } = publication;
+  const { license, expires_at: end, doc_type: type, category } = publication;
   const rows = [
     [
       t.publication.document,
       [
         documentDate(publication.date) ?? t.publications.undated,
-        publication.doc_type,
-        publication.category,
+        type && <Shared key="type" name="type" value={type} />,
+        category && <Shared key="category" name="category" value={category} />,
       ],
     ],
     [
@@ -87,7 +93,7 @@ function Terms({ publication }: { publication: Detail }) {
         <div key={name}>
           <dt>{name}</dt>
           <dd>
-            <ul>{[...new Set(values)].map((value) => value && <li key={value}>{value}</li>)}</ul>
+            <ul>{values.map((value, index) => value && <li key={index}>{value}</li>)}</ul>
           </dd>
         </div>
       ))}

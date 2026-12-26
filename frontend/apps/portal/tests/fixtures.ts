@@ -7,6 +7,7 @@ import type {
   PageSummary,
   PublicationSummary,
   PublicPage,
+  SearchHit,
 } from "../lib/api";
 
 export const publication = (over: Partial<PublicationSummary> = {}): PublicationSummary => ({
@@ -84,6 +85,22 @@ export const publicPage = (over: Partial<PublicPage> = {}): PublicPage => ({
   public_sha256: "9f2c".repeat(16),
   navigation: { previous_number: 11, next_number: 14 },
   ...over,
+});
+
+export const hit = (over: Partial<SearchHit> = {}): SearchHit => ({
+  publication: publicPage().publication,
+  number: 12,
+  title: "Le jour de la crue",
+  date: { start: "1958-01-01", end: "1958-12-31", precision: "year" },
+  snippet: "Au <mark>marché</mark>, les vendeuses",
+  citation: publicPage().citation,
+  permalink: "https://portail.example/p/lokanda/paroles/12",
+  page: "/public/v1/publications/lokanda/paroles/pages/12",
+  ...over,
+});
+
+export const found = (items: SearchHit[], total: number, next: string | null = null) => ({
+  body: { items, next_cursor: next, total_estimate: total },
 });
 
 export type Answer = { status?: number; body?: unknown } | Error;

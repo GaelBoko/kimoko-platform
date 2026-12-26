@@ -3,6 +3,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { NavLinks } from "../components/NavLinks";
 import { fill, language, messages } from "./i18n";
 
 const app = messages.app.name;
@@ -25,7 +26,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <a className="brand" href="/">
               {app}
             </a>
-            <a href="/">{t.home}</a>
+            <NavLinks
+              links={[
+                { href: "/", text: t.home },
+                { href: "/recherche", text: t.search.title },
+              ]}
+            />
           </nav>
         </header>
         <main id="content" tabIndex={-1}>
