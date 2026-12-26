@@ -102,7 +102,9 @@ export default async function SearchPage(props: Props) {
           <div className="section-top">
             <h2 id="results">{heading}</h2>
           </div>
-          {pages?.ok && !empty && <HitRegister items={pages.data.items} />}
+          {pages?.ok && !empty && search.q !== undefined && (
+            <HitRegister items={pages.data.items} q={search.q} />
+          )}
           {publications?.ok && !empty && (
             <PublicationRegister items={publications.data.items} showOrganization />
           )}

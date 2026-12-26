@@ -11,7 +11,7 @@
 
 Vérifier que le portail cherche dans les pages publiées de toutes les organisations, filtre par organisation, période, type et catégorie, explique chaque cas sans résultat ou en erreur, fonctionne sans JavaScript et ne montre ni ne journalise rien de privé.
 
-Limites connues de cette tâche : la page ouverte depuis un résultat n'est pas surlignée (E11.6c2) ; l'extrait n'a pas de « … » (l'API ne dit pas si le texte est coupé) ; avec un mot, une période porte sur la date de **début** de la page, alors que sans mot une publication est retenue dès que la période de son document chevauche la période demandée.
+Limites connues de cette tâche : l'extrait n'a pas de « … » (l'API ne dit pas si le texte est coupé) ; avec un mot, une période porte sur la date de **début** de la page, alors que sans mot une publication est retenue dès que la période de son document chevauche la période demandée.
 
 ## Prérequis
 
@@ -52,7 +52,7 @@ copies() { $SQL_PUB "WITH c AS (INSERT INTO pub.page SELECT r.* FROM pub.page p,
 |---|---|---|---|---|
 | 1 | Ouvrir `$PORTAL/` | Menu « Accueil », « Recherche », « Accueil » marqué comme page active. Sous le texte d'introduction : « Chercher dans les pages publiées », bouton « Rechercher ». | | |
 | 2 | Y saisir `marché`, Entrée | `/recherche?q=march%C3%A9` ; « Recherche » active dans le menu ; « Environ n pages » ; résultats des deux organisations. | | |
-| 3 | Lire un résultat, puis cliquer son titre | Numéro de page en marge, titre (ou « Page n »), extrait avec le mot surligné, titre de la publication (lien), organisation, « Date : … » ou « Sans date ». Le titre ouvre `/p/<org>/<slug>/<n>`, sans surlignage. | | |
+| 3 | Lire un résultat, puis cliquer son titre | Numéro de page en marge, titre (ou « Page n »), extrait avec le mot surligné, titre de la publication (lien), organisation, « Date : … » ou « Sans date ». Le titre ouvre `/p/<org>/<slug>/<n>?q=march%C3%A9` (avec `formes=…` si l'extrait marque d'autres formes), page surlignée ([RCT-E11-16](RCT-E11-16-surligner-la-page-trouvee.md)). | | |
 | 4 | Chercher `MARCHE` | Mêmes résultats (accents et casse ignorés). | | |
 | 5 | « Organisation » : choisir la première, « Appliquer les filtres » ; puis « Toutes les organisations » | `org=<org>` dans l'adresse, ses pages seules, l'estimation suit ; puis tous les résultats reviennent. Le mot est conservé. | | |
 | 6 | `q=marché`, « De l'année » `1958`, « à l'année » `1962` ; puis « De l'année » `1960` seul | La page 1 (1958 – 1962) est trouvée, puis **ne l'est plus** avec 1960 (date de début). Les pages sans date disparaissent dès qu'une année est indiquée. | | |
@@ -81,3 +81,4 @@ Base de développement seulement : `$SQL_PUB "DELETE FROM pub.search_entry WHERE
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
 | 26/12/2026 | task/E11.6c1-search | | non jouée | Écrite avec la tâche (démos en pause). |
+| 26/12/2026 | task/E11.6c2-highlight | | non jouée | Limites et étape 3 : le lien d'un résultat surligne la page ouverte. |

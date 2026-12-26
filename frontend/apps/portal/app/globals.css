@@ -487,7 +487,7 @@
     font-family: var(--font-serif);
     line-height: 1.6;
   }
-  .snippet mark {
+  mark {
     margin: 0 -0.12em;
     padding: 0 0.12em;
     color: inherit;
@@ -543,6 +543,33 @@
       font-weight: 600;
     }
   }
+  /* The first passage is reached with some of the text above it. */
+  #passage {
+    scroll-margin-top: 30vh;
+  }
+  /* What the search that led here found in the page. */
+  .found {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1.25rem;
+    max-width: 44rem;
+    margin: 1.1rem 0 0;
+    padding: 0.35rem 1rem;
+    border-left: 4px solid var(--k-margin);
+    background: var(--k-sheet);
+
+    & p {
+      margin: 0.45rem 0;
+    }
+  }
+  .found a,
+  .file p a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
   .block {
     padding: 1.75rem 0 1.4rem;
     border-bottom: 1px solid var(--k-rule);
@@ -586,6 +613,29 @@
       border: 1px solid var(--k-rule);
       background: var(--k-sheet);
     }
+    /* The image has its own dimensions here: the frames must fall on its words. */
+    & .framed {
+      position: relative;
+      width: fit-content;
+      max-width: 100%;
+    }
+    & .framed img {
+      min-height: 0;
+    }
+    & svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      mix-blend-mode: multiply;
+    }
+    /* On the paper of a scan, whatever the colours of the screen. */
+    & rect {
+      fill: #f5d9a4;
+      stroke: #97391a;
+      stroke-width: 2px;
+      vector-effect: non-scaling-stroke;
+    }
     & figcaption {
       margin-top: 0.6rem;
       color: var(--k-muted);
@@ -606,6 +656,17 @@
     }
     & span {
       min-width: 0;
+    }
+    & p {
+      display: flex;
+      flex-basis: 100%;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 1rem;
+      margin: 0;
+    }
+    & p a {
+      text-decoration: underline;
     }
   }
   .trust {

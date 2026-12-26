@@ -1496,6 +1496,16 @@
       "viewOnly": "Viewing only: the organisation does not allow the download.",
       "verify": "Check the file",
       "fingerprint": "SHA-256 fingerprint of the public copy:",
+      "found": {
+        "count": "Passages highlighted for “{{words}}”: {{count}}",
+        "none": "No passage highlighted for “{{words}}”",
+        "onlyPdf": "“{{words}}” is in a PDF of this page",
+        "first": "Go to the first",
+        "remove": "Remove the highlighting",
+        "inPdf": "“{{words}}” in this PDF:",
+        "pdfPage": "page {{number}}",
+        "pdfUnknown": "Pages not given for “{{words}}”: use the search of the PDF reader."
+      },
       "neighbours": "Neighbouring pages",
       "previous": "Previous page",
       "next": "Next page"

@@ -91,7 +91,7 @@ describe("words", () => {
     expect(text(page, ".facts")[0]).toContain("Date : 1958");
     expect(text(page, ".facts")[1]).toContain("Sans date");
     expect(text(page, ".facts")[0]).toContain(org.name);
-    expect(href(page, "Le jour de la crue")).toBe("/p/lokanda/paroles/12");
+    expect(href(page, "Le jour de la crue")).toBe("/p/lokanda/paroles/12?q=march%C3%A9");
     expect(href(page, "Paroles de piroguiers")).toBe("/p/lokanda/paroles");
     expect(value(page, "q")).toBe("marché");
     expect(await generateMetadata(props({ q: "marché" }))).toEqual({
@@ -99,6 +99,13 @@ describe("words", () => {
       robots: { index: false },
     });
     await expectAccessible(page);
+  });
+
+  it("leads to the page with the words typed and the other forms found", async () => {
+    const snippet = "Les <mark>marchés</mark>, le <mark>Marché</mark>, les <mark>marchés</mark>";
+    api({ [SEARCH]: found([hit({ snippet })], 1) });
+    const link = href(await search({ q: "le marché" }), "Le jour de la crue");
+    expect(link).toBe("/p/lokanda/paroles/12?q=le+march%C3%A9&formes=marches");
   });
 
   it("sends every filter, and keeps them in the form and in the rest of the list", async () => {

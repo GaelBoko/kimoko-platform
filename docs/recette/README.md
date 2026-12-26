@@ -137,6 +137,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E11-13](RCT-E11-13-lire-et-citer-une-page-publiee.md) | Lire et citer une page publiée : publication (deux ordres, numéros sautés), blocs et marques de confiance, « Non sourcé », erratum, image et PDF, citation et exports, téléchargement et empreinte, page retirée, `404`, clavier, 375 px, sans JavaScript, canari | E11.6b | E11.6b | jouable (non jouée) |
 | [RCT-E11-14](RCT-E11-14-decider-sur-une-page-future-bloquee.md) | Décider sur une page future bloquée : `future_pages` dans la demande, levée d'un doute qui envoie la page au publisher, `failed` jamais levé, nouveau contrôle de la page, refus `run_in_progress`, `page_published`, `future_pages_off`, `404` hors document ou organisation, canari | E11.7c | E11.7c | jouable (non jouée) |
 | [RCT-E11-15](RCT-E11-15-rechercher-dans-le-portail.md) | Rechercher dans le portail : champ de l'accueil, filtres (organisation, années, type, catégorie), pages ou publications, pagination, messages, extrait en texte, `429`, `noindex`, clavier, 375 px, sans JavaScript, canari | E11.6c1 | E11.6c1 | jouable (non jouée) |
+| [RCT-E11-16](RCT-E11-16-surligner-la-page-trouvee.md) | Surligner la page trouvée : lien du résultat, mots dans le texte (accents, pluriels, mots ignorés), cadres sur les images, pages d'un PDF scanné, PDF avec couche texte, positions absentes, clavier, 375 px, mode sombre, sans JavaScript, canari | E11.6c2 | E11.6c2 | jouable (non jouée) |
 
 ## Écrire une fiche
 

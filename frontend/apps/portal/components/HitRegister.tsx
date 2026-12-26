@@ -1,15 +1,17 @@
 import { fill, messages } from "../app/i18n";
 import type { SearchHit } from "../lib/api";
 import { documentDate } from "../lib/dates";
-import { pagePath, publicationPath } from "../lib/links";
+import { foundPagePath } from "../lib/highlight";
+import { publicationPath } from "../lib/links";
 import { snippetSegments } from "../lib/snippet";
 
 /** The pages found, with the number of each in the margin and the words found in their text. */
-export function HitRegister({ items }: { items: readonly SearchHit[] }) {
+export function HitRegister({ items, q }: { items: readonly SearchHit[]; q: string }) {
   const t = messages.portal.page;
   return (
     <ol className="register">
-      {items.map(({ publication: { org, slug, title }, ...page }) => {
+      {items.map((page) => {
+        const { org, slug, title } = page.publication;
         const date = documentDate(page.date);
         return (
           <li key={`${org.slug}/${slug}/${page.number}`}>
@@ -18,7 +20,7 @@ export function HitRegister({ items }: { items: readonly SearchHit[] }) {
             </div>
             <article className="entry">
               <h3>
-                <a href={pagePath(org.slug, slug, page.number)}>
+                <a href={foundPagePath(page, q)}>
                   {page.title ?? fill(t.untitled, { number: page.number })}
                 </a>
               </h3>

@@ -22,6 +22,8 @@ export const ORDERS = ["number", "chronology"] as const;
 export type Order = (typeof ORDERS)[number];
 
 const TIMEOUT_MS = 10_000;
+/** Of what a page can be read without. */
+const EXTRA_TIMEOUT_MS = 3_000;
 const PAGE_SIZE = 20;
 /** Pages of a publication: short rows, read in sequence. */
 const PAGES_SIZE = 50;
@@ -167,6 +169,18 @@ export const readPage = cache(async (org: string, slug: string, number: number) 
     api.GET("/public/v1/publications/{org_slug}/{slug}/pages/{number}", {
       params: { path: { org_slug: org, slug, number } },
       signal: AbortSignal.timeout(TIMEOUT_MS),
+    }),
+  );
+});
+
+/** The positions of the words read in the images and scanned PDFs of a page, to highlight them. The
+ * contract does not type them. */
+export const readPositions = cache(async (org: string, slug: string, number: number) => {
+  const api = await client();
+  return outcome(
+    api.GET("/public/v1/publications/{org_slug}/{slug}/pages/{number}/positions", {
+      params: { path: { org_slug: org, slug, number } },
+      signal: AbortSignal.timeout(EXTRA_TIMEOUT_MS),
     }),
   );
 });
