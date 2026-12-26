@@ -11,7 +11,7 @@
 
 Vérifier que le portail affiche l'accueil et la page d'une organisation à partir de la seule API publique, avec ses tris, sa pagination et ses messages d'erreur, qu'il reste utilisable au clavier, sur petit écran et en mode sombre, qu'un retrait est visible au rechargement, et que le conteneur ne reçoit rien de la zone privée.
 
-Limites connues de cette tâche : pas de recherche sur l'accueil (E11.6c) ; les écrans de publication et de page (`/p/…`, E11.6b) sont joués par [RCT-E11-12](RCT-E11-12-lire-et-citer-une-page-publiee.md) ; pas de « Signaler » (E12.2) ; pas de mentions légales (texte attendu) ; la présentation d'une organisation n'est pas affichée (aucun format défini pour `public_profile`).
+Limites connues de cette tâche : pas de recherche sur l'accueil (E11.6c) ; les écrans de publication et de page (`/p/…`, E11.6b) sont joués par [RCT-E11-13](RCT-E11-13-lire-et-citer-une-page-publiee.md) ; pas de « Signaler » (E12.2) ; pas de mentions légales (texte attendu) ; la présentation d'une organisation n'est pas affichée (aucun format défini pour `public_profile`).
 
 ## Prérequis
 
@@ -50,7 +50,7 @@ La pagination des organisations (plus de 20 organisations publiantes) n'est pas 
 | 8 | Désactiver JavaScript, rejouer les étapes 4, 6 et 7 | Même comportement. Réactiver JavaScript ensuite. | | |
 | 9 | Ouvrir `$PORTAL/?cursor=abc`, puis `$PORTAL/o/<org>?cursor=abc` | « Cette suite de liste n'est plus valable » ; « Revenir au début de la liste » ramène à la liste. | | |
 | 10 | Ouvrir `$PORTAL/o/inconnue` ; puis `curl -sk -o /dev/null -w '%{http_code}\n' $PORTAL/o/inconnue` | « Page introuvable », « Aller à l'accueil » ; code `404`. Sans JavaScript, la page reste vide (limite connue). | | |
-| 11 | Cliquer le titre d'une publication | `/p/<org>/<slug>` : la page de la publication s'affiche (détail : RCT-E11-12). Pour une copie `recette-…`, sans page : « Aucune page à afficher. » | | |
+| 11 | Cliquer le titre d'une publication | `/p/<org>/<slug>` : la page de la publication s'affiche (détail : RCT-E11-13). Pour une copie `recette-…`, sans page : « Aucune page à afficher. » | | |
 | 12 | `docker stop kimoko-public-api`, recharger `/` et `/o/<org>` ; `curl -sk -i $PORTAL/` ; `docker ps --filter name=kimoko-portal` | « Le portail ne répond pas », « Réessayer » ; code `200` avec `<meta name="robots" content="noindex">` ; aucun message technique ; le portail reste `healthy`. | | |
 | 13 | `docker start kimoko-public-api`, attendre qu'il soit sain, « Réessayer » | La liste revient. | | |
 | 14 | `curl -sk -i $PORTAL/` | `Cache-Control` contient `private, no-cache, no-store`. | | |

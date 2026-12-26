@@ -7,12 +7,12 @@ the lifting of an `uncertain` result are updated. `details` never carries conten
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kimoko.core import ids
@@ -27,6 +27,7 @@ __all__ = [
     "insert_results",
     "insert_run",
     "lift_result",
+    "read_last_page_run",
     "read_last_run",
     "read_result",
 ]
@@ -53,6 +54,11 @@ _LAST_RUN = text(
     "SELECT id, started_at, finished_at, engine_version, overall_outcome::text"
     " FROM app.publication_check_run WHERE organization_id = :org AND request_id = :request"
     " AND page_id IS NULL ORDER BY started_at DESC, id DESC LIMIT 1"
+)
+_LAST_PAGE_RUN = text(
+    "SELECT id, started_at, finished_at, engine_version, overall_outcome::text"
+    " FROM app.publication_check_run WHERE organization_id = :org AND request_id = :request"
+    " AND page_id = :page ORDER BY started_at DESC, id DESC LIMIT 1"
 )
 _FUTURE_PAGES_CHECKED = text(
     "SELECT DISTINCT page_id FROM app.publication_check_run WHERE organization_id = :org"
@@ -121,9 +127,26 @@ async def read_last_run(
     session: AsyncSession, organization_id: UUID, request_id: UUID
 ) -> LastRun | None:
     """The latest campaign of the request (not the ones of a future page), with its results."""
-    row = (
-        await session.execute(_LAST_RUN, {"org": organization_id, "request": request_id})
-    ).first()
+    params = {"org": organization_id, "request": request_id}
+    return await _last(session, organization_id, _LAST_RUN, params)
+
+
+async def read_last_page_run(
+    session: AsyncSession, organization_id: UUID, request_id: UUID, page_id: UUID
+) -> LastRun | None:
+    """The latest campaign of the future page `page_id` of the request (E11.7a, ADR 0079): the
+    publisher adds the page only if it is ready (INV-11; E11.7b, ADR 0080)."""
+    params = {"org": organization_id, "request": request_id, "page": page_id}
+    return await _last(session, organization_id, _LAST_PAGE_RUN, params)
+
+
+async def _last(
+    session: AsyncSession,
+    organization_id: UUID,
+    statement: TextClause,
+    params: Mapping[str, object],
+) -> LastRun | None:
+    row = (await session.execute(statement, params)).first()
     if row is None:
         return None
     run_id = UUID(str(row[0]))
