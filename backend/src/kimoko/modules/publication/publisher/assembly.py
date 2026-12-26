@@ -69,6 +69,8 @@ __all__ = [
     "PublicationIds",
     "RepresentationRow",
     "assemble",
+    "assemble_page",
+    "public_publication",
     "resolve_ids",
 ]
 
@@ -190,26 +192,19 @@ def assemble(
     if len(set(numbers.values())) != len(numbers):
         raise PublicCopyError("duplicate_page_number")
     errata = _errata(ordered, numbers)
-    publication = PubPublication(
-        id=publication_ids.publication_id,
-        organization_id=organization.id,
-        slug=document.slug,
-        title=options.public_title,
-        description=options.public_description,
-        category=document.category,
-        doc_type=document.doc_type,
-        language=document.language,
+    publication = public_publication(
+        publication_ids.publication_id,
+        organization,
+        document,
+        options,
         published_at=published_at,
-        expires_at=options.expires_at,
-        download_terms=options.download_terms,
-        license=options.license,
-        public_page_count=len(ordered),
+        page_count=len(ordered),
     )
     assembled: list[AssembledPage] = []
     pub_pages: list[PubPage] = []
     for page in ordered:
         page_id = publication_ids.page_ids[page.source.page.id]
-        row, pub_page = _page(
+        row, pub_page = assemble_page(
             page,
             page_id,
             organization,
@@ -257,7 +252,34 @@ def _errata(pages: Sequence[PageInput], numbers: Mapping[UUID, int]) -> dict[UUI
     return errata
 
 
-def _page(
+def public_publication(
+    publication_id: UUID,
+    organization: OrganizationBrief,
+    document: SourceDocument,
+    options: RequestOptions,
+    *,
+    published_at: datetime,
+    page_count: int,
+) -> PubPublication:
+    """The `pub.publication` row; a future page is written under it too (E11.7b, ADR 0080)."""
+    return PubPublication(
+        id=publication_id,
+        organization_id=organization.id,
+        slug=document.slug,
+        title=options.public_title,
+        description=options.public_description,
+        category=document.category,
+        doc_type=document.doc_type,
+        language=document.language,
+        published_at=published_at,
+        expires_at=options.expires_at,
+        download_terms=options.download_terms,
+        license=options.license,
+        public_page_count=page_count,
+    )
+
+
+def assemble_page(
     page: PageInput,
     page_id: UUID,
     organization: OrganizationBrief,
@@ -269,6 +291,9 @@ def _page(
     corrects: int | None,
     erratum: int | None,
 ) -> tuple[AssembledPage, PubPage]:
+    """One page: its private rows, files and `pub` row. `corrects` and `erratum` are the numbers
+    of the other page only when it is published in the same publication (INV-9). Used alone for a
+    future page (E11.7b, ADR 0080)."""
     source, copy = page.source.page, page.copy
     if source.number != copy.number or source.id != copy.page_id:
         raise PublicCopyError("page_mismatch")

@@ -1,5 +1,6 @@
 """Private rows of a publication (DATABASE_DESIGN.md §12; E11.3b2, ADR 0072): `publication`,
-`publication_page`, `public_representation` and the `PUBLISHED` entry of `publication_history`.
+`publication_page`, `public_representation` and the `PUBLISHED` entry of `publication_history`;
+for a future page (E11.7b, ADR 0080), its rows and the `PAGE_ADDED` entry.
 
 Run as `app_rw` in the publisher's `UnitOfWork` (the organisation of the request: RLS isolates,
 INV-5). `trg_publication_page_number` refuses a page that is not archived, of another document or
@@ -11,6 +12,7 @@ the system actor, called on a `ready` request it has locked (ADR 0072, decision 
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Final
 from uuid import UUID
@@ -19,17 +21,23 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kimoko.core import ids
-from kimoko.modules.publication.publisher.assembly import AssembledPublication, PrivateIds
+from kimoko.modules.publication.publisher.assembly import (
+    AssembledPage,
+    AssembledPublication,
+    PrivateIds,
+)
 
 __all__ = [
     "active_slug_holder",
     "existing_publication",
+    "insert_page",
     "insert_publication",
     "lock_publisher",
     "request_of_publication",
 ]
 
 PUBLISHED: Final = "PUBLISHED"
+PAGE_ADDED: Final = "PAGE_ADDED"
 
 _EXISTING: Final = text(
     "SELECT id FROM app.publication WHERE organization_id = :org AND request_id = :request"
@@ -143,6 +151,47 @@ async def insert_publication(
             "terms": assembled.download_terms,
         },
     )
+    file_count = await _insert_pages(session, org, publication_id, assembled.pages, at)
+    details = {
+        "page_count": len(assembled.pages),
+        "partial_page_count": sum(not page.is_full_page for page in assembled.pages),
+        "file_count": file_count,
+    }
+    await _insert_history(session, org, request_id, publication_id, PUBLISHED, at, details)
+
+
+async def insert_page(
+    session: AsyncSession,
+    *,
+    organization_id: UUID,
+    request_id: UUID,
+    publication_id: UUID,
+    page: AssembledPage,
+    run_id: UUID,
+    at: datetime,
+) -> int:
+    """A future page added to its publication (R15, H-03): its rows, its files and the
+    `PAGE_ADDED` entry (identifiers and counts only, DB-17). The number of files."""
+    org = organization_id
+    file_count = await _insert_pages(session, org, publication_id, (page,), at)
+    details = {
+        "page_id": str(page.source_page_id),
+        "run_id": str(run_id),
+        "number": page.number,
+        "is_full_page": page.is_full_page,
+        "file_count": file_count,
+    }
+    await _insert_history(session, org, request_id, publication_id, PAGE_ADDED, at, details)
+    return file_count
+
+
+async def _insert_pages(
+    session: AsyncSession,
+    org: UUID,
+    publication_id: UUID,
+    assembled: Sequence[AssembledPage],
+    at: datetime,
+) -> int:
     pages = [
         {
             "id": page.publication_page_id,
@@ -155,7 +204,7 @@ async def insert_publication(
             "sha256": page.public_sha256,
             "at": at,
         }
-        for page in assembled.pages
+        for page in assembled
     ]
     if pages:
         await session.execute(_INSERT_PAGE, pages)
@@ -173,16 +222,23 @@ async def insert_publication(
             "cleaning": row.cleaning_policy_version,
             "block": row.block_id,
         }
-        for page in assembled.pages
+        for page in assembled
         for row in page.representations
     ]
     if representations:
         await session.execute(_INSERT_REPRESENTATION, representations)
-    details = {
-        "page_count": len(assembled.pages),
-        "partial_page_count": sum(not page.is_full_page for page in assembled.pages),
-        "file_count": len(representations),
-    }
+    return len(representations)
+
+
+async def _insert_history(
+    session: AsyncSession,
+    org: UUID,
+    request_id: UUID,
+    publication_id: UUID,
+    event: str,
+    at: datetime,
+    details: Mapping[str, object],
+) -> None:
     await session.execute(
         _INSERT_HISTORY,
         {
@@ -190,7 +246,7 @@ async def insert_publication(
             "org": org,
             "request": request_id,
             "publication": publication_id,
-            "event": PUBLISHED,
+            "event": event,
             "at": at,
             "details": json.dumps(details, sort_keys=True, separators=(",", ":")),
         },

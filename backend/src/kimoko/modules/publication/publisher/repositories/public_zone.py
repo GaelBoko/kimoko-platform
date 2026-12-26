@@ -4,7 +4,8 @@ Every write is idempotent (`INSERT … ON CONFLICT … DO UPDATE`): running it t
 rows. `write_publication` makes `pub` hold exactly the given content of one publication: pages no
 longer in it lose their blocks, search entry and row (children before parents, no cascade, ADR
 0066); the blocks of a page are written again, with new ids. No RLS on `pub` (public data, ADR
-0066); the caller sets the clock (`updated_at`, `datestamp`: `core.clock`, never `now()`).
+0066). `add_page` writes one future page into an active publication and leaves the others (E11.7b,
+ADR 0080). The caller sets the clock (`updated_at`, `datestamp`: `core.clock`, never `now()`).
 """
 
 # ruff: noqa: S608 - constant SQL, every value is a bound parameter
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 from uuid import UUID
@@ -31,8 +33,12 @@ from kimoko.modules.publication.publisher.rows import (
 )
 
 __all__ = [
+    "PageLinks",
     "active_publication_by_slug",
     "active_publication_ids",
+    "add_page",
+    "page_id_by_number",
+    "publication_is_active",
     "withdraw_publication",
     "write_publication",
 ]
@@ -140,10 +146,38 @@ _ACTIVE_BY_SLUG: Final = text(
 _PAGES_BY_NUMBER: Final = text(
     "SELECT number, id FROM pub.page WHERE publication_id = :publication_id"
 )
+_IS_ACTIVE: Final = text("SELECT is_active FROM pub.publication WHERE id = :publication_id")
+_PAGE_BY_NUMBER: Final = text(
+    "SELECT id FROM pub.page WHERE publication_id = :publication_id AND number = :number"
+)
+_SET_LINKS: Final = text(
+    "UPDATE pub.page SET errata_page_number = COALESCE(:erratum, errata_page_number),"
+    " corrects_page_number = COALESCE(:corrects, corrects_page_number)"
+    " WHERE id = :page_id AND publication_id = :publication_id"
+)
+_RECOUNT: Final = text(
+    "UPDATE pub.publication SET updated_at = :at, public_page_count ="
+    " (SELECT count(*) FROM pub.page WHERE publication_id = :publication_id)"
+    " WHERE id = :publication_id"
+)
+_TOUCH_OAI: Final = text(
+    "UPDATE pub.oai_record SET datestamp = :at"
+    " WHERE publication_id = :publication_id AND NOT is_deleted"
+)
 _ACTIVE: Final = text(
     "SELECT id FROM pub.publication WHERE organization_id = :organization_id AND is_active"
     " ORDER BY id"
 )
+
+
+@dataclass(frozen=True, slots=True)
+class PageLinks:
+    """A published page linked to a page just added (ADR 0072, decision 8): its latest erratum
+    is now `erratum`, or the page it corrects is now published as number `corrects`."""
+
+    page_id: UUID
+    erratum: int | None = None
+    corrects: int | None = None
 
 
 def _json(value: Mapping[str, object] | Sequence[Mapping[str, object]]) -> str:
@@ -162,6 +196,51 @@ async def write_publication(
     for page in content.pages:
         await _write_page(session, publication, page)
     await _write_oai(session, publication.id, content.oai_record, at)
+
+
+async def add_page(
+    session: AsyncSession,
+    publication: PubPublication,
+    page: PubPage,
+    *,
+    links: Sequence[PageLinks],
+    at: datetime,
+) -> None:
+    """One future page into its active publication (R15, H-03): the page, its blocks and search
+    entry, the erratum links of the published pages it touches, the page count recounted,
+    `updated_at` and the OAI datestamp moved on. Nothing else of the other pages changes.
+    Idempotent."""
+    await _write_page(session, publication, page)
+    for link in links:
+        await session.execute(
+            _SET_LINKS,
+            {
+                "page_id": link.page_id,
+                "publication_id": publication.id,
+                "erratum": link.erratum,
+                "corrects": link.corrects,
+            },
+        )
+    params = {"publication_id": publication.id, "at": at}
+    await session.execute(_RECOUNT, params)
+    await session.execute(_TOUCH_OAI, params)
+
+
+async def publication_is_active(session: AsyncSession, publication_id: UUID) -> bool:
+    found = (
+        await session.execute(_IS_ACTIVE, {"publication_id": publication_id})
+    ).scalar_one_or_none()
+    return found is True
+
+
+async def page_id_by_number(
+    session: AsyncSession, publication_id: UUID, number: int
+) -> UUID | None:
+    """The `pub` page of that number: a replay after `pub` was written but the private
+    transaction rolled back takes its id again (same keys, ADR 0072 decision 1)."""
+    params = {"publication_id": publication_id, "number": number}
+    found: UUID | None = (await session.execute(_PAGE_BY_NUMBER, params)).scalar_one_or_none()
+    return found
 
 
 async def withdraw_publication(

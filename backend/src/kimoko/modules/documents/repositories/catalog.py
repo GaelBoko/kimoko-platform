@@ -23,6 +23,7 @@ class CatalogPage:
     state: str
     archival_file_id: UUID | None = None  # the PDF/A of an archived page
     archived_at: datetime | None = None  # the pages archived after a campaign (H-03, E11.7)
+    corrects_page_id: UUID | None = None  # an erratum (P7): the errata of a future page (E11.7b)
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,7 +37,8 @@ class CatalogBlock:
 
 
 _PAGES = text(
-    "SELECT id, number, state::text, archival_file_id, archived_at FROM app.page"
+    "SELECT id, number, state::text, archival_file_id, archived_at, corrects_page_id"
+    " FROM app.page"
     " WHERE organization_id = :org AND document_id = :document"
     " ORDER BY number NULLS LAST, draft_position, id"
 )
