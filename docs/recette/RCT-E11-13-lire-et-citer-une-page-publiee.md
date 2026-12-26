@@ -11,7 +11,7 @@
 
 Vérifier que le portail affiche une publication et ses pages (deux ordres, numéros d'origine), chaque bloc avec ses marques de confiance, la citation stable sous quatre formes et le fichier public quand le téléchargement est autorisé, sans jamais montrer un contenu exclu.
 
-Limites connues de cette tâche : l'API ne renvoie encore aucune source, donc un bloc sourcé affiche « Source enregistrée, détail non disponible » ; PDF sans aperçu ; ni surlignage ni recherche (E11.6c) ; pas de « Signaler » (E12.2) ; le retrait d'une page arrive avec E12 (simulé ici par `UPDATE`) ; l'API ne donne pas les dimensions des images ; sans JavaScript, « Copier la citation » n'apparaît pas (le texte reste sélectionnable) et une adresse introuvable rend une page vide avec un statut `404`.
+Limites connues de cette tâche : l'API ne renvoie encore aucune source, donc un bloc sourcé affiche « Source enregistrée, détail non disponible » ; PDF sans aperçu ; pas de surlignage de la page ouverte (E11.6c2), la recherche est jouée par [RCT-E11-15](RCT-E11-15-rechercher-dans-le-portail.md) ; pas de « Signaler » (E12.2) ; le retrait d'une page arrive avec E12 (simulé ici par `UPDATE`) ; l'API ne donne pas les dimensions des images ; sans JavaScript, « Copier la citation » n'apparaît pas (le texte reste sélectionnable) et une adresse introuvable rend une page vide avec un statut `404`.
 
 ## Prérequis
 
@@ -36,7 +36,7 @@ Publier ensuite (RCT-E10-05 puis RCT-E11-04) : périmètre par sélection des pa
 
 | N° | Action | Résultat attendu | OK/KO | Observé |
 |---|---|---|---|---|
-| 1 | Depuis `$PORTAL/`, cliquer le titre de la publication | `/p/<org>/<slug>` : fil d'Ariane, titre, description ; « Document » (date, type, catégorie), « Publication » (jour, « 4 pages publiées »), « Droits » (« CC BY 4.0 : réutilisation libre en citant l'auteur », « Téléchargement autorisé ») ; « Pages ». | | |
+| 1 | Depuis `$PORTAL/`, cliquer le titre de la publication | `/p/<org>/<slug>` : fil d'Ariane, titre, description ; « Document » (date, type, catégorie ; type et catégorie sont des liens vers la recherche, sauf valeur de plus de 100 caractères), « Publication » (jour, « 4 pages publiées »), « Droits » (« CC BY 4.0 : réutilisation libre en citant l'auteur », « Téléchargement autorisé ») ; « Pages ». | | |
 | 2 | Lire la liste | Ordre « Numéro de page » actif : 1, 2, 4, 5 (**pas de 3**). Page 2 : « Page 2 », « Sans date ». Page 1 : « Extrait ». Vignette à droite pour les pages qui en ont une. | | |
 | 3 | « Chronologie », puis « Numéro de page » | `?order=chronology` : 1958 (page 4), 1962 (page 1), puis les pages sans date ; la marge montre l'année ou « Sans date », et chaque entrée rappelle « Page n ». Retour à l'ordre par numéro. | | |
 | 4 | Plus de 50 pages : `$SQL_PUB "INSERT INTO pub.page SELECT r.* FROM pub.page p, generate_series(101,160) AS n, LATERAL jsonb_populate_record(p, jsonb_build_object('id', gen_random_uuid(), 'number', n)) AS r WHERE p.publication_id = (SELECT id FROM pub.publication WHERE slug = '<slug>' AND is_active) AND p.number = 4"` ; recharger, « Pages suivantes », « Revenir à la première page de la liste », dans les deux ordres ; puis `?cursor=abc` ; enfin `$SQL_PUB "DELETE FROM pub.page WHERE number BETWEEN 101 AND 160"` | 50 entrées, la suite sans doublon ni oubli, ordre conservé ; « Cette suite de liste n'est plus valable » avec `cursor=abc`. | | |
@@ -72,3 +72,4 @@ Base de développement seulement : remettre les valeurs des étapes 4, 16, 17 et
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
 | 26/12/2026 | task/E11.6b-publication-page | | non jouée | Écrite avec la tâche (démos en pause). |
+| 26/12/2026 | task/E11.6c1-search | | non jouée | Limites et étape 1 : type et catégorie devenus des liens. |

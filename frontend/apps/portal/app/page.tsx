@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Notice } from "../components/Notice";
 import { Pager } from "../components/Pager";
 import { PublicationRegister } from "../components/PublicationRegister";
+import { SearchField } from "../components/SearchForm";
 import { failureOf, listOrganizations, listPublications } from "../lib/api";
 import { organizationPath, type SearchParams, single, withQuery } from "../lib/links";
 import { fill, messages } from "./i18n";
@@ -43,6 +44,9 @@ export default async function HomePage({ searchParams }: Props) {
       <div className="hero">
         <h1>{fill(t.tagline, { app: messages.app.name })}</h1>
         <p>{t.intro}</p>
+        <form role="search" action="/recherche" autoComplete="off">
+          <SearchField />
+        </form>
       </div>
       <div className="columns">
         <section aria-labelledby="publications">

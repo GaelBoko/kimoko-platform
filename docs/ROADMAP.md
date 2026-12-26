@@ -441,7 +441,8 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 | E11.5 | OAI-PMH `oai_dc` (`GET` et `POST`, six verbes, sets par organisation, `resumptionToken` signé), suppressions exposées (publication retirée, suspendue ou expirée servie comme supprimée), Dublin Core complété par le publisher, débit 30/min/IP | `API_SPECIFICATION.md` §11 ; DB-26 ; API-17 ; ADR 0077 |
 | E11.6a | Portail Next.js, socle : accueil (publications récentes, organisations), page d'une organisation (tris), page introuvable et pannes, rendu serveur sans cache, conteneur `portal` | `ARCHITECTURE.md` §16.3 ; INV-3 ; ADR 0003, 0078 |
 | E11.6b | Portail : publication (ordre / chronologie), page, citer | `ARCHITECTURE.md` §16.3, §16.4 ; H-18 ; INV-8 |
-| E11.6c | Portail : recherche multi-organisations, filtres, surlignage | P9 ; INV-9 ; ADR 0076 |
+| E11.6c1 | Portail : recherche multi-organisations, filtres, résultats | P9 ; INV-9 ; ADR 0076 |
+| E11.6c2 | Portail : surlignage de la page ouverte depuis un résultat | P9 ; INV-9 ; ADR 0076 |
 | E11.6d | Portail : tests de bout en bout P8 et P9, canari (« Signaler » : E12.2) | P8, P9 ; INV-3, INV-9 |
 | E11.7 | Pages futures d'une publication « document entier » | H-03 |
 | E11.8 🔷 ROAD-05 | Organisation canari (seed `dev` et `staging`) et test canari anti-fuite exécuté en CI | SEC-19 ; `dossier-technique.md` §12.4 |

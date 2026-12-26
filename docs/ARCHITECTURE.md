@@ -874,7 +874,9 @@ Rendu serveur, cache HTTP court (`s-maxage=300`) avec clés de purge par publica
 
 Mise en œuvre (E11.6a) : routes `/` (publications récentes et organisations, curseurs `cursor` et `organizations`) et `/o/[org]` (tri `sort=recent|title|date`), liens simples `<a>`, tri et pagination sans JavaScript. Le portail appelle `public-api` directement (`KIMOKO_PUBLIC_API_URL`) et lui transmet le seul en-tête `X-Forwarded-For` du visiteur. **Aucun cache pour l'instant**, en écart au `s-maxage=300` ci-dessus, tant qu'aucun cache avec purge n'est déployé ([ADR 0078](adr/0078-portail-sans-cache-et-adresse-du-visiteur.md)).
 
-Mise en œuvre (E11.6b) : routes `/p/[org]/[slug]` (termes de la publication, pages `order=number|chronology`, 50 par liste, curseur) et `/p/[org]/[slug]/[number]` (blocs et marques de confiance, erratum, pages voisines, citation et exports, PDF et empreinte si le téléchargement est autorisé ; lien canonique = permalien). Un numéro non canonique (`012`, `0`, `12a`) répond `404` sans appel à l'API. La recherche vient avec E11.6c ; les mentions légales restent à faire.
+Mise en œuvre (E11.6b) : routes `/p/[org]/[slug]` (termes de la publication, pages `order=number|chronology`, 50 par liste, curseur) et `/p/[org]/[slug]/[number]` (blocs et marques de confiance, erratum, pages voisines, citation et exports, PDF et empreinte si le téléchargement est autorisé ; lien canonique = permalien). Un numéro non canonique (`012`, `0`, `12a`) répond `404` sans appel à l'API. Les mentions légales restent à faire.
+
+Mise en œuvre (E11.6c1) : route `/recherche`, formulaire `GET` sans JavaScript (aussi sur l'accueil). Avec un mot, `/public/v1/search` (pages) ; avec des filtres seuls, `/public/v1/publications`. Les années deviennent `from=AAAA-01-01` et `to=AAAA-12-31` (début de la page dans le premier cas, chevauchement de la période du document dans le second). L'extrait est découpé en texte, jamais injecté en HTML ; les résultats sont en `noindex`. Le surlignage de la page ouverte vient avec E11.6c2.
 
 ### 16.4 Composants de confiance (uniques)
 

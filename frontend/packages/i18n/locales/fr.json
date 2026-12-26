@@ -1393,6 +1393,39 @@
       "first": "Premières organisations",
       "back": "Retour à l’accueil"
     },
+    "search": {
+      "title": "Recherche",
+      "tab": "{{subject}}, recherche",
+      "label": "Chercher dans les pages publiées",
+      "submit": "Rechercher",
+      "hint": "Saisissez un mot ou une expression. La recherche porte sur le texte des pages publiées, dans toutes les organisations.",
+      "organization": "Organisation",
+      "anyOrganization": "Toutes les organisations",
+      "from": "De l’année",
+      "to": "à l’année",
+      "apply": "Appliquer les filtres",
+      "kept": "Filtres choisis",
+      "type": "Type :",
+      "category": "Catégorie :",
+      "remove": "Retirer ce filtre",
+      "estimate_one": "Environ {{count}} page",
+      "estimate_other": "Environ {{count}} pages",
+      "estimateCap": "{{count}} pages ou plus",
+      "publications": "Publications correspondantes",
+      "next": "Résultats suivants",
+      "noPage": "Aucune page trouvée",
+      "nonePages": "Essayez un autre mot, une autre orthographe ou une période plus large. Les pages sans date n’apparaissent pas quand une année est indiquée.",
+      "noPublication": "Aucune publication trouvée",
+      "nonePublications": "Retirez un filtre ou élargissez la période. Les publications sans date n’apparaissent pas quand une année est indiquée.",
+      "noneHere": "Aucun autre résultat dans cette liste.",
+      "withoutFilters": "Chercher sans les filtres",
+      "problems": {
+        "tooLong": "La recherche est limitée à 200 caractères.",
+        "from": "Indiquez une année en chiffres, par exemple 1958.",
+        "to": "Indiquez une année en chiffres, par exemple 1958.",
+        "order": "La première année doit être antérieure ou égale à la seconde."
+      }
+    },
     "errors": {
       "retry": "Réessayer",
       "notFound": {

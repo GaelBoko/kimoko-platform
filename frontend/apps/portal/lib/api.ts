@@ -9,6 +9,7 @@ export type OrganizationBrief = components["schemas"]["OrganizationBrief"];
 export type PageSummary = components["schemas"]["PageSummary"];
 export type PublicPage = components["schemas"]["PublicPage"];
 export type PageBlock = components["schemas"]["PageBlock"];
+export type SearchHit = components["schemas"]["SearchHit"];
 export type DateRange = components["schemas"]["DateRange"];
 
 export type Failure = "notFound" | "staleList" | "rateLimited" | "unavailable";
@@ -24,6 +25,8 @@ const TIMEOUT_MS = 10_000;
 const PAGE_SIZE = 20;
 /** Pages of a publication: short rows, read in sequence. */
 const PAGES_SIZE = 50;
+/** The most the API gives at once: the organizations to choose from in a search. */
+export const MAX_ORGANIZATIONS = 200;
 
 async function client() {
   // The API counts requests per address (ADR 0074): without the visitor's own address, as set by
@@ -52,28 +55,74 @@ async function outcome<T>(request: Promise<{ data?: T; response: Response }>): P
 
 // Each is read once per request, though both the title and the page need it. `cache` compares its
 // arguments one by one: plain values only.
-export const listPublications = cache(async (sort: Sort, cursor?: string, org?: string) => {
-  const api = await client();
-  return outcome(
-    api.GET("/public/v1/publications", {
-      params: {
-        query: {
-          sort,
-          limit: PAGE_SIZE,
-          ...(cursor !== undefined && { cursor }),
-          ...(org !== undefined && { org }),
+export const listPublications = cache(
+  async (
+    sort: Sort,
+    cursor?: string,
+    org?: string,
+    type?: string,
+    category?: string,
+    from?: string,
+    to?: string,
+  ) => {
+    const api = await client();
+    return outcome(
+      api.GET("/public/v1/publications", {
+        params: {
+          query: {
+            sort,
+            limit: PAGE_SIZE,
+            ...(cursor !== undefined && { cursor }),
+            ...(org !== undefined && { org }),
+            ...(type !== undefined && { type }),
+            ...(category !== undefined && { category }),
+            ...(from !== undefined && { from }),
+            ...(to !== undefined && { to }),
+          },
         },
-      },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    }),
-  );
-});
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }),
+    );
+  },
+);
 
-export const listOrganizations = cache(async (cursor?: string) => {
+/** The published pages that hold the words of `q`. The words are never logged (DEP-10). */
+export const searchPages = cache(
+  async (
+    q: string,
+    cursor?: string,
+    org?: string,
+    type?: string,
+    category?: string,
+    from?: string,
+    to?: string,
+  ) => {
+    const api = await client();
+    return outcome(
+      api.GET("/public/v1/search", {
+        params: {
+          query: {
+            q,
+            limit: PAGE_SIZE,
+            ...(cursor !== undefined && { cursor }),
+            ...(org !== undefined && { org }),
+            ...(type !== undefined && { type }),
+            ...(category !== undefined && { category }),
+            ...(from !== undefined && { from }),
+            ...(to !== undefined && { to }),
+          },
+        },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }),
+    );
+  },
+);
+
+export const listOrganizations = cache(async (cursor?: string, limit = PAGE_SIZE) => {
   const api = await client();
   return outcome(
     api.GET("/public/v1/organizations", {
-      params: { query: { limit: PAGE_SIZE, ...(cursor !== undefined && { cursor }) } },
+      params: { query: { limit, ...(cursor !== undefined && { cursor }) } },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }),
   );

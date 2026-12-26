@@ -136,6 +136,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E11-12](RCT-E11-12-publier-une-page-future.md) | Publier une page future : ajout par le publisher sans nouvelle validation, pages en ligne inchangées, `PAGE_ADDED` et `PUBLICATION_PAGE_ADDED`, rejeu sans doublon, renvois d'erratum dans les deux sens, bloc sacré absent, page bloquée ou choix coupé sans ajout, `publisher rebuild` sans écart, canari | E11.7b | E11.7b | jouable (non jouée) |
 | [RCT-E11-13](RCT-E11-13-lire-et-citer-une-page-publiee.md) | Lire et citer une page publiée : publication (deux ordres, numéros sautés), blocs et marques de confiance, « Non sourcé », erratum, image et PDF, citation et exports, téléchargement et empreinte, page retirée, `404`, clavier, 375 px, sans JavaScript, canari | E11.6b | E11.6b | jouable (non jouée) |
 | [RCT-E11-14](RCT-E11-14-decider-sur-une-page-future-bloquee.md) | Décider sur une page future bloquée : `future_pages` dans la demande, levée d'un doute qui envoie la page au publisher, `failed` jamais levé, nouveau contrôle de la page, refus `run_in_progress`, `page_published`, `future_pages_off`, `404` hors document ou organisation, canari | E11.7c | E11.7c | jouable (non jouée) |
+| [RCT-E11-15](RCT-E11-15-rechercher-dans-le-portail.md) | Rechercher dans le portail : champ de l'accueil, filtres (organisation, années, type, catégorie), pages ou publications, pagination, messages, extrait en texte, `429`, `noindex`, clavier, 375 px, sans JavaScript, canari | E11.6c1 | E11.6c1 | jouable (non jouée) |
 
 ## Écrire une fiche
 

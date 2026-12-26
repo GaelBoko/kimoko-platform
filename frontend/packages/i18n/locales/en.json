@@ -1393,6 +1393,39 @@
       "first": "First organisations",
       "back": "Back to home"
     },
+    "search": {
+      "title": "Search",
+      "tab": "{{subject}}, search",
+      "label": "Search the published pages",
+      "submit": "Search",
+      "hint": "Type a word or a phrase. The search covers the text of the published pages, in every organisation.",
+      "organization": "Organisation",
+      "anyOrganization": "All organisations",
+      "from": "From year",
+      "to": "to year",
+      "apply": "Apply the filters",
+      "kept": "Chosen filters",
+      "type": "Type:",
+      "category": "Category:",
+      "remove": "Remove this filter",
+      "estimate_one": "About {{count}} page",
+      "estimate_other": "About {{count}} pages",
+      "estimateCap": "{{count}} pages or more",
+      "publications": "Matching publications",
+      "next": "Next results",
+      "noPage": "No page found",
+      "nonePages": "Try another word, another spelling or a longer period. Undated pages do not appear when a year is given.",
+      "noPublication": "No publication found",
+      "nonePublications": "Remove a filter or widen the period. Undated publications do not appear when a year is given.",
+      "noneHere": "No other result in this list.",
+      "withoutFilters": "Search without the filters",
+      "problems": {
+        "tooLong": "A search is limited to 200 characters.",
+        "from": "Give a year in digits, for example 1958.",
+        "to": "Give a year in digits, for example 1958.",
+        "order": "The first year must be earlier than or equal to the second."
+      }
+    },
     "errors": {
       "retry": "Try again",
       "notFound": {
