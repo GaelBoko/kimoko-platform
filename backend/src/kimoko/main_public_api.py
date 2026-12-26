@@ -28,7 +28,7 @@ from kimoko.core.problem_handlers import install_problem_handlers
 from kimoko.core.rate_limit import FixedWindowLimiter, RateLimitMiddleware, RateRule, parse_rate
 from kimoko.public_api.bucket import PublicReaderBucket
 from kimoko.public_api.dependencies import PREFIX, CursorValue, PublicLinks
-from kimoko.public_api.routers import pages, publications
+from kimoko.public_api.routers import pages, publications, search
 
 SERVICE: Final = "public-api"
 __all__ = ["PREFIX", "SERVICE", "build_app", "create_app", "rate_rules"]
@@ -112,6 +112,7 @@ def build_app(
     app.include_router(health_router(probes), prefix=PREFIX)
     app.include_router(publications.router, prefix=PREFIX)
     app.include_router(pages.router, prefix=PREFIX)
+    app.include_router(search.router, prefix=PREFIX)
     return app
 
 

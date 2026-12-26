@@ -24,6 +24,8 @@ __all__ = [
     "PublicationDetail",
     "PublicationList",
     "PublicationSummary",
+    "SearchHit",
+    "SearchResults",
     "Trust",
 ]
 
@@ -154,3 +156,22 @@ class PublicPage(BaseModel):
     download_allowed: bool
     public_sha256: str | None
     navigation: PageNavigation
+
+
+class SearchHit(BaseModel):
+    """One page found by the public search (API_SPECIFICATION.md §10.1; ADR 0076)."""
+
+    publication: PublicationBrief
+    number: int
+    title: str | None
+    date: DateRange
+    snippet: str  # escaped text whose only tag is `<mark>`
+    citation: Citation
+    permalink: str
+    page: str  # API path of the page
+
+
+class SearchResults(BaseModel):
+    items: list[SearchHit]
+    next_cursor: str | None
+    total_estimate: int  # matching public pages, counted up to 1000 inside the filtered query

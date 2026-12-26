@@ -89,6 +89,7 @@
 | 0073 | Reconstruction de la zone publique (`publisher rebuild`) | proposé | E11.3c | [0073-reconstruction-de-la-zone-publique.md](0073-reconstruction-de-la-zone-publique.md) |
 | 0074 | Limitation de débit en mémoire et adresse du client | proposé | E11.4a | [0074-limitation-de-debit-en-memoire.md](0074-limitation-de-debit-en-memoire.md) |
 | 0075 | Pages publiques : médias de bloc, redirections et positions | proposé | E11.4b | [0075-pages-publiques-medias-et-redirections.md](0075-pages-publiques-medias-et-redirections.md) |
+| 0076 | Recherche publique : correspondance par le texte, estimation plafonnée, pas de surlignage | proposé | E11.4c | [0076-recherche-publique.md](0076-recherche-publique.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
