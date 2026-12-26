@@ -431,6 +431,7 @@ make down           # arrête la stack (conserve les volumes)
 make migrate        # alembic upgrade head sur les bases privée et publique
 make bootstrap      # kimoko bootstrap : organisation principale et premier administrateur (ORG, EMAIL, COUNTRY ; défauts de dev)
 make seed           # kimoko seed-dev : données factices (refusé hors dev)
+make canary         # kimoko bootstrap-canary dans le conteneur api : organisation canari (dev, staging)
 make audit-verify   # kimoko audit verify : recalcule les chaînes du journal (AUDIT_ARGS, défaut --all)
 make reset-dev      # détruit les volumes de dev et réinitialise (refusé si KIMOKO_ENVIRONMENT ≠ dev, DEP-19)
 make test           # backend (pytest) + frontend (vitest)

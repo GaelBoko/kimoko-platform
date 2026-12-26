@@ -305,7 +305,7 @@ Ordre à respecter (script `infra/bootstrap.sh` ou procédure manuelle document�
 | 8 | Démarrer `clamav` (et `freshclam`) | Signatures à jour |
 | 9 | Démarrer `api`, workers, `public-api`, `portal`, `web`, `proxy` | `ready` sur toutes les sondes |
 | 10 | `kimoko bootstrap --main-org-slug … --admin-email … --hosting-country …` (`--main-org-name` facultatif) : organisation principale, premier `org_admin` (et `visitor`), premier `platform_operator`, compte Keycloak créé ou relié par e-mail et placé dans `mfa-required`, entrée de la chaîne `platform` (à partir d'E2). Idempotente ; code 1 si une autre organisation principale existe | Connexion de l'administrateur, MFA demandée |
-| 11 | `kimoko bootstrap-canary` (prod) : organisation canari et ses chaînes (SEC-19) | Sonde canari verte |
+| 11 | `kimoko bootstrap-canary` (prod) : organisation canari et ses chaînes (SEC-19). Disponible en `dev` et `staging` dès E11.8 ; refusée en `prod` jusqu'à E15.6 (sonde quotidienne), ADR 0082 | Sonde canari verte |
 | 12 | Configurer la réplication MinIO vers le site secondaire, pgBackRest, restic ; première sauvegarde complète | Rapport de sauvegarde, test de restauration à blanc |
 | 13 | Démarrer la supervision ; vérifier les alertes (envoi d'une alerte de test) | Alerte reçue |
 
@@ -616,7 +616,8 @@ Docker et Docker Compose récents, `make`, `uv`, Node.js 22 et `pnpm`. Aucune au
 | `make down` | Arrête la stack (conserve les volumes) |
 | `make reset-dev` | Détruit les volumes de développement et réinitialise (refusé si `KIMOKO_ENVIRONMENT` ≠ `dev`) 🔷 DEP-19 |
 | `make migrate` | Migrations des deux bases |
-| `make seed` | `kimoko seed-dev` : données factices (deux organisations, tous les rôles, documents dans tous les états, canaris) |
+| `make seed` | `kimoko seed-dev` : pour l'instant, l'organisation canari seulement (ADR 0082) ; le jeu complet (deux organisations, tous les rôles, documents dans tous les états, canaris) reste à réaliser |
+| `make canary` | `kimoko bootstrap-canary` dans le conteneur `api` (défauts `--slug canari --name "Organisation canari"`) : organisation canari, idempotente, refusée en `test` et `prod` (ADR 0082) |
 | `make test`, `make test-fast`, `make test-invariants` | Tests |
 | `make lint`, `make format` | Qualité |
 | `make openapi` | Contrats et clients générés |

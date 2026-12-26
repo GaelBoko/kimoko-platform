@@ -57,6 +57,11 @@ from kimoko.modules.identity.services.bootstrap import (
     BootstrapService,
     MainOrganizationConflictError,
 )
+from kimoko.modules.identity.services.canary import (
+    CanaryMember,
+    CanaryMemberService,
+    MainOrganizationMissingError,
+)
 from kimoko.modules.identity.services.directory import OrganizationDirectory
 from kimoko.modules.identity.services.identity_provider import IdentityAccount, IdentityProvider
 from kimoko.modules.identity.services.signatory import (
@@ -242,11 +247,14 @@ __all__ = (
     "BootstrapRequest",
     "BootstrapResult",
     "BootstrapService",
+    "CanaryMember",
+    "CanaryMemberService",
     "IdentityAccount",
     "IdentityProvider",
     "KeycloakAdminClient",
     "KeycloakAdminSettings",
     "MainOrganizationConflictError",
+    "MainOrganizationMissingError",
     "OrganizationBrief",
     "OrganizationDirectory",
     "OrganizationRecord",

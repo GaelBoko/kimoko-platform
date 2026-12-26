@@ -1,5 +1,6 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
+E11.8: `NewBlock`, the blocks of the canary pages (`admin`).
 E11.3b1: `read_publication_source`, what the publisher reads to make the public copy.
 E10.2a: `read_publishable_document` and `read_scope_catalog`, for a publication request.
 E9.2: `citation_text`, the citation of a search result.
@@ -27,7 +28,7 @@ file (`ingestion`).
 
 from __future__ import annotations
 
-from kimoko.modules.documents.domain.blocks import SENSITIVITIES
+from kimoko.modules.documents.domain.blocks import SENSITIVITIES, NewBlock
 from kimoko.modules.documents.domain.documents import bulk_archive_allowed
 from kimoko.modules.documents.domain.pages import PageDate, validate_date, validate_labels
 from kimoko.modules.documents.policies import (
@@ -120,6 +121,7 @@ __all__ = [
     "DraftUploadTarget",
     "ImportDocument",
     "ImportTarget",
+    "NewBlock",
     "PageDate",
     "PageDateModel",
     "PageListing",

@@ -644,6 +644,8 @@ Toute réponse à incident est journalisée ; les incidents touchant des donnée
 
 🔷 **SEC-19** — Une **organisation canari** non visible (créée par `bootstrap` en production) contient un document privé avec des chaînes canari ; une sonde quotidienne interroge l'API publique et OAI-PMH et alerte si une chaîne apparaît.
 
+État : l'organisation canari est éprouvée hors production dès E11.8 (`kimoko bootstrap-canary`, acceptée en `dev` et `staging`, ADR 0082) ; la production et la sonde quotidienne arrivent en E15.6.
+
 ---
 
 ## 20. Tests et vérifications de sécurité
