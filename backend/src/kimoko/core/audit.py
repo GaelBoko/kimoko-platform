@@ -53,6 +53,7 @@ class AuditOperation(StrEnum):
     """Catalogue of the journalled operations of phase 1 (DOMAIN_MODEL.md §12, DOM-13)."""
 
     # Identity
+    ORGANIZATION_CREATED = "ORGANIZATION_CREATED"  # the canary organisation (E11.8, SEC-19)
     USER_INVITED = "USER_INVITED"
     USER_PROVISIONED = "USER_PROVISIONED"
     USER_PROFILE_UPDATED = "USER_PROFILE_UPDATED"

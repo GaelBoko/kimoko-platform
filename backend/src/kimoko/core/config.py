@@ -290,6 +290,12 @@ class AuditSettings(_PrivateDatabase):
     """
 
 
+class CanarySettings(_PrivateDatabase, _ObjectStorage, _PrivateBuckets, _KeyProvider):
+    """`bootstrap-canary` (E11.8, SEC-19): the private database as `app_rw`, the private buckets
+    and the keys, to archive the canary page. Not a process: an operator command run in the `api`
+    container, which has these variables."""
+
+
 class EnvironmentSettings(_Settings):
     """Environment and logging only: commands guarded by the environment (`seed-dev`, DEP-19).
 

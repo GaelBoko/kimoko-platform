@@ -39,8 +39,55 @@ def test_seed_dev_refused_without_environment(monkeypatch):
 
 def test_seed_dev_runs_in_dev(monkeypatch):
     monkeypatch.setenv("KIMOKO_ENVIRONMENT", "dev")
+    seeded: list[tuple[str, str, str]] = []
+    monkeypatch.setattr(cli, "_bootstrap_canary", lambda *a: seeded.append(a))
     result = runner.invoke(cli.app, ["seed-dev"])
     assert result.exit_code == 0
+    assert seeded == [("seed-dev", "canari", "Organisation canari")]  # E11.8
+
+
+def test_seed_dev_needs_the_canary_configuration(monkeypatch):
+    monkeypatch.setenv("KIMOKO_ENVIRONMENT", "dev")
+    result = runner.invoke(cli.app, ["seed-dev"])
+    assert result.exit_code == cli.CONFIGURATION_EXIT_CODE
+
+
+# --- bootstrap-canary (E11.8, SEC-19) ------------------------------------------------------
+
+
+@pytest.mark.parametrize("environment", ["test", "prod"])
+def test_bootstrap_canary_refused_in_test_and_prod(monkeypatch, environment):
+    monkeypatch.setenv("KIMOKO_ENVIRONMENT", environment)
+    seeded: list[object] = []
+    monkeypatch.setattr(cli, "_bootstrap_canary", lambda *a: seeded.append(a))
+    result = runner.invoke(cli.app, ["bootstrap-canary"])
+    assert result.exit_code == 1
+    assert seeded == []
+
+
+@pytest.mark.parametrize("environment", ["dev", "staging"])
+def test_bootstrap_canary_runs_in_dev_and_staging(monkeypatch, environment):
+    monkeypatch.setenv("KIMOKO_ENVIRONMENT", environment)
+    seeded: list[tuple[str, str, str]] = []
+    monkeypatch.setattr(cli, "_bootstrap_canary", lambda *a: seeded.append(a))
+    result = runner.invoke(
+        cli.app, ["bootstrap-canary", "--slug", "canari-b", "--name", " Canari B "]
+    )
+    assert result.exit_code == 0, result.output
+    assert seeded == [("bootstrap-canary", "canari-b", "Canari B")]
+
+
+@pytest.mark.parametrize("arguments", [["--slug", "Canari"], ["--name", "  "]])
+def test_bootstrap_canary_refuses_invalid_arguments(monkeypatch, arguments):
+    monkeypatch.setenv("KIMOKO_ENVIRONMENT", "dev")
+    result = runner.invoke(cli.app, ["bootstrap-canary", *arguments])
+    assert result.exit_code == 2
+
+
+def test_bootstrap_canary_refuses_missing_configuration(monkeypatch):
+    monkeypatch.setenv("KIMOKO_ENVIRONMENT", "staging")
+    result = runner.invoke(cli.app, ["bootstrap-canary"])
+    assert result.exit_code == cli.CONFIGURATION_EXIT_CODE
 
 
 # --- process commands refuse an incomplete configuration --------------------------------
@@ -70,7 +117,15 @@ def test_publisher_rebuild_requires_an_organisation():
 
 def test_cli_lists_every_command():
     result = runner.invoke(cli.app, ["--help"])
-    commands = ("api", "public-api", "worker", "migrate", "seed-dev", "healthcheck")
+    commands = (
+        "api",
+        "public-api",
+        "worker",
+        "migrate",
+        "seed-dev",
+        "bootstrap-canary",
+        "healthcheck",
+    )
     for command in (*commands, "worker-healthcheck"):
         assert command in result.output
 

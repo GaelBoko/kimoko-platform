@@ -257,7 +257,7 @@ flowchart TB
   search --> identity & documents
   publication --> identity & archiving & provenance & storage & documents & ingestion
   knowledge --> archiving & provenance & ai
-  admin --> identity & storage & publication
+  admin --> identity & storage & publication & documents & archiving
   immersion --> knowledge & search & ai
   laboratory --> immersion & provenance
   transmission --> knowledge & ai

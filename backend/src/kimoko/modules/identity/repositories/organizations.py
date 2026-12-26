@@ -53,6 +53,11 @@ _INSERT_MAIN = text(
     " VALUES (:id, :slug, :name, true, :country) ON CONFLICT DO NOTHING"
 )
 
+_INSERT_OTHER = text(
+    "INSERT INTO app.organization (id, slug, name, is_main, hosting_country)"
+    " VALUES (:id, :slug, :name, false, :country) ON CONFLICT DO NOTHING RETURNING id"
+)
+
 
 async def main_organization(session: AsyncSession) -> OrganizationRecord | None:
     row = (await session.execute(_MAIN)).one_or_none()
@@ -65,6 +70,17 @@ async def insert_main_organization(
     await session.execute(
         _INSERT_MAIN, {"id": organization_id, "slug": slug, "name": name, "country": country}
     )
+
+
+async def insert_organization(
+    session: AsyncSession, organization_id: UUID, *, slug: str, name: str, country: str
+) -> bool:
+    """An organisation that is not the main one (E11.8): True when this call created it, False
+    when the slug was already taken (the caller then reads the existing row)."""
+    created = await session.execute(
+        _INSERT_OTHER, {"id": organization_id, "slug": slug, "name": name, "country": country}
+    )
+    return created.scalar_one_or_none() is not None
 
 
 async def detail(session: AsyncSession, organization_id: UUID) -> OrganizationDetail | None:

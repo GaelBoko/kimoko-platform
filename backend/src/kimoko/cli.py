@@ -28,6 +28,7 @@ from kimoko.core import db
 from kimoko.core.config import (
     ApiSettings,
     AuditSettings,
+    CanarySettings,
     ConfigurationError,
     Environment,
     EnvironmentSettings,
@@ -241,7 +242,10 @@ def bootstrap(
 
 @app.command("seed-dev")
 def seed_dev() -> None:
-    """Fake development data; refused unless KIMOKO_ENVIRONMENT=dev (DEP-19)."""
+    """Fake development data; refused unless KIMOKO_ENVIRONMENT=dev (DEP-19).
+
+    E11.8: the canary organisation (`bootstrap-canary` with its defaults). The rest of
+    DATABASE_DESIGN.md §18.3 (two organisations, every role, every state) is still to come."""
     try:
         settings = load(EnvironmentSettings)
     except ConfigurationError as exc:
@@ -250,9 +254,104 @@ def seed_dev() -> None:
     if settings.kimoko_environment is not Environment.DEV:
         _log.error("seed_dev_refused", environment=settings.kimoko_environment.value)
         raise typer.Exit(1)
-    # Organisations, users of every role, documents and canaries arrive with their tables
-    # (E1 onwards, DATABASE_DESIGN.md seeds): nothing to seed in E0.
-    _log.info("seed_dev_done", seeded=[])
+    _bootstrap_canary("seed-dev", CANARY_DEFAULT_SLUG, CANARY_DEFAULT_NAME)
+    _log.info("seed_dev_done", seeded=["canary_organization"])
+
+
+CANARY_DEFAULT_SLUG: Final = "canari"
+CANARY_DEFAULT_NAME: Final = "Organisation canari"
+# SEC-19 in production arrives with E15.6 (MFA, sealed OpenBao, daily probe); never in `test`.
+CANARY_ENVIRONMENTS: Final = frozenset({Environment.DEV, Environment.STAGING})
+# Not the 10 s of the preview (ADR 0029): a one-off command whose first render loads the fonts.
+CANARY_RENDER_TIMEOUT_SECONDS: Final = 60
+CANARY_MAX_PAGE_BYTES: Final = 1024 * 1024  # one short text block
+
+
+@app.command("bootstrap-canary")
+def bootstrap_canary(
+    slug: Annotated[str, typer.Option(help="Slug of the canary organisation.")] = (
+        CANARY_DEFAULT_SLUG
+    ),
+    name: Annotated[str, typer.Option(help="Name of the canary organisation.")] = (
+        CANARY_DEFAULT_NAME
+    ),
+) -> None:
+    """The canary organisation and its private document (E11.8, SEC-19); dev and staging only.
+
+    Idempotent. Exit code 0 when ready, 1 when refused (environment, no main organisation:
+    run `kimoko bootstrap` first), 2 for a configuration error or invalid arguments."""
+    if _SLUG.fullmatch(slug) is None or not name.strip():
+        raise typer.BadParameter("slug: [a-z0-9-]{2,64}; name: not empty")
+    try:
+        settings = load(EnvironmentSettings)
+    except ConfigurationError as exc:
+        raise _configuration_error("bootstrap-canary", exc) from None
+    _start("bootstrap-canary", settings)
+    if settings.kimoko_environment not in CANARY_ENVIRONMENTS:
+        _log.error("bootstrap_canary_refused", environment=settings.kimoko_environment.value)
+        raise typer.Exit(1)
+    _bootstrap_canary("bootstrap-canary", slug, name.strip())
+
+
+def _bootstrap_canary(service: str, slug: str, name: str) -> None:
+    from importlib import metadata
+
+    from kimoko.modules.admin.api import CanaryOrganizationService, CanaryRequest
+    from kimoko.modules.archiving.api import (
+        PageArchiveService,
+        PageSealer,
+        VeraPdfValidator,
+        WeasyPrintRenderer,
+    )
+    from kimoko.modules.identity.api import MainOrganizationMissingError
+    from kimoko.modules.storage import api as storage
+
+    try:
+        settings = load(CanarySettings)
+    except ConfigurationError as exc:
+        raise _configuration_error(service, exc) from None
+
+    async def run() -> None:
+        engine = db.create_engine(
+            settings.private_database_url,
+            settings.private_database_password_file,
+            application_name="kimoko-bootstrap-canary",
+        )
+        store = storage.object_store(settings)
+        provider = storage.key_provider(settings)
+        keys = storage.OrganizationKeys(provider)
+        renderer = WeasyPrintRenderer(workers=1, timeout_seconds=CANARY_RENDER_TIMEOUT_SECONDS)
+        try:
+            archive = PageArchiveService(
+                db.session_factory(engine),
+                store=store,
+                keys=keys,
+                downloads=storage.FileDownloads(store, keys),
+                renderer=renderer,
+                validator=VeraPdfValidator(
+                    concurrency=1, timeout_seconds=CANARY_RENDER_TIMEOUT_SECONDS
+                ),
+                tokens=None,  # archive_reviewed: no preview, no token
+                sealer=PageSealer(
+                    store=store,
+                    provider=provider,
+                    software_version=metadata.version("kimoko"),
+                    renderer=f"weasyprint-{metadata.version('weasyprint')}",
+                ),
+                max_page_bytes=CANARY_MAX_PAGE_BYTES,
+                timeout_seconds=CANARY_RENDER_TIMEOUT_SECONDS,
+            )
+            service = CanaryOrganizationService(db.session_factory(engine), archive)
+            await service.run(CanaryRequest(slug=slug, name=name))
+        finally:
+            renderer.close()
+            await engine.dispose()
+
+    try:
+        asyncio.run(run())
+    except MainOrganizationMissingError:
+        _log.error("bootstrap_canary_main_organization_missing")
+        raise typer.Exit(1) from None
 
 
 CHAIN_BROKEN_EXIT_CODE: Final = 1
