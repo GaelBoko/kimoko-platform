@@ -1348,5 +1348,66 @@
         "name": "Sources"
       }
     }
+  },
+  "portal": {
+    "skip": "Skip to content",
+    "navigation": "Main navigation",
+    "home": "Home",
+    "footer": "{{app}}, public portal of published archives",
+    "tagline": "{{app}} begins with the source and continues through conversation.",
+    "intro": "Archives published page by page by the organisations that keep them. Every item shows its origin, its status and its validation level.",
+    "publications": {
+      "title": "Publications",
+      "recent": "Recent publications",
+      "older": "Older publications",
+      "next": "Next publications",
+      "first": "Back to the start of the list",
+      "none": "No publication yet. Archives will appear here as soon as an organisation publishes some.",
+      "noneFrom": "This organisation has no publication at the moment.",
+      "noneHere": "No other publication in this list.",
+      "document": "Document: {{date}}",
+      "undated": "Undated document",
+      "undatedShort": "Undated",
+      "pages_one": "{{count}} published page",
+      "pages_other": "{{count}} published pages"
+    },
+    "dates": {
+      "range": "{{start}} – {{end}}",
+      "decade": "{{year}}s"
+    },
+    "sort": {
+      "label": "Sort the publications",
+      "by": "Sort by",
+      "recent": "Recently published",
+      "title": "Title",
+      "date": "Document date"
+    },
+    "organizations": {
+      "title": "Organisations",
+      "one": "Organisation",
+      "next": "Next organisations",
+      "first": "First organisations",
+      "back": "Back to home"
+    },
+    "errors": {
+      "retry": "Try again",
+      "notFound": {
+        "title": "Page not found",
+        "text": "This address does not match any published content. Check it, or start again from the home page.",
+        "action": "Go to the home page"
+      },
+      "unavailable": {
+        "title": "The portal is not responding",
+        "text": "The published archives could not be loaded. Try again in a few moments."
+      },
+      "rateLimited": {
+        "title": "Too many requests",
+        "text": "You have opened many pages in a short time. Wait a minute, then try again."
+      },
+      "staleList": {
+        "title": "This part of the list is no longer valid",
+        "text": "The link has expired or was changed. Start the list again from the beginning."
+      }
+    }
   }
 }

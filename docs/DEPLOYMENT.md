@@ -240,8 +240,9 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 | Variable | Processus | Description |
 |---|---|---|
 | `KIMOKO_ENVIRONMENT` | tous | `dev`, `test`, `staging`, `prod` |
-| `KIMOKO_PUBLIC_URL`, `KIMOKO_APP_URL` | api, public-api, portal, worker-publisher ; `KIMOKO_APP_URL` aussi pour worker-default (liens des e-mails de notification, E2.6b) | URL publiques (citations, liens permanents) |
+| `KIMOKO_PUBLIC_URL`, `KIMOKO_APP_URL` | api, public-api, worker-publisher ; `KIMOKO_APP_URL` aussi pour worker-default (liens des e-mails de notification, E2.6b) | URL publiques (citations, liens permanents) |
 | `KIMOKO_API_URL` | web, api | URL publique de l'API privée, utilisée par la PWA |
+| `KIMOKO_PUBLIC_API_URL` | **portal uniquement** | Adresse interne de `public-api` pour le rendu serveur ; fixée dans `docker-compose.yml` (`http://public-api:8000`), absente de `.env.example` (E11.6a) |
 | `KIMOKO_STORAGE_BUCKET_WORKING`, `…_ARCHIVE`, `…_DERIVATIVES`, `…_PUBLIC` | api, workers, public-api (selon le bucket) | Noms des quatre buckets ; une variable par bucket, car leurs règles diffèrent (Object Lock, zone publique) |
 | `PRIVATE_DATABASE_URL` + `PRIVATE_DATABASE_PASSWORD_FILE` | api, workers | Connexion `app_rw` à `kimoko_private` |
 | `PUBLIC_DATABASE_WRITER_URL` + `…_PASSWORD_FILE` | **worker-publisher uniquement** | Connexion `publisher_writer` à `kimoko_public` |
@@ -321,7 +322,7 @@ Fichier : `infra/caddy/Caddyfile`.
 | `app.<domaine>/api/*` | `api` (répartition sur 2 réplicas) | `Cache-Control: no-store`, corps max 2 Mio, délai 60 s (aperçu inclus) |
 | `app.<domaine>/*` | `web` | Fichiers statiques ; `index.html` sans cache, ressources versionnées en cache long ; service worker sans cache |
 | `portail.<domaine>/public/v1/*`, `/oai` | `public-api` | Cache HTTP (`s-maxage=300`), en-tête `Surrogate-Key`, limitation de débit |
-| `portail.<domaine>/*` | `portal` | Cache des pages SSR (`s-maxage=300`) |
+| `portail.<domaine>/*` | `portal` | Cache des pages SSR (`s-maxage=300`) prévu ; aucun cache tant qu'aucune purge n'est déployée, les pages répondent `private, no-cache, no-store` ([ADR 0078](adr/0078-portail-sans-cache-et-adresse-du-visiteur.md)) |
 | `auth.<domaine>/*` | `keycloak` | Seulement les chemins publics du realm (`/realms/kimoko/…`) ; `/admin` bloqué |
 | `files.<domaine>/*` | `minio` | Seulement les requêtes signées (URL présignées) ; pas de liste de buckets |
 

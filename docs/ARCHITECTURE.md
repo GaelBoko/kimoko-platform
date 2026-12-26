@@ -857,6 +857,8 @@ Dépendances autorisées : `web` → `ui`, `api-private`, `i18n` ; `portal` → 
 
 Rendu serveur, cache HTTP court (`s-maxage=300`) avec clés de purge par publication, poids cible < 300 Ko par page hors image, accessibilité WCAG 2.1 AA / RGAA. Routes : accueil, résultats, organisation, publication, page (`p/[org]/[slug]/[number]`), mentions légales.
 
+Mise en œuvre (E11.6a) : routes `/` (publications récentes et organisations, curseurs `cursor` et `organizations`) et `/o/[org]` (tri `sort=recent|title|date`), liens simples `<a>`, tri et pagination sans JavaScript. Le portail appelle `public-api` directement (`KIMOKO_PUBLIC_API_URL`) et lui transmet le seul en-tête `X-Forwarded-For` du visiteur. **Aucun cache pour l'instant**, en écart au `s-maxage=300` ci-dessus, tant qu'aucun cache avec purge n'est déployé ([ADR 0078](adr/0078-portail-sans-cache-et-adresse-du-visiteur.md)). Les autres routes viennent avec E11.6b et E11.6c.
+
 ### 16.4 Composants de confiance (uniques)
 
 | Composant | Affiche | Règle |

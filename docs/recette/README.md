@@ -131,6 +131,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E11-07](RCT-E11-07-consulter-une-page-publique.md) | Consulter une page publique : liste, ordre numéro ou chronologie, page, navigation, média de bloc (`302`, `no-store`), positions, citation (4 formats), page retirée, canari | E11.4b | E11.4b | jouable (non jouée) |
 | [RCT-E11-08](RCT-E11-08-rechercher-dans-le-portail-public.md) | Rechercher dans les publications publiques : plusieurs organisations, accents, titre seul insuffisant, filtres, curseur, extrait `<mark>`, `total_estimate`, débit, canari (suspendue, expirée, retirée) | E11.4c | E11.4c | jouable (non jouée) |
 | [RCT-E11-09](RCT-E11-09-moissonner-en-oai-pmh.md) | Moissonner en OAI-PMH : six verbes, `GET` et `POST`, sets, Dublin Core, moissonnage sélectif, `resumptionToken`, enregistrements supprimés (retrait, suspension, expiration), erreurs du protocole, débit, validateur externe, canari | E11.5 | E11.5 | jouable (non jouée) |
+| [RCT-E11-10](RCT-E11-10-consulter-l-accueil-et-une-organisation-du-portail.md) | Consulter le portail : accueil, organisation, trois tris, pagination, dates, pannes et `404`, `429`, clavier, 375 px, mode sombre, retrait visible au rechargement, conteneur sans variable privée, canari | E11.6a | E11.6a | jouable (non jouée) |
 
 ## Écrire une fiche
 
