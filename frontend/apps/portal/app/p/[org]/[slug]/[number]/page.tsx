@@ -5,13 +5,26 @@ import { notFound } from "next/navigation";
 
 import { Block } from "../../../../../components/Block";
 import { Breadcrumb } from "../../../../../components/Breadcrumb";
+import { Found } from "../../../../../components/Found";
 import { Notice } from "../../../../../components/Notice";
-import { type PublicPage, readPage } from "../../../../../lib/api";
+import { type PublicPage, readPage, readPositions } from "../../../../../lib/api";
 import { documentDate, fullDay } from "../../../../../lib/dates";
-import { citationFile, pageFile, pageNumber, pagePath } from "../../../../../lib/links";
+import { findPassages, type Passages, readWanted, type Wanted } from "../../../../../lib/highlight";
+import {
+  citationFile,
+  pageFile,
+  pageNumber,
+  pagePath,
+  type SearchParams,
+  single,
+  withQuery,
+} from "../../../../../lib/links";
 import { fill, messages } from "../../../../i18n";
 
-type Props = { params: Promise<{ org: string; slug: string; number: string }> };
+type Props = {
+  params: Promise<{ org: string; slug: string; number: string }>;
+  searchParams: SearchParams;
+};
 
 const t = messages.portal.page;
 const EXPORTS = [
@@ -27,6 +40,16 @@ async function load({ params }: Props) {
   return value === null
     ? ({ ok: false, failure: "notFound" } as const)
     : readPage(org, slug, value);
+}
+
+/** The words of the search that led here. Without positions, the text is still highlighted. */
+async function passagesOf(page: PublicPage, wanted: Wanted | null) {
+  if (wanted === null || isWithdrawn(page)) return null;
+  const { org, slug } = page.publication;
+  const positions = page.blocks.some(({ media }) => media !== null)
+    ? await readPositions(org.slug, slug, page.number)
+    : null;
+  return findPassages(page.blocks, positions?.ok ? positions.data : null, wanted);
 }
 
 /** The publisher refuses a page without a block: only a withdrawn page has none (H-02). */
@@ -70,11 +93,21 @@ function Alerts({ page, path }: { page: PublicPage; path: (number: number) => st
   );
 }
 
-function PageContent({ page, path }: { page: PublicPage; path: (number: number) => string }) {
+interface ContentProps {
+  page: PublicPage;
+  path: (number: number) => string;
+  wanted: Wanted | null;
+  passages: Passages | null;
+}
+
+function PageContent({ page, path, wanted, passages }: ContentProps) {
   const date = documentDate(page.date);
   const before = (
     <>
       <Alerts page={page} path={path} />
+      {wanted !== null && passages !== null && (
+        <Found q={wanted.q} passages={passages} clear={path(page.number)} />
+      )}
       <p className="jump">
         <a className={buttonVariants()} href="#citation">
           {t.cite}
@@ -100,7 +133,12 @@ function PageContent({ page, path }: { page: PublicPage; path: (number: number) 
       </p>
       {before}
       {page.blocks.map((block, index) => (
-        <Block key={block.position} block={block} first={index === 0} />
+        <Block
+          key={block.position}
+          block={block}
+          first={index === 0}
+          passages={passages?.blocks.get(block.position)}
+        />
       ))}
     </>
   );
@@ -133,11 +171,16 @@ function File({ page, href }: { page: PublicPage; href: string }) {
 export default async function PublicPageScreen(props: Props) {
   const result = await load(props);
   const { org, slug, number } = await props.params;
+  const query = await props.searchParams;
   if (!result.ok) {
     if (result.failure === "notFound") notFound();
-    return <Notice kind={result.failure} href={pagePath(org, slug, Number(number))} />;
+    const words = { q: single(query.q), formes: single(query.formes) };
+    const again = withQuery(pagePath(org, slug, Number(number)), words);
+    return <Notice kind={result.failure} href={again} />;
   }
   const page = result.data;
+  const wanted = readWanted(query);
+  const passages = await passagesOf(page, wanted);
   const path = (other: number) => pagePath(org, slug, other);
   const { previous_number: previous, next_number: next } = page.navigation;
   return (
@@ -151,7 +194,7 @@ export default async function PublicPageScreen(props: Props) {
             </div>
             <div className="leaf">
               <h1>{titleOf(page)}</h1>
-              <PageContent page={page} path={path} />
+              <PageContent page={page} path={path} wanted={wanted} passages={passages} />
             </div>
           </article>
           {(previous !== null || next !== null) && (

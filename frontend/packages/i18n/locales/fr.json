@@ -1496,6 +1496,16 @@
       "viewOnly": "Consultation seule : l’organisation n’autorise pas le téléchargement.",
       "verify": "Vérifier le fichier",
       "fingerprint": "Empreinte SHA-256 de la copie publique :",
+      "found": {
+        "count": "Passages surlignés pour « {{words}} » : {{count}}",
+        "none": "Aucun passage surligné pour « {{words}} »",
+        "onlyPdf": "« {{words}} » se trouve dans un PDF de cette page",
+        "first": "Aller au premier",
+        "remove": "Retirer le surlignage",
+        "inPdf": "« {{words}} » dans ce PDF :",
+        "pdfPage": "page {{number}}",
+        "pdfUnknown": "Pages non indiquées pour « {{words}} » : utilisez la recherche du lecteur PDF."
+      },
       "neighbours": "Pages voisines",
       "previous": "Page précédente",
       "next": "Page suivante"

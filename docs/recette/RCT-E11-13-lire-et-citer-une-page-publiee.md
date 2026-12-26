@@ -11,7 +11,7 @@
 
 Vérifier que le portail affiche une publication et ses pages (deux ordres, numéros d'origine), chaque bloc avec ses marques de confiance, la citation stable sous quatre formes et le fichier public quand le téléchargement est autorisé, sans jamais montrer un contenu exclu.
 
-Limites connues de cette tâche : l'API ne renvoie encore aucune source, donc un bloc sourcé affiche « Source enregistrée, détail non disponible » ; PDF sans aperçu ; pas de surlignage de la page ouverte (E11.6c2), la recherche est jouée par [RCT-E11-15](RCT-E11-15-rechercher-dans-le-portail.md) ; pas de « Signaler » (E12.2) ; le retrait d'une page arrive avec E12 (simulé ici par `UPDATE`) ; l'API ne donne pas les dimensions des images ; sans JavaScript, « Copier la citation » n'apparaît pas (le texte reste sélectionnable) et une adresse introuvable rend une page vide avec un statut `404`.
+Limites connues de cette tâche : l'API ne renvoie encore aucune source, donc un bloc sourcé affiche « Source enregistrée, détail non disponible » ; PDF sans aperçu ; la recherche est jouée par [RCT-E11-15](RCT-E11-15-rechercher-dans-le-portail.md) et le surlignage de la page ouverte par [RCT-E11-16](RCT-E11-16-surligner-la-page-trouvee.md) ; pas de « Signaler » (E12.2) ; le retrait d'une page arrive avec E12 (simulé ici par `UPDATE`) ; l'API ne donne pas les dimensions des images ; sans JavaScript, « Copier la citation » n'apparaît pas (le texte reste sélectionnable) et une adresse introuvable rend une page vide avec un statut `404`.
 
 ## Prérequis
 
@@ -73,3 +73,4 @@ Base de développement seulement : remettre les valeurs des étapes 4, 16, 17 et
 |---|---|---|---|---|
 | 26/12/2026 | task/E11.6b-publication-page | | non jouée | Écrite avec la tâche (démos en pause). |
 | 26/12/2026 | task/E11.6c1-search | | non jouée | Limites et étape 1 : type et catégorie devenus des liens. |
+| 26/12/2026 | task/E11.6c2-highlight | | non jouée | Limites : surlignage livré, renvoi vers RCT-E11-16. |

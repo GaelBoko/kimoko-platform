@@ -103,7 +103,8 @@ export const found = (items: SearchHit[], total: number, next: string | null = n
   body: { items, next_cursor: next, total_estimate: total },
 });
 
-export type Answer = { status?: number; body?: unknown } | Error;
+/** `raw` is sent as it is: an answer that is not JSON. */
+export type Answer = { status?: number; body?: unknown; raw?: string } | Error;
 
 /** Answers by path; returns the requests made. */
 export function stubApi(answers: Record<string, Answer>): Request[] {
@@ -115,6 +116,7 @@ export function stubApi(answers: Record<string, Answer>): Request[] {
       const answer = answers[new URL(input.url).pathname];
       if (answer === undefined) throw new Error(`unexpected ${input.url}`);
       if (answer instanceof Error) return Promise.reject(answer);
+      if (answer.raw !== undefined) return Promise.resolve(new Response(answer.raw));
       return Promise.resolve(Response.json(answer.body ?? {}, { status: answer.status ?? 200 }));
     }),
   );

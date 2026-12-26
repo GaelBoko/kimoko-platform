@@ -27,8 +27,9 @@ const publicationProps = (query = {}) => ({
   params: Promise.resolve({ org: "lokanda", slug: "paroles" }),
   searchParams: Promise.resolve(query),
 });
-const pageProps = (number = "12") => ({
+const pageProps = (number = "12", query = {}) => ({
   params: Promise.resolve({ org: "lokanda", slug: "paroles", number }),
+  searchParams: Promise.resolve(query),
 });
 const readPublication = async (query = {}) => dom(await PublicationScreen(publicationProps(query)));
 async function readPage(over: Partial<PublicPage> = {}) {
@@ -366,5 +367,166 @@ describe("page", () => {
       title: "Page 12 – Paroles de piroguiers",
       alternates: { canonical: "https://portail.example/p/lokanda/paroles/12" },
     });
+  });
+});
+
+describe("page opened from a search", () => {
+  const POSITIONS = `${PAGES}/12/positions`;
+  const media = (position: number) => ({
+    light: `${PAGES}/12/blocks/${position}/media`,
+    thumbnail: null,
+  });
+  const words = block({ html: "<p>Au <strong>marché</strong>, les Marchés.</p>" });
+  const image = block({ position: 2, type: "image", html: null, media: media(2) });
+  const pdf = block({ position: 3, type: "pdf", html: null, media: media(3) });
+  const word = (t: string, b = [10, 20, 40, 30]) => ({ t, b, o: 0 });
+  const read = (position: number, ...pages: ReturnType<typeof word>[][]) => ({
+    position,
+    offset: 0,
+    unit: "pixel",
+    pages: pages.map((found, index) => ({
+      page: index + 1,
+      width: 1000,
+      height: 1400,
+      words: found,
+    })),
+  });
+  const located = (...blocks: unknown[]) => ({ body: { version: 1, blocks } });
+  const query = { q: "marché", formes: "marches" };
+
+  /** The page, and the paths asked to the API. */
+  async function open(
+    blocks: PublicPage["blocks"],
+    positions?: Answer,
+    asked: Record<string, string> = query,
+    over: Partial<PublicPage> = {},
+  ) {
+    const requests = stubApi({
+      [`${PAGES}/12`]: { body: publicPage({ blocks, ...over }) },
+      ...(positions !== undefined && { [POSITIONS]: positions }),
+    });
+    const page = dom(await PageScreen(pageProps("12", asked)));
+    return { page, paths: requests.map((request) => new URL(request.url).pathname) };
+  }
+
+  it("marks the words, frames them in the image and gives the pages of the PDF", async () => {
+    const { page } = await open(
+      [words, image, pdf],
+      located(
+        read(2, [word("l'étal"), word("marché,", [200, 110, 330, 120]), word("MARCHES")]),
+        read(3, [word("canari")], [word("marché")], [], [], [word("marche"), word("marchés")]),
+      ),
+    );
+    expect(text(page, ".prose mark")).toEqual(["marché", "Marchés"]);
+    expect(text(page, ".prose")).toEqual(["Au marché, les Marchés."]);
+    expect(text(page, ".found p")).toEqual(["Passages surlignés pour « marché » : 4"]);
+    expect(href(page, "Aller au premier")).toBe("#passage");
+    expect(page.querySelectorAll("#passage")).toHaveLength(1);
+    expect(page.querySelector("#passage")?.closest("strong")).not.toBeNull();
+    expect(href(page, "Retirer le surlignage")).toBe("/p/lokanda/paroles/12");
+    const shown = page.querySelector(".framed img");
+    expect([shown?.getAttribute("width"), shown?.getAttribute("height")]).toEqual(["1000", "1400"]);
+    expect(page.querySelector(".framed svg")?.getAttribute("viewBox")).toBe("0 0 1000 1400");
+    const frames = [...page.querySelectorAll("rect")].map((frame) =>
+      ["x", "y", "width", "height"].map((name) => Number(frame.getAttribute(name))),
+    );
+    expect(frames).toEqual([
+      [200, 110, 130, 10],
+      [10, 20, 30, 10],
+    ]);
+    expect(text(page, ".file p")[0]).toContain("«\u00a0marché\u00a0» dans ce PDF");
+    expect(href(page, "page 2")).toBe(`${media(3).light}#page=2`);
+    expect(text(page, ".file p a")).toEqual(["page 2", "page 5"]);
+    expect(href(page, "page 5")).toBe(`${media(3).light}#page=5`);
+    // Canary: a word that was not searched for never leaves the server.
+    expect(page.body.innerHTML).not.toContain("canari");
+    await expectAccessible(page);
+  });
+
+  it("starts in the image when the text does not hold the words", async () => {
+    const { page } = await open([block(), image], located(read(2, [word("marché")])));
+    expect(page.querySelector("#passage")?.tagName.toLowerCase()).toBe("rect");
+    expect(text(page, ".found p")[0]).toMatch(/: 1$/);
+  });
+
+  it("leads to the PDF when only a PDF holds the words", async () => {
+    const { page } = await open([block(), pdf], located(read(3, [word("marché")])));
+    expect(text(page, ".found p")).toEqual(["« marché » se trouve dans un PDF de cette page"]);
+    expect(href(page, "Aller au premier")).toBe("#passage");
+    expect(page.querySelector("#passage")?.closest(".file")).not.toBeNull();
+    await expectAccessible(page);
+  });
+
+  it("says that nothing was found, and that the pages of a PDF are not known", async () => {
+    const { page } = await open([block(), image, pdf], located(read(2, [word("canari")])));
+    expect(text(page, ".found p")).toEqual(["Aucun passage surligné pour « marché »"]);
+    expect(href(page, "Aller au premier")).toBeUndefined();
+    expect(href(page, "Retirer le surlignage")).toBe("/p/lokanda/paroles/12");
+    expect(text(page, ".file p")).toEqual([
+      "Pages non indiquées pour « marché » : utilisez la recherche du lecteur PDF.",
+    ]);
+    expect(page.querySelector("#passage, svg rect, .framed")).toBeNull();
+    expect(page.body.innerHTML).not.toContain("canari");
+    await expectAccessible(page);
+  });
+
+  it.each<[string, Answer]>([
+    ["absent", { status: 404, body: { detail: "canari" } }],
+    ["unavailable", { status: 503, body: { detail: "canari" } }],
+    ["unreachable", new TypeError("canari")],
+    ["not JSON", { raw: "<canari" }],
+    ["of another shape", { body: { version: 1, blocks: "canari" } }],
+  ])("still shows the page and marks its text when the positions are %s", async (_name, answer) => {
+    const { page, paths } = await open([words, image, pdf], answer);
+    expect(paths).toContain(POSITIONS);
+    expect(text(page, ".prose mark")).toHaveLength(2);
+    expect(page.querySelectorAll(".block img")).toHaveLength(1);
+    expect(text(page, ".file p")[0]).toMatch(/^Pages non indiquées/);
+    expect(page.body.innerHTML).not.toContain("canari");
+  });
+
+  it("does not ask for the positions of a page of text", async () => {
+    const { page, paths } = await open([words]);
+    expect(paths).not.toContain(POSITIONS);
+    expect(text(page, "mark")).toHaveLength(2);
+  });
+
+  it.each([{}, { q: "" }, { q: "le" }, { formes: "marches" }, { q: "x".repeat(201) }])(
+    "leaves the page as it is without words to look for: %j",
+    async (asked: Record<string, string>) => {
+      const { page, paths } = await open([words, image, pdf], undefined, asked);
+      expect(paths).not.toContain(POSITIONS);
+      expect(page.querySelector("mark, .found, .framed, #passage, .file p")).toBeNull();
+      expect(page.querySelector(".prose")?.innerHTML).toBe(words.html);
+      expect(page.querySelector("figure")?.innerHTML).toBe(
+        `<img src="${media(2).light}" alt="Image du document, sans description" loading="lazy">`,
+      );
+    },
+  );
+
+  it("highlights nothing in a withdrawn page (H-02)", async () => {
+    const { page, paths } = await open([], undefined, query, { withdrawn_notice: "Page retirée." });
+    expect(paths).not.toContain(POSITIONS);
+    expect(page.querySelector(".found")).toBeNull();
+  });
+
+  it.each([`<script>alert(1)</script>`, `"><img src=x onerror=alert(1)>`])(
+    "shows the words of the address as text: %s",
+    async (q) => {
+      const positions = located(read(3, [word("alert")]));
+      const { page } = await open([words, pdf], positions, { q, formes: q });
+      expect(page.querySelector("script, [onerror], .found img, .file img")).toBeNull();
+      expect(text(page, ".found p")[0]).toContain(q);
+      expect(text(page, ".file p")[0]).toContain(q);
+    },
+  );
+
+  it("keeps the words when it retries, and out of the permanent address", async () => {
+    stubApi({ [`${PAGES}/12`]: new TypeError("canari") });
+    const page = dom(await PageScreen(pageProps("12", query)));
+    expect(href(page, "Réessayer")).toBe("/p/lokanda/paroles/12?q=march%C3%A9&formes=marches");
+    stubApi({ [`${PAGES}/12`]: { body: publicPage() } });
+    const { alternates } = await pageMetadata(pageProps("12", query));
+    expect(alternates).toEqual({ canonical: "https://portail.example/p/lokanda/paroles/12" });
   });
 });
