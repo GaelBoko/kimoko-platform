@@ -442,7 +442,11 @@
     "cite": "Cite",
     "copied": "Reference copied.",
     "copyFailed": "Copy failed: select the reference.",
-    "sealed": "Sealed"
+    "sealed": "Sealed",
+    "copyCitation": "Copy the citation",
+    "citationCopied": "Citation copied.",
+    "citationFailed": "Could not copy: select the citation.",
+    "exports": "For reference management software:"
   },
   "sources": {
     "list": "Sources of block {{number}}",
@@ -1408,6 +1412,60 @@
         "title": "This part of the list is no longer valid",
         "text": "The link has expired or was changed. Start the list again from the beginning."
       }
+    },
+    "breadcrumb": "Breadcrumb",
+    "publication": {
+      "document": "Document",
+      "published": "Publication",
+      "until": "until {{date}}",
+      "rights": "Rights",
+      "noLicense": "No licence stated",
+      "download": "Download allowed",
+      "viewOnly": "Viewing only",
+      "pages": "Pages",
+      "order": "Order of the pages",
+      "by": "Read by",
+      "number": "Page number",
+      "chronology": "Chronology",
+      "note": "The numbers are those of the original archive. Only the published pages appear in this list.",
+      "next": "Next pages",
+      "first": "Back to the first page of the list",
+      "none": "No page to show."
+    },
+    "page": {
+      "folio": "page",
+      "untitled": "Page {{number}}",
+      "date": "Date: {{date}}",
+      "undated": "Undated",
+      "archived": "Archived on {{date}}",
+      "excerpt": "Excerpt",
+      "excerptText": "Only a part of this page is published.",
+      "corrected": "This page has been corrected.",
+      "correctedText": "The original page remains as it was archived.",
+      "readErratum": "Read the erratum, page {{number}}",
+      "corrects": "This page corrects page {{number}}.",
+      "readCorrected": "Read page {{number}}",
+      "withdrawn": "Withdrawn page",
+      "withdrawnShort": "Its number and its citation remain valid",
+      "withdrawnText": "Its content can no longer be consulted. Its number is not given to another page, and the citations that mention it remain valid.",
+      "image": "Image of the document",
+      "imageUndescribed": "Image of the document, without a description",
+      "openPdf": "Open the PDF",
+      "validatedByOn": "Validated by {{name}} on {{date}}",
+      "validatedBy": "Validated by {{name}}",
+      "validatedOn": "Validated on {{date}}",
+      "source": "{{type}}: {{reference}}",
+      "sourceHidden": "Source recorded, details not available",
+      "cite": "Cite this page",
+      "aside": "Citation and file",
+      "file": "File of the page",
+      "downloadPdf": "Download as PDF",
+      "viewOnly": "Viewing only: the organisation does not allow the download.",
+      "verify": "Check the file",
+      "fingerprint": "SHA-256 fingerprint of the public copy:",
+      "neighbours": "Neighbouring pages",
+      "previous": "Previous page",
+      "next": "Next page"
     }
   }
 }

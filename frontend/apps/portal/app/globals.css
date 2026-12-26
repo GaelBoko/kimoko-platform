@@ -28,6 +28,9 @@
     font-family: var(--font-serif);
     font-weight: 600;
   }
+  button {
+    font: inherit;
+  }
   a {
     color: var(--k-late);
   }
@@ -290,10 +293,296 @@
     }
   }
 
+  .crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.6rem;
+    padding: 1rem 0 0.75rem;
+    color: var(--k-muted);
+
+    & a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+      min-width: 2.75rem;
+    }
+  }
+  .crumbs + .page-head {
+    padding-top: 0;
+  }
+  .lede {
+    max-width: 38rem;
+    margin: 1rem 0 0;
+    font-size: 1.125rem;
+  }
+  .terms {
+    margin: 1.25rem 0 0;
+
+    & > div {
+      display: grid;
+      grid-template-columns: 6.25rem minmax(0, 1fr);
+      padding: 0.2rem 0;
+    }
+    & dt {
+      color: var(--k-muted);
+    }
+    & dd {
+      margin: 0;
+    }
+    & ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 1.1rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+  .note {
+    max-width: 44rem;
+    margin: 0;
+    padding-bottom: 0.9rem;
+    font-size: 0.9375rem;
+    color: var(--k-muted);
+  }
+  .register.pages > li {
+    grid-template-columns: 4.75rem minmax(0, 1fr) 5.5rem;
+  }
+  .thumbnail {
+    align-self: center;
+    justify-self: end;
+    width: 4.5rem;
+    height: 6rem;
+    margin: 0.6rem 0;
+    object-fit: contain;
+    border: 1px solid var(--k-rule);
+    background: var(--k-sheet);
+  }
+  .flag {
+    padding: 0 0.5rem;
+    border: 1px solid var(--k-field);
+    border-radius: 3px;
+    color: var(--k-ink);
+  }
+
+  /* The page: its number in the margin, one line down to its last block. */
+  .sheet {
+    display: grid;
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+    border-top: 3px solid var(--k-ink);
+
+    & > .folio {
+      padding-top: 1.5rem;
+    }
+    & > .folio b {
+      font-size: 2.4rem;
+      line-height: 1;
+    }
+  }
+  .leaf {
+    min-width: 0;
+    padding: 1.35rem 0 0 1.5rem;
+
+    & h1 {
+      font-size: clamp(1.6rem, 3.4vw, 2.3rem);
+      line-height: 1.18;
+    }
+    & > .facts {
+      margin: 0.9rem 0 0;
+    }
+    & > .lede {
+      padding-bottom: 2rem;
+    }
+  }
+  .alert {
+    max-width: 44rem;
+    margin: 1.1rem 0 0;
+    padding: 0.7rem 1rem;
+    border-left: 4px solid var(--k-late);
+    background: var(--k-late-w);
+
+    &.calm {
+      border-left-color: var(--k-field);
+      background: var(--k-sheet);
+    }
+    & a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+      font-weight: 600;
+    }
+  }
+  .block {
+    padding: 1.75rem 0 1.4rem;
+    border-bottom: 1px solid var(--k-rule);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+  .prose {
+    max-width: 40rem;
+    font: 1.125rem/1.7 var(--font-serif);
+
+    & > :first-child {
+      margin-top: 0;
+    }
+    & > :last-child {
+      margin-bottom: 0;
+    }
+    & pre {
+      white-space: pre-wrap;
+    }
+    & h2 {
+      font-size: 1.35rem;
+    }
+    & :is(h3, h4, h5, h6) {
+      font-size: 1.125rem;
+    }
+  }
+  .block figure {
+    max-width: 40rem;
+    margin: 0;
+
+    & img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      /* The API gives no dimensions: the room of a landscape photo on a phone is kept, so that
+         the text below hardly moves when the image arrives. A smaller image is centred in it. */
+      min-height: 16rem;
+      object-fit: contain;
+      border: 1px solid var(--k-rule);
+      background: var(--k-sheet);
+    }
+    & figcaption {
+      margin-top: 0.6rem;
+      color: var(--k-muted);
+    }
+  }
+  .file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    max-width: 40rem;
+    padding: 1rem;
+    border: 1px solid var(--k-rule);
+    background: var(--k-sheet);
+
+    & a {
+      text-decoration: none;
+    }
+    & span {
+      min-width: 0;
+    }
+  }
+  .trust {
+    max-width: 40rem;
+    margin-top: 1rem;
+    padding-top: 0.7rem;
+    border-top: 1px dashed var(--k-rule);
+    font-size: 0.9375rem;
+
+    & p {
+      margin: 0.4rem 0 0;
+    }
+  }
+  .turn {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 2.5rem;
+    border-top: 3px solid var(--k-ink);
+    border-bottom: 1px solid var(--k-rule);
+
+    & a {
+      padding: 1rem 0;
+      color: var(--k-ink);
+      text-decoration: none;
+    }
+    & a:hover {
+      color: var(--k-late);
+      text-decoration: underline;
+    }
+    & a[rel="next"] {
+      grid-column: 2;
+      padding-left: 1rem;
+      border-left: 1px solid var(--k-rule);
+      text-align: right;
+    }
+    & small {
+      display: block;
+      font-size: 0.875rem;
+      color: var(--k-muted);
+    }
+    & b {
+      font: 600 1.25rem var(--font-serif);
+    }
+  }
+  .reference {
+    padding-top: 1rem;
+    border-top: 3px solid var(--k-ink);
+
+    &:focus {
+      outline: none;
+    }
+    & h2 {
+      margin-bottom: 0.5rem;
+      font-size: 1.2rem;
+    }
+    & h2:not(:first-child) {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--k-rule);
+    }
+    & > a {
+      width: 100%;
+      text-decoration: none;
+    }
+    & > p {
+      margin: 0;
+    }
+    & details {
+      margin-top: 0.5rem;
+      font-size: 0.9375rem;
+    }
+    & summary {
+      min-height: 2.75rem;
+      padding: 0.6rem 0;
+      color: var(--k-late);
+      cursor: pointer;
+    }
+    & details p {
+      margin: 0;
+    }
+  }
+  .reference summary:focus-visible {
+    outline: 3px solid var(--k-late);
+    outline-offset: 2px;
+  }
+  .jump {
+    display: none;
+
+    & a {
+      text-decoration: none;
+    }
+  }
+  /* Nothing can be copied without a script: the text of the citation can still be selected. */
+  @media (scripting: none) {
+    .reference button {
+      display: none !important; /* over the utility class of the button */
+    }
+  }
+
   @media (max-width: 820px) {
     .columns {
       grid-template-columns: minmax(0, 1fr);
       row-gap: 3rem;
+    }
+    .jump {
+      display: block;
+      margin: 1rem 0 0;
     }
   }
   @media (max-width: 640px) {
@@ -307,6 +596,32 @@
     }
     .register > li {
       grid-template-columns: 3.625rem minmax(0, 1fr);
+    }
+    .register.pages > li {
+      grid-template-columns: 3.625rem minmax(0, 1fr) 3.75rem;
+    }
+    .thumbnail {
+      width: 3.25rem;
+      height: 4.4rem;
+    }
+    .terms > div {
+      grid-template-columns: 1fr;
+    }
+    .sheet {
+      grid-template-columns: 2.75rem minmax(0, 1fr);
+
+      & > .folio {
+        font-size: 0.75rem;
+      }
+      & > .folio b {
+        font-size: 1.5rem;
+      }
+    }
+    .leaf {
+      padding-left: 0.9rem;
+    }
+    .prose {
+      font-size: 1.0625rem;
     }
     .folio {
       padding-right: 0.5rem;

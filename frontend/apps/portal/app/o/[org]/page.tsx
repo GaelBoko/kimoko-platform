@@ -1,8 +1,9 @@
-import { buttonVariants } from "@kimoko/ui/button";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { Notice } from "../../../components/Notice";
+import { Orders } from "../../../components/Orders";
+import { Pager } from "../../../components/Pager";
 import { PublicationRegister } from "../../../components/PublicationRegister";
 import { failureOf, listPublications, readOrganization, type Sort, SORTS } from "../../../lib/api";
 import { organizationPath, type SearchParams, single, withQuery } from "../../../lib/links";
@@ -57,18 +58,13 @@ export default async function OrganizationPage(props: Props) {
       <section aria-labelledby="publications">
         <div className="section-top">
           <h2 id="publications">{t.publications.title}</h2>
-          <nav className="sorts" aria-label={t.sort.label}>
-            <span aria-hidden="true">{t.sort.by}</span>
-            {SORTS.map((value) => (
-              <a
-                key={value}
-                href={address(value)}
-                aria-current={value === sort ? "true" : undefined}
-              >
-                {t.sort[value]}
-              </a>
-            ))}
-          </nav>
+          <Orders
+            label={t.sort.label}
+            by={t.sort.by}
+            choices={SORTS.map((value) => ({ value, text: t.sort[value] }))}
+            current={sort}
+            href={address}
+          />
         </div>
         {items.length === 0 ? (
           <p className="empty">
@@ -77,20 +73,10 @@ export default async function OrganizationPage(props: Props) {
         ) : (
           <PublicationRegister items={items} sort={sort} />
         )}
-        {(cursor !== undefined || next !== null) && (
-          <p className="more">
-            {next !== null && (
-              <a className={buttonVariants()} href={address(sort, next)}>
-                {t.publications.next}
-              </a>
-            )}
-            {cursor !== undefined && (
-              <a className={buttonVariants({ variant: "link" })} href={address(sort)}>
-                {t.publications.first}
-              </a>
-            )}
-          </p>
-        )}
+        <Pager
+          next={next === null ? null : { href: address(sort, next), label: t.publications.next }}
+          first={cursor === undefined ? null : { href: address(sort), label: t.publications.first }}
+        />
       </section>
     </>
   );

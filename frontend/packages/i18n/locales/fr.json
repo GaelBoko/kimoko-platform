@@ -442,7 +442,11 @@
     "cite": "Citer",
     "copied": "Référence copiée.",
     "copyFailed": "Copie impossible : sélectionnez la référence.",
-    "sealed": "Scellé"
+    "sealed": "Scellé",
+    "copyCitation": "Copier la citation",
+    "citationCopied": "Citation copiée.",
+    "citationFailed": "Copie impossible : sélectionnez la citation.",
+    "exports": "Pour un logiciel de bibliographie :"
   },
   "sources": {
     "list": "Sources du bloc {{number}}",
@@ -1408,6 +1412,60 @@
         "title": "Cette suite de liste n’est plus valable",
         "text": "Le lien a expiré ou a été modifié. Reprenez la liste depuis le début."
       }
+    },
+    "breadcrumb": "Fil d’Ariane",
+    "publication": {
+      "document": "Document",
+      "published": "Publication",
+      "until": "jusqu’au {{date}}",
+      "rights": "Droits",
+      "noLicense": "Aucune licence indiquée",
+      "download": "Téléchargement autorisé",
+      "viewOnly": "Consultation seule",
+      "pages": "Pages",
+      "order": "Ordre des pages",
+      "by": "Lire par",
+      "number": "Numéro de page",
+      "chronology": "Chronologie",
+      "note": "Les numéros sont ceux de l’archive d’origine. Seules les pages publiées figurent dans cette liste.",
+      "next": "Pages suivantes",
+      "first": "Revenir à la première page de la liste",
+      "none": "Aucune page à afficher."
+    },
+    "page": {
+      "folio": "page",
+      "untitled": "Page {{number}}",
+      "date": "Date : {{date}}",
+      "undated": "Sans date",
+      "archived": "Archivée le {{date}}",
+      "excerpt": "Extrait",
+      "excerptText": "Une partie seulement de cette page est publiée.",
+      "corrected": "Cette page a été corrigée.",
+      "correctedText": "La page d’origine reste telle qu’elle a été archivée.",
+      "readErratum": "Lire l’erratum, page {{number}}",
+      "corrects": "Cette page corrige la page {{number}}.",
+      "readCorrected": "Lire la page {{number}}",
+      "withdrawn": "Page retirée",
+      "withdrawnShort": "Son numéro et sa citation restent valables",
+      "withdrawnText": "Son contenu n’est plus consultable. Son numéro n’est pas réattribué, et les citations qui la mentionnent restent valables.",
+      "image": "Image du document",
+      "imageUndescribed": "Image du document, sans description",
+      "openPdf": "Ouvrir le PDF",
+      "validatedByOn": "Validé par {{name}} le {{date}}",
+      "validatedBy": "Validé par {{name}}",
+      "validatedOn": "Validé le {{date}}",
+      "source": "{{type}} : {{reference}}",
+      "sourceHidden": "Source enregistrée, détail non disponible",
+      "cite": "Citer cette page",
+      "aside": "Citation et fichier",
+      "file": "Fichier de la page",
+      "downloadPdf": "Télécharger en PDF",
+      "viewOnly": "Consultation seule : l’organisation n’autorise pas le téléchargement.",
+      "verify": "Vérifier le fichier",
+      "fingerprint": "Empreinte SHA-256 de la copie publique :",
+      "neighbours": "Pages voisines",
+      "previous": "Page précédente",
+      "next": "Page suivante"
     }
   }
 }
