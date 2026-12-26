@@ -1032,7 +1032,7 @@ Précisions de la réalisation (E11.4c, ADR 0076) :
 | `/oai` | 30 requêtes / minute / IP |
 | API privée (par utilisateur) | 600 requêtes / minute ; `archive:preview` 30 / minute |
 
-Réalisation (ADR 0074) : compteur en fenêtre fixe dans la mémoire de chaque instance, par adresse (celle de `X-Forwarded-For` posé par le proxy) ; la limite effective est multipliée par le nombre d'instances. Dépassement : `429 RATE_LIMITED` avec `Retry-After`. `POST /reports` (E12.2) et `/oai` (E11.5) rejoindront les règles avec leur endpoint.
+Réalisation (ADR 0074) : compteur en fenêtre fixe dans la mémoire de chaque instance, par adresse (celle de `X-Forwarded-For` posé par le proxy) ; la limite effective est multipliée par le nombre d'instances. Dépassement : `429 RATE_LIMITED` avec `Retry-After`. `/oai` suit sa règle depuis E11.5 (`GET` et `POST`) ; `POST /reports` (E12.2) la rejoindra avec son endpoint.
 
 ---
 
@@ -1049,6 +1049,16 @@ Réalisation (ADR 0074) : compteur en fenêtre fixe dans la mémoire de chaque i
 | Granularité | `YYYY-MM-DDThh:mm:ssZ` |
 | Pagination | `resumptionToken` (100 enregistrements par réponse) |
 | Source | Uniquement `pub.oai_record` |
+
+Précisions de la réalisation (E11.5, ADR 0077) :
+
+- **Méthodes** : `GET` et `POST` (`application/x-www-form-urlencoded`, 8 Kio au plus). Réponse `text/xml; charset=utf-8`, en-têtes de cache publics. Hors du contrat OpenAPI : le protocole la définit. Débit : 30 requêtes par minute et par adresse, `POST` compris (`429` problem+json).
+- **Erreurs** : codes du protocole dans `<error>`, statut HTTP `200` (`badVerb`, `badArgument`, `cannotDisseminateFormat`, `idDoesNotExist`, `noRecordsMatch`, `badResumptionToken`) ; sur `badVerb` et `badArgument`, `<request>` ne reprend aucun argument. Un argument répété est un `badArgument`.
+- **Statut lu avec la publication** : un enregistrement dont la publication est suspendue, expirée ou absente est servi comme supprimé (en-tête `status="deleted"`, sans métadonnées), même si `pub.oai_record` ne le marque qu'au retrait. Sa date est alors la plus récente de celle de l'enregistrement, de l'expiration passée et de la dernière modification de la publication.
+- **Dates** : `from` et `until` au jour ou à la seconde (même granularité pour les deux) ; `until` est inclus jusqu'à la fin du jour ou de la seconde donnés. `earliestDatestamp` = plus ancienne date d'enregistrement.
+- **Listes** : par identifiant ; `resumptionToken` signé (portée `oai`), qui reprend le verbe, `set`, `from` et `until` d'origine ; la dernière page d'une liste reprise porte un `resumptionToken` vide ; pas de `completeListSize` (aucun compteur public). `ListSets` n'est pas paginé.
+- **`Identify`** : `repositoryName` = `KIMOKO_OAI_REPOSITORY_NAME` (`Kimoko` par défaut), `baseURL` = `KIMOKO_PUBLIC_URL` + `/oai`, `adminEmail` = `KIMOKO_OAI_ADMIN_EMAIL`.
+- **Dublin Core** (écrit par le publisher) : `title`, `description`, `publisher` (l'organisation), `type` (type de document), `subject` (catégorie), `identifier` (`{org}/{slug}` et `{KIMOKO_PUBLIC_URL}/p/{org}/{slug}`), `date` (publication), `language`, `format` (`text/html`), `rights` (licence). Pas de `creator` (aucune donnée personnelle). Seuls les quinze éléments Dublin Core sont servis ; les caractères interdits en XML sont retirés.
 
 ---
 

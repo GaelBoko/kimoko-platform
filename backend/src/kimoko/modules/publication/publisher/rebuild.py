@@ -197,6 +197,7 @@ async def _rebuild_one(
         validator_names=names,
         published_at=publication.published_at,
         oai_domain=tools.oai_domain,
+        portal_url=tools.portal_url,
     )
     if not _same(assembled, publication, pages, files):
         raise _Refused(_MISMATCH)  # decision 1: the recorded copy can no longer be made again

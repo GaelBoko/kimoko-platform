@@ -53,6 +53,7 @@ AT = datetime(2026, 12, 24, 9, 0, tzinfo=UTC)
 ARCHIVED = datetime(2026, 11, 23, 15, 30, tzinfo=UTC)
 EXPIRES = datetime(2027, 12, 31, tzinfo=UTC)
 DOMAIN = "kimoko.test"
+PORTAL = "https://portail.kimoko.test/"
 
 ORGANIZATION = OrganizationBrief(
     id=ORG, slug="fonds-test", name="Fonds de test", public_profile={"about": "Présentation"}
@@ -198,6 +199,7 @@ def run(
         validator_names=names or {},
         published_at=AT,
         oai_domain=DOMAIN,
+        portal_url=PORTAL,
     )
 
 
@@ -478,18 +480,44 @@ def test_the_publication_takes_the_request_options_and_the_document_slug():
 # --- OAI ----------------------------------------------------------------------------------------
 
 
-def test_oai_minimal_dublin_core():
+def test_oai_dublin_core():
     record = run(text_page(1)).content.oai_record
     assert record.identifier == "oai:kimoko.test:fonds-test/mouyondzi"
     assert record.set_spec == "fonds-test"
     assert record.metadata_dc == {
         "title": [OPTIONS.public_title],
+        "description": ["Carnet publié"],
         "publisher": ["Fonds de test"],
-        "identifier": ["fonds-test/mouyondzi"],
+        "type": ["carnet"],
+        "subject": ["memoire"],
+        "identifier": [
+            "fonds-test/mouyondzi",
+            "https://portail.kimoko.test/p/fonds-test/mouyondzi",
+        ],
         "date": ["2026-12-24"],
         "language": ["fr"],
+        "format": ["text/html"],
         "rights": ["CC-BY-4.0"],
     }
+    assert "creator" not in record.metadata_dc  # no personal data goes out
+
+
+def test_oai_leaves_out_what_is_unknown():
+    document = replace(DOC, doc_type=None, category=None)
+    options = replace(OPTIONS, public_description=None)
+    assembled = assemble(
+        publication_ids=ids_for(text_page(1)),
+        organization=ORGANIZATION,
+        document=document,
+        options=options,
+        pages=[text_page(1)],
+        validator_names={},
+        published_at=AT,
+        oai_domain=DOMAIN,
+        portal_url=PORTAL,
+    )
+    metadata = assembled.content.oai_record.metadata_dc
+    assert not {"description", "type", "subject"} & set(metadata)
 
 
 def test_oai_without_licence_has_no_rights():

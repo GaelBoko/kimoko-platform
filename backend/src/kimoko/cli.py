@@ -84,9 +84,12 @@ def _configuration_error(service: str, exc: ConfigurationError) -> typer.Exit:
     return typer.Exit(CONFIGURATION_EXIT_CODE)
 
 
-def _serve(application: object, host: str, port: int) -> None:
+def _serve(
+    application: object, host: str, port: int, *, forwarded_allow_ips: str | None = None
+) -> None:
     # log_config=None keeps the JSON logging of core.observability; uvicorn's access log is
     # replaced by CorrelationMiddleware (no query string, DEP-10); no Server header.
+    # forwarded_allow_ips: the proxies whose X-Forwarded-For uvicorn trusts (None: its default).
     uvicorn.run(
         application,  # type: ignore[arg-type]  # a FastAPI application is an ASGI application
         host=host,
@@ -94,6 +97,7 @@ def _serve(application: object, host: str, port: int) -> None:
         log_config=None,
         access_log=False,
         server_header=False,
+        forwarded_allow_ips=forwarded_allow_ips,
     )
 
 
@@ -125,7 +129,12 @@ def public_api(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> None:
     except ConfigurationError as exc:
         raise _configuration_error(main_public_api.SERVICE, exc) from None
     _start(main_public_api.SERVICE, settings)
-    _serve(main_public_api.create_app(settings), host, port)
+    _serve(
+        main_public_api.create_app(settings),
+        host,
+        port,
+        forwarded_allow_ips=settings.forwarded_allow_ips,
+    )
 
 
 @app.command("worker")

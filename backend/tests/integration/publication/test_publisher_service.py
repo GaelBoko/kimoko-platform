@@ -358,6 +358,7 @@ def _tools(archive: FakeArchive) -> PublishTools:
         archived=archive,
         word_positions=_no_positions,
         oai_domain="kimoko.test",
+        portal_url="https://portail.kimoko.test",
     )
 
 
