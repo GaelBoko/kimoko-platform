@@ -4,6 +4,12 @@
     "screenTitle": "{{screen}} · {{name}}",
     "working": "Envoi en cours…"
   },
+  "update": {
+    "reload": "Recharger",
+    "screenError": "Cet écran n'a pas pu être chargé",
+    "screenReload": "Rechargez l'application pour l'ouvrir.",
+    "screenOffline": "Vous êtes hors connexion : reconnectez-vous au réseau pour ouvrir cet écran."
+  },
   "auth": {
     "loading": "Chargement…",
     "welcome": "Bienvenue sur {{name}}",

@@ -4,6 +4,12 @@
     "screenTitle": "{{screen}} · {{name}}",
     "working": "Sending…"
   },
+  "update": {
+    "reload": "Reload",
+    "screenError": "This screen could not be loaded",
+    "screenReload": "Reload the application to open it.",
+    "screenOffline": "You are offline: reconnect to the network to open this screen."
+  },
   "auth": {
     "loading": "Loading…",
     "welcome": "Welcome to {{name}}",

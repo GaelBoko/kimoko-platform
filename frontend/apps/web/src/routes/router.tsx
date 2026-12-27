@@ -1,11 +1,6 @@
 // One route per screen (ARCHITECTURE.md §16.2). Code-based route tree: the frame (Workspace)
 // is the root, each screen renders in its outlet.
-import {
-  createRootRoute,
-  createRoute,
-  createRouter,
-  lazyRouteComponent,
-} from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 
 import { useMemo } from "react";
 
@@ -15,6 +10,7 @@ import type { SearchInUrl } from "../features/search/SearchScreen";
 import { HomeScreen } from "../features/session/HomeScreen";
 import { NotFoundScreen } from "../features/session/NotFoundScreen";
 import { Workspace } from "../features/session/Workspace";
+import { onDemand, ScreenError } from "./onDemand";
 
 const rootRoute = createRootRoute({
   component: Workspace,
@@ -30,30 +26,27 @@ const membersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/members",
   // Screens other than "Mes documents" (the entry point) load on demand: a smaller first bundle.
-  component: lazyRouteComponent(() => import("../features/session/MembersRoute"), "MembersRoute"),
+  component: onDemand(() => import("../features/session/MembersRoute"), "MembersRoute"),
 });
 const policiesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/publication-policies",
-  component: lazyRouteComponent(() => import("../features/session/PoliciesRoute"), "PoliciesRoute"),
+  component: onDemand(() => import("../features/session/PoliciesRoute"), "PoliciesRoute"),
 });
 const documentsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/documents",
   component: DocumentsScreen,
 });
-const DocumentScreen = lazyRouteComponent(
+const DocumentScreen = onDemand(
   () => import("../features/documents/DocumentScreen"),
   "DocumentScreen",
 );
-const TimelineScreen = lazyRouteComponent(
+const TimelineScreen = onDemand(
   () => import("../features/documents/TimelineScreen"),
   "TimelineScreen",
 );
-const PageEditor = lazyRouteComponent(
-  () => import("../features/documents/PageEditor"),
-  "PageEditor",
-);
+const PageEditor = onDemand(() => import("../features/documents/PageEditor"), "PageEditor");
 
 const documentRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -73,7 +66,7 @@ const timelineRoute = createRoute({
   },
 });
 
-const PublicationScreen = lazyRouteComponent(
+const PublicationScreen = onDemand(
   () => import("../features/publication/PublicationScreen"),
   "PublicationScreen",
 );
@@ -107,10 +100,7 @@ const pageRoute = createRoute({
   },
 });
 
-const SearchScreen = lazyRouteComponent(
-  () => import("../features/search/SearchScreen"),
-  "SearchScreen",
-);
+const SearchScreen = onDemand(() => import("../features/search/SearchScreen"), "SearchScreen");
 const states = ["archived", "draft", "all"] as const;
 const types = ["text", "image", "pdf", "audio"] as const;
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : undefined);
@@ -133,14 +123,8 @@ const searchRoute = createRoute({
   },
 });
 
-const ImportScreen = lazyRouteComponent(
-  () => import("../features/imports/ImportScreen"),
-  "ImportScreen",
-);
-const ImportStart = lazyRouteComponent(
-  () => import("../features/imports/ImportStart"),
-  "ImportStart",
-);
+const ImportScreen = onDemand(() => import("../features/imports/ImportScreen"), "ImportScreen");
+const ImportStart = onDemand(() => import("../features/imports/ImportStart"), "ImportStart");
 
 // `/imports/new` (a new document) or `/imports/new?document=<id>` (added to the end of one).
 const importStartRoute = createRoute({
@@ -179,7 +163,8 @@ const routeTree = rootRoute.addChildren([
   importRoute,
 ]);
 
-export const createAppRouter = () => createRouter({ routeTree });
+export const createAppRouter = () =>
+  createRouter({ routeTree, defaultErrorComponent: ScreenError });
 
 declare module "@tanstack/react-router" {
   interface Register {
