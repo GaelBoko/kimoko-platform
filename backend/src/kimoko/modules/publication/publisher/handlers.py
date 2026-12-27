@@ -10,6 +10,10 @@ fails and stays visible instead of publishing nothing in silence.
 
 `publication.add_future_page` (E11.7b, ADR 0080) adds to its publication online a future page
 whose own campaign is ready (`PublicationPageReady`, R15, H-03), with the same requirements.
+
+`publication.unpublish` and `publication.unpublish_expired` (E12.1a, ADR 0083) delete the public
+copy of a publication withdrawn (`PublicationWithdrawn`) or expired (`PublicationExpired`), H-23;
+they need the public zone only. Two task names, one body: a handler takes a single event type.
 """
 
 from __future__ import annotations
@@ -26,8 +30,14 @@ from kimoko.core.db import UnitOfWork
 from kimoko.core.handlers import ReceivedEvent, event_handler
 from kimoko.modules.archiving.api import SealVerification
 from kimoko.modules.ingestion.api import read_word_positions
-from kimoko.modules.publication.events import PublicationPageReady, PublicationReady
+from kimoko.modules.publication.events import (
+    PublicationExpired,
+    PublicationPageReady,
+    PublicationReady,
+    PublicationWithdrawn,
+)
 from kimoko.modules.publication.providers.public_copy_maker import PublicCopyMaker
+from kimoko.modules.publication.publisher.ending import clear_public_copy
 from kimoko.modules.publication.publisher.future_pages import add_future_page
 from kimoko.modules.publication.publisher.service import (
     PublishTools,
@@ -37,7 +47,14 @@ from kimoko.modules.publication.publisher.service import (
 from kimoko.modules.publication.publisher.zone import PublicZone
 from kimoko.modules.storage.api import KeyProvider, ObjectStore, key_provider, object_store
 
-__all__ = ["add_page", "blueprint", "generate_public_copy", "publish_tools"]
+__all__ = [
+    "add_page",
+    "blueprint",
+    "generate_public_copy",
+    "publish_tools",
+    "unpublish",
+    "unpublish_expired",
+]
 
 blueprint = procrastinate.Blueprint()
 _log = structlog.get_logger(__name__)
@@ -122,4 +139,44 @@ async def add_page(uow: UnitOfWork, received: ReceivedEvent[PublicationPageReady
         "publication_page_added" if added else "publication_page_skipped",
         publication_id=str(event.publication_id),
         page_id=str(event.page_id),
+    )
+
+
+async def _unpublish(
+    uow: UnitOfWork, organization_id: UUID | None, publication_id: UUID, name: str, zone: object
+) -> None:
+    assert organization_id is not None  # a publication belongs to an organisation
+    if not isinstance(zone, PublicZone):
+        raise RuntimeError(f"{name} runs in worker-publisher only")
+    cleared = await clear_public_copy(
+        uow, zone, organization_id=organization_id, publication_id=publication_id
+    )
+    _log.info(
+        "publication_copy_cleared" if cleared else "publication_copy_kept",
+        publication_id=str(publication_id),
+        deleted_objects=cleared.deleted_objects if cleared else 0,
+    )
+
+
+@event_handler(blueprint, PublicationWithdrawn, name="publication.unpublish", queue="publication")
+async def unpublish(uow: UnitOfWork, received: ReceivedEvent[PublicationWithdrawn]) -> None:
+    await _unpublish(
+        uow,
+        received.organization_id,
+        received.event.publication_id,
+        "publication.unpublish",
+        received.resources.public_zone,
+    )
+
+
+@event_handler(
+    blueprint, PublicationExpired, name="publication.unpublish_expired", queue="publication"
+)
+async def unpublish_expired(uow: UnitOfWork, received: ReceivedEvent[PublicationExpired]) -> None:
+    await _unpublish(
+        uow,
+        received.organization_id,
+        received.event.publication_id,
+        "publication.unpublish_expired",
+        received.resources.public_zone,
     )

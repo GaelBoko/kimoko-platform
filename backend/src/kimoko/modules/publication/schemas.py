@@ -131,6 +131,21 @@ class PublicationCheckOverrideOut(BaseModel):
     page_ready: bool = False  # that page now goes to the publisher
 
 
+class PublicationWithdrawIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str  # 10 to 1000 characters once trimmed (`422 VALIDATION_ERROR`, field `reason`)
+
+
+class PublicationStateOut(BaseModel):
+    """A publication after a change of state (E12.1): the public copy follows asynchronously."""
+
+    id: UUID
+    request_id: UUID
+    state: Literal["published", "suspended", "withdrawn", "expired"]
+    ended_at: datetime | None
+
+
 class PublicationPageRecheckOut(BaseModel):
     request_id: UUID
     page_id: UUID
