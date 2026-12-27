@@ -21,18 +21,20 @@ import {
 } from "react";
 
 import { CALLBACK_PATH, MFA_ACR_VALUE, type OidcConfig } from "./config";
+import { FIRST_RETRY_MS, isRefusal, LONGEST_RETRY_MS } from "./renewal";
 
 /** The part of `UserManager` the application relies on (a fake replaces it in tests). */
 export interface AuthClient {
   getUser(): Promise<User | null>;
   signinRedirect(args?: SigninRedirectArgs): Promise<void>;
   signinRedirectCallback(url?: string): Promise<User>;
+  signinSilent(): Promise<User | null>;
   signoutRedirect(): Promise<void>;
   removeUser(): Promise<void>;
   events: {
     addUserLoaded(cb: (user: User) => void): () => void;
     addUserUnloaded(cb: () => void): () => void;
-    addSilentRenewError(cb: (error: Error) => void): () => void;
+    addAccessTokenExpiring(cb: () => void): () => void;
   };
 }
 
@@ -48,7 +50,8 @@ export function createAuthClient(config: OidcConfig): AuthClient {
     userStore: new WebStorageStateStore({ store: new InMemoryWebStorage() }),
     // The library's default is localStorage (ARCHITECTURE.md §16.2).
     stateStore: new WebStorageStateStore({ store: window.sessionStorage }),
-    automaticSilentRenew: true,
+    // The provider renews: the library would not share its renewal with the waiting requests.
+    automaticSilentRenew: false,
   });
 }
 
@@ -60,8 +63,11 @@ export type AuthNotice = "callbackError" | "sessionExpired" | null;
 export interface AuthState {
   status: AuthStatus;
   notice: AuthNotice;
-  /** Current access token, read at each request (it changes when renewed). */
-  accessToken(): string | null;
+  /**
+   * Token for a request, renewed first when it has expired or is the one the API `refused`.
+   * Null: the session is over. Rejects when the identity service cannot be reached.
+   */
+  accessToken(refused?: string): Promise<string | null>;
   login(options?: { secondFactor?: boolean }): Promise<void>;
   logout(): Promise<void>;
   /** The API refused the token (401): the session is over. */
@@ -91,13 +97,73 @@ export function AuthProvider({ client, location, replaceUrl, children }: AuthPro
   // The code is single-use: the exchange must run once even if the effect runs twice
   // (React StrictMode in development).
   const callback = useRef<Promise<User> | null>(null);
+  const mounted = useRef(false);
+  // Signed out or expired: a renewal still on its way must not open the session again.
+  const closed = useRef(false);
+  const renewal = useRef<Promise<string | null> | null>(null);
+  const retry = useRef<{ due: boolean; delay: number; timer?: number }>({
+    due: false,
+    delay: FIRST_RETRY_MS,
+  });
+
+  const expire = useCallback(() => {
+    if (closed.current) return;
+    closed.current = true;
+    user.current = null;
+    setNotice("sessionExpired");
+    setStatus("anonymous");
+    void client.removeUser();
+  }, [client]);
+
+  /** One renewal at a time, shared by all who wait for it. */
+  const renew = useCallback((): Promise<string | null> => {
+    const attempt = async (): Promise<string | null> => {
+      window.clearTimeout(retry.current.timer);
+      try {
+        const renewed = await client.signinSilent();
+        if (closed.current) {
+          // The library has just stored the new tokens.
+          void client.removeUser();
+          return null;
+        }
+        if (!mounted.current) return null;
+        user.current = renewed;
+        retry.current = { due: false, delay: FIRST_RETRY_MS };
+        return renewed?.access_token ?? null;
+      } catch (error) {
+        if (closed.current || !mounted.current) return null;
+        if (isRefusal(error)) {
+          expire();
+          return null;
+        }
+        const { delay } = retry.current;
+        retry.current = { due: true, delay: Math.min(delay * 2, LONGEST_RETRY_MS) };
+        // Offline, the `online` event starts the next try.
+        if (navigator.onLine) {
+          retry.current.timer = window.setTimeout(() => void renew().catch(() => null), delay);
+        }
+        // Not the original error: it may quote the answer or hold the refresh token.
+        throw new TypeError("The identity service cannot be reached");
+      }
+    };
+    if (closed.current || user.current === null) return Promise.resolve(null);
+    if (!user.current.refresh_token) {
+      expire();
+      return Promise.resolve(null);
+    }
+    renewal.current ??= attempt().finally(() => {
+      renewal.current = null;
+    });
+    return renewal.current;
+  }, [client, expire]);
 
   useEffect(() => {
     const where = location ?? window.location;
     const replace = replaceUrl ?? ((path: string) => window.history.replaceState(null, "", path));
     let active = true;
+    mounted.current = true;
     const signedIn = (loaded: User | null) => {
-      if (!active) return;
+      if (!active || (loaded && closed.current)) return;
       user.current = loaded && !loaded.expired ? loaded : null;
       setStatus(user.current ? "authenticated" : "anonymous");
     };
@@ -122,18 +188,31 @@ export function AuthProvider({ client, location, replaceUrl, children }: AuthPro
     const unsubscribe = [
       client.events.addUserLoaded((loaded) => signedIn(loaded)),
       client.events.addUserUnloaded(() => signedIn(null)),
-      client.events.addSilentRenewError(() => {
-        if (active) setNotice("sessionExpired");
-        signedIn(null);
-      }),
+      client.events.addAccessTokenExpiring(() => void renew().catch(() => null)),
     ];
+    const online = () => {
+      if (!retry.current.due) return;
+      retry.current.delay = FIRST_RETRY_MS;
+      void renew().catch(() => null);
+    };
+    window.addEventListener("online", online);
     return () => {
       active = false;
+      mounted.current = false;
+      window.clearTimeout(retry.current.timer);
+      window.removeEventListener("online", online);
       unsubscribe.forEach((stop) => stop());
     };
-  }, [client, location, replaceUrl]);
+  }, [client, location, replaceUrl, renew]);
 
-  const accessToken = useCallback(() => user.current?.access_token ?? null, []);
+  const accessToken = useCallback(
+    async (refused?: string) => {
+      const current = user.current;
+      if (current === null) return null;
+      return current.expired || current.access_token === refused ? renew() : current.access_token;
+    },
+    [renew],
+  );
 
   const login = useCallback(
     async (options?: { secondFactor?: boolean }) => {
@@ -151,14 +230,14 @@ export function AuthProvider({ client, location, replaceUrl, children }: AuthPro
   );
 
   const logout = useCallback(async () => {
-    await client.signoutRedirect();
-  }, [client]);
-
-  const expire = useCallback(() => {
-    user.current = null;
-    setNotice("sessionExpired");
-    setStatus("anonymous");
-    void client.removeUser();
+    closed.current = true;
+    window.clearTimeout(retry.current.timer);
+    try {
+      await client.signoutRedirect();
+    } catch (error) {
+      closed.current = false;
+      throw error;
+    }
   }, [client]);
 
   const value = useMemo<AuthState>(

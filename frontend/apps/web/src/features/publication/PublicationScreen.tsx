@@ -106,7 +106,7 @@ export function PublicationScreen({
       {document.isPending && <p role="status">{t("publication.loading")}</p>}
       {document.isError && (
         <>
-          <ScreenTitle title={t("documents.fallbackTitle")} />
+          {record === undefined && <ScreenTitle title={t("documents.fallbackTitle")} />}
           <LoadError
             error={document.error}
             messageKey={
@@ -128,7 +128,7 @@ export function PublicationScreen({
               <p>{t("publication.empty.noArchivedPage")}</p>
               <p className="muted">{t("publication.empty.noArchivedPageHelp")}</p>
             </div>
-          ) : pages.isError ? (
+          ) : pages.isError && pages.data === undefined ? (
             <LoadError
               error={pages.error}
               messageKey="publication.error.load"

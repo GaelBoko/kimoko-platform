@@ -33,6 +33,28 @@ describe("createApiClient", () => {
     expect(request.headers.get("X-Organization-Id")).toBe("org-a");
   });
 
+  it("keeps the organization of the call through a slow renewal", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    let organization = "org-a";
+    let renewed: (token: string) => void = () => undefined;
+    const client = createApiClient(
+      {
+        ...hooks(null, null),
+        accessToken: () => new Promise<string>((resolve) => (renewed = resolve)),
+        organizationId: () => organization,
+      },
+      "https://app.test",
+    );
+    const answer = client.GET("/api/v1/me");
+    organization = "org-b";
+    renewed("t");
+    await answer;
+    const request = fetch.mock.calls[0]?.[0] as Request;
+    expect(request.headers.get("Authorization")).toBe("Bearer t");
+    expect(request.headers.get("X-Organization-Id")).toBe("org-a");
+  });
+
   it("keeps an organization header set by the call", async () => {
     const fetch = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetch);
