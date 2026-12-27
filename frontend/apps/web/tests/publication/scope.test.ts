@@ -36,17 +36,23 @@ describe("scope sent to the API", () => {
     expect(toScope(togglePage(draft, "p2", true))).toEqual([{ type: "document", excluded: false }]);
   });
 
-  it("selection: each page chosen, then each block left out; never a block included", () => {
+  it("selection: the document, each page chosen, then each block left out; never a block included", () => {
     let draft = togglePage(selection, "p1", true);
     draft = togglePage(draft, "p3", true);
     draft = toggleBlock(draft, "p1", "b2", false, ["b1", "b2"]);
     const scope = toScope(draft);
     expect(scope).toEqual([
+      { type: "document", excluded: false }, // `DOCUMENT_ITEM_REQUIRED` without it
       { type: "page", page_id: "p1", excluded: false },
       { type: "page", page_id: "p3", excluded: false },
       { type: "block", block_id: "b2", excluded: true },
     ]);
     expect(scope.some((item) => item.type === "block" && !item.excluded)).toBe(false);
+  });
+
+  it("an empty selection never becomes the whole document", () => {
+    expect(toScope(selection)).toEqual([]);
+    expect(toScope({ ...selection, excludedBlocks: ["b2"] })).toEqual([]);
   });
 
   it("selection never takes the future pages", () => {
@@ -106,6 +112,7 @@ describe("scope read back", () => {
     const record = request({
       include_future_pages: false,
       scope: [
+        { type: "document", excluded: false },
         { type: "page", page_id: "p1", excluded: false },
         { type: "block", block_id: "b2", excluded: true },
       ],

@@ -72,6 +72,10 @@ copies() { $SQL_PUB "WITH c AS (INSERT INTO pub.page SELECT r.* FROM pub.page p,
 | 20 | Désactiver JavaScript : accueil, recherche, filtres, « Retirer ce filtre », « Résultats suivants » (`recettepage`). Réactiver | Même comportement ; la page active reste marquée dans le menu. | | |
 | 21 | Canari : chercher `canarie11j` ; puis `docker logs kimoko-portal 2>&1 \| grep -c -e canarie11j -e recettepage` et la même commande pour `kimoko-public-api` | « Aucune page trouvée », aucun extrait ; `0` dans les deux journaux (INV-9, DEP-10). | | |
 
+## Couverture automatique
+
+`frontend/e2e/tests/p8-p9-portal.spec.ts` (Chromium, 1 280 et 375 px) joue sur ses propres données une partie des étapes 1, 2, 3, 13, 19 (375 px), 20 et 21 (sans les journaux), avec une seule organisation et sans filtre. Les autres étapes restent à jouer à la main.
+
 ## Remise en état
 
 Base de développement seulement : `$SQL_PUB "DELETE FROM pub.search_entry WHERE page_id IN (SELECT id FROM pub.page WHERE number >= 101)"`, puis `$SQL_PUB "DELETE FROM pub.page WHERE number >= 101"` ; remettre les valeurs notées dans « Données » (`pub.publication`, `pub.page`, et `doc_type`, `category`, `page_date_start` de `pub.search_entry`) ; ou `make reset-dev` puis `make dev migrate seed`. Redémarrer `public-api` s'il est arrêté, réactiver JavaScript, repasser en mode clair.
@@ -82,3 +86,4 @@ Base de développement seulement : `$SQL_PUB "DELETE FROM pub.search_entry WHERE
 |---|---|---|---|---|
 | 26/12/2026 | task/E11.6c1-search | | non jouée | Écrite avec la tâche (démos en pause). |
 | 26/12/2026 | task/E11.6c2-highlight | | non jouée | Limites et étape 3 : le lien d'un résultat surligne la page ouverte. |
+| 27/12/2026 | task/E11.6d-e2e-portal | | non jouée | Couverture automatique ajoutée ; parcours P9 joués sur une pile jetable, OK sur ordinateur et mobile. |

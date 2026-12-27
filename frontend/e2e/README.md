@@ -1,6 +1,8 @@
 # Tests de bout en bout (Playwright)
 
-Parcours P1, P2, P5 et P10 (`CLAUDE.md` §1.4). Ils ne démarrent rien : une pile doit tourner (`make dev`). P5 (`p5-publish-checks.spec.ts`) exige une pile qui expose les endpoints de publication et dont le worker exécute les contrôles.
+Parcours P1, P2, P5, P8, P9 et P10 (`CLAUDE.md` §1.4). Ils ne démarrent rien : une pile doit tourner (`make dev`). P5 (`p5-publish-checks.spec.ts`) exige une pile qui expose les endpoints de publication et dont le worker exécute les contrôles.
+
+P8 et P9 (`p8-p9-portal.spec.ts`) partent d'une publication faite dans l'application, avec un bloc de texte et une image exclus, puis visitent le portail sans compte. Ils exigent en plus `worker-ingest` (texte saisi et images reconnues), `clamav`, `worker-publisher`, `public-api` et `portal`. Un canari vérifie que le contenu exclu n'apparaît ni sur le portail, ni dans l'API publique, ni en OAI-PMH, ni dans la copie PDF (lue avec `pdfjs-dist`).
 
 ## Préalables
 
@@ -26,10 +28,11 @@ Variables : `E2E_DB_CONTAINER` (défaut `kimoko-database`), `E2E_ORG_SLUG` (déf
 make e2e                                   # ou : corepack pnpm --filter @kimoko/e2e e2e
 ```
 
-| Variable                                   | Défaut                         | Rôle                                                                              |
-| ------------------------------------------ | ------------------------------ | --------------------------------------------------------------------------------- |
-| `E2E_BASE_URL`                             | `https://app.kimoko.localhost` | Application à tester                                                              |
-| `E2E_CHANNEL`                              | Chromium de Playwright         | `chrome` pour utiliser Chrome                                                     |
-| `E2E_HOST_RULES`                           | —                              | Règles de résolution de Chrome, par exemple pour un proxy sur un autre port       |
-| `E2E_AUTHOR`, `E2E_MEMBER`, `E2E_PASSWORD` | comptes de développement       | Comptes utilisés                                                                  |
-| `E2E_NO_STORAGE`                           | —                              | `1` : la pile n'a pas de stockage objet ; l'étape « image » est sautée et annotée |
+| Variable                                   | Défaut                             | Rôle                                                                              |
+| ------------------------------------------ | ---------------------------------- | --------------------------------------------------------------------------------- |
+| `E2E_BASE_URL`                             | `https://app.kimoko.localhost`     | Application à tester                                                              |
+| `E2E_PORTAL_URL`                           | `https://portail.kimoko.localhost` | Portail à tester                                                                  |
+| `E2E_CHANNEL`                              | Chromium de Playwright             | `chrome` pour utiliser Chrome                                                     |
+| `E2E_HOST_RULES`                           | —                                  | Règles de résolution de Chrome, par exemple pour un proxy sur un autre port       |
+| `E2E_AUTHOR`, `E2E_MEMBER`, `E2E_PASSWORD` | comptes de développement           | Comptes utilisés                                                                  |
+| `E2E_NO_STORAGE`                           | —                                  | `1` : la pile n'a pas de stockage objet ; l'étape « image » est sautée et annotée |
