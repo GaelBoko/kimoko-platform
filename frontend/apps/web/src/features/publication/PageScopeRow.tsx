@@ -1,5 +1,5 @@
 // One archived page of the scope: its folio in the margin (struck through when left out, dashed
-// underline when only some blocks go), its box, and in a selection its blocks on demand.
+// underline when only some blocks go), its box, and its blocks on demand when `detailed`.
 import { Button } from "@kimoko/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { memo, useEffect, useId, useRef, useState } from "react";
@@ -19,12 +19,15 @@ export const PageScopeRow = memo(function PageScopeRow({
   page,
   draft,
   partial,
+  detailed,
   onChange,
 }: {
   page: ArchivedPage;
   draft: ScopeDraft;
   /** The server says only some blocks of this page go (`resolved_scope`). */
   partial: boolean;
+  /** Its blocks can be opened: in a selection, or when the saved request leaves some out. */
+  detailed: boolean;
   onChange: (update: ScopeUpdate) => void;
 }) {
   const { t } = useTranslation();
@@ -33,10 +36,9 @@ export const PageScopeRow = memo(function PageScopeRow({
   const id = useId();
   const box = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
-  const selection = draft.mode === "selection";
   // Read when opened only; until then a page saved with blocks left out says so from the
   // server's answer (`partial`).
-  const blocks = usePageBlocks(page.id, selection && open);
+  const blocks = usePageBlocks(page.id, detailed && open);
   const includable = blocks.data === undefined ? null : includableOf(blocks.data);
   const state = pageBox(draft, page.id, includable, partial);
 
@@ -86,7 +88,7 @@ export const PageScopeRow = memo(function PageScopeRow({
             )}
           </span>
         </label>
-        {selection && (
+        {detailed && (
           <Button
             variant="link"
             aria-expanded={open}
@@ -99,7 +101,7 @@ export const PageScopeRow = memo(function PageScopeRow({
           </Button>
         )}
       </fieldset>
-      {selection && open && (
+      {detailed && open && (
         <ul id={`${id}-blocks`} className="pub-blocks">
           {blocks.isPending && <li role="status">{t("publication.loading")}</li>}
           {blocks.isError && <li role="alert">{t("publication.error.load")}</li>}

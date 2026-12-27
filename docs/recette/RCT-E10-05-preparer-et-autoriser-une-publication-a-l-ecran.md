@@ -37,6 +37,7 @@ Vérifier qu'un auteur prépare une demande de publication depuis l'écran du do
 | 13 | Nouvelle demande, l'abandonner (en ligne) | État « Abandonnée » ; l'encart du document propose de nouveau « Préparer une publication ». | | |
 | 14 | Ouvrir `…/publication?request=<identifiant inventé>` | « Cette demande est introuvable » sans rien révéler. | | |
 | 15 | Écran à 375 px, thème sombre | État, prochaine étape et choix du mode visibles sans défiler (titre ordinaire) ; aucun débordement horizontal ; aucune erreur console. | | |
+| 16 | Créer par l'API une demande dont le `scope` contient « document » et un bloc exclu (`{"type": "block", "block_id": …, "excluded": true}`), sans page nommée ; l'ouvrir, déplier « Blocs » de sa page, changer le titre public et enregistrer ; relire la demande par l'API | « Tout le document » choisi, case de la page « mixte », bloc décoché ; après l'enregistrement, le `scope` exclut toujours ce bloc (INV-3). | | |
 
 ## Remise en état
 
@@ -48,3 +49,4 @@ Abandonner les demandes créées si besoin, ou `make reset-dev`.
 |---|---|---|---|
 | 23/12/2026 | task/E10.5a-publication-request | non jouée | Écrite avec la tâche. Parcours contrôlés en navigateur avec des réponses de publication simulées (la stack locale n'avait pas le back E10) ; à jouer sur `make dev` à jour. |
 | 27/12/2026 | task/E11.6d-e2e-portal | non jouée | Étape 11 : l'écran suit la demande jusqu'à « Publiée ». Corrigé aussi : « Une sélection » était refusée par l'API (`DOCUMENT_ITEM_REQUIRED`). Sélection, blocs exclus et autorisation joués par `p8-p9-portal.spec.ts`, OK. |
+| 27/12/2026 | task/E10.5d-keep-excluded-blocks | non jouée | Étape 16 ajoutée : l'écran perdait les blocs exclus d'une telle demande. Couvert par `publicationBlocksOut.test.tsx` (Vitest). |

@@ -14,7 +14,8 @@ export function Workspace() {
   const main = useScreenFocus();
 
   if (me.isPending) return <p role="status">{t("auth.loading")}</p>;
-  if (me.isError) {
+  // A failed refresh keeps the screen, and what is being typed there.
+  if (me.data === undefined) {
     return (
       <main>
         <p role="alert">{t("session.loadError")}</p>

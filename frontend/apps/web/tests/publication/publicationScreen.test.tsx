@@ -97,6 +97,23 @@ describe("publication screen (E10.5a)", () => {
     await expectAccessible();
   });
 
+  it("keeps its title and its request when reading the document or its pages again fails", async () => {
+    const fetch = open(NEW);
+    const title = await screen.findByLabelText<HTMLInputElement>(/^Titre public/);
+    fireEvent.change(title, { target: { value: "Carnets" } });
+    fetch.mockClear();
+    fetch.mockImplementation(() => Promise.resolve(problem(404, "NOT_FOUND")));
+    network(false);
+    network(true);
+    await screen.findByRole("alert");
+    await waitFor(() => expect(calls(fetch, "GET", "/pages")).not.toHaveLength(0));
+    await settle();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+      "Publier « Mouyondzi »",
+    ]);
+    expect(title.isConnected && title.value).toBe("Carnets");
+  });
+
   it("new request: save, submit, then authorize, each with its own key", async () => {
     let state = "draft";
     const fetch = open(NEW, (req, path) => {
