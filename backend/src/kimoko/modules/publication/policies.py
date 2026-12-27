@@ -15,7 +15,12 @@ from kimoko.core.security.permissions import Grant, Permission
 from kimoko.core.tenancy import ContextKind, TenantContext
 from kimoko.modules.documents.api import DocumentTarget
 
-__all__ = ["PublicationAuthorizeRule", "PublicationRequestRule", "register_policies"]
+__all__ = [
+    "PublicationAuthorizeRule",
+    "PublicationRequestRule",
+    "PublicationWithdrawRule",
+    "register_policies",
+]
 
 
 class PublicationRequestRule:
@@ -66,6 +71,32 @@ class PublicationAuthorizeRule:
         return false()  # a request is reached through its document
 
 
+class PublicationWithdrawRule:
+    """`publication.withdraw` (DOMAIN_MODEL.md §9.15, E12.1): the author of the document (`own`),
+    the archivist and the administrator of the organisation (`all`). Anyone else gets a `404`, as
+    for `authorize`: the publication is reached through its document."""
+
+    @property
+    def read_permission(self) -> Permission | None:
+        return Permission.PUBLICATION_WITHDRAW
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        if (
+            not isinstance(resource, DocumentTarget)
+            or context.kind is not ContextKind.ORGANIZATION
+            or resource.organization_id != context.organization_id
+            or context.user_id is None
+        ):
+            return False
+        if grant is Grant.OWN:
+            return resource.author_id == context.user_id
+        return grant is Grant.ALL
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        return false()  # a publication is reached through its document
+
+
 def register_policies(registry: PolicyRegistry) -> None:
     registry.register((Permission.PUBLICATION_REQUEST,), PublicationRequestRule())
     registry.register((Permission.PUBLICATION_AUTHORIZE,), PublicationAuthorizeRule())
+    registry.register((Permission.PUBLICATION_WITHDRAW,), PublicationWithdrawRule())

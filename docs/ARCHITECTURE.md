@@ -541,8 +541,8 @@ Réalisation (E6.1a) : `ingestion.recognize_page` ne traite que le **texte natif
 | `publication.on_document_sealed` | publication | `DocumentSealed` | Non codé (E11.7a, ADR 0079) : après le scellement, plus aucune page ne s'archive (INV-10), donc plus de page future |
 | `publication.on_page_withdrawn` | publication | `PageWithdrawn` | Remplace la page publique par la mention de retrait |
 | `publication.on_consent_revoked` | publication | `ConsentRevoked` | Retire les pages concernées |
-| `publication.unpublish` | publication | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended` | Désactive / supprime la copie publique, purge le cache, OAI-PMH `deleted` |
-| `publication.expire_due` | publication | Quotidienne | Traite les `expires_at` dépassés |
+| `publication.unpublish` | publication | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended` | Désactive / supprime la copie publique, purge le cache, OAI-PMH `deleted`. Réalisation (E12.1a, ADR 0083) : un nom de tâche par évènement (`publication.unpublish`, `publication.unpublish_expired`), même corps ; suit l'état privé du moment, supprime `pub`, les objets du bucket `public` de la publication, marque `deleted_at` les fichiers privés ; rejouable |
+| `publication.expire_due` | publication | Quotidienne | Traite les `expires_at` dépassés : une transaction par publication, acteur `system:publication-expiry` (E12.1a, ADR 0083) |
 | `storage.on_page_withdrawn` | default | `PageWithdrawn` avec effacement cryptographique | Destruction de la clé de page |
 | `storage.fixity_sweep` | fixity | Quotidienne (E13.2 ; la vérification ciblée d'un objet, `kimoko storage verify-file`, existe dès E3.6) | Vérifie une fraction des objets `archive` sur chaque copie (100 % en 30 jours) |
 | `storage.orphan_sweep` | fixity | Quotidienne | Purge les objets `archive` jamais référencés depuis 24 h |

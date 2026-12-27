@@ -13,10 +13,18 @@ from uuid import UUID
 import asyncpg
 import pytest
 
+from kimoko.core.ids import new_id
+from kimoko.main_api import PREFIX
 from tests.fixtures.archive_api import ArchiveEnv
 from tests.fixtures.postgres import KimokoPostgres
 from tests.integration.documents.test_blocks_api import _call, _text
 from tests.integration.documents.test_pages_api import _delete, _page, _patch
+from tests.integration.identity.test_me_api import ORG_B, _headers
+from tests.integration.publication.test_future_pages import published
+from tests.integration.publication.test_publication_requests_service import (  # noqa: F401
+    World,
+    world,
+)
 from tests.invariants._archived import SEALED_A, connection, fails
 
 pytestmark = pytest.mark.docker
@@ -72,3 +80,27 @@ async def test_through_the_api_an_archived_page_and_its_blocks_no_longer_change(
     )
     assert (row["number"], row["state"]) == (1, "archived")
     assert row["title"] != "autre"
+
+
+async def test_withdrawing_a_publication_leaves_its_archived_pages_as_they_were(
+    world: World,  # noqa: F811
+):
+    """E12.1a (H-23): the end of a publication deletes its public copy, never the archive."""
+    page, _ = await world.page(_text("une page publiée"))
+    pub = await published(world)
+    columns = "title, number, state::text, sealed_hash, archived_at, archival_file_id"
+    before = await world.sql(f"SELECT {columns} FROM app.page WHERE id = $1", page)  # noqa: S608
+    blocks_sql = "SELECT row_to_json(b)::text FROM app.block b WHERE page_id = $1"
+    blocks = await world.sql(blocks_sql, page)
+
+    done = await world.client.post(
+        f"{PREFIX}/publications/{pub.publication_id}/withdraw",
+        json={"reason": "Retrait demandé, contenu à revoir."},
+        headers=_headers("sub-ben", ORG_B) | {"Idempotency-Key": str(new_id())},
+    )
+
+    assert done.status_code == 202, done.text
+    assert await world.sql(f"SELECT {columns} FROM app.page WHERE id = $1", page) == before  # noqa: S608
+    assert await world.sql(blocks_sql, page) == blocks
+    with pytest.raises(asyncpg.PostgresError, match="page_sealed"):
+        await world.sql("UPDATE app.page SET title = 'autre' WHERE id = $1", page)

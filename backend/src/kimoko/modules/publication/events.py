@@ -120,3 +120,32 @@ class PublicationPageRecheckRequested(DomainEvent):
     document_id: UUID
     page_id: UUID
     run_id: UUID
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationWithdrawn(DomainEvent):
+    """A member withdrew the publication (E12.1a, H-23): the publisher deletes its public copy
+    (`pub`, bucket `public`, cache); the archived pages are not touched. Sent in the transaction
+    that moved the state."""
+
+    event_type: ClassVar[str] = "PublicationWithdrawn"
+    aggregate_type: ClassVar[str] = "publication"
+    aggregate_field: ClassVar[str] = "publication_id"
+
+    publication_id: UUID
+    request_id: UUID
+    document_id: UUID
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationExpired(DomainEvent):
+    """The publication reached its `expires_at` (E12.1a, H-23): same effect as a withdrawal.
+    Sent by the daily `publication.expire_due`, in the transaction that moved the state."""
+
+    event_type: ClassVar[str] = "PublicationExpired"
+    aggregate_type: ClassVar[str] = "publication"
+    aggregate_field: ClassVar[str] = "publication_id"
+
+    publication_id: UUID
+    request_id: UUID
+    document_id: UUID
