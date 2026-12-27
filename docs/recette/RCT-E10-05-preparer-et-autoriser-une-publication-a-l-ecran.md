@@ -32,7 +32,7 @@ Vérifier qu'un auteur prépare une demande de publication depuis l'écran du do
 | 8 | Dans un autre onglet, modifier la même demande par l'API (`PATCH` avec l'ETag courant), puis dans le premier onglet modifier le titre et enregistrer | Message « Cette demande a changé… » et « Recharger la demande » (412) ; après rechargement, la version de l'autre onglet s'affiche. | | |
 | 9 | Couper le réseau (outils du navigateur), cliquer « Enregistrer », ouvrir « Abandonner » et confirmer, puis rétablir le réseau | Bandeau hors connexion ; boutons inactifs avec la raison ; dialogue d'abandon maintenu ouvert ; aucune requête d'écriture, ni hors connexion ni au retour du réseau. | | |
 | 10 | Cocher la déclaration, « Autoriser la publication » | Dialogue récapitulatif (document, périmètre, exclus d'office, licence, téléchargement, déclaration version 2026-11) sans seconde case. | | |
-| 11 | Confirmer | Envoi puis autorisation ; état « Contrôles en cours » annoncé ; l'écran se met à jour seul jusqu'à « Prête » ou « À corriger ». | | |
+| 11 | Confirmer | Envoi puis autorisation ; état « Contrôles en cours » annoncé ; l'écran se met à jour seul jusqu'à « Publiée » (en passant par « Prête ») ou « À corriger ». | | |
 | 12 | Revenir au document | L'encart montre l'état de la demande et « Voir la demande de publication ». | | |
 | 13 | Nouvelle demande, l'abandonner (en ligne) | État « Abandonnée » ; l'encart du document propose de nouveau « Préparer une publication ». | | |
 | 14 | Ouvrir `…/publication?request=<identifiant inventé>` | « Cette demande est introuvable » sans rien révéler. | | |
@@ -47,3 +47,4 @@ Abandonner les demandes créées si besoin, ou `make reset-dev`.
 | Date | Version | Résultat | Observations |
 |---|---|---|---|
 | 23/12/2026 | task/E10.5a-publication-request | non jouée | Écrite avec la tâche. Parcours contrôlés en navigateur avec des réponses de publication simulées (la stack locale n'avait pas le back E10) ; à jouer sur `make dev` à jour. |
+| 27/12/2026 | task/E11.6d-e2e-portal | non jouée | Étape 11 : l'écran suit la demande jusqu'à « Publiée ». Corrigé aussi : « Une sélection » était refusée par l'API (`DOCUMENT_ITEM_REQUIRED`). Sélection, blocs exclus et autorisation joués par `p8-p9-portal.spec.ts`, OK. |

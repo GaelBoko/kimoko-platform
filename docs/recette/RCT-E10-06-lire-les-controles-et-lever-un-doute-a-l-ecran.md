@@ -34,7 +34,7 @@ Vérifier que l'auteur lit les résultats des contrôles d'une demande de public
 | 7 | En ligne, « Décider : lever le doute » sur « Données personnelles » | Dialogue « Lever le doute · Données personnelles, Page 1, bloc 2 ». Le focus est dans le champ « Raison ». | | |
 | 8 | Saisir 5 caractères et valider | « La raison doit compter de 10 à 1 000 caractères. » Rien n'est envoyé. | | |
 | 9 | Saisir une raison valide, valider, puis appuyer sur Échap pendant l'envoi | Le dialogue reste ouvert pendant l'envoi. Ensuite il se ferme, « Doute levé. D'autres points restent à corriger. » est annoncé. La ligne affiche « Doute levé », jamais « Réussi », et n'est pas comptée dans les règles réussies. | | |
-| 10 | Enregistrer le consentement de publication du bloc 1, revenir et cliquer « Relancer les contrôles » | « Contrôles relancés. » puis « Contrôles en cours ». À la fin : « Plus aucune règle bloquante n'empêche la publication. » (état « Prête »). | | |
+| 10 | Enregistrer le consentement de publication du bloc 1, revenir et cliquer « Relancer les contrôles » | « Contrôles relancés. » puis « Contrôles en cours ». À la fin : « Plus aucune règle bloquante n'empêche la publication. » (état « Prête », puis « Publiée » sans recharger si `worker-publisher` tourne). | | |
 | 11 | Dans un second onglet, relancer les contrôles d'une demande à corriger, puis lever un doute dans le premier onglet | Message « Les contrôles ont été relancés depuis. Voici les nouveaux résultats. ». Le dialogue se ferme et la demande est relue. | | |
 | 12 | Se connecter avec un compte qui lit la demande sans pouvoir l'autoriser | Ni « Relancer » ni « Lever le doute ». Le texte « réservés à l'auteur du document et aux administrateurs » s'affiche. | | |
 | 13 | Écran à 375 px puis à 1200 px, thème sombre | Cartes en dessous de 640 px, tableau au-dessus, avec les mêmes informations dans le même ordre. Aucun débordement horizontal. Cibles d'au moins 44 px. Aucune erreur console. | | |
@@ -49,3 +49,4 @@ Abandonner les demandes créées, ou `make reset-dev`.
 | Date | Version | Résultat | Observations |
 |---|---|---|---|
 | 23/12/2026 | task/E10.5b-publication-checks | non jouée | Écrite avec la tâche. La stack locale tournait sur une image du 08/12 sans les endpoints de publication. Les parcours sont couverts par `publicationChecks.test.tsx` (Vitest) et par l'e2e `p5-publish-checks.spec.ts` (écrit, non joué). |
+| 27/12/2026 | task/E11.6d-e2e-portal | non jouée | Étape 10 : l'écran suit la demande jusqu'à « Publiée ». `p5-publish-checks.spec.ts` corrigé et joué, OK sur ordinateur et mobile. |

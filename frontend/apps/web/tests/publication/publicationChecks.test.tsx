@@ -386,6 +386,16 @@ describe("checks: reading the results (E10.5b)", () => {
     expect(screen.queryByRole("button", { name: "Relancer les contrôles" })).toBeNull();
   });
 
+  it("ready: the screen follows the request until it is published", async () => {
+    let state = "ready";
+    open(() => withRun(state, passed()));
+    await heading();
+    expect(screen.queryByText("Publiée", { exact: true })).toBeNull();
+    state = "published";
+    // The real delay of the polling (5 s): nothing else makes the screen read again.
+    expect(await screen.findByText("Publiée", { exact: true }, { timeout: 8_000 })).toBeTruthy();
+  }, 15_000);
+
   it("targets: the whole scope, a page with or without number, a block, a file, unknown", async () => {
     const targets = [
       { type: "request" },

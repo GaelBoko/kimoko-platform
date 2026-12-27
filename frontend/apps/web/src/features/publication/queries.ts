@@ -43,7 +43,10 @@ export function useDocument(documentId: string) {
   });
 }
 
-/** The request; read again while its checks run, and only online. */
+/** The states the platform leaves by itself: after `ready`, it publishes. */
+const MOVING = ["authorized", "checking", "ready"];
+
+/** The request; read again while the platform works on it, and only online. */
 export function useRequest(requestId: string | undefined, online: boolean) {
   const { api, activeOrganizationId } = useSession();
   return useQuery({
@@ -58,7 +61,7 @@ export function useRequest(requestId: string | undefined, online: boolean) {
     },
     refetchInterval: (query) => {
       const state = query.state.data?.record.state;
-      return online && (state === "authorized" || state === "checking") ? POLL_MS : false;
+      return online && state !== undefined && MOVING.includes(state) ? POLL_MS : false;
     },
   });
 }

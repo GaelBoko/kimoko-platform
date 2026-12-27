@@ -47,15 +47,22 @@ const withAll = (list: readonly string[], ids: readonly string[]) => {
   return [...list, ...ids.filter((id) => !known.has(id))];
 };
 
-/** The scope sent: never a block with `excluded: false` (a page never opened is whole). */
+/**
+ * The scope sent: the document, which the API always wants, then what restricts it. Never a block
+ * with `excluded: false` (a page never opened is whole). A selection without a page is sent empty,
+ * which the API refuses: the document alone would mean all of it.
+ */
 export function toScope(draft: ScopeDraft): ScopeItem[] {
+  if (draft.mode === "selection" && draft.selectedPages.length === 0) return [];
+  const target: ScopeItem = { type: "document", excluded: false };
   if (draft.mode === "all") {
     return [
-      { type: "document", excluded: false },
+      target,
       ...draft.excludedPages.map((page_id) => ({ type: "page" as const, page_id, excluded: true })),
     ];
   }
   return [
+    target,
     ...draft.selectedPages.map((page_id) => ({ type: "page" as const, page_id, excluded: false })),
     ...draft.excludedBlocks.map((block_id) => ({
       type: "block" as const,
@@ -68,19 +75,20 @@ export function toScope(draft: ScopeDraft): ScopeItem[] {
 /** Future pages only go with a whole document: a selection never takes them. */
 export const includesFuture = (draft: ScopeDraft) => draft.mode === "all" && draft.includeFuture;
 
-/** The draft of a saved request. */
+/** The draft of a saved request: a page named to be included makes it a selection. */
 export function fromRequest(request: Request): ScopeDraft {
   const ids = (type: ScopeItem["type"], excluded: boolean) =>
     request.scope
       .filter((item) => item.type === type && item.excluded === excluded)
       .map((item) => (type === "block" ? item.block_id : item.page_id))
       .filter((id): id is string => typeof id === "string");
-  const all = request.scope.some((item) => item.type === "document");
+  const selected = ids("page", false);
+  const all = selected.length === 0;
   return {
     mode: all ? "all" : "selection",
     includeFuture: all ? request.include_future_pages : true,
     excludedPages: all ? ids("page", true) : [],
-    selectedPages: all ? [] : ids("page", false),
+    selectedPages: selected,
     excludedBlocks: all ? [] : ids("block", true),
   };
 }
