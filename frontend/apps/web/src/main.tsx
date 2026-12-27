@@ -8,6 +8,7 @@ import { AuthProvider, createAuthClient } from "./auth/AuthProvider";
 import { oidcConfig } from "./auth/config";
 import { warmDateFormat } from "./dateFormat";
 import i18next from "./i18n";
+import { updates } from "./offline/serviceWorker";
 import "./styles.css";
 
 document.title = i18next.t("app.name");
@@ -39,3 +40,6 @@ createRoot(container).render(
     </AuthProvider>
   </StrictMode>,
 );
+
+// After the load: storing the application must not slow down its first display.
+if (import.meta.env.PROD) window.addEventListener("load", () => void updates.start());

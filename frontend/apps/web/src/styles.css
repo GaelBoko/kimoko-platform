@@ -1520,6 +1520,27 @@
     border-left: 4px solid var(--k-field);
     background: var(--k-sheet);
   }
+  .update {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin: 0 0 1.25rem;
+
+    & p {
+      margin: 0;
+    }
+    & div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    @media (max-width: 640px) {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
   .pub-note-warn {
     border-left-color: var(--k-late);
     background: var(--k-late-w);
