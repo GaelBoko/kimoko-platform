@@ -5,7 +5,14 @@
     "working": "Envoi en cours…"
   },
   "update": {
+    "ready": "Une nouvelle version de {{name}} est prête.",
+    "elsewhere": "{{name}} a été mis à jour dans un autre onglet. Rechargez cette page pour continuer.",
+    "apply": "Mettre à jour",
+    "later": "Plus tard",
+    "confirmTitle": "Recharger l'application ?",
+    "confirmText": "Ce qui n'est pas enregistré sera perdu, et un envoi en cours sera interrompu. Vous devrez peut-être vous reconnecter, puis vous reviendrez à cet écran.",
     "reload": "Recharger",
+    "offline": "Vous êtes hors connexion : reconnectez-vous au réseau pour mettre à jour.",
     "screenError": "Cet écran n'a pas pu être chargé",
     "screenReload": "Rechargez l'application pour l'ouvrir.",
     "screenOffline": "Vous êtes hors connexion : reconnectez-vous au réseau pour ouvrir cet écran."

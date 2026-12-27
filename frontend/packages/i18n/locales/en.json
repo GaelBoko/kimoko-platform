@@ -5,7 +5,14 @@
     "working": "Sending…"
   },
   "update": {
+    "ready": "A new version of {{name}} is ready.",
+    "elsewhere": "{{name}} was updated in another tab. Reload this page to continue.",
+    "apply": "Update",
+    "later": "Later",
+    "confirmTitle": "Reload the application?",
+    "confirmText": "What is not saved will be lost, and an upload in progress will be interrupted. You may have to sign in again, then you will come back to this screen.",
     "reload": "Reload",
+    "offline": "You are offline: reconnect to the network to update.",
     "screenError": "This screen could not be loaded",
     "screenReload": "Reload the application to open it.",
     "screenOffline": "You are offline: reconnect to the network to open this screen."

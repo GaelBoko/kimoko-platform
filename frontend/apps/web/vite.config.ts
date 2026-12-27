@@ -1,11 +1,18 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 
 import { preloadFonts } from "./preloadFonts";
+import { pwaOptions } from "./pwa";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), preloadFonts(/assets\/texte-600-latin-.*\.woff2$/)],
+  plugins: [
+    react(),
+    tailwindcss(),
+    preloadFonts(/assets\/texte-600-latin-.*\.woff2$/),
+    VitePWA(pwaOptions),
+  ],
   build: { sourcemap: false },
   test: {
     environment: "jsdom",

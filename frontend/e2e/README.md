@@ -4,6 +4,8 @@ Parcours P1, P2, P5, P8, P9 et P10 (`CLAUDE.md` §1.4). Ils ne démarrent rien :
 
 P8 et P9 (`p8-p9-portal.spec.ts`) partent d'une publication faite dans l'application, avec un bloc de texte et une image exclus, puis visitent le portail sans compte. Ils exigent en plus `worker-ingest` (texte saisi et images reconnues), `clamav`, `worker-publisher`, `public-api` et `portal`. Un canari vérifie que le contenu exclu n'apparaît ni sur le portail, ni dans l'API publique, ni en OAI-PMH, ni dans la copie PDF (lue avec `pdfjs-dist`).
 
+Le projet `pwa` (`pwa.spec.ts`) est le seul où le service worker est actif : il vérifie que le cache ne contient que l'application, jamais une réponse de l'API, et que l'application se recharge hors connexion. Il exige une image `web` construite (pas le serveur de développement). Les deux autres projets bloquent le service worker, qui répondrait à la place du réseau.
+
 ## Préalables
 
 - `author@dev.local` : membre de l'organisation avec le rôle `author`.

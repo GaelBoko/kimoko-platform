@@ -36,11 +36,12 @@ export async function signIn(page: Page, email: string) {
 
 /** A browser session of its own, and the errors its pages raise. */
 async function sessionOf(browser: Browser, options: BrowserContextOptions = {}) {
-  const { baseURL, ignoreHTTPSErrors, locale, viewport } = test.info().project.use;
+  const { baseURL, ignoreHTTPSErrors, locale, serviceWorkers, viewport } = test.info().project.use;
   const context = await browser.newContext({
     ...(baseURL !== undefined && { baseURL }),
     ...(ignoreHTTPSErrors !== undefined && { ignoreHTTPSErrors }),
     ...(locale !== undefined && { locale }),
+    ...(serviceWorkers !== undefined && { serviceWorkers }),
     ...(viewport !== undefined && { viewport }),
     ...options,
   });

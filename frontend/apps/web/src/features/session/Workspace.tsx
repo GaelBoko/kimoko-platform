@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../../auth/AuthProvider";
+import { UpdateBanner } from "../../offline/UpdateBanner";
 import type { Me } from "./activeOrganization";
 import { useSession } from "./SessionProvider";
 
@@ -30,6 +31,7 @@ export function Workspace() {
       <Header me={me.data} />
       <main ref={main} tabIndex={-1}>
         <SecondFactorBanner />
+        <UpdateBanner main={main} />
         <Outlet />
       </main>
     </>
