@@ -849,6 +849,8 @@ La demande ne change jamais d'état. `GET /publication-requests/{id}` montre où
 
 Dans tous les cas : **la page archivée n'est pas touchée**, l'historique et les empreintes sont conservés. `platform_operator` suspend **sans voir le contenu privé**.
 
+Réalisation (E12.1a, ADR 0083) : le retrait et l'expiration déplacent l'état de la publication et de sa demande (`ended_at`), écrivent l'historique (`WITHDRAWN` avec le motif, ou `EXPIRED` sans acteur), le journal et `PublicationWithdrawn` ou `PublicationExpired` dans la même transaction. Le publisher supprime ensuite la copie publique (`pub`, bucket `public`, cache ; OAI-PMH `deleted`) et marque `deleted_at` sur les fichiers privés ; enregistrements et empreintes restent (H-23). `withdrawn` et `expired` sont terminaux : republier est une nouvelle demande. Pour la suspension (E12.1b), « copie conservée » désigne les enregistrements privés : la zone publique est purgée comme pour un retrait (ADR 0073), et la reprise refait la copie à l'identique.
+
 ### 9.16 Signaler un contenu publié (H-12)
 
 - **Qui** : tout visiteur, avec limitation de débit.
@@ -940,8 +942,8 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `PublicationReady` | Toutes les règles bloquantes de la campagne sont `passed` : la demande passe à `ready` (fin de campagne ou levée d'un doute, E11.3b1) | `request_id`, `document_id`, `run_id` | Publication (publisher) |
 | `PublicationPageReady` | Une page future a passé toutes les règles bloquantes de sa campagne (E11.7a, ADR 0079) | `request_id`, `publication_id`, `document_id`, `page_id`, `run_id` | Publication (publisher, E11.7b) |
 | `PublicationPublished` | Une publication est en ligne : la demande passe à `published` (E11.3b3) ; les pages futures (H-03) sont à venir | `publication_id`, `request_id`, `document_id` | Veille (ph. 3) |
-| `PublicationWithdrawn` | Une publication est retirée | `publication_id` | Publication (publisher) |
-| `PublicationExpired` | Une publication a expiré | `publication_id` | Publication (publisher) |
+| `PublicationWithdrawn` | Une publication est retirée | `publication_id`, `request_id`, `document_id` (E12.1a) | Publication (publisher) |
+| `PublicationExpired` | Une publication a expiré | `publication_id`, `request_id`, `document_id` (E12.1a) | Publication (publisher) |
 | `PublicationSuspended` / `PublicationResumed` | Modération | `publication_id` | Publication (publisher) |
 | `FixityFailed` | Une vérification d'intégrité échoue | `file_object_id`, `copy_location` | Administration |
 | `SealVerificationRequested` | Un lecteur demande la vérification du sceau d'une page | `page_id` | Archivage |

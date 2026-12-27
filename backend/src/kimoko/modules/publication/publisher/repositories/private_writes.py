@@ -1,6 +1,7 @@
 """Private rows of a publication (DATABASE_DESIGN.md §12; E11.3b2, ADR 0072): `publication`,
 `publication_page`, `public_representation` and the `PUBLISHED` entry of `publication_history`;
-for a future page (E11.7b, ADR 0080), its rows and the `PAGE_ADDED` entry.
+for a future page (E11.7b, ADR 0080), its rows and the `PAGE_ADDED` entry; at the end of a
+publication (E12.1a, H-23), `deleted_at` of its files.
 
 Run as `app_rw` in the publisher's `UnitOfWork` (the organisation of the request: RLS isolates,
 INV-5). `trg_publication_page_number` refuses a page that is not archived, of another document or
@@ -33,6 +34,7 @@ __all__ = [
     "insert_page",
     "insert_publication",
     "lock_publisher",
+    "mark_files_deleted",
     "request_of_publication",
 ]
 
@@ -76,6 +78,12 @@ _INSERT_REPRESENTATION: Final = text(
     " cleaning_policy_version, block_id)"
     " VALUES (:id, :org, :page, :kind, :key, :sha256, :page_count, :format, :reused,"
     " :cleaning, :block)"
+)
+# H-23: the records stay, marked deleted (no DELETE for `app_rw`).
+_MARK_DELETED: Final = text(
+    "UPDATE app.public_representation r SET deleted_at = :at FROM app.publication_page p"
+    " WHERE p.id = r.publication_page_id AND p.organization_id = :org"
+    " AND p.publication_id = :publication AND r.organization_id = :org AND r.deleted_at IS NULL"
 )
 _INSERT_HISTORY: Final = text(
     "INSERT INTO app.publication_history (id, organization_id, request_id, publication_id,"
@@ -251,3 +259,12 @@ async def _insert_history(
             "details": json.dumps(details, sort_keys=True, separators=(",", ":")),
         },
     )
+
+
+async def mark_files_deleted(
+    session: AsyncSession, organization_id: UUID, publication_id: UUID, *, at: datetime
+) -> int:
+    """`deleted_at` on every file of the publication not marked yet; the number marked."""
+    params = {"org": organization_id, "publication": publication_id, "at": at}
+    result = await session.execute(_MARK_DELETED, params)
+    return int(getattr(result, "rowcount", 0) or 0)

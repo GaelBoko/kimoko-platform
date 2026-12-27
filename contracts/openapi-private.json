@@ -6027,6 +6027,95 @@
         }
       }
     },
+    "/api/v1/publications/{publication_id}/withdraw": {
+      "post": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Retirer une publication (H-23)",
+        "description": "`Idempotency-Key` obligatoire (`428`). Réservé à l'auteur du document, à l'archiviste et à l'administrateur ; tout autre appelant : `404`. Corps `{ reason }`, 10 à 1000 caractères (`422 VALIDATION_ERROR`). `409 PUBLICATION_INVALID_TRANSITION` hors `published` et `suspended`. La publication et sa demande passent à `withdrawn` ; le publisher supprime ensuite la copie publique (portail, recherche, bucket, cache) et le moissonnage OAI-PMH signale la suppression. La page archivée n'est pas touchée.",
+        "operationId": "withdraw_publication_api_v1_publications__publication_id__withdraw_post",
+        "parameters": [
+          {
+            "name": "publication_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Publication Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationWithdrawIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationStateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/publication-check-results/{result_id}/override": {
       "post": {
         "tags": [
@@ -11302,6 +11391,51 @@
         ],
         "title": "PublicationScopeItemModel"
       },
+      "PublicationStateOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "published",
+              "suspended",
+              "withdrawn",
+              "expired"
+            ],
+            "title": "State"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "request_id",
+          "state",
+          "ended_at"
+        ],
+        "title": "PublicationStateOut",
+        "description": "A publication after a change of state (E12.1): the public copy follows asynchronously."
+      },
       "PublicationWarningOut": {
         "properties": {
           "code": {
@@ -11319,6 +11453,20 @@
           "count"
         ],
         "title": "PublicationWarningOut"
+      },
+      "PublicationWithdrawIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "PublicationWithdrawIn"
       },
       "ReadinessStatus": {
         "properties": {

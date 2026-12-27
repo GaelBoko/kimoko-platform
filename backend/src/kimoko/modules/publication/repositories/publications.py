@@ -1,9 +1,11 @@
 """Reads of `app.publication` and `app.publication_page` outside the publisher, and the entries
 of `app.publication_history` the module writes itself (DATABASE_DESIGN.md §12; E11.7a).
 
-The publisher writes the publications (ADR 0072); the module only reads them to follow the
-future pages of a publication (H-03). `publication_history` is append only (R17); its details
-hold identifiers and counts, never content (DB-17). RLS isolates the organisations (INV-5); the
+The publisher writes the publications (ADR 0072); the module reads them to follow the future
+pages of a publication (H-03) and moves their state at the end of their life (E12.1: withdrawal,
+expiry; `state` and `ended_at` are the only columns `app_rw` may update). `publication_history`
+is append only (R17); its details hold identifiers and counts, and the reason a member gave for a
+withdrawal (ADR 0083), never documentary content. RLS isolates the organisations (INV-5); the
 caller sets the clock (`core.clock`) and the ids come from `core.ids`.
 """
 
@@ -21,20 +23,44 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kimoko.core import ids
 from kimoko.core.hashing import JsonValue
+from kimoko.modules.publication.domain.publication_state import PublicationState
 
 __all__ = [
     "CHECK_FAILED",
     "CHECK_OVERRIDDEN",
+    "EXPIRED",
+    "WITHDRAWN",
     "FollowingPublication",
+    "PublicationRecord",
+    "due_for_expiry",
+    "end_publication",
     "following_publications",
     "insert_history",
     "online_publication",
     "publication_of_request",
     "published_pages",
+    "read_publication",
 ]
 
 CHECK_FAILED: Final = "CHECK_FAILED"
 CHECK_OVERRIDDEN: Final = "CHECK_OVERRIDDEN"
+WITHDRAWN: Final = "WITHDRAWN"
+EXPIRED: Final = "EXPIRED"
+_READ_SQL: Final = (
+    "SELECT id, request_id, document_id, state, expires_at, ended_at FROM app.publication"
+    " WHERE organization_id = :org AND id = :id"
+)
+_READ: Final = text(_READ_SQL)
+_READ_LOCKED: Final = text(_READ_SQL + " FOR UPDATE")
+_END: Final = text(
+    "UPDATE app.publication SET state = CAST(:state AS app.publication_state), ended_at = :at"
+    " WHERE organization_id = :org AND id = :id"
+)
+# `ix_publication_expiry`. Not locked: each one is locked and checked again by the service.
+_DUE: Final = text(
+    "SELECT id FROM app.publication WHERE organization_id = :org AND state = 'published'"
+    " AND expires_at <= :now ORDER BY expires_at, id"
+)
 _ONLINE: Final = text(
     "SELECT id FROM app.publication WHERE organization_id = :org AND request_id = :request"
     " AND state = 'published'"
@@ -60,6 +86,52 @@ _INSERT_HISTORY: Final = text(
     " event, actor_id, occurred_at, details)"
     " VALUES (:id, :org, :request, :publication, :event, :actor, :at, CAST(:details AS jsonb))"
 )
+
+
+@dataclass(frozen=True, slots=True)
+class PublicationRecord:
+    id: UUID
+    request_id: UUID
+    document_id: UUID
+    state: PublicationState
+    expires_at: datetime | None
+    ended_at: datetime | None
+
+
+async def read_publication(
+    session: AsyncSession, organization_id: UUID, publication_id: UUID, *, lock: bool = False
+) -> PublicationRecord | None:
+    params = {"org": organization_id, "id": publication_id}
+    row = (await session.execute(_READ_LOCKED if lock else _READ, params)).one_or_none()
+    if row is None:
+        return None
+    return PublicationRecord(
+        UUID(str(row[0])),
+        UUID(str(row[1])),
+        UUID(str(row[2])),
+        PublicationState(row[3]),
+        row[4],
+        row[5],
+    )
+
+
+async def end_publication(
+    session: AsyncSession,
+    organization_id: UUID,
+    publication_id: UUID,
+    state: PublicationState,
+    *,
+    at: datetime,
+) -> None:
+    """`withdrawn` or `expired`, with `ended_at` (`ck_publication_ended`)."""
+    params = {"org": organization_id, "id": publication_id, "state": state.value, "at": at}
+    await session.execute(_END, params)
+
+
+async def due_for_expiry(session: AsyncSession, organization_id: UUID, now: datetime) -> list[UUID]:
+    """The `published` publications whose `expires_at` has passed."""
+    rows = await session.execute(_DUE, {"org": organization_id, "now": now})
+    return [UUID(str(row[0])) for row in rows]
 
 
 @dataclass(frozen=True, slots=True)

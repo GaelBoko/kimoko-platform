@@ -119,6 +119,19 @@ def test_the_orphans_of_the_archive_are_swept_daily_at_four():
     assert periodic.task.lock == "storage.orphan_sweep"
 
 
+def test_the_publications_past_their_date_expire_daily_at_00_15():
+    """E12.1a, ADR 0083: `public-api` already hides them; the task deletes their copy (H-23)."""
+    from kimoko.modules.publication import tasks as publication_tasks
+
+    registry = publication_tasks.blueprint.periodic_registry.periodic_tasks
+    [periodic] = [p for p in registry.values() if p.task.name == "publication.expire_due"]
+    assert (periodic.cron, periodic.task.queue) == ("15 0 * * *", "publication")
+    assert periodic.task.lock == "publication.expire_due"
+    assert "publication.expire_due" in {
+        name for blueprint in worker.module_blueprints() for name in blueprint.tasks
+    }
+
+
 def test_the_journal_chains_are_verified_daily_at_two():
     periodic = _admin_periodic("audit.verify_chain")
     assert (periodic.task.name, periodic.cron, periodic.task.queue) == (

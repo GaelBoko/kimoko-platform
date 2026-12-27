@@ -1,6 +1,7 @@
 """Endpoints of the publication requests (API_SPECIFICATION.md §9.6, E10.2b). No rule and no
 rights check here (CLAUDE.md §7.2): `PublicationRequestService` decides with `AccessPolicy`.
-`authorize` and `recheck` come with E10.3."""
+`authorize` and `recheck` come with E10.3; the withdrawal of a publication with E12.1a
+(`PublicationLifecycleService`)."""
 
 from __future__ import annotations
 
@@ -52,9 +53,15 @@ from kimoko.modules.publication.schemas import (
     PublicationResolvedScopeOut,
     PublicationScopeErrorOut,
     PublicationScopeItemModel,
+    PublicationStateOut,
     PublicationWarningOut,
+    PublicationWithdrawIn,
 )
 from kimoko.modules.publication.services.future_page_decisions import PageRecheckStarted
+from kimoko.modules.publication.services.lifecycle import (
+    PublicationEnd,
+    PublicationLifecycleService,
+)
 from kimoko.modules.publication.services.policies import PolicyService
 from kimoko.modules.publication.services.requests import (
     AuthorizationStarted,
@@ -507,6 +514,44 @@ async def recheck_future_page(
         policy, request_id, page_id, on_commit=respond
     )
     return respond.response(started)
+
+
+def _ended(ended: PublicationEnd) -> StoredResponse:
+    return idempotency.render(
+        202,
+        PublicationStateOut(
+            id=ended.publication_id,
+            request_id=ended.request_id,
+            state=ended.state.value,
+            ended_at=ended.ended_at,
+        ),
+    )
+
+
+@router.post(
+    "/publications/{publication_id}/withdraw",
+    status_code=202,
+    response_model=PublicationStateOut,
+    summary="Retirer une publication (H-23)",
+    description="`Idempotency-Key` obligatoire (`428`). Réservé à l'auteur du document, à "
+    "l'archiviste et à l'administrateur ; tout autre appelant : `404`. Corps `{ reason }`, 10 à "
+    "1000 caractères (`422 VALIDATION_ERROR`). `409 PUBLICATION_INVALID_TRANSITION` hors "
+    "`published` et `suspended`. La publication et sa demande passent à `withdrawn` ; le "
+    "publisher supprime ensuite la copie publique (portail, recherche, bucket, cache) et le "
+    "moissonnage OAI-PMH signale la suppression. La page archivée n'est pas touchée.",
+)
+async def withdraw_publication(
+    publication_id: UUID,
+    body: PublicationWithdrawIn,
+    policy: Policy,
+    sessions: Sessions,
+    key: RequiredKey,
+) -> JSONResponse:
+    respond = IdempotentResponse(key, _ended)
+    ended = await PublicationLifecycleService(sessions).withdraw(
+        policy, publication_id, body.reason, on_commit=respond
+    )
+    return respond.response(ended)
 
 
 def _overridden(done: OverrideDone) -> StoredResponse:
