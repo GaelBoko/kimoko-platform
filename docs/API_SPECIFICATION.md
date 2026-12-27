@@ -485,7 +485,7 @@ Précisions de la réalisation (E11.7c, pages futures bloquées, ADR 0081) :
   - **Refus** : `409 PUBLICATION_INVALID_TRANSITION` si la demande ou sa publication n'est pas `published`, ou avec `extensions.reason` : `future_pages_off`, `page_published`, `run_in_progress`, `page_not_blocked`.
   - **Effets** : une campagne limitée à la page est ouverte, et `PublicationPageRecheckRequested` part. Le handler `publication.on_page_recheck_requested` la remplit. Tout `passed` donne `PublicationPageReady` ; sinon `CHECK_FAILED` et la notification `publication_needs_correction`.
   - **Réponse** : `{ request_id, page_id, check_run_id, state: "checking" }`, avec `Location` vers la demande.
-- **`PATCH /publications/{id}`**, `GET /publications`, `GET /publications/{id}` et `/history` viennent avec E12.1c (`suspend` et `resume` sont décrits plus bas, E12.1b).
+- **`GET /publications`, `GET /publications/{id}` et `/history`** viennent avec E12.1c1 (décrits plus bas) ; **`PATCH /publications/{id}`** vient avec E12.1c2 (ADR 0085). `suspend` et `resume` sont décrits plus bas (E12.1b).
 
 **Précisions de la réalisation (E12.1a, ADR 0083).**
 
@@ -508,6 +508,13 @@ Précisions de la réalisation (E11.7c, pages futures bloquées, ADR 0081) :
   - **Effets, dans une transaction** : publication et demande passent ensemble `published ⇄ suspended`, `ended_at` reste nul ; historique `SUSPENDED` (`details.reason`) ou `RESUMED` ; journal `PUBLICATION_SUSPENDED` (`reason_length` seulement) ou `PUBLICATION_RESUMED` ; évènement `PublicationSuspended` ou `PublicationResumed`.
   - **Asynchrone** : à la suspension, le publisher purge la zone publique (portail, recherche, bucket `public`, cache ; OAI-PMH `deleted`). À la reprise, il refait la copie enregistrée à l'identique, sans relancer les contrôles, puis les pages archivées pendant la suspension sont rattrapées (H-03).
   - **Pendant la suspension** : `404` public, sans mention de modération (API-17).
+
+**Précisions de la réalisation (E12.1c1, ADR 0085).**
+
+- **`GET /publications?document_id=&state=&cursor=&limit=`.** `{ items, next_cursor }`, tri `published_at` puis `id` décroissants. Chaque élément : `id`, `request_id`, `document_id`, `state`, `public_title`, `public_slug`, `published_at`, `ended_at`, `expires_at`, `public_url`. Seules les publications des documents lisibles sont renvoyées : filtre dans la requête SQL (INV-4) par `readable_document_ids`, permission `search.private`, ligne de matrice identique à `document.read` (H-21). `state` inconnu : `422 VALIDATION_ERROR` ; sans organisation active : `ORGANIZATION_REQUIRED` ; autre organisation : liste vide. L'archiviste et l'`org_admin` ont besoin du second facteur : `403 MFA_REQUIRED` sans lui.
+- **`GET /publications/{id}`.** Le résumé ci-dessus plus `license`, `download_terms`, `include_future_pages` (lus sur la demande), `pages` (`page_id`, `number`, `is_full_page`, `published_at`, `withdrawn_at` ; toutes les pages, retirées comprises, sans pagination) et `can` (`update`, `withdraw`, `suspend`, `resume`). `public_url` = `{KIMOKO_PUBLIC_URL}/p/{org_slug}/{public_slug}`, seulement si `published` (`null` sinon, ou si l'URL du portail n'est pas configurée). `can.update` suit déjà la règle d'E12.1c2 (`publication.authorize`, état `published` ou `suspended`) mais le `PATCH` n'existe pas encore. En-tête `ETag` : empreinte de l'id de la publication et de `publication_request.updated_at` (`app.publication` n'a pas de colonne `updated_at`, divergence avec API-03 consignée dans l'ADR 0085). Document non lisible ou autre organisation : `404`. Même exigence de second facteur que la liste.
+- **`GET /publications/{id}/history?cursor=&limit=`.** `{ items, next_cursor }`, entrées `{ id, event, actor_id, occurred_at, details }` de cette publication seule, ordre chronologique (`occurred_at`, `id`, R17), pagination par curseur. La clé `details.reason` (motif d'un retrait ou d'une suspension) est retirée pour qui n'a pas `publication.authorize` sur le document ; ces lecteurs voient l'évènement sans motif.
+- **À venir en E12.1c2** : `PATCH /publications/{id}` (`expires_at`, `download_terms`), non réalisé en E12.1c1.
 
 `suspend` et `resume` sont aussi accessibles au `platform_operator` via `/platform/publications/{id}/suspend|resume` (contexte de plateforme, sans contenu privé) 🔷 API-11.
 

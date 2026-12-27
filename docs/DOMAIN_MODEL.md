@@ -853,6 +853,8 @@ Réalisation (E12.1a, ADR 0083) : le retrait et l'expiration déplacent l'état 
 
 Réalisation (E12.1b, ADR 0084) : la suspension et la reprise font passer ensemble la demande et la publication `published ⇄ suspended` (`ended_at` reste nul) ; historique `SUSPENDED` (motif dans `details.reason`) ou `RESUMED`, journal `PUBLICATION_SUSPENDED` (`reason_length` seulement) ou `PUBLICATION_RESUMED` (DOM-11), évènement `PublicationSuspended` ou `PublicationResumed`, dans la même transaction. Seul l'`org_admin` de l'organisation suspend ou reprend (`platform_operator` en E13). Le publisher purge la zone publique à la suspension sans marquer `deleted_at` ; à la reprise il refait la copie enregistrée à l'identique, sans recontrôle, et les pages archivées pendant la suspension sont rattrapées (H-03). Si la copie ne peut plus être refaite, la tâche échoue visiblement jusqu'à `kimoko publisher rebuild`.
 
+Réalisation (E12.1c1, ADR 0085) : l'historique d'une publication se consulte par `GET /publications/{id}/history` (ordre chronologique, paginé par curseur, R17), réservé aux lecteurs du document (`document.read`) ; le motif d'un retrait ou d'une suspension n'est rendu qu'à ceux qui ont `publication.authorize` sur le document (la clé `details.reason` est retirée pour les autres).
+
 ### 9.16 Signaler un contenu publié (H-12)
 
 - **Qui** : tout visiteur, avec limitation de débit.
