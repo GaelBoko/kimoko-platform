@@ -2,11 +2,12 @@
 of `app.publication_history` the module writes itself (DATABASE_DESIGN.md §12; E11.7a).
 
 The publisher writes the publications (ADR 0072); the module reads them to follow the future
-pages of a publication (H-03) and moves their state at the end of their life (E12.1: withdrawal,
-expiry; `state` and `ended_at` are the only columns `app_rw` may update). `publication_history`
-is append only (R17); its details hold identifiers and counts, and the reason a member gave for a
-withdrawal (ADR 0083), never documentary content. RLS isolates the organisations (INV-5); the
-caller sets the clock (`core.clock`) and the ids come from `core.ids`.
+pages of a publication (H-03) and moves their state (E12.1: withdrawal, expiry, suspension,
+resumption; `state` and `ended_at` are the only columns `app_rw` may update).
+`publication_history` is append only (R17); its details hold identifiers and counts, and the
+reason a member gave for a withdrawal or a suspension (ADR 0083, ADR 0084), never documentary
+content. RLS isolates the organisations (INV-5); the caller sets the clock (`core.clock`) and
+the ids come from `core.ids`.
 """
 
 from __future__ import annotations
@@ -29,13 +30,15 @@ __all__ = [
     "CHECK_FAILED",
     "CHECK_OVERRIDDEN",
     "EXPIRED",
+    "RESUMED",
+    "SUSPENDED",
     "WITHDRAWN",
     "FollowingPublication",
     "PublicationRecord",
     "due_for_expiry",
-    "end_publication",
     "following_publications",
     "insert_history",
+    "move_publication",
     "online_publication",
     "publication_of_request",
     "published_pages",
@@ -46,13 +49,15 @@ CHECK_FAILED: Final = "CHECK_FAILED"
 CHECK_OVERRIDDEN: Final = "CHECK_OVERRIDDEN"
 WITHDRAWN: Final = "WITHDRAWN"
 EXPIRED: Final = "EXPIRED"
+SUSPENDED: Final = "SUSPENDED"
+RESUMED: Final = "RESUMED"
 _READ_SQL: Final = (
     "SELECT id, request_id, document_id, state, expires_at, ended_at FROM app.publication"
     " WHERE organization_id = :org AND id = :id"
 )
 _READ: Final = text(_READ_SQL)
 _READ_LOCKED: Final = text(_READ_SQL + " FOR UPDATE")
-_END: Final = text(
+_MOVE: Final = text(
     "UPDATE app.publication SET state = CAST(:state AS app.publication_state), ended_at = :at"
     " WHERE organization_id = :org AND id = :id"
 )
@@ -115,17 +120,18 @@ async def read_publication(
     )
 
 
-async def end_publication(
+async def move_publication(
     session: AsyncSession,
     organization_id: UUID,
     publication_id: UUID,
     state: PublicationState,
     *,
-    at: datetime,
+    ended_at: datetime | None,
 ) -> None:
-    """`withdrawn` or `expired`, with `ended_at` (`ck_publication_ended`)."""
-    params = {"org": organization_id, "id": publication_id, "state": state.value, "at": at}
-    await session.execute(_END, params)
+    """The new state; `ended_at` set for `withdrawn` and `expired`, null otherwise
+    (`ck_publication_ended`)."""
+    params = {"org": organization_id, "id": publication_id, "state": state.value, "at": ended_at}
+    await session.execute(_MOVE, params)
 
 
 async def due_for_expiry(session: AsyncSession, organization_id: UUID, now: datetime) -> list[UUID]:

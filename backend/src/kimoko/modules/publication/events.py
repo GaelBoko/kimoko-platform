@@ -149,3 +149,32 @@ class PublicationExpired(DomainEvent):
     publication_id: UUID
     request_id: UUID
     document_id: UUID
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationSuspended(DomainEvent):
+    """An administrator suspended the publication (moderation, H-12; E12.1b): the publisher
+    deletes its public copy, the private records stay. Sent in the transaction that moved the
+    state."""
+
+    event_type: ClassVar[str] = "PublicationSuspended"
+    aggregate_type: ClassVar[str] = "publication"
+    aggregate_field: ClassVar[str] = "publication_id"
+
+    publication_id: UUID
+    request_id: UUID
+    document_id: UUID
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationResumed(DomainEvent):
+    """An administrator resumed the suspended publication (DOM-11; E12.1b): the publisher makes
+    the recorded copy again, the future pages left aside meanwhile are caught up."""
+
+    event_type: ClassVar[str] = "PublicationResumed"
+    aggregate_type: ClassVar[str] = "publication"
+    aggregate_field: ClassVar[str] = "publication_id"
+
+    publication_id: UUID
+    request_id: UUID
+    document_id: UUID

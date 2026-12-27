@@ -485,7 +485,7 @@ Précisions de la réalisation (E11.7c, pages futures bloquées, ADR 0081) :
   - **Refus** : `409 PUBLICATION_INVALID_TRANSITION` si la demande ou sa publication n'est pas `published`, ou avec `extensions.reason` : `future_pages_off`, `page_published`, `run_in_progress`, `page_not_blocked`.
   - **Effets** : une campagne limitée à la page est ouverte, et `PublicationPageRecheckRequested` part. Le handler `publication.on_page_recheck_requested` la remplit. Tout `passed` donne `PublicationPageReady` ; sinon `CHECK_FAILED` et la notification `publication_needs_correction`.
   - **Réponse** : `{ request_id, page_id, check_run_id, state: "checking" }`, avec `Location` vers la demande.
-- **`PATCH /publications/{id}`**, `GET /publications`, `GET /publications/{id}` et `/history` viennent avec E12.1c ; `suspend` et `resume` avec E12.1b.
+- **`PATCH /publications/{id}`**, `GET /publications`, `GET /publications/{id}` et `/history` viennent avec E12.1c (`suspend` et `resume` sont décrits plus bas, E12.1b).
 
 **Précisions de la réalisation (E12.1a, ADR 0083).**
 
@@ -497,6 +497,17 @@ Précisions de la réalisation (E11.7c, pages futures bloquées, ADR 0081) :
   - **Journal** : `request_id`, `document_id`, `from_state`, `to_state`, `reason_length`. Jamais le texte du motif.
 - **Expiration.** Pas d'endpoint : la tâche quotidienne `publication.expire_due` (00:15 UTC) fait passer à `expired` toute publication `published` dont `expires_at` est dépassé ; `public-api` la masque déjà dès `expires_at` (API-17). Journal `PUBLICATION_EXPIRED` (acteur `system:publication-expiry`, `expires_at`), historique `EXPIRED` sans acteur.
 - **Route plateforme** : `/platform/publications/{id}/suspend|resume` (API-11) vient en E13.
+
+**Précisions de la réalisation (E12.1b, ADR 0084).**
+
+- **`POST /publications/{id}/suspend`.** `Idempotency-Key` obligatoire (`428`). Droit `publication.suspend` : `org_admin` de l'organisation ; tout autre appelant (auteur et archiviste compris) ou une autre organisation : `404` (INV-5).
+  - **Corps** : `{ "reason" }`, 10 à 1000 caractères une fois les espaces retirés ; sinon `422 VALIDATION_ERROR`. Champ inconnu refusé.
+  - **Réponse** : `202`, `{ id, request_id, state: "suspended", ended_at: null }`.
+  - **Refus** : `409 PUBLICATION_INVALID_TRANSITION` (`extensions.from`, `extensions.to`) hors `published`.
+- **`POST /publications/{id}/resume`.** Sans corps, mêmes droits, même idempotence. Réponse `202`, `{ id, request_id, state: "published", ended_at: null }`. Refus `409 PUBLICATION_INVALID_TRANSITION` hors `suspended`.
+  - **Effets, dans une transaction** : publication et demande passent ensemble `published ⇄ suspended`, `ended_at` reste nul ; historique `SUSPENDED` (`details.reason`) ou `RESUMED` ; journal `PUBLICATION_SUSPENDED` (`reason_length` seulement) ou `PUBLICATION_RESUMED` ; évènement `PublicationSuspended` ou `PublicationResumed`.
+  - **Asynchrone** : à la suspension, le publisher purge la zone publique (portail, recherche, bucket `public`, cache ; OAI-PMH `deleted`). À la reprise, il refait la copie enregistrée à l'identique, sans relancer les contrôles, puis les pages archivées pendant la suspension sont rattrapées (H-03).
+  - **Pendant la suspension** : `404` public, sans mention de modération (API-17).
 
 `suspend` et `resume` sont aussi accessibles au `platform_operator` via `/platform/publications/{id}/suspend|resume` (contexte de plateforme, sans contenu privé) 🔷 API-11.
 

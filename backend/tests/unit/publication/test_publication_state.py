@@ -1,5 +1,5 @@
-"""State machine of a publication and the rule of `publication.withdraw` (E12.1a; DOMAIN_MODEL.md
-§6.5, §9.15)."""
+"""State machine of a publication and the rules of `publication.withdraw` (E12.1a) and
+`publication.suspend` (E12.1b; DOMAIN_MODEL.md §6.5, §9.15)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from kimoko.modules.publication.domain.publication_state import (
     require_move,
 )
 from kimoko.modules.publication.domain.request_state import RequestState
-from kimoko.modules.publication.policies import PublicationWithdrawRule
+from kimoko.modules.publication.policies import PublicationSuspendRule, PublicationWithdrawRule
 
 S = PublicationState
 ALLOWED = {
@@ -99,4 +99,18 @@ def test_withdraw_rule_refuses_outside_an_organisation_and_other_resources():
     assert not rule.allows(platform, Grant.ALL, _target())
     assert not rule.allows(system, Grant.ALL, _target())
     assert not rule.allows(_member(), Grant.ALL, object())
+    assert rule.read_permission is not None  # a refusal is a 404
+
+
+def test_suspend_rule_is_the_administrator_of_the_organisation_alone():
+    rule = PublicationSuspendRule()
+    admin = TenantContext.for_member(ORG, OTHER, ["org_admin"], mfa=True)
+    assert rule.allows(admin, Grant.ALL, _target())
+    assert not rule.allows(_member(), Grant.OWN, _target())  # not the author, even of the document
+    assert not rule.allows(
+        TenantContext.for_member(new_id(), OTHER, ["org_admin"], mfa=True), Grant.ALL, _target()
+    )
+    platform = TenantContext.for_platform(AUTHOR, ["platform_operator"], mfa=True)
+    assert not rule.allows(platform, Grant.ALL, _target())  # the platform route comes in E13
+    assert not rule.allows(admin, Grant.ALL, object())
     assert rule.read_permission is not None  # a refusal is a 404

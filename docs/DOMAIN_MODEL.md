@@ -844,12 +844,14 @@ La demande ne change jamais d'état. `GET /publication-requests/{id}` montre où
 |---|---|---|---|
 | Retirer | `publication.withdraw` (auteur sur ses documents, archiviste, org_admin) | Plus accessible ; copie publique supprimée (H-23) ; moissonnage signale la suppression | `PUBLICATION_WITHDRAWN` |
 | Expirer | système, à la date prévue | Identique au retrait | `PUBLICATION_EXPIRED` |
-| Suspendre | `publication.suspend` (org_admin, platform_operator) | Plus accessible ; copie conservée | `PUBLICATION_SUSPENDED` |
+| Suspendre | `publication.suspend` (org_admin, platform_operator) | Plus accessible ; zone publique purgée, enregistrements privés conservés | `PUBLICATION_SUSPENDED` |
 | Reprendre | mêmes rôles | De nouveau accessible | `PUBLICATION_RESUMED` 🔷 DOM-11 |
 
 Dans tous les cas : **la page archivée n'est pas touchée**, l'historique et les empreintes sont conservés. `platform_operator` suspend **sans voir le contenu privé**.
 
 Réalisation (E12.1a, ADR 0083) : le retrait et l'expiration déplacent l'état de la publication et de sa demande (`ended_at`), écrivent l'historique (`WITHDRAWN` avec le motif, ou `EXPIRED` sans acteur), le journal et `PublicationWithdrawn` ou `PublicationExpired` dans la même transaction. Le publisher supprime ensuite la copie publique (`pub`, bucket `public`, cache ; OAI-PMH `deleted`) et marque `deleted_at` sur les fichiers privés ; enregistrements et empreintes restent (H-23). `withdrawn` et `expired` sont terminaux : republier est une nouvelle demande. Pour la suspension (E12.1b), « copie conservée » désigne les enregistrements privés : la zone publique est purgée comme pour un retrait (ADR 0073), et la reprise refait la copie à l'identique.
+
+Réalisation (E12.1b, ADR 0084) : la suspension et la reprise font passer ensemble la demande et la publication `published ⇄ suspended` (`ended_at` reste nul) ; historique `SUSPENDED` (motif dans `details.reason`) ou `RESUMED`, journal `PUBLICATION_SUSPENDED` (`reason_length` seulement) ou `PUBLICATION_RESUMED` (DOM-11), évènement `PublicationSuspended` ou `PublicationResumed`, dans la même transaction. Seul l'`org_admin` de l'organisation suspend ou reprend (`platform_operator` en E13). Le publisher purge la zone publique à la suspension sans marquer `deleted_at` ; à la reprise il refait la copie enregistrée à l'identique, sans recontrôle, et les pages archivées pendant la suspension sont rattrapées (H-03). Si la copie ne peut plus être refaite, la tâche échoue visiblement jusqu'à `kimoko publisher rebuild`.
 
 ### 9.16 Signaler un contenu publié (H-12)
 

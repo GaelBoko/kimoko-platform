@@ -140,6 +140,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E11-16](RCT-E11-16-surligner-la-page-trouvee.md) | Surligner la page trouvée : lien du résultat, mots dans le texte (accents, pluriels, mots ignorés), cadres sur les images, pages d'un PDF scanné, PDF avec couche texte, positions absentes, clavier, 375 px, mode sombre, sans JavaScript, canari | E11.6c2 | E11.6c2 | jouable (non jouée) |
 | [RCT-E11-17](RCT-E11-17-demarrer-l-organisation-canari.md) | Démarrer l'organisation canari : `kimoko bootstrap-canary` et `make seed`, organisation, membre sans connexion possible, page archivée scellée et brouillon, relance sans changement, refus en `prod`, mot `kimokocanari` introuvable sur le portail, l'API publique et OAI-PMH, test `test_canary_leak.py` | E11.8 | E11.8 | jouable (non jouée) |
 | [RCT-E12-01](RCT-E12-01-retirer-une-publication.md) | Retirer une publication : motif (10 à 1000 caractères), droits (`404` pour un tiers, `428` sans clé), `202`, copie publique supprimée (portail, recherche, bucket, OAI `deleted`), page archivée intacte, historique avec motif, journal sans motif, expiration à `expires_at` | E12.1a | E12.1a | jouable (non jouée) |
+| [RCT-E12-02](RCT-E12-02-suspendre-et-reprendre-une-publication.md) | Suspendre et reprendre une publication : `org_admin` seul (`404` pour l'auteur), motif, `202`, zone publique purgée (portail `404`, recherche, bucket, OAI `deleted`), reprise à l'identique, page archivée pendant la suspension publiée après la reprise, `409` | E12.1b | E12.1b | jouable (non jouée) |
 
 ## Écrire une fiche
 

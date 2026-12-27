@@ -18,6 +18,7 @@ from kimoko.modules.documents.api import DocumentTarget
 __all__ = [
     "PublicationAuthorizeRule",
     "PublicationRequestRule",
+    "PublicationSuspendRule",
     "PublicationWithdrawRule",
     "register_policies",
 ]
@@ -96,7 +97,30 @@ class PublicationWithdrawRule:
         return false()  # a publication is reached through its document
 
 
+class PublicationSuspendRule:
+    """`publication.suspend` (DOMAIN_MODEL.md §9.15, H-12, E12.1b): suspend and resume, the
+    administrator of the organisation alone (`all`). Anyone else gets a `404`: the publication is
+    reached through its document. The operator acts in the platform context (E13, API-11)."""
+
+    @property
+    def read_permission(self) -> Permission | None:
+        return Permission.PUBLICATION_SUSPEND
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        return (
+            isinstance(resource, DocumentTarget)
+            and context.kind is ContextKind.ORGANIZATION
+            and resource.organization_id == context.organization_id
+            and context.user_id is not None
+            and grant is Grant.ALL
+        )
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        return false()  # a publication is reached through its document
+
+
 def register_policies(registry: PolicyRegistry) -> None:
     registry.register((Permission.PUBLICATION_REQUEST,), PublicationRequestRule())
     registry.register((Permission.PUBLICATION_AUTHORIZE,), PublicationAuthorizeRule())
     registry.register((Permission.PUBLICATION_WITHDRAW,), PublicationWithdrawRule())
+    registry.register((Permission.PUBLICATION_SUSPEND,), PublicationSuspendRule())

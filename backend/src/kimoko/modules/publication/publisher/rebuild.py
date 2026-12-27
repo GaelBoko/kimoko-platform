@@ -18,6 +18,10 @@ meanwhile, ADR 0073):
 4. `PUBLIC_ZONE_REBUILT` is journalled with counts only (decision 3, DB-17).
 
 Other organisations are never read nor touched.
+
+`republish_publication` (E12.1b, ADR 0084) makes the recorded copy of one publication again, the
+same way, when it is resumed after a suspension: under the publisher lock taken shared, like the
+other handlers.
 """
 
 from __future__ import annotations
@@ -56,7 +60,7 @@ from kimoko.modules.publication.publisher.service import (
 from kimoko.modules.publication.publisher.zone import PublicZone
 from kimoko.modules.publication.repositories import requests
 
-__all__ = ["RebuildReport", "rebuild_organization"]
+__all__ = ["RebuildReport", "rebuild_organization", "republish_publication"]
 
 _log = structlog.get_logger(__name__)
 _MISMATCH = "mismatch"
@@ -146,6 +150,29 @@ async def rebuild_organization(
         deleted_objects=report.deleted_objects,
     )
     return report
+
+
+async def republish_publication(
+    uow: UnitOfWork,
+    zone: PublicZone,
+    tools: PublishTools,
+    organization_id: UUID,
+    publication_id: UUID,
+) -> bool:
+    """False when the publication is not `published` (suspended again, withdrawn meanwhile): its
+    copy stays absent. A copy that can no longer be made as recorded raises `PublishError` and
+    writes nothing (decision 1): the job fails and stays visible, `publisher rebuild` reports it."""
+    org = organization_id
+    await private_writes.lock_publisher(uow.session, org, exclusive=False)
+    try:
+        if not await _rebuild_one(uow, zone, tools, org, publication_id):
+            return False
+    except _Refused as refused:
+        raise PublishError(refused.code) from None
+    async with zone.transaction() as session:
+        await public_zone.mark_republished(session, publication_id, at=clock.now())
+    await zone.purger.purge(publication_id)
+    return True
 
 
 async def _rebuild_one(
