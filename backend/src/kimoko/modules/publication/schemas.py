@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
 __all__ = [
     "PublicationRequestIn",
@@ -143,13 +143,76 @@ class PublicationSuspendIn(BaseModel):
     reason: str  # 10 to 1000 characters once trimmed (`422 VALIDATION_ERROR`, field `reason`)
 
 
+_PublicationStateValue = Literal["published", "suspended", "withdrawn", "expired"]
+
+
 class PublicationStateOut(BaseModel):
     """A publication after a change of state (E12.1): the public copy follows asynchronously."""
 
     id: UUID
     request_id: UUID
-    state: Literal["published", "suspended", "withdrawn", "expired"]
+    state: _PublicationStateValue
     ended_at: datetime | None
+
+
+class PublicationSummaryOut(BaseModel):
+    """A publication in a list (E12.1c1). The options are those of its request."""
+
+    id: UUID
+    request_id: UUID
+    document_id: UUID
+    state: _PublicationStateValue
+    public_title: str
+    public_slug: str
+    published_at: datetime
+    ended_at: datetime | None
+    expires_at: datetime | None
+    public_url: str | None = Field(description="Portail, seulement si `published`.")
+
+
+class PublicationListOut(BaseModel):
+    items: list[PublicationSummaryOut]
+    next_cursor: str | None
+
+
+class PublicationPageOut(BaseModel):
+    page_id: UUID
+    number: int
+    is_full_page: bool
+    published_at: datetime
+    withdrawn_at: datetime | None
+
+
+class PublicationCan(BaseModel):
+    update: bool
+    withdraw: bool
+    suspend: bool
+    resume: bool
+
+
+class PublicationOut(PublicationSummaryOut):
+    """A publication, its options, its pages and what the caller may do (E12.1c1)."""
+
+    license: str | None
+    download_terms: Literal["view_only", "download_allowed"]
+    include_future_pages: bool
+    pages: list[PublicationPageOut]
+    can: PublicationCan
+
+
+class PublicationHistoryEntryOut(BaseModel):
+    """An entry of the history (R17). `details.reason` only for who may authorise."""
+
+    id: UUID
+    event: str
+    actor_id: UUID | None
+    occurred_at: datetime
+    details: dict[str, JsonValue]
+
+
+class PublicationHistoryOut(BaseModel):
+    items: list[PublicationHistoryEntryOut]
+    next_cursor: str | None
 
 
 class PublicationPageRecheckOut(BaseModel):

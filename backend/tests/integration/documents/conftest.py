@@ -51,6 +51,7 @@ async def client(
         # Download links (E4.4) only sign with the organisation key: the store is never read.
         object_store=cast(ObjectStore, object()),
         key_provider=LocalKeyProvider(secrets.token_bytes(48)),
+        portal_url="https://portail.test",  # public link of a publication (E12.1c1)
     )
     try:
         async with httpx.AsyncClient(

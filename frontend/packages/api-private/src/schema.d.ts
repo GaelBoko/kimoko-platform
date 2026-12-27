@@ -1429,6 +1429,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Publications des documents lisibles
+         * @description Les publications des documents que l'appelant peut lire (`document.read`, H-21), les plus récentes d'abord, filtrables par `document_id` et `state`. Un document illisible ou d'une autre organisation donne une liste vide. `public_url` seulement pour une publication en ligne (`published`).
+         */
+        get: operations["list_publications_api_v1_publications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publications/{publication_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d'une publication, ses pages et son lien public
+         * @description `404` si l'appelant ne lit pas le document. En-tête `ETag` (version de la publication). `can` dit ce que l'appelant peut faire : retirer, suspendre, reprendre ; `update` annonce la modification des options (E12.1c2).
+         */
+        get: operations["get_publication_api_v1_publications__publication_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publications/{publication_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Historique d'une publication (R17)
+         * @description Les entrées de la plus ancienne à la plus récente, paginées par curseur. `404` si l'appelant ne lit pas le document. Le motif d'un retrait ou d'une suspension (`details.reason`) n'est donné qu'à qui peut autoriser la publication du document.
+         */
+        get: operations["get_publication_history_api_v1_publications__publication_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/content/{token}": {
         parameters: {
             query?: never;
@@ -3056,6 +3116,17 @@ export interface components {
              */
             check_run_id: string;
         };
+        /** PublicationCan */
+        PublicationCan: {
+            /** Update */
+            update: boolean;
+            /** Withdraw */
+            withdraw: boolean;
+            /** Suspend */
+            suspend: boolean;
+            /** Resume */
+            resume: boolean;
+        };
         /** PublicationCheckOverrideIn */
         PublicationCheckOverrideIn: {
             /** Reason */
@@ -3168,6 +3239,119 @@ export interface components {
             last_check_run: components["schemas"]["PublicationCheckRunOut"];
             /** Can Recheck */
             can_recheck: boolean;
+        };
+        /**
+         * PublicationHistoryEntryOut
+         * @description An entry of the history (R17). `details.reason` only for who may authorise.
+         */
+        PublicationHistoryEntryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Event */
+            event: string;
+            /** Actor Id */
+            actor_id: string | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Details */
+            details: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+        };
+        /** PublicationHistoryOut */
+        PublicationHistoryOut: {
+            /** Items */
+            items: components["schemas"]["PublicationHistoryEntryOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** PublicationListOut */
+        PublicationListOut: {
+            /** Items */
+            items: components["schemas"]["PublicationSummaryOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * PublicationOut
+         * @description A publication, its options, its pages and what the caller may do (E12.1c1).
+         */
+        PublicationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "published" | "suspended" | "withdrawn" | "expired";
+            /** Public Title */
+            public_title: string;
+            /** Public Slug */
+            public_slug: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Public Url
+             * @description Portail, seulement si `published`.
+             */
+            public_url: string | null;
+            /** License */
+            license: string | null;
+            /**
+             * Download Terms
+             * @enum {string}
+             */
+            download_terms: "view_only" | "download_allowed";
+            /** Include Future Pages */
+            include_future_pages: boolean;
+            /** Pages */
+            pages: components["schemas"]["PublicationPageOut"][];
+            can: components["schemas"]["PublicationCan"];
+        };
+        /** PublicationPageOut */
+        PublicationPageOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Number */
+            number: number;
+            /** Is Full Page */
+            is_full_page: boolean;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Withdrawn At */
+            withdrawn_at: string | null;
         };
         /** PublicationPageRecheckOut */
         PublicationPageRecheckOut: {
@@ -3440,6 +3624,50 @@ export interface components {
             state: "published" | "suspended" | "withdrawn" | "expired";
             /** Ended At */
             ended_at: string | null;
+        };
+        /**
+         * PublicationSummaryOut
+         * @description A publication in a list (E12.1c1). The options are those of its request.
+         */
+        PublicationSummaryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "published" | "suspended" | "withdrawn" | "expired";
+            /** Public Title */
+            public_title: string;
+            /** Public Slug */
+            public_slug: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Public Url
+             * @description Portail, seulement si `published`.
+             */
+            public_url: string | null;
         };
         /** PublicationSuspendIn */
         PublicationSuspendIn: {
@@ -6812,6 +7040,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicationPolicyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_publications_api_v1_publications_get: {
+        parameters: {
+            query?: {
+                document_id?: string | null;
+                state?: string | null;
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_publication_api_v1_publications__publication_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_publication_history_api_v1_publications__publication_id__history_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationHistoryOut"];
                 };
             };
             /** @description Validation Error */

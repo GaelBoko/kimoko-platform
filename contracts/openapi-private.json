@@ -6512,6 +6512,276 @@
         }
       }
     },
+    "/api/v1/publications": {
+      "get": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Publications des documents lisibles",
+        "description": "Les publications des documents que l'appelant peut lire (`document.read`, H-21), les plus récentes d'abord, filtrables par `document_id` et `state`. Un document illisible ou d'une autre organisation donne une liste vide. `public_url` seulement pour une publication en ligne (`published`).",
+        "operationId": "list_publications_api_v1_publications_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationListOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publications/{publication_id}": {
+      "get": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Détail d'une publication, ses pages et son lien public",
+        "description": "`404` si l'appelant ne lit pas le document. En-tête `ETag` (version de la publication). `can` dit ce que l'appelant peut faire : retirer, suspendre, reprendre ; `update` annonce la modification des options (E12.1c2).",
+        "operationId": "get_publication_api_v1_publications__publication_id__get",
+        "parameters": [
+          {
+            "name": "publication_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Publication Id"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publications/{publication_id}/history": {
+      "get": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Historique d'une publication (R17)",
+        "description": "Les entrées de la plus ancienne à la plus récente, paginées par curseur. `404` si l'appelant ne lit pas le document. Le motif d'un retrait ou d'une suspension (`details.reason`) n'est donné qu'à qui peut autoriser la publication du document.",
+        "operationId": "get_publication_history_api_v1_publications__publication_id__history_get",
+        "parameters": [
+          {
+            "name": "publication_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Publication Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationHistoryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/files/content/{token}": {
       "get": {
         "tags": [
@@ -10612,6 +10882,34 @@
         ],
         "title": "PublicationAuthorizedOut"
       },
+      "PublicationCan": {
+        "properties": {
+          "update": {
+            "type": "boolean",
+            "title": "Update"
+          },
+          "withdraw": {
+            "type": "boolean",
+            "title": "Withdraw"
+          },
+          "suspend": {
+            "type": "boolean",
+            "title": "Suspend"
+          },
+          "resume": {
+            "type": "boolean",
+            "title": "Resume"
+          }
+        },
+        "type": "object",
+        "required": [
+          "update",
+          "withdraw",
+          "suspend",
+          "resume"
+        ],
+        "title": "PublicationCan"
+      },
       "PublicationCheckOverrideIn": {
         "properties": {
           "reason": {
@@ -10880,6 +11178,283 @@
           "can_recheck"
         ],
         "title": "PublicationFuturePageOut"
+      },
+      "PublicationHistoryEntryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "details": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "type": "object",
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "actor_id",
+          "occurred_at",
+          "details"
+        ],
+        "title": "PublicationHistoryEntryOut",
+        "description": "An entry of the history (R17). `details.reason` only for who may authorise."
+      },
+      "PublicationHistoryOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicationHistoryEntryOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "PublicationHistoryOut"
+      },
+      "PublicationListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicationSummaryOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "PublicationListOut"
+      },
+      "PublicationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "published",
+              "suspended",
+              "withdrawn",
+              "expired"
+            ],
+            "title": "State"
+          },
+          "public_title": {
+            "type": "string",
+            "title": "Public Title"
+          },
+          "public_slug": {
+            "type": "string",
+            "title": "Public Slug"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "public_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Url",
+            "description": "Portail, seulement si `published`."
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "download_terms": {
+            "type": "string",
+            "enum": [
+              "view_only",
+              "download_allowed"
+            ],
+            "title": "Download Terms"
+          },
+          "include_future_pages": {
+            "type": "boolean",
+            "title": "Include Future Pages"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PublicationPageOut"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "can": {
+            "$ref": "#/components/schemas/PublicationCan"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "request_id",
+          "document_id",
+          "state",
+          "public_title",
+          "public_slug",
+          "published_at",
+          "ended_at",
+          "expires_at",
+          "public_url",
+          "license",
+          "download_terms",
+          "include_future_pages",
+          "pages",
+          "can"
+        ],
+        "title": "PublicationOut",
+        "description": "A publication, its options, its pages and what the caller may do (E12.1c1)."
+      },
+      "PublicationPageOut": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "is_full_page": {
+            "type": "boolean",
+            "title": "Is Full Page"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "number",
+          "is_full_page",
+          "published_at",
+          "withdrawn_at"
+        ],
+        "title": "PublicationPageOut"
       },
       "PublicationPageRecheckOut": {
         "properties": {
@@ -11603,6 +12178,99 @@
         ],
         "title": "PublicationStateOut",
         "description": "A publication after a change of state (E12.1): the public copy follows asynchronously."
+      },
+      "PublicationSummaryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Request Id"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "published",
+              "suspended",
+              "withdrawn",
+              "expired"
+            ],
+            "title": "State"
+          },
+          "public_title": {
+            "type": "string",
+            "title": "Public Title"
+          },
+          "public_slug": {
+            "type": "string",
+            "title": "Public Slug"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "public_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Url",
+            "description": "Portail, seulement si `published`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "request_id",
+          "document_id",
+          "state",
+          "public_title",
+          "public_slug",
+          "published_at",
+          "ended_at",
+          "expires_at",
+          "public_url"
+        ],
+        "title": "PublicationSummaryOut",
+        "description": "A publication in a list (E12.1c1). The options are those of its request."
       },
       "PublicationSuspendIn": {
         "properties": {

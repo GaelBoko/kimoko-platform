@@ -1,14 +1,15 @@
 """Endpoints of the publication requests (API_SPECIFICATION.md §9.6, E10.2b). No rule and no
 rights check here (CLAUDE.md §7.2): `PublicationRequestService` decides with `AccessPolicy`.
 `authorize` and `recheck` come with E10.3; the withdrawal of a publication with E12.1a, its
-suspension and resumption with E12.1b (`PublicationLifecycleService`)."""
+suspension and resumption with E12.1b (`PublicationLifecycleService`); their reading with
+E12.1c1 (`PublicationQueryService`)."""
 
 from __future__ import annotations
 
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -26,6 +27,7 @@ from kimoko.modules.identity.api import (
 from kimoko.modules.publication.domain.checks import CheckOutcome, Severity
 from kimoko.modules.publication.domain.future_pages import FuturePageState
 from kimoko.modules.publication.domain.options import RequestOptions
+from kimoko.modules.publication.domain.publication_state import PublicationState
 from kimoko.modules.publication.domain.request_state import RequestState, can_transition
 from kimoko.modules.publication.domain.scope import ScopeItem, ScopeItemType
 from kimoko.modules.publication.repositories.checks import LastRun, ResultRecord
@@ -33,12 +35,18 @@ from kimoko.modules.publication.repositories.policies import PolicyRecord
 from kimoko.modules.publication.schemas import (
     PublicationAuthorizedOut,
     PublicationAuthorizeIn,
+    PublicationCan,
     PublicationCheckOverrideIn,
     PublicationCheckOverrideOut,
     PublicationCheckResultOut,
     PublicationCheckRunOut,
     PublicationCheckTargetOut,
     PublicationFuturePageOut,
+    PublicationHistoryEntryOut,
+    PublicationHistoryOut,
+    PublicationListOut,
+    PublicationOut,
+    PublicationPageOut,
     PublicationPageRecheckOut,
     PublicationPolicyIn,
     PublicationPolicyListOut,
@@ -54,6 +62,7 @@ from kimoko.modules.publication.schemas import (
     PublicationScopeErrorOut,
     PublicationScopeItemModel,
     PublicationStateOut,
+    PublicationSummaryOut,
     PublicationSuspendIn,
     PublicationWarningOut,
     PublicationWithdrawIn,
@@ -64,6 +73,11 @@ from kimoko.modules.publication.services.lifecycle import (
     PublicationMove,
 )
 from kimoko.modules.publication.services.policies import PolicyService
+from kimoko.modules.publication.services.publications import (
+    PublicationDetail,
+    PublicationQueryService,
+    PublicationSummary,
+)
 from kimoko.modules.publication.services.requests import (
     AuthorizationStarted,
     OverrideDone,
@@ -78,6 +92,16 @@ Policy = Annotated[AccessPolicy, Depends(access_policy)]
 Cursors = Annotated[CursorCodec, Depends(cursor_codec)]
 OptionalKey = Annotated[IdempotentRequest | None, Depends(idempotency_key)]
 IfMatch = Annotated[str | None, Header(alias="If-Match")]
+
+
+def portal_url(request: Request) -> str | None:
+    """The portal address (`app.state.portal_url`, `KIMOKO_PUBLIC_URL`), for the public link;
+    None when the application was built without it (the link is then left out)."""
+    value = getattr(request.app.state, "portal_url", None)
+    return value if isinstance(value, str) else None
+
+
+PortalUrl = Annotated[str | None, Depends(portal_url)]
 
 _OPTION_FIELDS = (
     "public_title",
@@ -707,3 +731,140 @@ async def set_policy(
         policy, code, parameters=body.parameters, is_active=body.is_active, on_commit=respond
     )
     return respond.response(record)
+
+
+def _summary(item: PublicationSummary) -> PublicationSummaryOut:
+    row = item.row
+    return PublicationSummaryOut(
+        id=row.id,
+        request_id=row.request_id,
+        document_id=row.document_id,
+        state=row.state.value,
+        public_title=row.public_title,
+        public_slug=row.public_slug,
+        published_at=row.published_at,
+        ended_at=row.ended_at,
+        expires_at=row.expires_at,
+        public_url=item.public_url,
+    )
+
+
+def _publication_out(detail: PublicationDetail) -> PublicationOut:
+    row = detail.row
+    summary = _summary(PublicationSummary(row, detail.public_url))
+    return PublicationOut(
+        **summary.model_dump(),
+        license=row.license,
+        download_terms=row.download_terms,
+        include_future_pages=row.include_future_pages,
+        pages=[
+            PublicationPageOut(
+                page_id=page.page_id,
+                number=page.number,
+                is_full_page=page.is_full_page,
+                published_at=page.published_at,
+                withdrawn_at=page.withdrawn_at,
+            )
+            for page in detail.pages
+        ],
+        can=PublicationCan(
+            update=detail.can.update,
+            withdraw=detail.can.withdraw,
+            suspend=detail.can.suspend,
+            resume=detail.can.resume,
+        ),
+    )
+
+
+def _queries(
+    sessions: async_sessionmaker[AsyncSession], cursors: CursorCodec, portal: str | None
+) -> PublicationQueryService:
+    return PublicationQueryService(sessions, cursors, portal_url=portal)
+
+
+@router.get(
+    "/publications",
+    response_model=PublicationListOut,
+    summary="Publications des documents lisibles",
+    description="Les publications des documents que l'appelant peut lire (`document.read`, "
+    "H-21), les plus récentes d'abord, filtrables par `document_id` et `state`. Un document "
+    "illisible ou d'une autre organisation donne une liste vide. `public_url` seulement pour "
+    "une publication en ligne (`published`).",
+)
+async def list_publications(
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    portal: PortalUrl,
+    document_id: Annotated[UUID | None, Query()] = None,
+    state: Annotated[str | None, Query()] = None,
+    limit: Annotated[int | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
+) -> PublicationListOut:
+    try:
+        wanted = None if state is None else PublicationState(state)
+    except ValueError:
+        raise KimokoError(
+            ErrorCode.VALIDATION_ERROR, field_errors=[FieldError("state", "INVALID", "invalid")]
+        ) from None
+    page = await _queries(sessions, cursors, portal).list(
+        policy, document_id=document_id, state=wanted, limit=clamp_limit(limit), cursor=cursor
+    )
+    return PublicationListOut(
+        items=[_summary(item) for item in page.items], next_cursor=page.next_cursor
+    )
+
+
+@router.get(
+    "/publications/{publication_id}",
+    response_model=PublicationOut,
+    summary="Détail d'une publication, ses pages et son lien public",
+    description="`404` si l'appelant ne lit pas le document. En-tête `ETag` (version de la "
+    "publication). `can` dit ce que l'appelant peut faire : retirer, suspendre, reprendre ; "
+    "`update` annonce la modification des options (E12.1c2).",
+)
+async def get_publication(
+    publication_id: UUID,
+    response: Response,
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    portal: PortalUrl,
+) -> PublicationOut:
+    detail = await _queries(sessions, cursors, portal).get(policy, publication_id)
+    response.headers["ETag"] = detail.etag
+    return _publication_out(detail)
+
+
+@router.get(
+    "/publications/{publication_id}/history",
+    response_model=PublicationHistoryOut,
+    summary="Historique d'une publication (R17)",
+    description="Les entrées de la plus ancienne à la plus récente, paginées par curseur. `404` "
+    "si l'appelant ne lit pas le document. Le motif d'un retrait ou d'une suspension "
+    "(`details.reason`) n'est donné qu'à qui peut autoriser la publication du document.",
+)
+async def get_publication_history(
+    publication_id: UUID,
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    limit: Annotated[int | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
+) -> PublicationHistoryOut:
+    page = await _queries(sessions, cursors, None).history(
+        policy, publication_id, limit=clamp_limit(limit), cursor=cursor
+    )
+    return PublicationHistoryOut(
+        items=[
+            PublicationHistoryEntryOut(
+                id=entry.id,
+                event=entry.event,
+                actor_id=entry.actor_id,
+                occurred_at=entry.occurred_at,
+                details=dict(entry.details),
+            )
+            for entry in page.items
+        ],
+        next_cursor=page.next_cursor,
+    )

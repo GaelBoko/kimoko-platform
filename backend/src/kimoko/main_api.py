@@ -74,6 +74,7 @@ def build_app(
     key_provider: KeyProvider | None = None,
     page_archive: PageArchiveService | None = None,
     renderer: WeasyPrintRenderer | None = None,
+    portal_url: str | None = None,
 ) -> FastAPI:
     """Application around an existing engine and, once wired, the token verifier.
 
@@ -127,6 +128,8 @@ def build_app(
         app.state.page_archive = page_archive
     if cursors is not None:  # signed pagination cursors (API_SPECIFICATION.md §6)
         app.state.cursors = cursors
+    if portal_url is not None:  # public link of a publication (publication, E12.1c1)
+        app.state.portal_url = portal_url
     if identity_provider is not None:  # accounts and mfa-required group (identity, E1.5c)
         app.state.identity_provider = identity_provider
     probes = [database_probe(engine)]
@@ -197,6 +200,7 @@ def create_app(settings: ApiSettings) -> FastAPI:
         key_provider=provider,
         page_archive=page_archive,
         renderer=renderer,
+        portal_url=str(settings.kimoko_public_url),
     )
 
 
