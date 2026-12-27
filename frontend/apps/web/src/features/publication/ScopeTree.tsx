@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { FOLD_AFTER, FOLDED_SHOWN } from "./constants";
 import { PageScopeRow } from "./PageScopeRow";
 import type { ArchivedPage, RequestRecord } from "./queries";
-import type { ScopeDraft, ScopeUpdate } from "./scope";
+import { leavesBlocksOut, type ScopeDraft, type ScopeUpdate } from "./scope";
 
 export function ScopeTree({
   pages,
@@ -27,6 +27,7 @@ export function ScopeTree({
       .filter((page) => page.blocks !== "all")
       .map((page) => page.page_id),
   );
+  const detailed = draft.mode === "selection" || (record !== undefined && leavesBlocksOut(record));
   return (
     <>
       <ul className="pub-tree" aria-label={t("publication.scope.pages")}>
@@ -36,6 +37,7 @@ export function ScopeTree({
             page={page}
             draft={draft}
             partial={partial.has(page.id)}
+            detailed={detailed}
             onChange={onChange}
           />
         ))}

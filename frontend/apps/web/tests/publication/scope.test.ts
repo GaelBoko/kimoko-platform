@@ -135,6 +135,65 @@ describe("scope read back", () => {
     expect(bodyOf(form).scope).toEqual(record.scope);
   });
 
+  it("a whole document less some blocks keeps them out, with its future pages", () => {
+    const record = request({
+      include_future_pages: true,
+      scope: [
+        { type: "document", excluded: false },
+        { type: "page", page_id: "p2", excluded: true },
+        { type: "block", block_id: "b2", excluded: true },
+      ],
+    });
+    const form = formOf(record);
+    expect(form.scope).toMatchObject({ mode: "all", excludedBlocks: ["b2"] });
+    expect(bodyOf(form)).toMatchObject({ scope: record.scope, include_future_pages: true });
+    // Its blocks are chosen as in a selection.
+    const { scope } = form;
+    expect(pageBox(scope, "p1", null, true)).toBe("mixed");
+    expect(pageBox(scope, "p1", ["b1", "b2"], true)).toBe("mixed");
+    expect(toggleBlock(scope, "p1", "b2", true, ["b1", "b2"]).excludedBlocks).toEqual([]);
+    expect(togglePage(scope, "p1", true, ["b1", "b2"]).excludedBlocks).toEqual([]);
+    expect(toggleBlock(scope, "p1", "b1", false, ["b1", "b2"])).toMatchObject({
+      excludedPages: ["p2", "p1"],
+      excludedBlocks: [],
+    });
+    expect(toggleBlock(scope, "p2", "b3", true, ["b3", "b4"])).toMatchObject({
+      excludedPages: [],
+      excludedBlocks: ["b2", "b4"],
+    });
+    expect(switchMode(scope, "selection", ["p1", "p2"])).toMatchObject({
+      selectedPages: ["p1"],
+      excludedBlocks: ["b2"],
+    });
+  });
+
+  it("a block included alone is never widened to the document", () => {
+    const form = formOf(
+      request({
+        scope: [
+          { type: "document", excluded: false },
+          { type: "block", block_id: "b1", excluded: false },
+        ],
+      }),
+    );
+    expect(form.scope.mode).toBe("selection");
+    expect(bodyOf(form)).toMatchObject({ scope: [], include_future_pages: false });
+  });
+
+  it("a page both included and left out stays out, as in the API", () => {
+    const draft = fromRequest(
+      request({
+        scope: [
+          { type: "document", excluded: false },
+          { type: "page", page_id: "p1", excluded: false },
+          { type: "page", page_id: "p2", excluded: false },
+          { type: "page", page_id: "p2", excluded: true },
+        ],
+      }),
+    );
+    expect(draft).toMatchObject({ mode: "selection", selectedPages: ["p1"] });
+  });
+
   it("names the pages a refusal lists, or none when one is unknown", () => {
     const pages = [
       { id: "p1", number: 1 },
