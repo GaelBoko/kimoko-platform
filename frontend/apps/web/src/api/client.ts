@@ -9,7 +9,8 @@ import { IDEMPOTENCY_HEADER, newIdempotencyKey } from "./idempotency";
 export const ORGANIZATION_HEADER = "X-Organization-Id";
 
 export interface ApiClientHooks {
-  accessToken(): string | null;
+  /** Token of the request; given the one the API `refused`, a newer one if there is any. */
+  accessToken(refused?: string): string | null | Promise<string | null>;
   /** Active organization sent as `X-Organization-Id`, unless the call sets it itself. */
   organizationId(): string | null;
   onUnauthenticated(): void;
@@ -53,12 +54,27 @@ export async function problemCode(response: Response): Promise<string | null> {
 }
 
 export function createApiClient(hooks: ApiClientHooks, baseUrl: string): PrivateApiClient {
-  const client = createPrivateApiClient({ baseUrl });
+  const client = createPrivateApiClient({
+    baseUrl,
+    async fetch(request) {
+      // Sending consumes the body: the copy serves the second and last try. A 401 is answered
+      // before the action runs, so a write goes again as it was, with its Idempotency-Key.
+      const again = request.clone();
+      const response = await globalThis.fetch(request);
+      const refused = request.headers.get("Authorization")?.replace(/^Bearer /, "");
+      if (response.status !== 401 || refused === undefined) return response;
+      const token = await hooks.accessToken(refused);
+      if (token === null || token === refused) return response;
+      again.headers.set("Authorization", `Bearer ${token}`);
+      return globalThis.fetch(again);
+    },
+  });
   client.use({
-    onRequest({ request }) {
-      const token = hooks.accessToken();
-      if (token) request.headers.set("Authorization", `Bearer ${token}`);
+    async onRequest({ request }) {
+      // Before any wait: a renewal may be slow, and the user may switch organization meanwhile.
       const organization = hooks.organizationId();
+      const token = await hooks.accessToken();
+      if (token) request.headers.set("Authorization", `Bearer ${token}`);
       if (organization && !request.headers.has(ORGANIZATION_HEADER)) {
         request.headers.set(ORGANIZATION_HEADER, organization);
       }

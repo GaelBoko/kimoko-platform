@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { textToDoc } from "../src/features/documents/richText";
@@ -120,6 +120,26 @@ describe("sensitivity and consents of a block (F7, H-11, INV-12)", () => {
     expect(list.textContent).toContain("Droit à l'image · Archivage et publication");
     expect(list.textContent).toContain("Valide");
     await expectAccessible();
+  });
+
+  it("keeps the names already read when reading them again fails", async () => {
+    const state: State = { sensitivity: "none", consents: [listed()], names: true };
+    const fetch = await openEditor(state);
+    open();
+    press("Consentements de la page");
+    await screen.findByRole("list", { name: "Consentements du bloc 1" });
+    const reads = () => fetch.mock.calls.filter(([r]) => r.url.includes("/consents?")).length;
+    await waitFor(() => expect(reads()).toBe(2));
+    state.names = false;
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+      window.dispatchEvent(new Event("online"));
+    });
+    await waitFor(() => expect(reads()).toBe(4));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    const lists = screen.getAllByRole("list", { name: "Consentements du bloc 1" });
+    expect(lists.map((list) => list.textContent?.includes("Personne Fictive"))).toEqual([true]);
+    expect(screen.queryByRole("note")).toBeNull();
   });
 
   it("saves the sensitivity with the If-Match of the page", async () => {

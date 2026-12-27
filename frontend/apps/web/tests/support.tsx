@@ -35,12 +35,13 @@ export function fakeClient(
     getUser: vi.fn().mockResolvedValue(user),
     signinRedirect: vi.fn().mockResolvedValue(undefined),
     signinRedirectCallback: vi.fn().mockResolvedValue(signedIn()),
+    signinSilent: vi.fn().mockResolvedValue(null),
     signoutRedirect: vi.fn().mockResolvedValue(undefined),
     removeUser: vi.fn().mockResolvedValue(undefined),
     events: {
       addUserLoaded: () => () => undefined,
       addUserUnloaded: () => () => undefined,
-      addSilentRenewError: () => () => undefined,
+      addAccessTokenExpiring: () => () => undefined,
     },
   };
 }

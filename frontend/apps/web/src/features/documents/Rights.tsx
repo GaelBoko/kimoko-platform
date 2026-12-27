@@ -195,7 +195,7 @@ function Panel({
       />
       <h5 className="m-0 mt-2 font-semibold">{t("rights.consents")}</h5>
       {found.isPending && <p role="status">{t("rights.loading")}</p>}
-      {found.isError && (
+      {found.isError && items === undefined && (
         <>
           <p className="muted" role="note">
             {t("rights.namesHidden")}
@@ -790,7 +790,7 @@ export function PageConsents({
           <div className="grid gap-2 border border-t-3 border-solid border-rule border-t-late bg-sheet px-4 pb-4">
             <p className="muted mb-0 mt-3">{t("rights.pageIntro")}</p>
             {found.isPending && <p role="status">{t("rights.loading")}</p>}
-            {found.isError && (
+            {found.isError && items === undefined && (
               <p className="muted" role="note">
                 {t("rights.namesHidden")}
               </p>
