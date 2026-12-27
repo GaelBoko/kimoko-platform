@@ -1458,6 +1458,8 @@ Organisation principale (`is_main = true`) avec ses paramètres par défaut (`se
 
 `kimoko seed-dev` (environnement `dev` uniquement, refusé ailleurs) : deux organisations fictives, utilisateurs de chaque rôle, documents dans tous les états, publications, chaînes canari. Aucune donnée réelle.
 
+**État réel (E11.8, ADR 0082)** : `seed-dev` crée seulement l'organisation canari (même logique que `kimoko bootstrap-canary`, acceptée en `dev` et `staging`). Le jeu complet décrit ci-dessus n'est pas réalisé et reste à planifier.
+
 ---
 
 ## 19. Tables réservées des phases 2 à 4
