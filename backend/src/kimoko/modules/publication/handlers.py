@@ -11,6 +11,10 @@ the campaign of each future page of a publication « document entier » (R15, H-
 archived, and the pages archived while the request was checked, which the publisher left out
 (INV-11). Also on `default`, for the same rules on files.
 
+`publication.on_publication_resumed` (E12.1b, ADR 0084) catches up, on resumption after a
+suspension, the future pages left aside meanwhile: those already ready are announced again, then
+the pages archived during the suspension get their campaign.
+
 `publication.on_page_recheck_requested` (E11.7c, ADR 0081) fills the campaign a person opened for
 a blocked future page; the page then follows its outcome like any future page.
 """
@@ -28,9 +32,14 @@ from kimoko.modules.publication.events import (
     PublicationPageRecheckRequested,
     PublicationPublished,
     PublicationRecheckRequested,
+    PublicationResumed,
 )
 from kimoko.modules.publication.services.campaigns import PageExaminer, complete_campaign
-from kimoko.modules.publication.services.future_pages import check_future_pages, fill_page_recheck
+from kimoko.modules.publication.services.future_pages import (
+    announce_ready_pages,
+    check_future_pages,
+    fill_page_recheck,
+)
 from kimoko.modules.storage.api import key_provider, object_store
 
 blueprint = procrastinate.Blueprint()
@@ -96,6 +105,27 @@ async def on_publication_published(
     assert received.organization_id is not None
     await check_future_pages(
         uow, received.organization_id, received.event.document_id, examiner=_examiner(received)
+    )
+
+
+@event_handler(
+    blueprint, PublicationResumed, name="publication.on_publication_resumed", queue="default"
+)
+async def on_publication_resumed(
+    uow: UnitOfWork, received: ReceivedEvent[PublicationResumed]
+) -> None:
+    """First the pages whose campaign was ready during the suspension (the publisher skipped
+    them), then the campaigns of the pages archived meanwhile (each announces its own)."""
+    assert received.organization_id is not None
+    event = received.event
+    await announce_ready_pages(
+        uow,
+        received.organization_id,
+        request_id=event.request_id,
+        publication_id=event.publication_id,
+    )
+    await check_future_pages(
+        uow, received.organization_id, event.document_id, examiner=_examiner(received)
     )
 
 

@@ -541,7 +541,10 @@ Réalisation (E6.1a) : `ingestion.recognize_page` ne traite que le **texte natif
 | `publication.on_document_sealed` | publication | `DocumentSealed` | Non codé (E11.7a, ADR 0079) : après le scellement, plus aucune page ne s'archive (INV-10), donc plus de page future |
 | `publication.on_page_withdrawn` | publication | `PageWithdrawn` | Remplace la page publique par la mention de retrait |
 | `publication.on_consent_revoked` | publication | `ConsentRevoked` | Retire les pages concernées |
-| `publication.unpublish` | publication | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended` | Désactive / supprime la copie publique, purge le cache, OAI-PMH `deleted`. Réalisation (E12.1a, ADR 0083) : un nom de tâche par évènement (`publication.unpublish`, `publication.unpublish_expired`), même corps ; suit l'état privé du moment, supprime `pub`, les objets du bucket `public` de la publication, marque `deleted_at` les fichiers privés ; rejouable |
+| `publication.unpublish` | publication | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended` | Désactive / supprime la copie publique, purge le cache, OAI-PMH `deleted`. Réalisation (E12.1a, ADR 0083) : un nom de tâche par évènement (`publication.unpublish`, `publication.unpublish_expired`, `publication.unpublish_suspended`), même corps ; suit l'état privé du moment, supprime `pub`, les objets du bucket `public` de la publication, marque `deleted_at` les fichiers privés ; rejouable |
+| `publication.unpublish_suspended` | publication | `PublicationSuspended` | Même purge que `publication.unpublish`, sans marquer `deleted_at` des fichiers privés (état non terminal) ; un nom de tâche par évènement (E12.1b, ADR 0084) |
+| `publication.republish` | publication | `PublicationResumed` | Refait la copie enregistrée à l'identique (logique de `publisher rebuild`, ADR 0073), sans relancer les contrôles ; si elle ne peut plus l'être, la tâche échoue visiblement (ADR 0084) |
+| `publication.on_publication_resumed` | default | `PublicationResumed` | Rattrape les pages archivées pendant la suspension (campagnes H-03) et réémet `PublicationPageReady` pour les pages prêtes non publiées (ADR 0084) |
 | `publication.expire_due` | publication | Quotidienne | Traite les `expires_at` dépassés : une transaction par publication, acteur `system:publication-expiry` (E12.1a, ADR 0083) |
 | `storage.on_page_withdrawn` | default | `PageWithdrawn` avec effacement cryptographique | Destruction de la clé de page |
 | `storage.fixity_sweep` | fixity | Quotidienne (E13.2 ; la vérification ciblée d'un objet, `kimoko storage verify-file`, existe dès E3.6) | Vérifie une fraction des objets `archive` sur chaque copie (100 % en 30 jours) |
@@ -732,7 +735,7 @@ La demande reste `published`.
 |---|---|---|
 | Retrait | `POST /publications/{id}/withdraw` | `is_active=false`, suppression de `pub.search_entry` et des objets `public` (H-23), purge du cache, OAI-PMH `deleted` |
 | Expiration | `publication.expire_due` | Identique au retrait |
-| Suspension (modération, H-12) | `POST /publications/{id}/suspend` (org_admin, platform_operator) | `is_active=false`, objets conservés, reprise possible |
+| Suspension (modération, H-12) | `POST /publications/{id}/suspend` (org_admin, platform_operator) | Zone publique purgée comme un retrait (`pub`, objets `public`, cache, OAI-PMH `deleted`) ; enregistrements privés conservés ; la reprise refait la copie à l'identique, sans recontrôle (ADR 0084) |
 | Révocation d'un consentement | `ConsentRevoked` | Retrait des pages concernées |
 
 L'historique et les empreintes restent dans `publication_history`. **La page archivée n'est jamais touchée.**

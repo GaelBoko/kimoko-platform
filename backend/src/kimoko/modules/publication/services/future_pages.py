@@ -14,6 +14,10 @@ after the request's campaign and not handled yet gets a campaign of its own, lim
   history and a notification to the author who asked for the publication (R14).
 
 The rules that read the files need the `examiner`; without one they are `skipped`, never passed.
+
+`announce_ready_pages` (E12.1b, ADR 0084), on resumption after a suspension: a page whose latest
+campaign was ready while the publication was suspended was left aside by the publisher and would
+never be checked again; `PublicationPageReady` is sent again for it (the publisher checks again).
 """
 
 from __future__ import annotations
@@ -30,6 +34,7 @@ from kimoko.core.events import Outbox
 from kimoko.core.notifications import Notifier, notification_kind
 from kimoko.modules.documents.api import read_scope_catalog
 from kimoko.modules.identity.api import organization_settings
+from kimoko.modules.publication.domain.checks import Severity
 from kimoko.modules.publication.domain.future_pages import (
     FuturePage,
     auto_publish_enabled,
@@ -40,6 +45,7 @@ from kimoko.modules.publication.domain.request_state import RequestState
 from kimoko.modules.publication.domain.scope import ScopeItem, ScopeItemType
 from kimoko.modules.publication.events import PublicationPageReady
 from kimoko.modules.publication.repositories import checks, publications, requests
+from kimoko.modules.publication.repositories.policies import read_active_policies
 from kimoko.modules.publication.repositories.requests import RequestRecord
 from kimoko.modules.publication.services.campaigns import (
     CampaignOutcome,
@@ -51,6 +57,7 @@ __all__ = [
     "FUTURE_PAGES_ACTOR",
     "NEEDS_CORRECTION",
     "FuturePageOutcome",
+    "announce_ready_pages",
     "check_future_pages",
     "fill_page_recheck",
 ]
@@ -127,6 +134,51 @@ async def _check_request(
             )
         )
     return outcomes
+
+
+async def announce_ready_pages(
+    uow: UnitOfWork, organization_id: UUID, *, request_id: UUID, publication_id: UUID
+) -> list[UUID]:
+    """The pages announced again, in page id order: the latest campaign of each is finished and
+    ready (INV-11) and the page is not in the publication. None while the request or the
+    publication is not `published`, the request no longer follows the whole document or the
+    organisation turned the automatic publication off (H-03)."""
+    org = organization_id
+    request = await requests.read(uow.session, org, request_id, lock=True)
+    if request is None or request.state is not RequestState.PUBLISHED:
+        return []
+    if await publications.online_publication(uow.session, org, request_id) != publication_id:
+        return []
+    if not auto_publish_enabled(await organization_settings(uow, org)):
+        return []
+    items = await requests.list_scope(uow.session, org, request_id)
+    if not follows_whole_document(items, include_future_pages=request.options.include_future_pages):
+        return []
+    blocking = {
+        p.code
+        for p in await read_active_policies(uow.session, org)
+        if p.severity is Severity.BLOCKING
+    }
+    published = await publications.published_pages(uow.session, org, publication_id)
+    runs = await checks.last_page_runs(uow.session, org, request_id)
+    announced: list[UUID] = []
+    for page_id in sorted(runs):
+        run = runs[page_id]
+        if page_id in published or not run.ready(blocking):
+            continue
+        await Outbox().add(
+            uow,
+            FUTURE_PAGES_ACTOR,
+            PublicationPageReady(
+                request_id=request_id,
+                publication_id=publication_id,
+                document_id=request.document_id,
+                page_id=page_id,
+                run_id=run.id,
+            ),
+        )
+        announced.append(page_id)
+    return announced
 
 
 async def fill_page_recheck(

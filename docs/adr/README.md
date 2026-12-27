@@ -97,6 +97,7 @@
 | 0081 | Décision humaine sur une page future bloquée | proposé | E11.7c | [0081-decision-humaine-sur-une-page-future-bloquee.md](0081-decision-humaine-sur-une-page-future-bloquee.md) |
 | 0082 | Organisation canari hors production et test anti-fuite en CI | proposé | E11.8 | [0082-organisation-canari-hors-production.md](0082-organisation-canari-hors-production.md) |
 | 0083 | Retrait et expiration d'une publication | accepté | E12.1a | [0083-retrait-et-expiration-d-une-publication.md](0083-retrait-et-expiration-d-une-publication.md) |
+| 0084 | Suspension et reprise d'une publication | accepté | E12.1b | [0084-suspension-et-reprise-d-une-publication.md](0084-suspension-et-reprise-d-une-publication.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

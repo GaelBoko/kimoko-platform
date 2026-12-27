@@ -14,6 +14,11 @@ whose own campaign is ready (`PublicationPageReady`, R15, H-03), with the same r
 `publication.unpublish` and `publication.unpublish_expired` (E12.1a, ADR 0083) delete the public
 copy of a publication withdrawn (`PublicationWithdrawn`) or expired (`PublicationExpired`), H-23;
 they need the public zone only. Two task names, one body: a handler takes a single event type.
+
+`publication.unpublish_suspended` (E12.1b, ADR 0084) does the same on `PublicationSuspended`: the
+public copy goes, the private file records keep a null `deleted_at` (the state is not an end).
+`publication.republish` makes the recorded copy again on `PublicationResumed` (`publisher
+rebuild` for one publication); it needs the settings of `worker-publisher`, like publishing.
 """
 
 from __future__ import annotations
@@ -34,11 +39,14 @@ from kimoko.modules.publication.events import (
     PublicationExpired,
     PublicationPageReady,
     PublicationReady,
+    PublicationResumed,
+    PublicationSuspended,
     PublicationWithdrawn,
 )
 from kimoko.modules.publication.providers.public_copy_maker import PublicCopyMaker
 from kimoko.modules.publication.publisher.ending import clear_public_copy
 from kimoko.modules.publication.publisher.future_pages import add_future_page
+from kimoko.modules.publication.publisher.rebuild import republish_publication
 from kimoko.modules.publication.publisher.service import (
     PublishTools,
     WordPositionsReader,
@@ -52,8 +60,10 @@ __all__ = [
     "blueprint",
     "generate_public_copy",
     "publish_tools",
+    "republish",
     "unpublish",
     "unpublish_expired",
+    "unpublish_suspended",
 ]
 
 blueprint = procrastinate.Blueprint()
@@ -179,4 +189,39 @@ async def unpublish_expired(uow: UnitOfWork, received: ReceivedEvent[Publication
         received.event.publication_id,
         "publication.unpublish_expired",
         received.resources.public_zone,
+    )
+
+
+@event_handler(
+    blueprint, PublicationSuspended, name="publication.unpublish_suspended", queue="publication"
+)
+async def unpublish_suspended(
+    uow: UnitOfWork, received: ReceivedEvent[PublicationSuspended]
+) -> None:
+    await _unpublish(
+        uow,
+        received.organization_id,
+        received.event.publication_id,
+        "publication.unpublish_suspended",
+        received.resources.public_zone,
+    )
+
+
+@event_handler(blueprint, PublicationResumed, name="publication.republish", queue="publication")
+async def republish(uow: UnitOfWork, received: ReceivedEvent[PublicationResumed]) -> None:
+    assert received.organization_id is not None  # a publication belongs to an organisation
+    zone = received.resources.public_zone
+    if not isinstance(zone, PublicZone) or zone.settings is None:
+        raise RuntimeError("publication.republish runs in worker-publisher only")
+    publication_id = received.event.publication_id
+    maker = PublicCopyMaker()
+    try:
+        made = await republish_publication(
+            uow, zone, publish_tools(zone.settings, maker), received.organization_id, publication_id
+        )
+    finally:
+        maker.close()
+    _log.info(
+        "publication_republished" if made else "publication_republish_skipped",
+        publication_id=str(publication_id),
     )

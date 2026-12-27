@@ -37,6 +37,7 @@ __all__ = [
     "active_publication_by_slug",
     "active_publication_ids",
     "add_page",
+    "mark_republished",
     "page_id_by_number",
     "publication_is_active",
     "withdraw_publication",
@@ -223,6 +224,19 @@ async def add_page(
         )
     params = {"publication_id": publication.id, "at": at}
     await session.execute(_RECOUNT, params)
+    await session.execute(_TOUCH_OAI, params)
+
+
+_TOUCH_PUBLICATION: Final = text(
+    "UPDATE pub.publication SET updated_at = :at WHERE id = :publication_id AND is_active"
+)
+
+
+async def mark_republished(session: AsyncSession, publication_id: UUID, *, at: datetime) -> None:
+    """A copy made again after a suspension (E12.1b): `updated_at` and the OAI datestamp moved to
+    `at`, so an incremental harvest that saw the deletion sees the record come back."""
+    params = {"publication_id": publication_id, "at": at}
+    await session.execute(_TOUCH_PUBLICATION, params)
     await session.execute(_TOUCH_OAI, params)
 
 

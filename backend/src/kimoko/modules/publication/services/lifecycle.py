@@ -1,4 +1,5 @@
-"""End of life of a publication (DOMAIN_MODEL.md §9.15, R17, H-23; E12.1a, ADR 0083).
+"""Life of a publication online (DOMAIN_MODEL.md §9.15, R17, H-23; E12.1a, ADR 0083; E12.1b,
+ADR 0084).
 
 - `withdraw`: a person withdraws a `published` or `suspended` publication. The document is read
   with the rights of the caller and locked, then `publication.withdraw` is required (author of the
@@ -6,12 +7,16 @@
 - `expire_due`: the daily task (`publication.expire_due`) moves to `expired` every
   `published` publication whose `expires_at` has passed, one transaction each. `public-api`
   already hides it from that instant (API-17); the task deletes its public copy.
+- `suspend` (moderation, H-12) and `resume` (DOM-11): the administrator of the organisation
+  (`publication.suspend`; anyone else: `404`) moves a `published` publication to `suspended`
+  (reason: 10 to 1000 characters) and back. The publisher deletes the public copy on suspension
+  and makes the recorded copy again on resumption; `ended_at` stays null.
 
-Both, in one transaction: the request then the publication locked (the order of the publisher,
-ADR 0080), the state of both moved with `ended_at`, the history entry (`WITHDRAWN` with the reason
-and the member, or `EXPIRED` by the system), the journal (identifiers, states and the length of
-the reason, never its text) and `PublicationWithdrawn` or `PublicationExpired` in the outbox.
-The publisher alone deletes the public copy (INV-3); the archived pages are never touched
+All, in one transaction: the request then the publication locked (the order of the publisher,
+ADR 0080), the state of both moved (`ended_at` for an end), the history entry (`WITHDRAWN` or
+`SUSPENDED` with the reason and the member, `RESUMED` with the member, `EXPIRED` by the system),
+the journal (identifiers, states and the length of the reason, never its text) and the event in
+the outbox. The publisher alone writes the public zone (INV-3); the archived pages are never touched
 (INV-1).
 """
 
@@ -38,17 +43,23 @@ from kimoko.core.security.permissions import Permission
 from kimoko.modules.documents.api import read_publishable_document
 from kimoko.modules.publication.domain.override import require_reason
 from kimoko.modules.publication.domain.publication_state import (
+    ENDED_STATES,
     PublicationState,
     can_move,
     require_move,
 )
 from kimoko.modules.publication.domain.request_state import RequestState, require_transition
-from kimoko.modules.publication.events import PublicationExpired, PublicationWithdrawn
+from kimoko.modules.publication.events import (
+    PublicationExpired,
+    PublicationResumed,
+    PublicationSuspended,
+    PublicationWithdrawn,
+)
 from kimoko.modules.publication.repositories import publications, requests
 from kimoko.modules.publication.repositories.publications import PublicationRecord
 from kimoko.modules.publication.repositories.requests import RequestRecord
 
-__all__ = ["EXPIRY_ACTOR", "PublicationEnd", "PublicationLifecycleService"]
+__all__ = ["EXPIRY_ACTOR", "PublicationLifecycleService", "PublicationMove"]
 
 EXPIRY_ACTOR: Final = AuditActor.system_actor("system:publication-expiry")
 _log = structlog.get_logger(__name__)
@@ -56,23 +67,29 @@ _log = structlog.get_logger(__name__)
 _HISTORY: Final = {
     PublicationState.WITHDRAWN: publications.WITHDRAWN,
     PublicationState.EXPIRED: publications.EXPIRED,
+    PublicationState.SUSPENDED: publications.SUSPENDED,
+    PublicationState.PUBLISHED: publications.RESUMED,
 }
 _EVENT: Final = {
     PublicationState.WITHDRAWN: PublicationWithdrawn,
     PublicationState.EXPIRED: PublicationExpired,
+    PublicationState.SUSPENDED: PublicationSuspended,
+    PublicationState.PUBLISHED: PublicationResumed,
 }
 _OPERATION: Final = {
     PublicationState.WITHDRAWN: AuditOperation.PUBLICATION_WITHDRAWN,
     PublicationState.EXPIRED: AuditOperation.PUBLICATION_EXPIRED,
+    PublicationState.SUSPENDED: AuditOperation.PUBLICATION_SUSPENDED,
+    PublicationState.PUBLISHED: AuditOperation.PUBLICATION_RESUMED,
 }
 
 
 @dataclass(frozen=True, slots=True)
-class PublicationEnd:
+class PublicationMove:
     publication_id: UUID
     request_id: UUID
     state: PublicationState
-    ended_at: datetime
+    ended_at: datetime | None  # set for `withdrawn` and `expired` only
 
 
 class PublicationLifecycleService:
@@ -85,9 +102,68 @@ class PublicationLifecycleService:
         publication_id: UUID,
         reason: str,
         *,
-        on_commit: CommitHook[PublicationEnd] | None = None,
-    ) -> PublicationEnd:
+        on_commit: CommitHook[PublicationMove] | None = None,
+    ) -> PublicationMove:
         text = require_reason(reason)
+        return await self._by_member(
+            policy,
+            publication_id,
+            Permission.PUBLICATION_WITHDRAW,
+            PublicationState.WITHDRAWN,
+            history={"reason": text},
+            journal={"reason_length": len(text)},
+            on_commit=on_commit,
+        )
+
+    async def suspend(
+        self,
+        policy: AccessPolicy,
+        publication_id: UUID,
+        reason: str,
+        *,
+        on_commit: CommitHook[PublicationMove] | None = None,
+    ) -> PublicationMove:
+        text = require_reason(reason)
+        return await self._by_member(
+            policy,
+            publication_id,
+            Permission.PUBLICATION_SUSPEND,
+            PublicationState.SUSPENDED,
+            history={"reason": text},
+            journal={"reason_length": len(text)},
+            on_commit=on_commit,
+        )
+
+    async def resume(
+        self,
+        policy: AccessPolicy,
+        publication_id: UUID,
+        *,
+        on_commit: CommitHook[PublicationMove] | None = None,
+    ) -> PublicationMove:
+        return await self._by_member(
+            policy,
+            publication_id,
+            Permission.PUBLICATION_SUSPEND,
+            PublicationState.PUBLISHED,
+            history={},
+            journal={},
+            on_commit=on_commit,
+        )
+
+    async def _by_member(
+        self,
+        policy: AccessPolicy,
+        publication_id: UUID,
+        permission: Permission,
+        target: PublicationState,
+        *,
+        history: Mapping[str, JsonValue],
+        journal: Mapping[str, str | int],
+        on_commit: CommitHook[PublicationMove] | None,
+    ) -> PublicationMove:
+        """The document read with the caller's rights and locked, then `permission` required on
+        it (`404` otherwise: the publication is reached through its document)."""
         organization_id = policy.context.organization_id
         user_id = policy.context.user_id
         if organization_id is None or user_id is None:
@@ -99,21 +175,21 @@ class PublicationLifecycleService:
             if found is None:
                 raise NotFoundError()
             document = await read_publishable_document(uow, policy, found.document_id, lock=True)
-            policy.require(Permission.PUBLICATION_WITHDRAW, document.target)
+            policy.require(permission, document.target)
             request, publication = await _locked(uow, organization_id, found)
-            ended = await _end(
+            moved = await _move(
                 uow,
                 AuditActor.of(policy.context),
                 request,
                 publication,
-                PublicationState.WITHDRAWN,
+                target,
                 actor_id=user_id,
-                history={"reason": text},
-                journal={"reason_length": len(text)},
+                history=history,
+                journal=journal,
             )
             if on_commit is not None:
-                await on_commit(uow, ended)
-        return ended
+                await on_commit(uow, moved)
+        return moved
 
     async def expire_due(self, organization_ids: Iterable[UUID]) -> int:
         """The number of publications expired. An organisation's failure stops the run (the job
@@ -144,7 +220,7 @@ class PublicationLifecycleService:
         ):
             return False  # withdrawn, suspended or prolonged meanwhile
         expires_at = publication.expires_at.isoformat()
-        await _end(
+        await _move(
             uow,
             EXPIRY_ACTOR,
             request,
@@ -170,7 +246,7 @@ async def _locked(
     return request, publication
 
 
-async def _end(
+async def _move(
     uow: UnitOfWork,
     actor: AuditActor,
     request: RequestRecord,
@@ -180,12 +256,13 @@ async def _end(
     actor_id: UUID | None,
     history: Mapping[str, JsonValue],
     journal: Mapping[str, str | int],
-) -> PublicationEnd:
+) -> PublicationMove:
     require_move(publication.state, target)
     require_transition(request.state, RequestState(target.value))
     org = request.organization_id
     now = clock.now()
-    await publications.end_publication(uow.session, org, publication.id, target, at=now)
+    ended_at = now if target in ENDED_STATES else None
+    await publications.move_publication(uow.session, org, publication.id, target, ended_at=ended_at)
     await requests.set_state(uow.session, org, request.id, RequestState(target.value), at=now)
     await publications.insert_history(
         uow.session,
@@ -220,4 +297,4 @@ async def _end(
             **journal,
         },
     )
-    return PublicationEnd(publication.id, request.id, target, now)
+    return PublicationMove(publication.id, request.id, target, ended_at)

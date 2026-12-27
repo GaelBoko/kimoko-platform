@@ -1,7 +1,7 @@
 """Endpoints of the publication requests (API_SPECIFICATION.md §9.6, E10.2b). No rule and no
 rights check here (CLAUDE.md §7.2): `PublicationRequestService` decides with `AccessPolicy`.
-`authorize` and `recheck` come with E10.3; the withdrawal of a publication with E12.1a
-(`PublicationLifecycleService`)."""
+`authorize` and `recheck` come with E10.3; the withdrawal of a publication with E12.1a, its
+suspension and resumption with E12.1b (`PublicationLifecycleService`)."""
 
 from __future__ import annotations
 
@@ -54,13 +54,14 @@ from kimoko.modules.publication.schemas import (
     PublicationScopeErrorOut,
     PublicationScopeItemModel,
     PublicationStateOut,
+    PublicationSuspendIn,
     PublicationWarningOut,
     PublicationWithdrawIn,
 )
 from kimoko.modules.publication.services.future_page_decisions import PageRecheckStarted
 from kimoko.modules.publication.services.lifecycle import (
-    PublicationEnd,
     PublicationLifecycleService,
+    PublicationMove,
 )
 from kimoko.modules.publication.services.policies import PolicyService
 from kimoko.modules.publication.services.requests import (
@@ -516,7 +517,7 @@ async def recheck_future_page(
     return respond.response(started)
 
 
-def _ended(ended: PublicationEnd) -> StoredResponse:
+def _ended(ended: PublicationMove) -> StoredResponse:
     return idempotency.render(
         202,
         PublicationStateOut(
@@ -552,6 +553,56 @@ async def withdraw_publication(
         policy, publication_id, body.reason, on_commit=respond
     )
     return respond.response(ended)
+
+
+@router.post(
+    "/publications/{publication_id}/suspend",
+    status_code=202,
+    response_model=PublicationStateOut,
+    summary="Suspendre une publication (modération, H-12)",
+    description="`Idempotency-Key` obligatoire (`428`). Réservé à l'administrateur de "
+    "l'organisation ; tout autre appelant : `404`. Corps `{ reason }`, 10 à 1000 caractères "
+    "(`422 VALIDATION_ERROR`). `409 PUBLICATION_INVALID_TRANSITION` hors `published`. La "
+    "publication et sa demande passent à `suspended` ; le publisher supprime ensuite la copie "
+    "publique (portail, recherche, bucket, cache ; OAI-PMH signale la suppression) et garde les "
+    "enregistrements privés. Aucune mention publique de la modération.",
+)
+async def suspend_publication(
+    publication_id: UUID,
+    body: PublicationSuspendIn,
+    policy: Policy,
+    sessions: Sessions,
+    key: RequiredKey,
+) -> JSONResponse:
+    respond = IdempotentResponse(key, _ended)
+    moved = await PublicationLifecycleService(sessions).suspend(
+        policy, publication_id, body.reason, on_commit=respond
+    )
+    return respond.response(moved)
+
+
+@router.post(
+    "/publications/{publication_id}/resume",
+    status_code=202,
+    response_model=PublicationStateOut,
+    summary="Reprendre une publication suspendue (DOM-11)",
+    description="`Idempotency-Key` obligatoire (`428`). Réservé à l'administrateur de "
+    "l'organisation ; tout autre appelant : `404`. Sans corps. `409 "
+    "PUBLICATION_INVALID_TRANSITION` hors `suspended`. La publication et sa demande repassent à "
+    "`published` sans nouveau contrôle ; le publisher refait la copie publique enregistrée, puis "
+    "les pages futures laissées de côté pendant la suspension sont rattrapées.",
+)
+async def resume_publication(
+    publication_id: UUID,
+    policy: Policy,
+    sessions: Sessions,
+    key: RequiredKey,
+) -> JSONResponse:
+    respond = IdempotentResponse(key, _ended)
+    moved = await PublicationLifecycleService(sessions).resume(
+        policy, publication_id, on_commit=respond
+    )
+    return respond.response(moved)
 
 
 def _overridden(done: OverrideDone) -> StoredResponse:

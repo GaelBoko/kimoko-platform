@@ -104,3 +104,29 @@ async def test_withdrawing_a_publication_leaves_its_archived_pages_as_they_were(
     assert await world.sql(blocks_sql, page) == blocks
     with pytest.raises(asyncpg.PostgresError, match="page_sealed"):
         await world.sql("UPDATE app.page SET title = 'autre' WHERE id = $1", page)
+
+
+async def test_suspending_and_resuming_a_publication_leaves_its_archived_pages_as_they_were(
+    world: World,  # noqa: F811
+):
+    """E12.1b (H-12, DOM-11): moderation moves the publication, never the archive."""
+    page, _ = await world.page(_text("une page publiée"))
+    pub = await published(world)
+    columns = "title, number, state::text, sealed_hash, archived_at, archival_file_id"
+    before = await world.sql(f"SELECT {columns} FROM app.page WHERE id = $1", page)  # noqa: S608
+    blocks_sql = "SELECT row_to_json(b)::text FROM app.block b WHERE page_id = $1"
+    blocks = await world.sql(blocks_sql, page)
+    admin = _headers("sub-dan+mfa", ORG_B)
+
+    for action, body in (
+        ("suspend", {"reason": "Signalement reçu, à vérifier."}),
+        ("resume", None),
+    ):
+        done = await world.client.post(
+            f"{PREFIX}/publications/{pub.publication_id}/{action}",
+            json=body,
+            headers=admin | {"Idempotency-Key": str(new_id())},
+        )
+        assert done.status_code == 202, done.text
+        assert await world.sql(f"SELECT {columns} FROM app.page WHERE id = $1", page) == before  # noqa: S608
+        assert await world.sql(blocks_sql, page) == blocks

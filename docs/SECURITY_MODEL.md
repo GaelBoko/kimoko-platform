@@ -407,7 +407,7 @@ Seul mode de destruction : l'effacement cryptographique (§9.3). Seule suppressi
 | Ajout seul | `REVOKE UPDATE, DELETE, TRUNCATE` + trigger |
 | Vérification | Quotidienne (`audit.verify_chain`) + à la demande (`/audit:verify`) ; rupture → alerte de sévérité critique et incident (§19) |
 | Accès | Voir matrice (`audit.read`) ; la supervision centrale ne voit que des agrégats |
-| Fin de vie d'une publication | `PUBLICATION_WITHDRAWN` et `PUBLICATION_EXPIRED` (catalogue `DOMAIN_MODEL.md` §12) : `request_id`, `document_id`, `from_state`, `to_state`, puis `reason_length` (retrait) ou `expires_at` (expiration, acteur système `system:publication-expiry`). Le motif d'un retrait est dans `publication_history.details.reason` (base privée), jamais dans le journal (E12.1a, ADR 0083) |
+| Fin de vie d'une publication | `PUBLICATION_WITHDRAWN` et `PUBLICATION_EXPIRED` (catalogue `DOMAIN_MODEL.md` §12) : `request_id`, `document_id`, `from_state`, `to_state`, puis `reason_length` (retrait) ou `expires_at` (expiration, acteur système `system:publication-expiry`). Le motif d'un retrait est dans `publication_history.details.reason` (base privée), jamais dans le journal (E12.1a, ADR 0083). `PUBLICATION_SUSPENDED` (`request_id`, `document_id`, `from_state`, `to_state`, `reason_length`, jamais le texte) et `PUBLICATION_RESUMED` (mêmes champs sans motif, DOM-11) ; `publication.suspend` : `org_admin` seul en E12.1b, `platform_operator` en E13 (E12.1b, ADR 0084) |
 | Conservation | Illimitée (pas de purge) |
 | Séparation | Distinct des journaux techniques (Loki, 30 jours) |
 
