@@ -63,6 +63,10 @@ Publier ensuite (RCT-E10-05 puis RCT-E11-04) : périmètre par sélection des pa
 | 25 | Canari : `for u in $PORTAL/p/<org>/<slug> $PORTAL/p/<org>/<slug>/1 $PUB/cite/<org>/<slug>/1 "$PUB/cite/<org>/<slug>/1?format=ris" "$PUB/cite/<org>/<slug>/1?format=bibtex" "$PUB/cite/<org>/<slug>/1?format=csl-json"; do curl -sk "$u"; done \| grep -c canarie11h` ; chercher `canarie11h` dans `copie.pdf` (lecteur PDF) et dans les trois fichiers de l'étape 12 | `0` et aucune occurrence : le bloc exclu n'est nulle part (INV-3, INV-9). | | |
 | 26 | `docker logs kimoko-portal 2>&1 \| grep -c canarie11h` ; même chose pour `kimoko-public-api` | `0` (DEP-10). | | |
 
+## Couverture automatique
+
+`frontend/e2e/tests/p8-p9-portal.spec.ts` (Chromium, 1 280 et 375 px) joue sur ses propres données une partie des étapes 1, 3, 7, 8, 10 (image seulement), 11, 14, 15 (contenu du PDF, sans l'empreinte), 22, 24 et 25. Il étend le canari à l'API publique, à l'OAI-PMH, aux positions des mots et au texte, aux images et aux métadonnées du PDF. Les autres étapes restent à jouer à la main.
+
 ## Remise en état
 
 Base de développement seulement : remettre les valeurs des étapes 4, 16, 17 et 19 si elles ne l'ont pas été, redémarrer `public-api` s'il est arrêté, effacer `copie.pdf` ; ou `make reset-dev` puis `make dev migrate seed`. Repasser le système en mode clair et réactiver JavaScript.
@@ -74,3 +78,4 @@ Base de développement seulement : remettre les valeurs des étapes 4, 16, 17 et
 | 26/12/2026 | task/E11.6b-publication-page | | non jouée | Écrite avec la tâche (démos en pause). |
 | 26/12/2026 | task/E11.6c1-search | | non jouée | Limites et étape 1 : type et catégorie devenus des liens. |
 | 26/12/2026 | task/E11.6c2-highlight | | non jouée | Limites : surlignage livré, renvoi vers RCT-E11-16. |
+| 27/12/2026 | task/E11.6d-e2e-portal | | non jouée | Couverture automatique ajoutée ; parcours P8 joués sur une pile jetable, OK sur ordinateur et mobile. |

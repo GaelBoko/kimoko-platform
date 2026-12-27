@@ -89,6 +89,10 @@ Un document non scellé, dont les pages sont archivées dans cet ordre (RCT-E4-1
 
 Que `/positions` n'est pas appelé sans `q` ne s'observe pas à la main (l'API publique ne journalise pas ses accès) : les tests automatiques du portail le couvrent.
 
+## Couverture automatique
+
+`frontend/e2e/tests/p8-p9-portal.spec.ts` (Chromium, 1 280 et 375 px) joue sur ses propres données les étapes 1, 2, 4 et 5, et une partie des étapes 3 (un cadre présent, sa place non vérifiée), 19, 21 et 22. Aucun PDF n'y est surligné. Les autres étapes restent à jouer à la main.
+
 ## Remise en état
 
 Base de développement seulement : remettre les valeurs des étapes 15 et 17 si elles ne l'ont pas été, redémarrer `public-api` s'il est arrêté, supprimer `~/recette-e11-16` ; ou `make reset-dev` puis `make dev migrate seed`. Repasser le système en mode clair et réactiver JavaScript.
@@ -98,3 +102,4 @@ Base de développement seulement : remettre les valeurs des étapes 15 et 17 si 
 | Date | Version | Testeur | Résultat | Remarques |
 |---|---|---|---|---|
 | 26/12/2026 | task/E11.6c2-highlight | | non jouée | Écrite avec la tâche (démos en pause). |
+| 27/12/2026 | task/E11.6d-e2e-portal | | non jouée | Couverture automatique ajoutée ; surlignage joué par P9 sur une pile jetable, OK sur ordinateur et mobile. |
