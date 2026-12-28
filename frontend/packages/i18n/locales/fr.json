@@ -24,11 +24,21 @@
     "login": "Se connecter",
     "logout": "Se déconnecter",
     "callbackError": "La connexion n'a pas abouti. Vous pouvez réessayer.",
-    "sessionExpired": "Votre session a expiré. Reconnectez-vous pour continuer."
+    "sessionExpired": "Votre session a expiré. Reconnectez-vous pour continuer.",
+    "offlineTitle": "Pas de réseau",
+    "offlineText": "{{name}} a besoin du réseau pour ouvrir votre session et afficher vos documents. Vérifiez votre connexion.",
+    "offlineAgain": "Toujours pas de réseau.",
+    "backOnline": "Le réseau est revenu.",
+    "unreachableTitle": "Connexion impossible pour l'instant",
+    "unreachableText": "Le service de connexion ne répond pas. Le réseau est peut-être trop faible, ou le service est arrêté. Réessayez dans quelques minutes.",
+    "unreachableAgain": "Le service de connexion ne répond toujours pas.",
+    "comeBack": "Vous reviendrez à l'écran demandé après la connexion.",
+    "logoutOffline": "Vous êtes hors connexion : reconnectez-vous au réseau pour vous déconnecter."
   },
   "mfa": {
     "required": "Cette action demande un second facteur d'authentification (clé de sécurité ou code à usage unique).",
-    "reconnect": "Se reconnecter avec un second facteur"
+    "reconnect": "Se reconnecter avec un second facteur",
+    "offline": "Vous êtes hors connexion : la reconnexion demande le réseau."
   },
   "session": {
     "greeting": "Bonjour {{name}}",

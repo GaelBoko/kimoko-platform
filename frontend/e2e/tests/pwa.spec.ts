@@ -2,9 +2,9 @@
 // of the private API (SECURITY_MODEL.md §16).
 import { expect, test } from "@playwright/test";
 
-import { AUTHOR, createDocument, personOf, signIn, uniqueTitle } from "./support";
+import { AUTHOR, createDocument, expectSound, personOf, signIn, uniqueTitle } from "./support";
 
-test("the cache holds the application only, which reloads offline", async ({ browser }) => {
+test("the cache holds the application only, which opens offline", async ({ browser }) => {
   const { context, page, errors } = await personOf(browser, AUTHOR);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   // The worker controls the pages loaded after its installation; the session is in memory only.
@@ -37,6 +37,15 @@ test("the cache holds the application only, which reloads offline", async ({ bro
   const document = await page.reload();
   expect(document?.fromServiceWorker()).toBe(true);
   expect((await script).fromServiceWorker()).toBe(true);
-  await expect(page.getByRole("button", { name: "Se connecter" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pas de réseau" })).toBeVisible();
+  await expectSound(page);
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Toujours pas de réseau.");
+
+  await context.setOffline(false);
+  await expect(page.getByRole("status")).toHaveText("Le réseau est revenu.");
+  await signIn(page, AUTHOR);
+  await expect(page).toHaveURL(/\/documents$/);
+  expect(errors).toEqual([]);
   await context.close();
 });

@@ -21,7 +21,7 @@ import {
 } from "react";
 
 import { CALLBACK_PATH, MFA_ACR_VALUE, type OidcConfig } from "./config";
-import { FIRST_RETRY_MS, isRefusal, LONGEST_RETRY_MS } from "./renewal";
+import { FIRST_RETRY_MS, isOutage, isRefusal, LONGEST_RETRY_MS } from "./renewal";
 
 /** The part of `UserManager` the application relies on (a fake replaces it in tests). */
 export interface AuthClient {
@@ -31,6 +31,10 @@ export interface AuthClient {
   signinSilent(): Promise<User | null>;
   signoutRedirect(): Promise<void>;
   removeUser(): Promise<void>;
+  /** Asked before leaving the application: the browser's error page offers no way back. */
+  reachable(): Promise<boolean>;
+  /** The state sent with the request answered at `url`, which it leaves in place. */
+  returnState(url: string): Promise<unknown>;
   events: {
     addUserLoaded(cb: (user: User) => void): () => void;
     addUserUnloaded(cb: () => void): () => void;
@@ -38,8 +42,35 @@ export interface AuthClient {
   };
 }
 
-export function createAuthClient(config: OidcConfig): AuthClient {
-  return new UserManager({
+const REQUEST_TIMEOUT_S = 10;
+
+class KimokoUserManager extends UserManager implements AuthClient {
+  async reachable() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_S * 1000);
+    try {
+      const { authority } = this.settings;
+      // With CORS: an opaque answer would hide the 502 of a proxy.
+      const response = await fetch(`${authority}/.well-known/openid-configuration`, {
+        cache: "no-store",
+        credentials: "omit",
+        signal: controller.signal,
+      });
+      return response.ok;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async returnState(url: string): Promise<unknown> {
+    return (await this._client.readSigninResponseState(url)).state.data;
+  }
+}
+
+export function createAuthClient(config: OidcConfig): UserManager & AuthClient {
+  return new KimokoUserManager({
     authority: config.authority,
     metadata: config.metadata,
     client_id: config.clientId,
@@ -52,13 +83,14 @@ export function createAuthClient(config: OidcConfig): AuthClient {
     stateStore: new WebStorageStateStore({ store: window.sessionStorage }),
     // The provider renews: the library would not share its renewal with the waiting requests.
     automaticSilentRenew: false,
+    requestTimeoutInSeconds: REQUEST_TIMEOUT_S,
   });
 }
 
 export type AuthStatus = "loading" | "anonymous" | "authenticated";
 
 /** Why the user is anonymous, to tell them (a failed callback, an expired session). */
-export type AuthNotice = "callbackError" | "sessionExpired" | null;
+export type AuthNotice = "callbackError" | "sessionExpired" | "unreachable" | null;
 
 export interface AuthState {
   status: AuthStatus;
@@ -68,8 +100,9 @@ export interface AuthState {
    * Null: the session is over. Rejects when the identity service cannot be reached.
    */
   accessToken(refused?: string): Promise<string | null>;
-  login(options?: { secondFactor?: boolean }): Promise<void>;
-  logout(): Promise<void>;
+  /** Both leave the application; false: the identity service is out of reach, nothing changed. */
+  login(options?: { secondFactor?: boolean }): Promise<boolean>;
+  logout(): Promise<boolean>;
   /** The API refused the token (401): the session is over. */
   expire(): void;
 }
@@ -77,6 +110,20 @@ export interface AuthState {
 /** An address of this application, never another origin. */
 function returnPath(state: unknown): string {
   return typeof state === "string" && /^\/(?![/\\])/.test(state) ? state : "/";
+}
+
+async function finishSignIn(client: AuthClient, url: string) {
+  // Read first: the library erases the state before it exchanges the code.
+  const state = await client.returnState(url).catch(() => null);
+  try {
+    const user = await client.signinRedirectCallback(url);
+    return { user, path: returnPath(user.state), notice: null };
+  } catch (error) {
+    // The details stay out of the interface. Offline, the sign-in screen says so by itself.
+    const answered = new URL(url).searchParams.has("error") || !isOutage(error);
+    const notice: AuthNotice = answered ? "callbackError" : "unreachable";
+    return { user: null, path: returnPath(state), notice };
+  }
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -96,7 +143,7 @@ export function AuthProvider({ client, location, replaceUrl, children }: AuthPro
   const user = useRef<User | null>(null);
   // The code is single-use: the exchange must run once even if the effect runs twice
   // (React StrictMode in development).
-  const callback = useRef<Promise<User> | null>(null);
+  const callback = useRef<ReturnType<typeof finishSignIn> | null>(null);
   const mounted = useRef(false);
   // Signed out or expired: a renewal still on its way must not open the session again.
   const closed = useRef(false);
@@ -169,17 +216,11 @@ export function AuthProvider({ client, location, replaceUrl, children }: AuthPro
     };
     const start = async () => {
       if (where.pathname === CALLBACK_PATH) {
-        try {
-          callback.current ??= client.signinRedirectCallback(where.href);
-          const loaded = await callback.current;
-          replace(returnPath(loaded.state));
-          signedIn(loaded);
-        } catch {
-          // Cancelled, replayed or expired code: the details stay out of the interface.
-          replace("/");
-          if (active) setNotice("callbackError");
-          signedIn(null);
-        }
+        callback.current ??= finishSignIn(client, where.href);
+        const back = await callback.current;
+        replace(back.path);
+        if (active) setNotice(back.notice);
+        signedIn(back.user);
         return;
       }
       signedIn(await client.getUser());
@@ -216,6 +257,7 @@ export function AuthProvider({ client, location, replaceUrl, children }: AuthPro
 
   const login = useCallback(
     async (options?: { secondFactor?: boolean }) => {
+      if (!(await client.reachable())) return false;
       // Step-up (SEC-01, H-27): the realm maps acr `mfa` to the level that asks for the second
       // factor, even when a session without it is still open.
       // A reload or an expired session comes back to the screen it left.
@@ -225,15 +267,19 @@ export function AuthProvider({ client, location, replaceUrl, children }: AuthPro
         ...(options?.secondFactor && { acr_values: MFA_ACR_VALUE }),
         ...(from !== "/" && { state: from }),
       });
+      return true;
     },
     [client],
   );
 
   const logout = useCallback(async () => {
+    // The library forgets the user before it leaves: too late to find out.
+    if (!(await client.reachable())) return false;
     closed.current = true;
     window.clearTimeout(retry.current.timer);
     try {
       await client.signoutRedirect();
+      return true;
     } catch (error) {
       closed.current = false;
       throw error;
