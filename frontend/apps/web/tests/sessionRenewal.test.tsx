@@ -1,6 +1,6 @@
 // A network cut must not close the screen (E14.1): the real library, a faked network.
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { User, type UserManager } from "oidc-client-ts";
+import { User } from "oidc-client-ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAuthClient } from "../src/auth/AuthProvider";
@@ -48,7 +48,10 @@ async function open() {
       : null,
   );
   vi.stubGlobal("fetch", (input: Request | string) => {
-    if (typeof input === "string") return network.identity();
+    if (typeof input === "string") {
+      // Asked before the sign-out, whatever becomes of the renewal.
+      return input.includes("/.well-known/") ? Promise.resolve(json({})) : network.identity();
+    }
     network.sent.push(input);
     const token = input.headers.get("Authorization")?.replace("Bearer ", "");
     return Promise.resolve(
@@ -59,7 +62,7 @@ async function open() {
   });
   const client = createAuthClient(
     oidcConfig({ protocol: "https:", host: "app.test", origin: "https://app.test" }),
-  ) as UserManager;
+  );
   await client.storeUser(
     new User({ ...signedIn(), access_token: "token-0", refresh_token: "refresh-0" }),
   );

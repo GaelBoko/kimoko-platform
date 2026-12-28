@@ -1,6 +1,6 @@
 # 0088 — Demande de retrait d'une page archivée et double validation
 
-- Statut : proposé
+- Statut : accepté
 - Date : 28/12/2026
 - Tâche : E12.4a
 - Règles concernées : H-02, INV-1, INV-4, INV-5, INV-6, DB-15, DOM-14, R-retrait (`DOMAIN_MODEL.md` §5.10)

@@ -237,6 +237,12 @@
       align-items: center;
       gap: 0.75rem;
     }
+    /* Why the sign-out is not possible: a line of its own under the bar's content. */
+    & > p {
+      flex-basis: 100%;
+      margin: 0 0 0.25rem;
+      color: var(--k-ink);
+    }
     /* A long organization name is cut in its list instead of widening the screen. */
     & label {
       min-width: 0;
@@ -1539,6 +1545,25 @@
     @media (max-width: 640px) {
       flex-direction: column;
       align-items: flex-start;
+    }
+  }
+  .gate-brand {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+    color: var(--k-muted);
+  }
+  .gate {
+    & h1 {
+      margin: 0.25rem 0 0.75rem;
+    }
+    & button {
+      margin-top: 0.75rem;
+    }
+    @media (max-width: 640px) {
+      & button {
+        width: 100%;
+      }
     }
   }
   .pub-note-warn {
