@@ -1,6 +1,6 @@
 # 0092 — Contrôle d'intégrité quotidien de chaque copie et alerte
 
-- Statut : proposé
+- Statut : accepté
 - Date : 28/12/2026
 - Tâche : E13.2a (E13.2b suivra : permission `fixity.read` et rapports)
 - Règles concernées : INV-1, INV-5, INV-6, INV-11 ; DB-06 ; H-02 ; ADR 0006, 0028, 0037, 0039
