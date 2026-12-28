@@ -132,6 +132,20 @@ def test_the_publications_past_their_date_expire_daily_at_00_15():
     }
 
 
+def test_the_visitors_reports_are_collected_every_five_minutes_by_the_publisher():
+    """E12.2a, ADR 0086 (DEPLOYMENT.md §19): on the queue of `worker-publisher` only."""
+    from kimoko.modules.publication.publisher import handlers as publisher_handlers
+
+    registry = publisher_handlers.blueprint.periodic_registry.periodic_tasks
+    name = "publication.collect_incoming_reports"
+    [periodic] = [p for p in registry.values() if p.task.name == name]
+    assert (periodic.cron, periodic.task.queue, periodic.task.lock) == (
+        "*/5 * * * *",
+        "publication",
+        name,
+    )
+
+
 def test_the_journal_chains_are_verified_daily_at_two():
     periodic = _admin_periodic("audit.verify_chain")
     assert (periodic.task.name, periodic.cron, periodic.task.queue) == (

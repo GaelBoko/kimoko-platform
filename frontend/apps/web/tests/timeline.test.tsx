@@ -1,5 +1,5 @@
 // E8.3 (front): reading a document in time.
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { resources } from "@kimoko/i18n";
@@ -230,7 +230,7 @@ describe("read a document in time (E8.3)", () => {
     const apply = await screen.findByRole("button", { name: "Appliquer la période" });
     expect(apply.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(apply);
-    expect(screen.getByText(/hors connexion/)).toBeTruthy();
+    expect(within(screen.getByRole("main")).getByText(/hors connexion/)).toBeTruthy();
     expect(timelineCalls(fetch)).toHaveLength(0);
   });
 

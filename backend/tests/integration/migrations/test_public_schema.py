@@ -173,7 +173,9 @@ async def test_public_tables_exist_without_rls(at_head: KimokoPostgres):
         )
     finally:
         await owner.close()
-    assert {r["relname"]: r["relrowsecurity"] for r in rows} == dict.fromkeys(TABLES, False)
+    # `incoming_report` (E12.2a1, ADR 0086): write-only for the reader, tested in test_migrations.
+    expected = dict.fromkeys((*TABLES, "incoming_report"), False)
+    assert {r["relname"]: r["relrowsecurity"] for r in rows} == expected
 
 
 async def test_reader_reads_but_never_writes(reader: asyncpg.Connection):

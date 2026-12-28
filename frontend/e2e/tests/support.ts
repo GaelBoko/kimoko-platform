@@ -21,8 +21,8 @@ const PASSWORD = process.env.E2E_PASSWORD ?? "kimoko-dev-password";
 const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
 /** Signs in from the current screen; the single sign-on session may skip the form. */
-export async function signIn(page: Page, email: string) {
-  await page.getByRole("button", { name: "Se connecter" }).click();
+export async function signIn(page: Page, email: string, button = "Se connecter") {
+  await page.getByRole("button", { name: button }).click();
   const form = page.locator("#username");
   const signedIn = page.getByRole("button", { name: "Se déconnecter" });
   await expect(form.or(signedIn)).toBeVisible();

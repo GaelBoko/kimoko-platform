@@ -23,6 +23,9 @@ rebuild` for one publication); it needs the settings of `worker-publisher`, like
 `publication.update_public_options` (E12.1c2, ADR 0085) writes the options changed in the private
 zone on the public row of a publication online (`PublicationUpdated`); the public zone only.
 
+`publication.collect_incoming_reports` (E12.2a, ADR 0086) is periodic: every 5 minutes it files
+the visitors' reports of `pub.incoming_report` for their organisation (`publisher/reports.py`).
+
 `publication.on_consent_revoked` (E12.3, ADR 0087) takes the page a revoked consent covered out of
 every publication that shows it (`ConsentRevoked`, H-11, INV-12): the whole page, even for a
 consent on one block; it needs the public zone only.
@@ -41,6 +44,7 @@ from kimoko.core.audit import AuditActor
 from kimoko.core.config import PublisherSettings
 from kimoko.core.db import UnitOfWork
 from kimoko.core.handlers import ReceivedEvent, event_handler
+from kimoko.core.jobs import resources
 from kimoko.modules.archiving.api import SealVerification
 from kimoko.modules.ingestion.api import read_word_positions
 from kimoko.modules.provenance.api import ConsentRevoked
@@ -59,17 +63,25 @@ from kimoko.modules.publication.publisher.future_pages import add_future_page
 from kimoko.modules.publication.publisher.options import update_public_options
 from kimoko.modules.publication.publisher.page_removal import remove_page_from_publications
 from kimoko.modules.publication.publisher.rebuild import republish_publication
+from kimoko.modules.publication.publisher.reports import collect_incoming_reports
 from kimoko.modules.publication.publisher.service import (
     PublishTools,
     WordPositionsReader,
     publish_ready_request,
 )
 from kimoko.modules.publication.publisher.zone import PublicZone
-from kimoko.modules.storage.api import KeyProvider, ObjectStore, key_provider, object_store
+from kimoko.modules.storage.api import (
+    KeyProvider,
+    ObjectStore,
+    OrganizationKeys,
+    key_provider,
+    object_store,
+)
 
 __all__ = [
     "add_page",
     "blueprint",
+    "collect_reports",
     "generate_public_copy",
     "on_consent_revoked",
     "publish_tools",
@@ -283,4 +295,23 @@ async def update_options(uow: UnitOfWork, received: ReceivedEvent[PublicationUpd
     _log.info(
         "publication_options_published" if updated else "publication_options_kept_private",
         publication_id=str(publication_id),
+    )
+
+
+# Every 5 minutes, on the publisher's queue (DEPLOYMENT.md §19; E12.2a, ADR 0086): the visitors'
+# reports leave the public zone for the queue of their organisation (`publisher/reports.py`).
+@blueprint.periodic(cron="*/5 * * * *")
+@blueprint.task(
+    name="publication.collect_incoming_reports",
+    queue="publication",
+    pass_context=True,
+    lock="publication.collect_incoming_reports",
+)
+async def collect_reports(context: procrastinate.JobContext, timestamp: int) -> None:
+    found = resources(context)
+    zone = found.public_zone
+    if not isinstance(zone, PublicZone) or zone.settings is None:
+        raise RuntimeError("publication.collect_incoming_reports runs in worker-publisher only")
+    await collect_incoming_reports(
+        found.sessions, zone, OrganizationKeys(key_provider(zone.settings))
     )

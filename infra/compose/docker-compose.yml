@@ -565,6 +565,7 @@ services:
       S3_PUBLIC_READER_ACCESS_KEY_FILE: ${S3_PUBLIC_READER_ACCESS_KEY_FILE:?}
       S3_PUBLIC_READER_SECRET_KEY_FILE: ${S3_PUBLIC_READER_SECRET_KEY_FILE:?}
       CURSOR_HMAC_KEY_FILE: ${CURSOR_HMAC_KEY_FILE:?}
+      REPORT_CHALLENGE_KEY_FILE: ${REPORT_CHALLENGE_KEY_FILE:?}
       RATE_LIMITS: ${RATE_LIMITS:?}
       # Reached through the proxy only (no published port): uvicorn takes the client address
       # from the proxy's X-Forwarded-For, which the per-address rate limits count (ADR 0074).
@@ -574,6 +575,7 @@ services:
       - s3_public_reader_access_key
       - s3_public_reader_secret_key
       - { source: cursor_hmac_key_public_api, target: cursor_hmac_key }
+      - report_challenge_key
     networks: [edge, public]
     depends_on:
       postgres: { condition: service_healthy }
@@ -716,4 +718,5 @@ secrets:
   action_token_hmac_key: { file: ./secrets/action_token_hmac_key }
   cursor_hmac_key_api: { file: ./secrets/cursor_hmac_key_api }
   cursor_hmac_key_public_api: { file: ./secrets/cursor_hmac_key_public_api }
+  report_challenge_key: { file: ./secrets/report_challenge_key }
   smtp_password: { file: ./secrets/smtp_password }

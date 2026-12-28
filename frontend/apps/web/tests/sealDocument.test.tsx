@@ -161,6 +161,6 @@ describe("seal a document (E8.1)", () => {
     fireEvent.click(button);
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(seals(fetch)).toHaveLength(0);
-    expect(screen.getByText(/hors connexion/)).toBeTruthy();
+    expect(within(screen.getByRole("main")).getByText(/hors connexion/)).toBeTruthy();
   });
 });
