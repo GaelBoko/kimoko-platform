@@ -15,6 +15,9 @@ archived, and the pages archived while the request was checked, which the publis
 suspension, the future pages left aside meanwhile: those already ready are announced again, then
 the pages archived during the suspension get their campaign.
 
+`publication.on_publication_updated` (E12.1c2, ADR 0085) does the same catch-up when a change of
+the options turned the future pages on (H-03): nothing otherwise.
+
 `publication.on_page_recheck_requested` (E11.7c, ADR 0081) fills the campaign a person opened for
 a blocked future page; the page then follows its outcome like any future page.
 """
@@ -33,6 +36,7 @@ from kimoko.modules.publication.events import (
     PublicationPublished,
     PublicationRecheckRequested,
     PublicationResumed,
+    PublicationUpdated,
 )
 from kimoko.modules.publication.services.campaigns import PageExaminer, complete_campaign
 from kimoko.modules.publication.services.future_pages import (
@@ -118,6 +122,29 @@ async def on_publication_resumed(
     them), then the campaigns of the pages archived meanwhile (each announces its own)."""
     assert received.organization_id is not None
     event = received.event
+    await announce_ready_pages(
+        uow,
+        received.organization_id,
+        request_id=event.request_id,
+        publication_id=event.publication_id,
+    )
+    await check_future_pages(
+        uow, received.organization_id, event.document_id, examiner=_examiner(received)
+    )
+
+
+@event_handler(
+    blueprint, PublicationUpdated, name="publication.on_publication_updated", queue="default"
+)
+async def on_publication_updated(
+    uow: UnitOfWork, received: ReceivedEvent[PublicationUpdated]
+) -> None:
+    """The future pages just turned on: those left aside while they were off are caught up, as on
+    resumption (the ready ones announced again, the others get their campaign)."""
+    assert received.organization_id is not None
+    event = received.event
+    if not event.future_pages_on:
+        return
     await announce_ready_pages(
         uow,
         received.organization_id,
