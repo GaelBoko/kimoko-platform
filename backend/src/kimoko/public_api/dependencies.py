@@ -11,6 +11,7 @@ import hashlib
 import json
 from collections.abc import AsyncIterator, Sequence
 from typing import Protocol
+from urllib.parse import urlsplit
 
 from fastapi import Request
 from sqlalchemy import text
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.public_api.bucket import PublicReaderBucket
+from kimoko.public_api.report_challenge import ReportChallenges
 
 PREFIX = "/public/v1"
 
@@ -30,6 +32,8 @@ __all__ = [
     "public_bucket",
     "public_links",
     "public_session",
+    "report_challenges",
+    "report_session",
 ]
 
 type CursorValue = str | int | None
@@ -48,6 +52,8 @@ class PublicLinks:
 
     def __init__(self, portal_url: str) -> None:
         self._portal = portal_url.rstrip("/")
+        parts = urlsplit(self._portal)
+        self.origin = f"{parts.scheme}://{parts.netloc}"  # the only origin of a report (API-18)
 
     def permalink(self, org: str, slug: str, number: int) -> str:
         return f"{self._portal}/p/{org}/{slug}/{number}"
@@ -94,3 +100,22 @@ async def public_session(request: Request) -> AsyncIterator[AsyncSession]:
     async with sessions.begin() as session:
         await session.execute(text("SET TRANSACTION READ ONLY"))
         yield session
+
+
+async def report_session(request: Request) -> AsyncIterator[AsyncSession]:
+    """The one writing transaction of the public API: a report into `pub.incoming_report`, the
+    only table `public_reader` may insert into, and never read back (ARCH-07, E12.2a)."""
+    sessions: async_sessionmaker[AsyncSession] | None = getattr(
+        request.app.state, "public_sessions", None
+    )
+    if sessions is None:
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    async with sessions.begin() as session:
+        yield session
+
+
+def report_challenges(request: Request) -> ReportChallenges:
+    challenges = getattr(request.app.state, "report_challenges", None)
+    if not isinstance(challenges, ReportChallenges):
+        raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+    return challenges

@@ -24,11 +24,21 @@
     "login": "Sign in",
     "logout": "Sign out",
     "callbackError": "Sign-in did not complete. You can try again.",
-    "sessionExpired": "Your session has expired. Sign in again to continue."
+    "sessionExpired": "Your session has expired. Sign in again to continue.",
+    "offlineTitle": "No network",
+    "offlineText": "{{name}} needs the network to open your session and show your documents. Check your connection.",
+    "offlineAgain": "Still no network.",
+    "backOnline": "The network is back.",
+    "unreachableTitle": "Sign-in is not possible right now",
+    "unreachableText": "The sign-in service does not answer. The network may be too weak, or the service is stopped. Try again in a few minutes.",
+    "unreachableAgain": "The sign-in service still does not answer.",
+    "comeBack": "You will come back to the screen you asked for after signing in.",
+    "logoutOffline": "You are offline: reconnect to the network to sign out."
   },
   "mfa": {
     "required": "This action requires a second authentication factor (security key or one-time code).",
-    "reconnect": "Sign in again with a second factor"
+    "reconnect": "Sign in again with a second factor",
+    "offline": "You are offline: signing in again needs the network."
   },
   "session": {
     "greeting": "Hello {{name}}",

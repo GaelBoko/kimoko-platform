@@ -1,13 +1,14 @@
 // Signed-in frame: header (navigation, active organization, account, sign-out), second-factor
 // banner and the screen of the current route.
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../../auth/AuthProvider";
 import { UpdateBanner } from "../../offline/UpdateBanner";
 import type { Me } from "./activeOrganization";
 import { useSession } from "./SessionProvider";
+import { useLeave } from "./useLeave";
 
 export function Workspace() {
   const { t } = useTranslation();
@@ -55,6 +56,8 @@ function useScreenFocus() {
 function Header({ me }: { me: Me }) {
   const { t } = useTranslation();
   const auth = useAuth();
+  const { online, disabled, failed, leave } = useLeave(auth.logout);
+  const offlineId = useId();
   const navigate = useNavigate();
   const { activeOrganizationId, selectOrganization } = useSession();
   return (
@@ -88,10 +91,21 @@ function Header({ me }: { me: Me }) {
           </label>
         )}
         <span className="account">{me.email}</span>
-        <button type="button" onClick={() => void auth.logout()}>
+        <button
+          type="button"
+          aria-disabled={disabled}
+          aria-describedby={online ? undefined : offlineId}
+          onClick={() => void leave()}
+        >
           {t("auth.logout")}
         </button>
       </div>
+      {!online && (
+        <p id={offlineId} className="import-offline">
+          {t("auth.logoutOffline")}
+        </p>
+      )}
+      {failed && <p role="alert">{t("auth.unreachableAgain")}</p>}
     </header>
   );
 }
@@ -103,11 +117,20 @@ export function SecondFactorBanner() {
   const { t } = useTranslation();
   const auth = useAuth();
   const { secondFactorRequired } = useSession();
+  const { online, disabled, failed, leave } = useLeave(() => auth.login({ secondFactor: true }));
+  const offlineId = useId();
   if (!secondFactorRequired) return null;
   return (
     <div role="alert" id={SECOND_FACTOR_BANNER_ID}>
       <p>{t("mfa.required")}</p>
-      <button type="button" onClick={() => void auth.login({ secondFactor: true })}>
+      {!online && <p id={offlineId}>{t("mfa.offline")}</p>}
+      {failed && <p>{t("auth.unreachableAgain")}</p>}
+      <button
+        type="button"
+        aria-disabled={disabled}
+        aria-describedby={online ? undefined : offlineId}
+        onClick={() => void leave()}
+      >
         {t("mfa.reconnect")}
       </button>
     </div>

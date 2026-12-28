@@ -55,4 +55,5 @@ secret local_master_key 64
 secret action_token_hmac_key 64
 secret cursor_hmac_key_api 64
 secret cursor_hmac_key_public_api 64
+secret report_challenge_key 64
 secret smtp_password 32

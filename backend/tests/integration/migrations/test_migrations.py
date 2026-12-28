@@ -13,6 +13,7 @@ from uuid import UUID
 import asyncpg
 import pytest
 
+from kimoko.core import ids
 from tests.fixtures.postgres import KimokoPostgres, alembic
 
 pytestmark = pytest.mark.docker
@@ -71,7 +72,7 @@ async def test_up_down_up_on_both_trees(kimoko_postgres: KimokoPostgres):
             {"app", "procrastinate"},
             "e12_4a_private_page_withdrawal",
         ),
-        "public": ("kimoko_public", {"pub"}, "e11_1_public_tables"),
+        "public": ("kimoko_public", {"pub"}, "e12_2a_public_incoming_report"),
     }
     for tree, (database, schemas, revision) in expected.items():
         await asyncio.to_thread(alembic, pg, tree, "upgrade", "head")
@@ -246,3 +247,69 @@ async def test_public_default_rights(at_head: KimokoPostgres):
         await owner.execute("DROP TABLE IF EXISTS pub.zz_probe")
         for conn in (owner, reader, writer):
             await conn.close()
+
+
+async def test_incoming_report_is_write_only_for_the_public_api(at_head: KimokoPostgres):
+    """ARCH-07 (E12.2a, ADR 0086): `public_reader` inserts a report and can never read it again;
+    `publisher_writer` reads and deletes it, nothing else."""
+    reader = await _connect(at_head, "public_reader", "kimoko_public")
+    writer = await _connect(at_head, "publisher_writer", "kimoko_public")
+    report_id = ids.new_id()
+    try:
+        await reader.execute(
+            "INSERT INTO pub.incoming_report (id, publication_id, reason) VALUES ($1, $2, 'error')",
+            report_id,
+            ids.new_id(),
+        )
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await reader.fetchval("SELECT count(*) FROM pub.incoming_report")
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await reader.execute("DELETE FROM pub.incoming_report WHERE id = $1", report_id)
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await writer.execute(
+                "UPDATE pub.incoming_report SET reason = 'other' WHERE id = $1", report_id
+            )
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await writer.execute(
+                "INSERT INTO pub.incoming_report (id, publication_id, reason)"
+                " VALUES ($1, $2, 'error')",
+                ids.new_id(),
+                ids.new_id(),
+            )
+        assert await writer.fetchval("SELECT count(*) FROM pub.incoming_report") == 1
+        assert await writer.execute("DELETE FROM pub.incoming_report WHERE id = $1", report_id) == (
+            "DELETE 1"
+        )
+    finally:
+        for conn in (reader, writer):
+            await conn.close()
+
+
+async def test_publication_report_rights_of_app_rw(private_owner: asyncpg.Connection):
+    """E12.2a: read and insert; update only the handling columns (SEC-16); no delete."""
+    table = "app.publication_report"
+    rights = {
+        name: await private_owner.fetchval(
+            "SELECT has_table_privilege('app_rw', $1, $2)", table, name
+        )
+        for name in ("SELECT", "INSERT", "DELETE", "TRUNCATE")
+    }
+    assert rights == {"SELECT": True, "INSERT": True, "DELETE": False, "TRUNCATE": False}
+    columns = {
+        row["attname"]: row["ok"]
+        for row in await private_owner.fetch(
+            "SELECT attname, has_column_privilege('app_rw', $1, attname, 'UPDATE') AS ok"
+            " FROM pg_attribute WHERE attrelid = $1::regclass AND attnum > 0 AND NOT attisdropped",
+            table,
+        )
+    }
+    assert {c for c, ok in columns.items() if ok} == {
+        "handled_by",
+        "handled_at",
+        "resolution",
+        "reporter_contact_enc",
+    }
+    rls = await private_owner.fetchrow(
+        "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = $1::regclass", table
+    )
+    assert tuple(rls) == (True, True)

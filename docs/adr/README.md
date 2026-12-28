@@ -99,6 +99,7 @@
 | 0083 | Retrait et expiration d'une publication | accepté | E12.1a | [0083-retrait-et-expiration-d-une-publication.md](0083-retrait-et-expiration-d-une-publication.md) |
 | 0084 | Suspension et reprise d'une publication | accepté | E12.1b | [0084-suspension-et-reprise-d-une-publication.md](0084-suspension-et-reprise-d-une-publication.md) |
 | 0085 | Lecture et modification d'une publication | proposé | E12.1c | [0085-lecture-et-modification-d-une-publication.md](0085-lecture-et-modification-d-une-publication.md) |
+| 0086 | Signalement d'un contenu public : réception, relève et traitement | proposé | E12.2a1, E12.2a2, E12.2b | [0086-signalement-public.md](0086-signalement-public.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 
