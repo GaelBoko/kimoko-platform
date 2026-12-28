@@ -211,7 +211,7 @@ _ADMINS = text(
     "SELECT m.user_id FROM app.membership m"
     " JOIN app.membership_role r"
     "   ON r.membership_id = m.id AND r.organization_id = m.organization_id"
-    " WHERE m.organization_id = :org AND m.revoked_at IS NULL AND r.role_code = 'org_admin'"
+    " WHERE m.organization_id = :org AND m.revoked_at IS NULL AND r.role_code = ANY(:roles)"
 )
 _REVOKE_ROLES = text(
     "DELETE FROM app.membership_role"
@@ -249,8 +249,12 @@ async def active_membership(
     return None if row is None else ActiveMembership(id=row.id, roles=frozenset(row.roles))
 
 
-async def administrators(session: AsyncSession, organization_id: UUID) -> frozenset[UUID]:
-    rows = (await session.execute(_ADMINS, {"org": organization_id})).scalars().all()
+async def administrators(
+    session: AsyncSession, organization_id: UUID, roles: frozenset[str] = frozenset({"org_admin"})
+) -> frozenset[UUID]:
+    """The active members holding one of `roles` (by default `org_admin`)."""
+    params = {"org": organization_id, "roles": sorted(roles)}
+    rows = (await session.execute(_ADMINS, params)).scalars().all()
     return frozenset(rows)
 
 

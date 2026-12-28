@@ -231,6 +231,14 @@ class WorkerSettings(_PrivateDatabase, _ObjectStorage, _Presign, _PrivateBuckets
     s3_orphan_sweeper_secret_key_file: SecretFile | None = None
     # worker-default, task storage.working_purge: removes unused files of `working` (ADR 0038).
     working_purge_enabled: bool = False
+    # worker-default, task storage.fixity_sweep (E13.2a, ADR 0092): on by default. The replica is
+    # checked only if its bucket is named; it is read with `svc-fixity-reader` (read only), on its
+    # own endpoint or, when empty, on `S3_ENDPOINT`.
+    fixity_sweep_enabled: bool = True
+    kimoko_storage_bucket_archive_replica: str | None = None
+    s3_replica_endpoint: AnyHttpUrl | None = None
+    s3_fixity_reader_access_key_file: SecretFile | None = None
+    s3_fixity_reader_secret_key_file: SecretFile | None = None
 
     def require(self, *fields: str) -> None:
         missing = [name.upper() for name in fields if getattr(self, name) is None]

@@ -493,6 +493,61 @@ def storage_verify_file(
         raise typer.Exit(CHAIN_BROKEN_EXIT_CODE)
 
 
+@storage_app.command("fixity-sweep")
+def storage_fixity_sweep(
+    org: Annotated[str, typer.Option(help="Slug of the organisation.")],
+    copy: Annotated[
+        list[str] | None,
+        typer.Option(help="primary or replica (repeatable; default: every configured copy)."),
+    ] = None,
+    page: Annotated[UUID | None, typer.Option(help="Only this archived page.")] = None,
+    every: Annotated[bool, typer.Option("--all", help="Every archived page.")] = False,
+) -> None:
+    """Check the archived pages on each copy now, as `storage.fixity_sweep` does (E13.2a, ADR 0092).
+
+    Without `--page` or `--all`, the share of the day (least recently checked first). Each file
+    gets a `fixity_check` and a journal entry; a failure raises the alert. Exit code 0 when every
+    page checked is intact, 1 otherwise, 2 for a configuration error or an unknown slug.
+    """
+    from kimoko.modules.admin.tasks import fixity_sweeps
+    from kimoko.modules.identity.api import OrganizationDirectory
+
+    if page is not None and every:
+        raise typer.BadParameter("give --page or --all, not both")
+    try:
+        settings = load(WorkerSettings)
+    except ConfigurationError as exc:
+        raise _configuration_error("storage-fixity-sweep", exc) from None
+    _start("storage-fixity-sweep", settings)
+
+    async def run() -> bool:
+        engine = db.create_engine(
+            settings.private_database_url,
+            settings.private_database_password_file,
+            application_name="kimoko-storage-fixity-sweep",
+        )
+        try:
+            sessions = db.session_factory(engine)
+            found = await OrganizationDirectory(sessions).by_slug(org)
+            if found is None:
+                _log.error("fixity_sweep_unknown_organization", slug=org)
+                raise typer.Exit(CONFIGURATION_EXIT_CODE)
+            try:
+                sweeps = fixity_sweeps(sessions, settings, copy)
+            except ConfigurationError as exc:
+                raise _configuration_error("storage-fixity-sweep", exc) from None
+            intact = True
+            for sweep in sweeps:
+                pages = [page] if page is not None else await sweep.due(found.id, every=every)
+                intact = (await sweep.run(found.id, page_ids=pages)).ok and intact
+            return intact
+        finally:
+            await engine.dispose()
+
+    if not asyncio.run(run()):
+        raise typer.Exit(CHAIN_BROKEN_EXIT_CODE)
+
+
 @ingestion_app.command("rerun")
 def ingestion_rerun(
     org: Annotated[str, typer.Option(help="Slug of the organisation.")],
