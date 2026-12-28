@@ -558,6 +558,17 @@ async def _publication_history(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _publication_report(conn: asyncpg.Connection, org: UUID) -> None:
+    # A visitor's report filed by the publisher (E12.2a); its contact is sealed in real use.
+    await conn.execute(
+        "INSERT INTO app.publication_report (id, organization_id, publication_id, reason,"
+        " created_at) VALUES ($1, $2, $3, 'error', now())",
+        row_id("publication_report", org),
+        org,
+        row_id("publication", org),
+    )
+
+
 SEEDERS: Final[dict[str, Seeder]] = {
     "membership": _membership,
     "membership_role": _membership_role,
@@ -594,6 +605,7 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "publication_page": _publication_page,
     "public_representation": _public_representation,
     "publication_history": _publication_history,
+    "publication_report": _publication_report,
 }
 
 

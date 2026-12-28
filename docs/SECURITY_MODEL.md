@@ -408,6 +408,7 @@ Seul mode de destruction : l'effacement cryptographique (§9.3). Seule suppressi
 | Vérification | Quotidienne (`audit.verify_chain`) + à la demande (`/audit:verify`) ; rupture → alerte de sévérité critique et incident (§19) |
 | Accès | Voir matrice (`audit.read`) ; la supervision centrale ne voit que des agrégats |
 | Fin de vie d'une publication | `PUBLICATION_WITHDRAWN` et `PUBLICATION_EXPIRED` (catalogue `DOMAIN_MODEL.md` §12) : `request_id`, `document_id`, `from_state`, `to_state`, puis `reason_length` (retrait) ou `expires_at` (expiration, acteur système `system:publication-expiry`). Le motif d'un retrait est dans `publication_history.details.reason` (base privée), jamais dans le journal (E12.1a, ADR 0083) ; `GET /publications/{id}/history` ne le rend qu'aux personnes qui ont `publication.authorize` sur le document, les autres lecteurs voient l'évènement sans motif (E12.1c1, ADR 0085). `PUBLICATION_SUSPENDED` (`request_id`, `document_id`, `from_state`, `to_state`, `reason_length`, jamais le texte) et `PUBLICATION_RESUMED` (mêmes champs sans motif, DOM-11) ; `publication.suspend` : `org_admin` seul en E12.1b, `platform_operator` en E13 (E12.1b, ADR 0084) |
+| Signalement d'un visiteur | `PUBLICATION_REPORTED` (acteur système `system:publication-reports`, objet `publication_report`) : `publication_id`, `report_id`, `reason`, `public_page_number`, `has_message`, `has_contact` ; ni le message ni le contact, qui ne figurent pas non plus dans l'historique ni dans la notification `publication_reported` des `org_admin` (E12.2a, ADR 0086) |
 | Conservation | Illimitée (pas de purge) |
 | Séparation | Distinct des journaux techniques (Loki, 30 jours) |
 
@@ -500,7 +501,7 @@ La copie publique est **régénérée** : métadonnées EXIF/XMP/IPTC, propriét
 
 ### 13.5 CORS et CSRF
 
-API privée : origine de la PWA uniquement ; authentification par en-tête `Authorization` (pas de cookie) → pas de CSRF. API publique : `GET` ouverts ; `POST /reports` limité à l'origine du portail + jeton anti-robot (API-18). Réalisation (E12.2a, ADR 0086) : en-tête `Origin` égal à l'origine de `KIMOKO_PUBLIC_URL` ; jeton de `GET /reports/challenge` signé HMAC-SHA256 par une clé propre à `public-api` (`REPORT_CHALLENGE_KEY_FILE`, montée dans ce seul conteneur), valable de 3 s à 30 min, à usage unique ; tout refus donne `400 REPORT_CHALLENGE_INVALID` sans écriture. Jeton accepté : toujours `202`, même pour une publication inconnue, retirée ou une page non publiée (INV-9). Le contact est illisible pour `public_reader` ; il sera scellé par la clé de l'organisation à la relève (E12.2a2, DB-13).
+API privée : origine de la PWA uniquement ; authentification par en-tête `Authorization` (pas de cookie) → pas de CSRF. API publique : `GET` ouverts ; `POST /reports` limité à l'origine du portail + jeton anti-robot (API-18). Réalisation (E12.2a, ADR 0086) : en-tête `Origin` égal à l'origine de `KIMOKO_PUBLIC_URL` ; jeton de `GET /reports/challenge` signé HMAC-SHA256 par une clé propre à `public-api` (`REPORT_CHALLENGE_KEY_FILE`, montée dans ce seul conteneur), valable de 3 s à 30 min, à usage unique ; tout refus donne `400 REPORT_CHALLENGE_INVALID` sans écriture. Jeton accepté : toujours `202`, même pour une publication inconnue, retirée ou une page non publiée (INV-9). Le contact est scellé par la clé de l'organisation à la relève (DB-13) ; il reste illisible pour `public_reader` jusque-là.
 
 ### 13.6 Identifiants et énumération
 
@@ -706,7 +707,7 @@ Toute réponse à incident est journalisée ; les incidents touchant des donnée
 | SEC-13 | Horodatage visible dans les UUIDv7 accepté | Pas de donnée sensible ; bénéfice d'indexation |
 | SEC-14 | Détection de secrets (gitleaks) en pre-commit et CI | Aucun secret commité |
 | SEC-15 | Désactivation de compte avec pseudonymisation du nom affiché ; identifiant conservé dans le journal | Concilier droit à l'effacement et journal immuable |
-| SEC-16 | Contact des signalements effacé après traitement, signalement conservé 3 ans | Minimisation |
+| SEC-16 | Contact des signalements effacé après traitement, signalement conservé 3 ans | Minimisation ; purge non réalisée en E12.2a (ADR 0086), à livrer avec le traitement (E12.2b) ou en E13 |
 | SEC-17 | Purge locale à la déconnexion, éléments synchronisés conservés 7 jours sur l'appareil | Limiter l'exposition en cas de perte |
 | SEC-18 | Accès à la base de production : procédure exceptionnelle journalisée | L'administration centrale n'a aucun accès implicite ✅ |
 | SEC-19 | Organisation canari et sonde quotidienne en production | Détection d'une fuite vers le public |

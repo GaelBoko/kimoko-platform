@@ -30,6 +30,7 @@ __all__ = [
     "CHECK_FAILED",
     "CHECK_OVERRIDDEN",
     "EXPIRED",
+    "REPORTED",
     "RESUMED",
     "SUSPENDED",
     "WITHDRAWN",
@@ -51,6 +52,7 @@ WITHDRAWN: Final = "WITHDRAWN"
 EXPIRED: Final = "EXPIRED"
 SUSPENDED: Final = "SUSPENDED"
 RESUMED: Final = "RESUMED"
+REPORTED: Final = "REPORTED"  # a visitor's report filed (E12.2a, ADR 0086)
 _READ_SQL: Final = (
     "SELECT id, request_id, document_id, state, expires_at, ended_at FROM app.publication"
     " WHERE organization_id = :org AND id = :id"

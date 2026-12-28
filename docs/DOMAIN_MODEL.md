@@ -861,7 +861,7 @@ Réalisation (E12.1c1, ADR 0085) : l'historique d'une publication se consulte pa
 - **Effets** : signalement dans la file de l'**organisation émettrice** ; traitement par l'org_admin (résolution écrite) ; peut conduire à une suspension ou un retrait.
 - **Historique** : `REPORTED`.
 
-Réalisation (E12.2a1, ADR 0086) : le portail obtient un jeton anti-robot (`GET /public/v1/reports/challenge`), le visiteur envoie son signalement (`POST /public/v1/reports`, réponse toujours `202`) ; seul un signalement sur ce que le portail montre est écrit dans `pub.incoming_report`. La relève vers l'organisation émettrice vient en E12.2a2, le traitement (résolution, suspension, retrait, effacement du contact) en E12.2b.
+Réalisation (E12.2a, ADR 0086) : le portail obtient un jeton anti-robot (`GET /public/v1/reports/challenge`), le visiteur envoie son signalement (`POST /public/v1/reports`, réponse toujours `202`) ; seul un signalement sur ce que le portail montre est écrit dans `pub.incoming_report`. Toutes les 5 minutes, le publisher le range dans `publication_report` de l'organisation émettrice (contact chiffré, message tel qu'écrit), écrit l'historique `REPORTED` et le journal `PUBLICATION_REPORTED` (sans message ni contact), avertit chaque `org_admin` (notification `publication_reported`), puis supprime la ligne publique. Le traitement (résolution, suspension, retrait, effacement du contact) vient en E12.2b.
 
 ### 9.17 Retirer exceptionnellement une page archivée (H-02)
 
@@ -970,13 +970,13 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 | Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
 | Import | `IMPORT_UPLOADED`, `IMPORT_CONVERTED`, `IMPORT_CONVERSION_FAILED`, `IMPORT_PAGE_EDITED`, `IMPORT_PAGE_REVIEWED`, `IMPORT_ACCEPTED`, `IMPORT_ACCEPT_FAILED`, `IMPORT_REJECTED` |
 | Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |
-| Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_SUBMITTED`, `PUBLICATION_CANCELLED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORT_HANDLED`, `PUBLIC_ZONE_REBUILT` |
+| Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_SUBMITTED`, `PUBLICATION_CANCELLED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORTED`, `PUBLICATION_REPORT_HANDLED`, `PUBLIC_ZONE_REBUILT` |
 | Accès et intégrité | `FILE_ACCESSED`, `FIXITY_CHECKED`, `FIXITY_FAILED`, `ORPHAN_PURGED`, `WORKING_FILE_PURGED`, `EXPORT_CREATED`, `AUDIT_CHAIN_VERIFIED` |
 | Organisations | `ORGANIZATION_CREATED` (organisation canari, acteur `system:canary`, E11.8, ADR 0082) |
 | Paramètres | `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` |
 | IA (phase 2) | `AI_CALL` (modèle, version, identifiants des passages envoyés) |
 
-🔷 **DOM-13** — Les codes `USER_PROVISIONED`, `USER_PROFILE_UPDATED` (E1.5b), `MEMBERSHIP_REVOKED`, `GUEST_INVITED`, `GUEST_REVOKED`, `PAGE_REORDERED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_RESUMED`, `PUBLICATION_REPORT_HANDLED`, `AUDIT_CHAIN_VERIFIED`, `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` complètent l'extrait du dossier technique (§6.8), qui était annoncé « à compléter ».
+🔷 **DOM-13** — Les codes `USER_PROVISIONED`, `USER_PROFILE_UPDATED` (E1.5b), `MEMBERSHIP_REVOKED`, `GUEST_INVITED`, `GUEST_REVOKED`, `PAGE_REORDERED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_RESUMED`, `PUBLICATION_REPORTED` (E12.2a, ADR 0086), `PUBLICATION_REPORT_HANDLED`, `AUDIT_CHAIN_VERIFIED`, `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` complètent l'extrait du dossier technique (§6.8), qui était annoncé « à compléter ».
 
 `PUBLIC_ZONE_REBUILT` (E11.3c, ADR 0073) : écrite par `kimoko publisher rebuild`, objet `organization`, acteur système `system:publisher`, `details` = compteurs seulement (`rebuilt`, `withdrawn`, `refused`, `deleted_objects`). Aucune ligne `publication_history`.
 
