@@ -29,6 +29,7 @@ from kimoko.modules.publication.domain.checks import CheckOutcome, Severity
 from kimoko.modules.publication.domain.future_pages import FuturePageState
 from kimoko.modules.publication.domain.options import RequestOptions
 from kimoko.modules.publication.domain.publication_state import PublicationState
+from kimoko.modules.publication.domain.reports import ReportAction, ReportState
 from kimoko.modules.publication.domain.request_state import RequestState, can_transition
 from kimoko.modules.publication.domain.scope import ScopeItem, ScopeItemType
 from kimoko.modules.publication.repositories.checks import LastRun, ResultRecord
@@ -52,6 +53,10 @@ from kimoko.modules.publication.schemas import (
     PublicationPolicyIn,
     PublicationPolicyListOut,
     PublicationPolicyOut,
+    PublicationReportListOut,
+    PublicationReportOut,
+    PublicationReportResolvedOut,
+    PublicationReportResolveIn,
     PublicationRequestCan,
     PublicationRequestIn,
     PublicationRequestListOut,
@@ -80,6 +85,10 @@ from kimoko.modules.publication.services.publications import (
     PublicationDetail,
     PublicationQueryService,
     PublicationSummary,
+)
+from kimoko.modules.publication.services.reports import (
+    PublicationReportService,
+    ReportResolved,
 )
 from kimoko.modules.publication.services.requests import (
     AuthorizationStarted,
@@ -903,3 +912,90 @@ async def get_publication_history(
         ],
         next_cursor=page.next_cursor,
     )
+
+
+@router.get(
+    "/publication-reports",
+    response_model=PublicationReportListOut,
+    summary="File des signalements de l'organisation (H-12)",
+    description="Réservé à l'administrateur de l'organisation (`publication.report.handle`) ; "
+    "tout autre membre reçoit une liste vide. `state` : `open` (par défaut) ou `handled`. Les "
+    "plus anciens d'abord, paginés par curseur. Le contact du visiteur n'est jamais rendu.",
+)
+async def list_publication_reports(
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    state: Annotated[str, Query()] = "open",
+    limit: Annotated[int | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
+) -> PublicationReportListOut:
+    try:
+        wanted = ReportState(state)
+    except ValueError:
+        raise KimokoError(
+            ErrorCode.VALIDATION_ERROR, field_errors=[FieldError("state", "INVALID", "invalid")]
+        ) from None
+    page = await PublicationReportService(sessions, cursors).list(
+        policy, state=wanted, limit=clamp_limit(limit), cursor=cursor
+    )
+    return PublicationReportListOut(
+        items=[
+            PublicationReportOut(
+                id=row.id,
+                publication_id=row.publication_id,
+                page_number=row.public_page_number,
+                reason=row.reason,
+                message=row.message,
+                created_at=row.created_at,
+                handled_at=row.handled_at,
+                handled_by=row.handled_by,
+                resolution=row.resolution,
+            )
+            for row in page.items
+        ],
+        next_cursor=page.next_cursor,
+    )
+
+
+def _report_resolved(resolved: ReportResolved) -> StoredResponse:
+    return idempotency.render(
+        200,
+        PublicationReportResolvedOut(
+            id=resolved.id,
+            publication_id=resolved.publication_id,
+            action=resolved.action.value,
+            handled_at=resolved.handled_at,
+            handled_by=resolved.handled_by,
+            publication_state=(
+                None if resolved.publication_state is None else resolved.publication_state.value
+            ),
+        ),
+    )
+
+
+@router.post(
+    "/publication-reports/{report_id}/resolve",
+    response_model=PublicationReportResolvedOut,
+    summary="Traiter un signalement (H-12, SEC-16)",
+    description="`Idempotency-Key` obligatoire (`428`). Réservé à l'administrateur de "
+    "l'organisation ; tout autre appelant : `404`. Corps `{ resolution, action }` : résolution "
+    "écrite de 10 à 1000 caractères (`422 VALIDATION_ERROR`), action `none`, `suspend` ou "
+    "`withdraw`. Pour `suspend` et `withdraw`, la résolution sert de motif et la publication "
+    "change d'état dans la même transaction (`409 PUBLICATION_INVALID_TRANSITION` sinon, le "
+    "signalement reste ouvert). Un signalement déjà traité : `409 REPORT_ALREADY_HANDLED`. Le "
+    "contact du visiteur est effacé.",
+)
+async def resolve_publication_report(
+    report_id: UUID,
+    body: PublicationReportResolveIn,
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    key: RequiredKey,
+) -> JSONResponse:
+    respond = IdempotentResponse(key, _report_resolved)
+    resolved = await PublicationReportService(sessions, cursors).resolve(
+        policy, report_id, body.resolution, ReportAction(body.action), on_commit=respond
+    )
+    return respond.response(resolved)
