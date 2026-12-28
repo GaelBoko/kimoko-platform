@@ -360,6 +360,19 @@ async def _page_key(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _page_withdrawal(conn: asyncpg.Connection, org: UUID) -> None:
+    # A withdrawal request on the sealed page (see `_page_seal`): archived pages only (H-02).
+    await conn.execute(
+        "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code, reason_text,"
+        " public_notice, requested_by) VALUES ($1, $2, $3, 'personal_data', 'rls reason text',"
+        " 'rls public notice', $4)",
+        row_id("page_withdrawal", org),
+        org,
+        row_id("sealed_page", org),
+        USERS[org],
+    )
+
+
 async def _page_text(conn: asyncpg.Connection, org: UUID) -> None:
     # The recognised text of the block of the sealed page (see `_page_seal`).
     await conn.execute(
@@ -591,6 +604,7 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "consent": _consent,
     "page_seal": _page_seal,
     "page_key": _page_key,
+    "page_withdrawal": _page_withdrawal,
     "page_text": _page_text,
     "block_derivative": _block_derivative,
     "imported_file": _imported_file,

@@ -61,6 +61,73 @@ function Field({
   );
 }
 
+export function DownloadField({
+  id,
+  value,
+  fieldRef,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  fieldRef?: RefObject<HTMLSelectElement>;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Field id={id} label={t("publication.options.download.label")} error={null}>
+      <select
+        ref={fieldRef}
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {DOWNLOAD_TERMS.map((terms) => (
+          <option key={terms} value={terms}>
+            {t(`publication.options.download.${terms}`)}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+export function ExpiresField({
+  id,
+  value,
+  error,
+  fieldRef,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  error: string | null;
+  fieldRef?: RefObject<HTMLInputElement>;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Field
+      id={id}
+      label={t("publication.options.expires")}
+      optional
+      hint={t("publication.options.expiresHelp")}
+      error={error}
+    >
+      <input
+        ref={fieldRef}
+        id={id}
+        type="date"
+        // Four digits for the year, as the API reads it.
+        max="9999-12-31"
+        value={value}
+        aria-invalid={error !== null || undefined}
+        aria-describedby={error === null ? `${id}-hint` : `${id}-hint ${id}-error`}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </Field>
+  );
+}
+
 export function OptionsSection({
   form,
   editable,
@@ -189,35 +256,17 @@ export function OptionsSection({
             )}
           </select>
         </Field>
-        <Field id={`${id}-download`} label={t("publication.options.download.label")} error={null}>
-          <select
-            id={`${id}-download`}
-            value={form.download}
-            onChange={(event) => onChange({ download: event.target.value })}
-          >
-            {DOWNLOAD_TERMS.map((terms) => (
-              <option key={terms} value={terms}>
-                {t(`publication.options.download.${terms}`)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field
+        <DownloadField
+          id={`${id}-download`}
+          value={form.download}
+          onChange={(download) => onChange({ download })}
+        />
+        <ExpiresField
           id={`${id}-expires_at`}
-          label={t("publication.options.expires")}
-          optional
-          hint={t("publication.options.expiresHelp")}
+          value={form.expires}
           error={message("expires_at")}
-        >
-          <input
-            id={`${id}-expires_at`}
-            type="date"
-            value={form.expires}
-            aria-invalid={invalid("expires_at")}
-            aria-describedby={describe("expires_at", true)}
-            onChange={(event) => onChange({ expires: event.target.value })}
-          />
-        </Field>
+          onChange={(expires) => onChange({ expires })}
+        />
       </div>
     </section>
   );

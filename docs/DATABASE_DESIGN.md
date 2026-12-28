@@ -753,6 +753,17 @@ CREATE UNIQUE INDEX uq_page_withdrawal_open ON app.page_withdrawal (page_id)
 
 « Approbateurs différents du demandeur si possible » (DOMAIN_MODEL §5.10) reste une règle **applicative** (l'impossibilité dépend de l'effectif de l'organisation).
 
+Implémentation E12.4a (ADR 0088, migration `e12_4a_private_page_withdrawal`) :
+- Contraintes ajoutées au DDL ci-dessus : `ck_withdrawal_admin_pair` et `ck_withdrawal_archivist_pair` (approbateur et date ensemble), `ck_withdrawal_texts` (textes non vides).
+- Clé étrangère composite `(page_id, organization_id)` vers `app.page`.
+- Index `ix_page_withdrawal_org_requested` et `ix_page_withdrawal_page`.
+- Trigger `trg_page_withdrawal_page` : la page doit être `archived` à l'insertion (`page_not_archived`).
+- Trigger `trg_page_withdrawal_once` : page, motif, textes, demandeur et date de demande sont figés ; chaque approbation, `executed_at` et `cancelled_at` s'écrivent une fois ; plus rien ne change après exécution ou annulation (`withdrawal_immutable`).
+- Triggers de refus de `DELETE` et `TRUNCATE`, propriétaire compris.
+- RLS `tenant_isolation`.
+- `app_rw` reçoit `SELECT`, `INSERT` et `UPDATE` limité aux colonnes d'approbation, `executed_at` et `cancelled_at`.
+- Pas de colonne d'état : l'état est dérivé des dates.
+
 RLS : toutes les tables de cette section.
 
 Implémentation (E5.4a, migration `e5_4a_private_page_seal_key`) : `page_seal` et `page_key` seulement (`page_text`, `page_withdrawal`… arrivent avec leurs epics). Clés étrangères composites `fk_page_seal_page` et `fk_page_key_page` `(page_id, organization_id)` vers `page` ; `ck_page_seal_sha256`, `ck_page_seal_version`, `ck_page_seal_algorithm`, `ck_page_key_kek_ref`, `ck_page_key_shred`, `ck_page_key_shred_by` ; `audit_entry_id` sans clé étrangère (le journal est chaîné par organisation). Droits d'`app_rw` : `page_seal` SELECT et INSERT ; `page_key` SELECT, INSERT et UPDATE **par colonne** (`wrapped_dek`, `shredded_at`, `shredded_by`). Triggers : `trg_page_seal_consistency` (BEFORE INSERT : page `archived`, `manifest_sha256 = page.sealed_hash`, fichier manifeste de la même organisation, sinon `seal_mismatch`) ; `trg_a_append_only` et `trg_a_append_only_truncate` sur `page_seal` ; `trg_page_key_shred_once` (seule transition `wrapped_dek` non NULL → NULL, `kek_ref`, `page_id` et `organization_id` immuables, sinon `page_key_immutable`) ; **ajout au pack** `trg_a_page_key_no_delete` et `trg_a_page_key_no_delete_truncate` : une clé n'est jamais supprimée, propriétaire compris (un `DELETE` serait un effacement sans trace). Ordre dans la transaction d'archivage : la page est mise à jour (`state`, `sealed_hash`) **avant** l'insertion du sceau ; la ligne `page_key` est insérée dans la transaction d'archivage, pas au brouillon (ADR 0031, 0035) : la clé est générée avant l'écriture des objets d'archive, et n'est enregistrée qu'avec le commit. Les triggers d'immutabilité de `page`, `block` et `block_source` sont livrés en E5.5.

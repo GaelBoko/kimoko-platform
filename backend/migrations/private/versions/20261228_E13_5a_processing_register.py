@@ -1,7 +1,7 @@
 """E13.5a: the processing register is replaced by the administrator (value rules, DELETE).
 
 Revision ID: e13_5a_private_proc_register
-Revises: e12_2a_private_pub_report
+Revises: e12_4a_private_page_withdrawal
 Create Date: 2026-12-28
 
 DATABASE_DESIGN.md §6 (`processing_register`), §3.2; SEC-16; ADR 0096. `PUT
@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "e13_5a_private_proc_register"
-down_revision: str | Sequence[str] | None = "e12_2a_private_pub_report"
+down_revision: str | Sequence[str] | None = "e12_4a_private_page_withdrawal"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

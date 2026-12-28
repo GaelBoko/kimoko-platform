@@ -6,7 +6,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { onDemand, page, ScreenError } from "../src/routes/onDemand";
@@ -52,7 +52,7 @@ it.each([false, true])("reloads on a click only (nested: %s)", async (nested) =>
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   open("/late", nested);
   expect(await screen.findByRole("heading", { level: 1, name: MESSAGE })).toBeTruthy();
-  expect(document.title).toBe(`${MESSAGE} · Kimoko`);
+  await waitFor(() => expect(document.title).toBe(`${MESSAGE} · Kimoko`));
   await expectAccessible();
   expect(window.sessionStorage.length).toBe(0);
   const button = screen.getByRole("button", { name: "Recharger" });

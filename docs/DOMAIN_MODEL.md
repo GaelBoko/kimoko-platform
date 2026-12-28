@@ -435,6 +435,8 @@ Attributs : page, motif (`legal_obligation`, `personal_data`, `sacred_knowledge`
 
 Règles : deux approbateurs **distincts** (`org_admin` et `archivist`), différents du demandeur quand c'est possible ; le numéro reste réservé ; la mention « Page retirée le JJ/MM/AAAA — motif : … » reste visible à sa place ; l'empreinte et le journal sont conservés ; le contenu est mis en **quarantaine** (lisible par les seuls approbateurs) ; toute publication de la page est retirée ; la destruction, si elle est imposée, se fait uniquement par effacement cryptographique.
 
+Cycle d'une demande (E12.4a, ADR 0088) : `awaiting_approvals` → `approved` (les deux sièges remplis) → `executed` (E12.4b) ; `cancelled` à tout moment avant l'exécution, par le demandeur ou l'administrateur. L'état se déduit des dates. Pas de DPO en phase 1 : les deux sièges sont `org_admin` et `archivist` (écart à H-02, qui citait « archiviste ou DPO »). « Quand c'est possible » (décision B) : le demandeur ne remplit un siège que si aucun autre membre actif de l'organisation n'a le rôle de ce siège ; l'approbation est alors journalisée avec `requester_approved: true`. Annuler une demande est journalisé (`PAGE_WITHDRAWAL_CANCELLED`).
+
 ### 5.11 Demande de publication et publication
 
 **Demande de publication** — document, état (§6.4), demandeur, titre et description publics, conditions de téléchargement (`view_only`, `download_allowed`), licence ou droits de diffusion, date d'expiration éventuelle, inclusion des pages futures (défaut : oui ✅).
@@ -972,7 +974,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 | Identité | `USER_INVITED`, `USER_PROVISIONED`, `USER_PROFILE_UPDATED`, `ROLE_GRANTED`, `ROLE_REVOKED`, `MEMBERSHIP_REVOKED`, `INVITATION_ACCEPTED`, `GUEST_INVITED`, `GUEST_REVOKED` |
 | Documents | `DOCUMENT_CREATED`, `DOCUMENT_UPDATED`, `DOCUMENT_SEALED` |
 | Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED`, `PAGE_TEXT_RECORDED`, `PAGE_DERIVATIVE_RECORDED`, `PAGE_RECOGNITION_REQUESTED` |
-| Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
+| Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWAL_CANCELLED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
 | Import | `IMPORT_UPLOADED`, `IMPORT_CONVERTED`, `IMPORT_CONVERSION_FAILED`, `IMPORT_PAGE_EDITED`, `IMPORT_PAGE_REVIEWED`, `IMPORT_ACCEPTED`, `IMPORT_ACCEPT_FAILED`, `IMPORT_REJECTED` |
 | Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |
 | Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_SUBMITTED`, `PUBLICATION_CANCELLED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_PAGE_REMOVED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_UPDATED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORTED`, `PUBLICATION_REPORT_HANDLED`, `PUBLIC_ZONE_REBUILT` |
