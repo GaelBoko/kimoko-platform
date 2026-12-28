@@ -1,6 +1,6 @@
 # 0096 — Registre des traitements : remplacement complet par différence
 
-- Statut : proposé
+- Statut : accepté
 - Date : 28/12/2026
 - Tâche : E13.5a
 - Règles concernées : INV-5, INV-6, SEC-01, SEC-16, API-03 ; ADR 0094, 0095 (prévus, E13.5b et E13.5c)
