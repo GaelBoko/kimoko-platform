@@ -16,7 +16,12 @@ from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.modules.documents.repositories import blocks, documents, pages
 
-__all__ = ["mark_page_archived", "mark_page_withdrawn", "reserve_page_number"]
+__all__ = [
+    "erase_page_texts",
+    "mark_page_archived",
+    "mark_page_withdrawn",
+    "reserve_page_number",
+]
 
 
 async def reserve_page_number(uow: UnitOfWork, organization_id: UUID, document_id: UUID) -> int:
@@ -66,3 +71,12 @@ async def mark_page_withdrawn(uow: UnitOfWork, organization_id: UUID, page_id: U
     if document_id is None:
         raise KimokoError(ErrorCode.PAGE_NOT_ARCHIVED)
     return document_id
+
+
+async def erase_page_texts(uow: UnitOfWork, organization_id: UUID, page_id: UUID) -> int:
+    """Empty the text typed into the blocks of a withdrawn page whose key is erased (E12.4c,
+    option 2 of ADR 0091, decision of Gael of 28/12/2026): `text_plain` and `caption` to NULL,
+    `text_content` to the empty document. The number of blocks emptied. No right is checked
+    here: the executed request and the erased key are the decision, and `trg_a_block_immutable`
+    refuses it for any other page. The seal (`page_seal`, the manifest) is never touched."""
+    return await blocks.erase_texts_of_page(uow.session, organization_id, page_id)

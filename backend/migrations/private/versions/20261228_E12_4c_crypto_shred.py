@@ -16,9 +16,17 @@ once); it is now allowed **only** for the page it is meant for, the owner includ
   `trg_page_text_erasure` / `trg_block_derivative_erasure` (BEFORE DELETE) refuse it unless the
   page is `withdrawn` and its key erased (`derived_erasure_refused`). Nothing else ever deletes
   them: an older text stays the record of what an older engine read (E6.2).
+- Option 2 (decision of Gael, 28/12/2026, ADR 0091): the text typed into the blocks of such a page
+  is emptied too. `app.check_block_immutable` (E5.5, `trg_a_block_immutable`) gains one branch:
+  on a `withdrawn` page whose key is erased, an update may set `text_plain` and `caption` to NULL
+  and `text_content` to the empty document `{"type": "doc", "content": []}` (NULL is refused to a
+  text block by `ck_block_text`); every other column stays as it was. Anything else is still
+  `page_sealed`. `app_rw` already holds `UPDATE` on `app.block` (E4.1a). The seal (`page_seal`,
+  the manifest in the bucket `archive` with the `content_sha256` of each block) is never touched.
 
 The archive bucket is not touched (INV-1, Object Lock): its objects stay, unreadable without the
-key. Reversible: the downgrade takes the rights and triggers away; an erased key stays erased.
+key. Reversible: the downgrade takes the rights and triggers away and restores the E5.5 body of
+`app.check_block_immutable`; an erased key stays erased, an emptied text stays empty.
 """
 
 from __future__ import annotations
@@ -36,6 +44,51 @@ depends_on: str | Sequence[str] | None = None
 
 def _raise(code: str) -> str:
     return f"RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = '{code}';"
+
+
+BLOCK_MUTABLE = "ARRAY['status', 'validation_level', 'validated_by', 'validated_at', 'updated_at']"
+BLOCK_ERASABLE = "ARRAY['text_content', 'text_plain', 'caption', 'updated_at']"
+ERASED_TEXT = """'{"type": "doc", "content": []}'::jsonb"""
+
+# Option 2 (ADR 0091): only on a withdrawn page whose key is erased, and only to empty the text.
+TEXT_ERASURE = f"""
+  IF TG_OP = 'UPDATE' AND old_state = 'withdrawn' AND new_state = 'withdrawn'
+     AND to_jsonb(NEW) - {BLOCK_ERASABLE} = to_jsonb(OLD) - {BLOCK_ERASABLE}
+     AND NEW.text_plain IS NULL AND NEW.caption IS NULL
+     AND (NEW.text_content IS NOT DISTINCT FROM OLD.text_content
+          OR (OLD.type = 'text' AND NEW.text_content = {ERASED_TEXT}))
+     AND EXISTS (
+       SELECT 1 FROM app.page_key k
+        WHERE k.page_id = OLD.page_id AND k.organization_id = OLD.organization_id
+          AND k.wrapped_dek IS NULL AND k.shredded_at IS NOT NULL) THEN
+    RETURN NEW;
+  END IF;"""
+
+
+def _block_immutable(erasure: str) -> str:
+    """`app.check_block_immutable` of E5.5, with `erasure` before the final refusal."""
+    return f"""
+    CREATE OR REPLACE FUNCTION app.check_block_immutable() RETURNS trigger
+      LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog AS $$
+    DECLARE old_state app.page_state; new_state app.page_state;
+    BEGIN
+      IF TG_OP <> 'INSERT' THEN
+        SELECT p.state INTO old_state FROM app.page p WHERE p.id = OLD.page_id;
+      END IF;
+      IF TG_OP <> 'DELETE' THEN
+        SELECT p.state INTO new_state FROM app.page p WHERE p.id = NEW.page_id;
+      END IF;
+      IF COALESCE(old_state, 'draft') = 'draft' AND COALESCE(new_state, 'draft') = 'draft' THEN
+        RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+      END IF;
+      IF TG_OP = 'UPDATE'
+         AND to_jsonb(NEW) - {BLOCK_MUTABLE} = to_jsonb(OLD) - {BLOCK_MUTABLE} THEN
+        RETURN NEW;
+      END IF;{erasure}
+      {_raise("page_sealed")}
+    END
+    $$
+    """
 
 
 UPGRADE = (
@@ -83,9 +136,11 @@ UPGRADE = (
     " FOR EACH ROW EXECUTE FUNCTION app.check_derived_erasure()",
     "GRANT DELETE ON app.page_text TO app_rw",
     "GRANT DELETE ON app.block_derivative TO app_rw",
+    _block_immutable(TEXT_ERASURE),
 )
 
 DOWNGRADE = (
+    _block_immutable(""),
     "REVOKE DELETE ON app.block_derivative FROM app_rw",
     "REVOKE DELETE ON app.page_text FROM app_rw",
     "DROP TRIGGER trg_block_derivative_erasure ON app.block_derivative",

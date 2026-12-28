@@ -215,10 +215,17 @@ async def test_decision_a_the_derived_data_go_with_the_key(
                 uow, ACTOR, ORG_B, page_id=page_id, withdrawal_id=withdrawal
             )
 
-    # The key still there: the database refuses (trg_page_text_erasure).
-    with pytest.raises(Exception, match="derived_erasure_refused"):
+    # The key still there: the database refuses (`trg_a_block_immutable` on the text of the block,
+    # which goes first; `trg_page_text_erasure` behind it), and the text of the block stays.
+    with pytest.raises(Exception, match="page_sealed"):
         await erase()
     assert store.deleted == []
+    kept = await _owner_fetch(pg, "SELECT text_plain FROM app.block WHERE page_id = $1", page_id)
+    assert len(kept) == 1
+    assert CANARY in kept[0]["text_plain"]
+    for table in ("page_text", "block_derivative"):  # their own guard, the owner included
+        with pytest.raises(asyncpg.PostgresError, match="derived_erasure_refused"):
+            await _owner_fetch(pg, f"DELETE FROM app.{table} WHERE page_id = $1", page_id)  # noqa: S608
 
     await _shred(sessions, people, document_id, page_id, withdrawal)
     await erase()
@@ -232,8 +239,23 @@ async def test_decision_a_the_derived_data_go_with_the_key(
     assert record is not None  # the record of a file stays (E3.1)
     journal = await _journal(pg, "PAGE_DERIVATIVES_ERASED")
     assert [json.loads(d) for d in journal] == [
-        {"withdrawal_id": str(withdrawal), "texts": 1, "derivatives": 1, "files": 1}
+        {"withdrawal_id": str(withdrawal), "blocks": 1, "texts": 1, "derivatives": 1, "files": 1}
     ]
+    assert CANARY not in "".join(journal)  # numbers only (INV-6)
+    # Option 2 (ADR 0091): the text typed into the block is emptied too, the seal is not.
+    ((content, plain, caption),) = await _owner_fetch(
+        pg, "SELECT text_content::text, text_plain, caption FROM app.block WHERE page_id = $1",
+        page_id,
+    )  # fmt: skip
+    assert (content, plain, caption) == ('{"type": "doc", "content": []}', None, None)
+    blocks = await _owner_fetch(
+        pg, "SELECT row_to_json(b)::text AS r FROM app.block b WHERE page_id = $1", page_id
+    )
+    assert CANARY not in "".join(r["r"] for r in blocks)  # canary
+    (row,) = await _owner_fetch(
+        pg, "SELECT number, sealed_hash FROM app.page WHERE id = $1", page_id
+    )
+    assert (row["number"], row["sealed_hash"]) == (1, "b" * 64)
     archive = await _owner_fetch(
         pg, "SELECT 1 FROM app.file_object f JOIN app.page p ON p.archival_file_id = f.id"
         " WHERE p.id = $1", page_id,

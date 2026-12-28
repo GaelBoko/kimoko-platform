@@ -101,6 +101,39 @@ async def test_a_page_is_withdrawn_only_with_a_request_approved_twice(conn: asyn
     )
 
 
+async def test_only_the_legal_erasure_empties_the_text_of_a_block_and_never_the_seal(
+    conn: asyncpg.Connection,
+):
+    """Option 2 of ADR 0091 (Gael, 28/12/2026), the one exception to INV-1: once a withdrawn
+    page's key is erased, the text typed into its blocks may be emptied; nothing else moves."""
+    erase = (
+        "UPDATE app.block SET text_plain = NULL, caption = NULL,"
+        ' text_content = \'{"type": "doc", "content": []}\'::jsonb WHERE page_id = $1'
+    )
+    shred = (
+        "UPDATE app.page_key SET wrapped_dek = NULL, shredded_at = now(), shredded_by = $2"
+        " WHERE page_id = $1"
+    )
+    await conn.execute(
+        "INSERT INTO app.page_key (page_id, organization_id, kek_ref, wrapped_dek)"
+        " VALUES ($1, $2, 'local/keys/x:v1', '\\x01') ON CONFLICT DO NOTHING",
+        SEALED_A, ORG_A,
+    )  # fmt: skip
+    seal = await conn.fetchrow("SELECT * FROM app.page_seal WHERE page_id = $1", SEALED_A)
+    await fails(conn, "page_sealed", erase, SEALED_A)  # archived
+    await withdraw_page(conn, SEALED_A, crypto_shred=True)
+    await fails(conn, "page_sealed", erase, SEALED_A)  # withdrawn, key not erased yet
+    await conn.execute(shred, SEALED_A, USER_A)
+    await fails(
+        conn, "page_sealed", "UPDATE app.block SET language = 'en' WHERE page_id = $1", SEALED_A
+    )
+    await fails(conn, "page_sealed", "DELETE FROM app.block WHERE page_id = $1", SEALED_A)
+    await conn.execute(erase, SEALED_A)
+    assert await conn.fetchrow("SELECT * FROM app.page_seal WHERE page_id = $1", SEALED_A) == seal
+    row = await conn.fetchrow("SELECT number, sealed_hash FROM app.page WHERE id = $1", SEALED_A)
+    assert (row["number"], row["sealed_hash"]) == (1, "e" * 64)
+
+
 async def test_through_the_api_an_archived_page_and_its_blocks_no_longer_change(
     archive_env: ArchiveEnv, people: dict[str, UUID]
 ):

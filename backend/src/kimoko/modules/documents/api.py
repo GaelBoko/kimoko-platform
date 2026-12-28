@@ -1,5 +1,6 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
+E12.4c: `erase_page_texts`, the text of the blocks of a page whose key is erased (ADR 0091).
 E12.4b: `mark_page_withdrawn`, the documents side of executing a withdrawal (H-02).
 E12.4b2: `read_blocks_left_unsourced`, the blocks a withdrawn page leaves « Non sourcé ».
 E12.4b3: `PageWithdrawals`, the port `archiving` fills so that a withdrawn page shows its notice
@@ -47,6 +48,7 @@ from kimoko.modules.documents.repositories.catalog import CatalogBlock, CatalogP
 from kimoko.modules.documents.repositories.documents import has_invitation
 from kimoko.modules.documents.schemas import CitationOut, PageDateModel, SealOut, SensitivityOut
 from kimoko.modules.documents.services.archived import (
+    erase_page_texts,
     mark_page_archived,
     mark_page_withdrawn,
     reserve_page_number,
@@ -171,6 +173,7 @@ __all__ = [
     "citation_text",
     "create_import_document",
     "document_brief",
+    "erase_page_texts",
     "has_invitation",
     "list_archived_page_ids",
     "lock_for_seal",
