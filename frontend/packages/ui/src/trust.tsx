@@ -1,14 +1,15 @@
 // Trust components (CLAUDE.md §9.3, ARCHITECTURE.md §16.4): the only rendering of status,
 // origin, validation, "Non sourcé" and citation. They read the catalogue directly so that both
 // applications can use them, server or client side. A colour never carries a meaning alone.
-import { defaultLanguage, type Language, resources } from "@kimoko/i18n";
+import { french } from "@kimoko/i18n";
 import { clsx } from "clsx";
 
-export const words = (lang: Language) => resources[lang].translation.trust;
+// French only: naming every catalogue here would put them all in both applications.
+export const words = french.translation.trust;
 
-export type ContentStatus = keyof ReturnType<typeof words>["statuses"];
-export type ContentOrigin = keyof ReturnType<typeof words>["origins"];
-export type ValidationLevel = keyof ReturnType<typeof words>["levels"];
+export type ContentStatus = keyof (typeof words)["statuses"];
+export type ContentOrigin = keyof (typeof words)["origins"];
+export type ValidationLevel = keyof (typeof words)["levels"];
 
 const PATHS = {
   status: "M6 3h9l4 4v14H6zM15 3v4h4",
@@ -42,14 +43,12 @@ export function ContentBadges({
   status,
   origin,
   validation,
-  lang = defaultLanguage,
 }: {
   status: ContentStatus;
   origin: ContentOrigin;
   validation: ValidationLevel;
-  lang?: Language;
 }) {
-  const t = words(lang);
+  const t = words;
   const warns = validation === "contested" || validation === "rejected";
   const items = [
     { icon: "status", name: t.status, value: t.statuses[status], warn: false },
@@ -78,20 +77,20 @@ export function ContentBadges({
 /**
  * The only rendering of the seal. State only: the lists of the API give no date nor fingerprint.
  */
-export function SealBadge({ lang = defaultLanguage }: { lang?: Language }) {
+export function SealBadge() {
   return (
     <span className="inline-flex items-center gap-1.5">
       <Icon name="seal" />
-      {words(lang).sealed}
+      {words.sealed}
     </span>
   );
 }
 
 /** Mandatory on every content without a source (R18, INV-8). */
-export function Unsourced({ lang = defaultLanguage }: { lang?: Language }) {
+export function Unsourced() {
   return (
     <span className="inline-block rounded-full border border-dashed border-late px-2 text-sm text-late">
-      {words(lang).unsourced}
+      {words.unsourced}
     </span>
   );
 }
