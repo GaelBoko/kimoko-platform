@@ -63,7 +63,13 @@ _READ = text(
     " b.text_content, b.text_plain, b.file_id, b.caption, b.language, b.status::text,"
     " b.origin::text, b.validation_level::text, b.validated_by, b.validated_at,"
     " b.sensitivity::text, b.sacred_archive_requested,"
-    " NOT EXISTS (SELECT 1 FROM app.block_source s WHERE s.block_id = b.id)"
+    # Decision C of E12.4 (ADR 0090): a source that is a withdrawn page no longer counts, so a
+    # block left with no other source shows « Non sourcé » (INV-8); nothing is written.
+    " NOT EXISTS (SELECT 1 FROM app.block_source s JOIN app.source src ON src.id = s.source_id"
+    " AND src.organization_id = s.organization_id"
+    " LEFT JOIN app.page sp ON sp.id = src.archived_page_id"
+    " AND sp.organization_id = src.organization_id"
+    " WHERE s.block_id = b.id AND (sp.id IS NULL OR sp.state <> 'withdrawn'))"
     " FROM app.block b WHERE b.organization_id = :org AND b.page_id = :page ORDER BY b.position"
 )
 _PAGE_OF = text("SELECT page_id FROM app.block WHERE organization_id = :org AND id = :id")

@@ -47,10 +47,16 @@ from kimoko.modules.documents.schemas import (
     PageListOut,
     PageOut,
     PagePatch,
+    PageWithdrawalNoticeOut,
     TrustOut,
 )
 from kimoko.modules.documents.services.blocks import BlockService, BlockView, WrittenBlock
-from kimoko.modules.documents.services.common import PageSeals, UploadedFiles
+from kimoko.modules.documents.services.common import (
+    PageSeals,
+    PageWithdrawal,
+    PageWithdrawals,
+    UploadedFiles,
+)
 from kimoko.modules.documents.services.consents import ConsentView
 from kimoko.modules.documents.services.documents import (
     SORTS,
@@ -88,7 +94,12 @@ def page_seals(request: Request) -> PageSeals:
     return cast(PageSeals, request.app.state.page_seals)  # set by `build_app`
 
 
+def page_withdrawals(request: Request) -> PageWithdrawals:
+    return cast(PageWithdrawals, request.app.state.page_withdrawals)  # set by `build_app`
+
+
 Seals = Annotated[PageSeals, Depends(page_seals)]
+Withdrawals = Annotated[PageWithdrawals, Depends(page_withdrawals)]
 Downloads = Annotated[FileDownloads, Depends(downloads)]
 
 
@@ -291,8 +302,11 @@ async def get_page(
     sessions: Sessions,
     cursors: Cursors,
     seals: Seals,
+    withdrawals: Withdrawals,
 ) -> PageDetailOut:
-    view = await PageService(sessions, cursors, seals=seals).get(policy, page_id)
+    view = await PageService(sessions, cursors, seals=seals, withdrawals=withdrawals).get(
+        policy, page_id
+    )
     response.headers["ETag"] = view.etag
     return _page_detail(view, i18n.negotiate_locale(request.headers.get("accept-language")))
 
@@ -462,7 +476,8 @@ async def reorder_blocks(
     response_model=DownloadUrlOut,
     summary="Lien de 60 secondes vers le fichier d'un bloc",
     description="Droit de lire la page ; la lecture d'un original est journalisée "
-    "(`FILE_ACCESSED`).",
+    "(`FILE_ACCESSED`). Page retirée : ses deux approbateurs seulement, lecture journalisée "
+    "(`PAGE_QUARANTINE_READ`, H-02) ; `404` pour les autres.",
 )
 async def block_file_url(
     page_id: UUID,
@@ -472,8 +487,11 @@ async def block_file_url(
     sessions: Sessions,
     uploads: Uploads,
     service: Downloads,
+    withdrawals: Withdrawals,
 ) -> DownloadUrlOut:
-    link = await BlockService(sessions, uploads).download_link(policy, page_id, file_id, service)
+    link = await BlockService(sessions, uploads).download_link(
+        policy, page_id, file_id, service, withdrawals=withdrawals
+    )
     url = str(request.app.url_path_for("read_file", token=link.token))
     return DownloadUrlOut(url=url, expires_at=link.expires_at)
 
@@ -559,9 +577,18 @@ def _page_detail(view: PageView, locale: str = "fr") -> PageDetailOut:
         errata=[ErratumRefOut(page_id=e.page_id, number=e.number) for e in view.errata],
         seal=None if seal is None else seal_out(seal),
         citation=citation,
+        withdrawal=None if view.withdrawal is None else _withdrawal_out(view.withdrawal),
         can=view.can,
         blocks=[_block_out(b) for b in view.blocks],
         consents=[_consent_summary(c) for c in view.consents],
+    )
+
+
+def _withdrawal_out(withdrawal: PageWithdrawal) -> PageWithdrawalNoticeOut:
+    return PageWithdrawalNoticeOut(
+        withdrawn_at=withdrawal.withdrawn_at,
+        public_notice=withdrawal.public_notice,
+        quarantine_read=withdrawal.quarantine_read,
     )
 
 

@@ -34,6 +34,7 @@ from kimoko.modules.archiving.api import (
     PageArchiveService,
     PageSealer,
     RecordedSeals,
+    RecordedWithdrawals,
     VeraPdfValidator,
     WeasyPrintRenderer,
 )
@@ -123,6 +124,7 @@ def build_app(
     register_archiving_policies(app.state.policies)  # page.withdraw.* (E12.4a)
     app.state.uploaded_files = OwnUploads()  # own files (documents, E4.4)
     app.state.page_seals = RecordedSeals()  # seal of a page read (documents, E5.9)
+    app.state.page_withdrawals = RecordedWithdrawals()  # withdrawn page read (documents, E12.4b3)
     if object_store is not None:  # uploads (storage, E3.3b)
         app.state.object_store = object_store
     if key_provider is not None:  # file downloads (storage, E3.5)

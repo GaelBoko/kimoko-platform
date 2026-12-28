@@ -21,6 +21,7 @@ __all__ = [
     "cancel",
     "execute",
     "executed_notices",
+    "executed_of_page",
     "insert",
     "read",
     "read_many",
@@ -187,3 +188,15 @@ async def executed_notices(
         return {}
     rows = await session.execute(_NOTICES, {"org": organization_id, "pages": page_ids})
     return {row[0]: row[1] for row in rows}
+
+
+async def executed_of_page(
+    session: AsyncSession, organization_id: UUID, page_id: UUID
+) -> WithdrawalRow | None:
+    """The executed withdrawal of a page (one at most: `withdrawn` is terminal), for its notice and
+    its two approvers (quarantine, E12.4b3)."""
+    sql = _READ + " AND page_id = :page AND executed_at IS NOT NULL"
+    row = (
+        await session.execute(text(sql), {"org": organization_id, "page": page_id})
+    ).one_or_none()
+    return None if row is None else WithdrawalRow(*row)

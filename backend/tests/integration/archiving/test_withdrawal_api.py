@@ -239,12 +239,12 @@ async def test_a_withdrawn_page_keeps_its_number_and_its_content_stays_in_quaran
     for subject in (ADMIN, ARCHIVIST):
         assert (await _act(env, withdrawal, "approve", subject)).status_code == 200
 
-    for subject in ("sub-ben", ADMIN, ARCHIVIST):
-        shown = await _get(env, f"/pages/{page}", subject)
-        assert shown.status_code == 200, (subject, shown.text)
-        assert shown.json()["state"] == "withdrawn"
-        assert shown.json()["blocks"] == []
-        assert TEXT_CANARY not in shown.text  # canary: the content is never served (H-02)
+    # Its two approvers read it in quarantine since E12.4b3 (test_withdrawal_quarantine_api).
+    shown = await _get(env, f"/pages/{page}", "sub-ben")
+    assert shown.status_code == 200, shown.text
+    assert shown.json()["state"] == "withdrawn"
+    assert shown.json()["blocks"] == []
+    assert TEXT_CANARY not in shown.text  # canary: the content is not served to its author (H-02)
     assert (await _get(env, f"/pages/{page}", "sub-fay", ORG_C)).status_code == 404
     again = await _ask(env, page)
     assert again.status_code == 409

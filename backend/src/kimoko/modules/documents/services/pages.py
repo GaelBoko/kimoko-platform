@@ -43,9 +43,12 @@ from kimoko.modules.documents.services.blocks import BlockView, insert_block, re
 from kimoko.modules.documents.services.common import (
     PageSeal,
     PageSeals,
+    PageWithdrawal,
+    PageWithdrawals,
     UploadedFiles,
     draft_for_write,
     journal,
+    journal_quarantine_read,
     load_target,
     member,
     read_document,
@@ -80,6 +83,7 @@ class PageView:
     blocks: builtins.list[BlockView] = field(default_factory=list)
     consents: list[ConsentView] = field(default_factory=list)  # of the page itself
     seal: PageSeal | None = None  # read by `get` only: the other views are drafts
+    withdrawal: PageWithdrawal | None = None  # read by `get` only, for a withdrawn page (H-02)
     document_title: str = ""
     corrects_page: PageReference | None = None  # the page this erratum corrects
     errata: list[PageReference] = field(default_factory=list)  # archived errata only
@@ -98,11 +102,13 @@ class PageService:
         cursors: CursorCodec,
         uploads: UploadedFiles | None = None,
         seals: PageSeals | None = None,
+        withdrawals: PageWithdrawals | None = None,
     ) -> None:
         self._sessions = sessions
         self._cursors = cursors
         self._uploads = uploads  # needed to create a page with blocks
         self._seals = seals  # needed to read a page
+        self._withdrawals = withdrawals  # needed to read a withdrawn page (E12.4b3)
 
     async def list(
         self,
@@ -150,13 +156,27 @@ class PageService:
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
             record = await read_page(uow, policy, page_id)
             document = await read_document(uow, policy, record.document_id)
-            view = await _view(uow, policy, record, await load_target(uow, document))
+            withdrawal = None
+            if record.state == "withdrawn":
+                if self._withdrawals is None:
+                    raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+                withdrawal = await self._withdrawals.read(
+                    uow, policy, document.organization_id, page_id
+                )
+            # H-02: the content of a withdrawn page is read by its two approvers only, and
+            # each of their reads is journalled (E12.4b3).
+            opened = withdrawal is not None and withdrawal.quarantine_read
+            view = await _view(
+                uow, policy, record, await load_target(uow, document), quarantine_open=opened
+            )
             if record.state == "draft":
                 return view
             if self._seals is None:
                 raise KimokoError(ErrorCode.SERVICE_UNAVAILABLE)
+            if opened and withdrawal is not None:
+                await journal_quarantine_read(uow, policy, record, withdrawal)
             seal = await self._seals.read(uow, document.organization_id, page_id)
-            return replace(view, seal=seal, document_title=document.title)
+            return replace(view, seal=seal, document_title=document.title, withdrawal=withdrawal)
 
     async def create(
         self,
@@ -356,7 +376,12 @@ def _columns(changes: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _view(
-    uow: UnitOfWork, policy: AccessPolicy, record: PageRecord, target: DocumentTarget
+    uow: UnitOfWork,
+    policy: AccessPolicy,
+    record: PageRecord,
+    target: DocumentTarget,
+    *,
+    quarantine_open: bool = False,
 ) -> PageView:
     draft = record.state == "draft"
     can = {
@@ -370,9 +395,10 @@ async def _view(
         and target.state != "sealed"
         and policy.can(Permission.PAGE_DRAFT_WRITE, target),
     }
-    # Blocks of a withdrawn page stay in quarantine until approvers get their own access (H-02).
-    content = [] if record.state == "withdrawn" else await read_blocks(uow, policy, record.id)
-    agreed = [] if record.state == "withdrawn" else await page_consents(uow, policy, record.id)
+    # Blocks of a withdrawn page stay in quarantine: shown to its two approvers only (H-02).
+    hidden = record.state == "withdrawn" and not quarantine_open
+    content = [] if hidden else await read_blocks(uow, policy, record.id)
+    agreed = [] if hidden else await page_consents(uow, policy, record.id)
     own = [c for c in agreed if c.record.block_id is None]
     corrects = await _corrected(uow, policy, record)
     # A draft is never corrected; the view keeps archived errata only (INV-4, INV-9).

@@ -34,9 +34,11 @@ from kimoko.modules.documents.domain.richtext import plain_text
 from kimoko.modules.documents.repositories import blocks
 from kimoko.modules.documents.repositories.blocks import BlockRecord
 from kimoko.modules.documents.services.common import (
+    PageWithdrawals,
     UploadedFiles,
     draft_for_write,
     journal,
+    journal_quarantine_read,
     member,
     read_page,
 )
@@ -260,15 +262,27 @@ class BlockService:
         page_id: UUID,
         file_id: UUID,
         downloads: FileDownloads,
+        *,
+        withdrawals: PageWithdrawals | None = None,
     ) -> DownloadLink:
         """A 60 s link for a file of a block of a page the caller reads (`document.read`)."""
         organization_id, _ = member(policy)
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
             page = await read_page(uow, policy, page_id)
             records = await blocks.read_many(uow.session, organization_id, page_id)
-            # Blocks of a withdrawn page are in quarantine (H-02): nothing to read here.
-            if page.state == "withdrawn" or file_id not in {r.file_id for r in records}:
+            if file_id not in {r.file_id for r in records}:
                 raise NotFoundError()
+            if page.state == "withdrawn":
+                # Blocks of a withdrawn page are in quarantine (H-02): its two approvers only,
+                # each read journalled (E12.4b3); a `404` for anyone else.
+                withdrawal = (
+                    None
+                    if withdrawals is None
+                    else await withdrawals.read(uow, policy, organization_id, page_id)
+                )
+                if withdrawal is None or not withdrawal.quarantine_read:
+                    raise NotFoundError()
+                await journal_quarantine_read(uow, policy, page, withdrawal, file_id)
             return await downloads.issue(
                 uow,
                 AuditActor.of(policy.context),

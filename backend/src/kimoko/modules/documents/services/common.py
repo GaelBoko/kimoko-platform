@@ -60,6 +60,44 @@ class PageSeals(Protocol):
     ) -> PageSeal | None: ...
 
 
+@dataclass(frozen=True, slots=True)
+class PageWithdrawal:
+    """The executed withdrawal of a page (H-02): its public notice, and whether the caller is one
+    of the two approvers who may read the page in quarantine (`page.quarantine.read`)."""
+
+    withdrawal_id: UUID
+    withdrawn_at: datetime
+    public_notice: str
+    quarantine_read: bool
+
+
+class PageWithdrawals(Protocol):
+    """Port filled by `archiving` (a higher layer; E12.4b3). The caller already reads the page;
+    the port decides `page.quarantine.read` itself."""
+
+    async def read(
+        self, uow: UnitOfWork, policy: AccessPolicy, organization_id: UUID, page_id: UUID
+    ) -> PageWithdrawal | None: ...
+
+
+async def journal_quarantine_read(
+    uow: UnitOfWork,
+    policy: AccessPolicy,
+    page: PageRecord,
+    withdrawal: PageWithdrawal,
+    file_id: UUID | None = None,
+) -> None:
+    """A read of a page in quarantine (SECURITY_MODEL.md §9: a journalled read), identifiers
+    only (INV-6), in the transaction of the read."""
+    details: dict[str, Any] = {
+        "withdrawal_id": str(withdrawal.withdrawal_id),
+        "document_id": str(page.document_id),
+    }
+    if file_id is not None:
+        details["file_id"] = str(file_id)
+    await journal(uow, policy, AuditOperation.PAGE_QUARANTINE_READ, "page", page.id, details)
+
+
 def member(policy: AccessPolicy) -> tuple[UUID, UUID]:
     context = policy.context
     if context.organization_id is None or context.user_id is None:

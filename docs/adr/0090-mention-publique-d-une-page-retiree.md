@@ -2,7 +2,7 @@
 
 - Statut : proposé
 - Date : 28/12/2026
-- Tâche : E12.4b2
+- Tâche : E12.4b2, E12.4b3
 - Règles concernées : H-02, H-23, INV-1, INV-2, INV-3, INV-6, INV-8, INV-9, ADR 0072 (décision 8), ADR 0073, ADR 0087, ADR 0089
 
 ## Contexte
@@ -27,12 +27,22 @@ E12.4b2 est découpée en deux PR :
 5. **Décision C.** Dans la lecture du publisher (`documents.read_publication_source`), une source dont `archived_page_id` désigne une page `withdrawn` ne compte plus : une copie refaite affiche « Non sourcé » (INV-8). Pour la copie en ligne, le handler met `pub.block.is_unsourced` à vrai sur les blocs des publications `published` dont toutes les sources sont des pages retirées. Rien n'est écrit dans la zone privée (`block_source` et `source` restent intacts).
 6. **Lecture de la mention.** Le publisher lit seulement la mention publique (`archiving.read_withdrawal_notices`), jamais le motif ni le contenu de la page. Ni la mention ni le motif n'entrent dans le journal (INV-6).
 
+7. **Quarantaine (E12.4b3).** `page.quarantine.read` (grant `request_approver`) n'est accordée qu'aux **deux personnes qui ont approuvé** la demande exécutée, tant qu'elles tiennent le rôle `archivist` ou `org_admin`. Un autre archiviste ou administrateur, l'auteur et le demandeur ne voient que la mention (choix le plus restrictif : « approbateurs de la demande », `SECURITY_MODEL.md` §5.3). `archiving` remplit le port `documents.PageWithdrawals` (comme `PageSeals`) : `documents` ne dépend pas d'`archiving`.
+   - `GET /pages/{id}` rend le champ **optionnel** `withdrawal` (`withdrawn_at`, `public_notice`, `quarantine_read`) pour une page `withdrawn`, `null` sinon ; les blocs et consentements ne sont rendus qu'à un approbateur.
+   - Le lien de téléchargement d'un fichier d'une page retirée est réservé aux approbateurs (`404` sinon).
+   - Chaque lecture d'un approbateur est journalisée dans sa transaction : `PAGE_QUARANTINE_READ` sur la page, `withdrawal_id`, `document_id` et, pour un fichier, `file_id` (INV-6). Les lectures des autres ne sont pas journalisées : elles ne montrent rien du contenu.
+   - Le second facteur est exigé : un approbateur sans lui reçoit `MFA_REQUIRED` plutôt que la page sans contenu (SEC-01, fail closed).
+   - Le texte reconnu et les dérivés d'une page retirée restent en `404` pour tous (plus strict que le pack, point ouvert).
+8. **Décision C côté privé (E12.4b3).** Le drapeau `unsourced` des blocs lus dans l'espace privé ignore les sources qui désignent une page `withdrawn` : le bloc s'affiche « Non sourcé », sans écriture. Le même drapeau sert aux transitions de validation (`trust`), qui deviennent plus strictes pour ces blocs.
+
 ## Options écartées
 
 - **Supprimer la ligne publique comme en E12.3** : contraire à H-02, qui garde la mention visible au numéro de la page.
 - **Écrire la mention dans une nouvelle colonne privée** : l'historique `PAGE_REMOVED` et la demande de retrait suffisent, et aucune migration n'est nécessaire.
 - **Retirer de `block_source` la source qui désigne une page retirée** : ce serait une écriture privée, que la décision C exclut, et `block_source` d'une page archivée est immuable (INV-1).
 - **Compter les mentions dans `public_page_count`** : le catalogue annoncerait des pages sans contenu.
+- **Ouvrir la quarantaine à tout archiviste et administrateur de l'organisation** : plus large que « approbateurs de la demande ».
+- **Un endpoint dédié à la lecture de la quarantaine** : le contrat (`API_SPECIFICATION.md` §7.2) la place dans `GET /pages/{id}`.
 
 ## Conséquences (code, données, migration, réversibilité)
 
