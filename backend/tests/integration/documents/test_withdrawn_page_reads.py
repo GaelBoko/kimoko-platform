@@ -1,9 +1,10 @@
 """Reads of a withdrawn page that need a file or the publication catalog (E12.4b3; H-02; INV-4,
 INV-6, INV-8; ADR 0090).
 
-The page is archived and withdrawn by the owner, as the services would leave it (both approvals,
-`executed_at`): `trg_page_withdrawn_approved` checks the approvals. People (`people`): in B, Ben
-author, Cleo archivist, Dan administrator; Dan and Cleo approve, with the second factor.
+The page is archived, then withdrawn by the owner through `withdraw_page`, as the services would
+leave it (both approvals, then `executed_at`): `trg_page_withdrawn_approved` checks the approvals.
+People (`people`): in B, Ben author, Cleo archivist, Dan administrator; Dan and Cleo approve, with
+the second factor.
 """
 
 from __future__ import annotations
@@ -17,12 +18,11 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core.db import DbScope, UnitOfWork
-from kimoko.core.ids import new_id
 from kimoko.modules.documents.repositories import catalog
 from tests.fixtures.identity import owner_connection
 from tests.fixtures.postgres import KimokoPostgres
+from tests.fixtures.withdrawals import withdraw_page
 from tests.integration.documents.test_blocks_api import _call, _draft, _file, _text
-from tests.integration.documents.test_documents_api import _owner_sql
 from tests.integration.documents.test_pages_api import _mark_archived
 from tests.integration.identity.test_me_api import ORG_B
 
@@ -34,27 +34,21 @@ NOTICE = "Page retirée sur décision de justice."
 
 async def _withdraw(pg: KimokoPostgres, page_id: str, people: dict[str, UUID]) -> UUID:
     """An executed withdrawal of the page: the request, both approvals, then `withdrawn`."""
-    withdrawal = new_id()
-    await _owner_sql(
-        pg,
-        ORG_B,
-        "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code, reason_text,"
-        " public_notice, crypto_shred, requested_by, requested_at, approved_by_admin,"
-        " approved_by_admin_at, approved_by_archivist, approved_by_archivist_at, executed_at)"
-        " VALUES ($1, $2, $3, 'legal_obligation', 'Une décision de justice impose le retrait.',"
-        " $4, false, $5, now(), $6, now(), $7, now(), now())",
-        withdrawal,
-        ORG_B,
-        UUID(page_id),
-        NOTICE,
-        people["sub-ben"],
-        people["sub-dan"],
-        people["sub-cleo"],
-    )
-    await _owner_sql(
-        pg, ORG_B, "UPDATE app.page SET state = 'withdrawn' WHERE id = $1", UUID(page_id)
-    )
-    return withdrawal
+    conn = await owner_connection(pg)
+    try:
+        async with conn.transaction():
+            await conn.execute("SELECT set_config('app.current_org_id', $1, true)", str(ORG_B))
+            return await withdraw_page(
+                conn,
+                UUID(page_id),
+                reason_text="Une décision de justice impose le retrait.",
+                public_notice=NOTICE,
+                requested_by=people["sub-ben"],
+                approved_by_admin=people["sub-dan"],
+                approved_by_archivist=people["sub-cleo"],
+            )
+    finally:
+        await conn.close()
 
 
 async def _quarantine_reads(pg: KimokoPostgres) -> list[dict[str, Any]]:
