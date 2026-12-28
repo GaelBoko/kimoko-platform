@@ -1,6 +1,7 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
 E12.4b: `mark_page_withdrawn`, the documents side of executing a withdrawal (H-02).
+E12.4b2: `read_blocks_left_unsourced`, the blocks a withdrawn page leaves « Non sourcé ».
 E11.8: `NewBlock`, the blocks of the canary pages (`admin`).
 E11.3b1: `read_publication_source`, what the publisher reads to make the public copy.
 E10.2a: `read_publishable_document` and `read_scope_catalog`, for a publication request.
@@ -84,6 +85,7 @@ from kimoko.modules.documents.services.publication_source import (
     SourceDocument,
     SourcePage,
     SourcePageWithBlocks,
+    read_blocks_left_unsourced,
     read_publication_source,
 )
 from kimoko.modules.documents.services.sealed import (
@@ -168,6 +170,7 @@ __all__ = [
     "mark_page_withdrawn",
     "read_archived_page",
     "read_block_texts",
+    "read_blocks_left_unsourced",
     "read_bulk_selection",
     "read_draft_snapshot",
     "read_publication_source",

@@ -1,5 +1,7 @@
 """One archived page taken out of every publication that shows it (E12.3, ADR 0087): the body of
-`publication.on_consent_revoked`, written to serve the withdrawal of a page (E12.4) as well.
+`publication.on_consent_revoked` and of `publication.on_page_withdrawn` (H-02, E12.4b2): with a
+`notice`, the public page becomes the notice of its withdrawal at the same number
+(`public_zone.write_notice`) instead of going.
 
 The page is not modified (INV-1): only its copies in the publications go. Under the
 organisation's publisher lock taken shared (ADR 0073), for each `published` or `suspended`
@@ -34,8 +36,12 @@ from kimoko.core import clock
 from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import UnitOfWork
 from kimoko.core.hashing import JsonValue
+from kimoko.modules.documents.api import read_publication_source
+from kimoko.modules.identity.api import organization_brief
 from kimoko.modules.publication.domain.publication_state import PublicationState, is_public
+from kimoko.modules.publication.publisher.assembly import assemble_notice
 from kimoko.modules.publication.publisher.repositories import private_writes, public_zone
+from kimoko.modules.publication.publisher.rows import PubNotice
 from kimoko.modules.publication.publisher.zone import PublicZone
 from kimoko.modules.publication.repositories import publications, requests
 from kimoko.modules.publication.services.lifecycle import withdraw_emptied
@@ -61,14 +67,18 @@ async def remove_page_from_publications(
     page_id: UUID,
     cause: str,
     details: Mapping[str, JsonValue],
+    notice: str | None = None,
 ) -> list[PageRemoved]:
     """The publications the page was removed from (none on a replay). `cause` is a code
-    (`consent_revoked`); `details` adds identifiers to the history and the journal."""
+    (`consent_revoked`, `page_withdrawn`); `details` adds identifiers to the history and the
+    journal; `notice` (a withdrawal) is shown at the number of the page."""
     org = organization_id
     await private_writes.lock_publisher(uow.session, org, exclusive=False)
     removed: list[PageRemoved] = []
     for publication_id in await private_writes.publications_holding(uow.session, org, page_id):
-        done = await _remove_one(uow, zone, actor, org, publication_id, page_id, cause, details)
+        done = await _remove_one(
+            uow, zone, actor, org, publication_id, page_id, cause, details, notice
+        )
         if done is not None:
             removed.append(done)
     return removed
@@ -83,6 +93,7 @@ async def _remove_one(
     page_id: UUID,
     cause: str,
     details: Mapping[str, JsonValue],
+    notice: str | None,
 ) -> PageRemoved | None:
     found = await publications.read_publication(uow.session, org, publication_id)
     if found is None:
@@ -97,8 +108,13 @@ async def _remove_one(
     now = clock.now()
     deleted = 0
     if is_public(publication.state):
-        async with zone.transaction() as session:
-            await public_zone.remove_page(session, publication_id, held.id, held.number, at=now)
+        if notice is None:
+            async with zone.transaction() as session:
+                await public_zone.remove_page(session, publication_id, held.id, held.number, at=now)
+        else:
+            made = await _notice(uow, org, found.document_id, page_id, held.id, request, notice)
+            async with zone.transaction() as session:
+                await public_zone.write_notice(session, publication_id, made, at=now)
         keys = await zone.bucket.list_keys(f"{org}/{publication_id}/{held.id}/")
         for key in keys:
             await zone.bucket.delete(key)
@@ -141,3 +157,26 @@ async def _remove_one(
 
 
 _SHOWING = frozenset({PublicationState.PUBLISHED, PublicationState.SUSPENDED})
+
+
+async def _notice(
+    uow: UnitOfWork,
+    org: UUID,
+    document_id: UUID,
+    page_id: UUID,
+    publication_page_id: UUID,
+    request: requests.RequestRecord,
+    notice: str,
+) -> PubNotice:
+    source = await read_publication_source(uow, org, document_id, [page_id])
+    organization = await organization_brief(uow, org)
+    if source is None or not source.pages or organization is None:
+        raise RuntimeError("the source of a withdrawn page is missing")
+    return assemble_notice(
+        source.pages[0].page,
+        publication_page_id,
+        organization,
+        source.document,
+        request.options,
+        notice,
+    )

@@ -17,6 +17,7 @@ from kimoko.modules.documents.repositories.publication_source import (
     SourceBlock,
     SourceDocument,
     SourcePage,
+    blocks_left_unsourced,
     source_blocks,
     source_document,
     source_pages,
@@ -28,6 +29,7 @@ __all__ = [
     "SourceDocument",
     "SourcePage",
     "SourcePageWithBlocks",
+    "read_blocks_left_unsourced",
     "read_publication_source",
 ]
 
@@ -66,3 +68,11 @@ async def read_publication_source(
             seen.add(page_id)
             ordered.append(SourcePageWithBlocks(pages[page_id], tuple(blocks.get(page_id, ()))))
     return PublicationSource(document, tuple(ordered))
+
+
+async def read_blocks_left_unsourced(
+    uow: UnitOfWork, organization_id: UUID, withdrawn_page_id: UUID
+) -> list[tuple[UUID, int]]:
+    """`(page_id, position)` of the archived blocks whose only sources were the withdrawn page:
+    their public copies now show « Non sourcé » (decision C of E12.4, INV-8)."""
+    return await blocks_left_unsourced(uow.session, organization_id, withdrawn_page_id)

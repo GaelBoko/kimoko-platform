@@ -6,6 +6,7 @@ E10.3c2: `SealVerification.examine`, the files of a page hashed again and read, 
 E5.4b: `PageSealer`, the core of the seal of a page (no endpoint yet).
 E5.3: `PageArchiveService` (archiving preview and token), the renderer and validator it runs.
 E12.4a: `register_policies`, the rules of the withdrawal of a page (H-02).
+E12.4b2: `PageWithdrawn` and `read_withdrawal_notices`, for the public notice of a withdrawn page.
 E11.2c2: the rendition types and `page_labels`, for the partial public copy rendered again.
 """
 
@@ -19,7 +20,7 @@ from kimoko.modules.archiving.domain.rendition import (
     RenditionPage,
 )
 from kimoko.modules.archiving.domain.richtext_html import to_html
-from kimoko.modules.archiving.events import PageArchived
+from kimoko.modules.archiving.events import PageArchived, PageWithdrawn
 from kimoko.modules.archiving.policies import register_policies
 from kimoko.modules.archiving.providers.verapdf_validator import VeraPdfValidator
 from kimoko.modules.archiving.providers.weasyprint_renderer import WeasyPrintRenderer
@@ -32,6 +33,7 @@ from kimoko.modules.archiving.services.verification import (
     ExaminedPage,
     SealVerification,
 )
+from kimoko.modules.archiving.services.withdrawal_notices import read_withdrawal_notices
 
 __all__ = [
     "ExaminedFile",
@@ -40,6 +42,7 @@ __all__ = [
     "PageArchived",
     "PageLabels",
     "PageSealer",
+    "PageWithdrawn",
     "RecordedSeals",
     "RenditionBlock",
     "RenditionError",
@@ -50,6 +53,7 @@ __all__ = [
     "VeraPdfValidator",
     "WeasyPrintRenderer",
     "page_labels",
+    "read_withdrawal_notices",
     "register_policies",
     "to_html",
 ]

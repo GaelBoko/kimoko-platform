@@ -5,7 +5,8 @@ rows. `write_publication` makes `pub` hold exactly the given content of one publ
 longer in it lose their blocks, search entry and row (children before parents, no cascade, ADR
 0066); the blocks of a page are written again, with new ids. No RLS on `pub` (public data, ADR
 0066). `add_page` writes one future page into an active publication and leaves the others (E11.7b,
-ADR 0080); `remove_page` takes one page out of it (E12.3, ADR 0087). The caller sets the clock
+ADR 0080); `remove_page` takes one page out of it (E12.3, ADR 0087); `write_notice` puts the notice
+of a withdrawn page at its number (H-02, E12.4b2). The caller sets the clock
 (`updated_at`, `datestamp`: `core.clock`, never `now()`).
 """
 
@@ -27,6 +28,7 @@ from kimoko.modules.publication.publisher.assembly import PublicIds
 from kimoko.modules.publication.publisher.rows import (
     PubBlock,
     PublicationContent,
+    PubNotice,
     PubOaiRecord,
     PubOrganization,
     PubPage,
@@ -39,11 +41,13 @@ __all__ = [
     "active_publication_ids",
     "add_page",
     "mark_republished",
+    "mark_unsourced",
     "page_id_by_number",
     "publication_is_active",
     "remove_page",
     "update_options",
     "withdraw_publication",
+    "write_notice",
     "write_publication",
 ]
 
@@ -161,7 +165,8 @@ _SET_LINKS: Final = text(
 )
 _RECOUNT: Final = text(
     "UPDATE pub.publication SET updated_at = :at, public_page_count ="
-    " (SELECT count(*) FROM pub.page WHERE publication_id = :publication_id)"
+    " (SELECT count(*) FROM pub.page WHERE publication_id = :publication_id"
+    " AND NOT is_withdrawn_notice)"
     " WHERE id = :publication_id"
 )
 _TOUCH_OAI: Final = text(
@@ -273,6 +278,63 @@ async def remove_page(
         await session.execute(statement, params)
     await session.execute(_RECOUNT, params)
     await session.execute(_TOUCH_OAI, params)
+
+
+# The notice of a withdrawn page (H-02, E12.4b2): the row keeps its id and number, loses its
+# content; the erratum links to its number follow the rule of the removal (a notice corrects
+# nothing and is no erratum), so `publisher rebuild` makes the same rows.
+_UPSERT_NOTICE: Final = text(
+    "INSERT INTO pub.page (id, publication_id, number, archived_at, citation, public_identifier,"
+    " is_partial, is_withdrawn_notice, withdrawn_notice)"
+    " VALUES (:page_id, :publication_id, :number, :archived_at, :citation, :public_identifier,"
+    " false, true, :notice)"
+    " ON CONFLICT (id) DO UPDATE SET number = EXCLUDED.number, title = NULL,"
+    " page_date_start = NULL, page_date_end = NULL, date_precision = NULL,"
+    " archived_at = EXCLUDED.archived_at, citation = EXCLUDED.citation,"
+    " public_identifier = EXCLUDED.public_identifier, is_partial = false,"
+    " is_withdrawn_notice = true, withdrawn_notice = EXCLUDED.withdrawn_notice,"
+    " public_copy_key = NULL, light_copy_key = NULL, thumbnail_key = NULL,"
+    " word_positions_key = NULL, public_sha256 = NULL, errata_page_number = NULL,"
+    " corrects_page_number = NULL"
+)
+
+
+async def write_notice(
+    session: AsyncSession, publication_id: UUID, notice: PubNotice, *, at: datetime
+) -> None:
+    """The page of that id becomes the notice of its withdrawal: its search entry and blocks go,
+    the erratum links follow, the page count (notices excluded) is recounted, `updated_at` and
+    the OAI datestamp move to `at`. Idempotent."""
+    params = {"publication_id": publication_id, "page_id": notice.id, "number": notice.number}
+    for statement in _REMOVE_PAGE[:2]:
+        await session.execute(statement, params)
+    await session.execute(
+        _UPSERT_NOTICE,
+        params
+        | {
+            "archived_at": notice.archived_at,
+            "citation": notice.citation,
+            "public_identifier": notice.public_identifier,
+            "notice": notice.notice,
+        },
+    )
+    for statement in _REMOVE_PAGE[3:]:
+        await session.execute(statement, params)
+    await session.execute(_RECOUNT, params | {"at": at})
+    await session.execute(_TOUCH_OAI, params | {"at": at})
+
+
+_MARK_UNSOURCED: Final = text(
+    "UPDATE pub.block SET is_unsourced = true"
+    " WHERE page_id = :page_id AND position = :position AND NOT is_unsourced"
+)
+
+
+async def mark_unsourced(session: AsyncSession, page_id: UUID, position: int) -> bool:
+    """The block at that position of the `pub` page now shows « Non sourcé » (INV-8, decision C
+    of E12.4: its only source was a withdrawn page). False when nothing changed."""
+    result = await session.execute(_MARK_UNSOURCED, {"page_id": page_id, "position": position})
+    return bool(result.rowcount)  # type: ignore[attr-defined]  # CursorResult
 
 
 _UPDATE_OPTIONS: Final = text(
