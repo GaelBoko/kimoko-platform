@@ -40,6 +40,7 @@ __all__ = [
     "mark_republished",
     "page_id_by_number",
     "publication_is_active",
+    "update_options",
     "withdraw_publication",
     "write_publication",
 ]
@@ -238,6 +239,34 @@ async def mark_republished(session: AsyncSession, publication_id: UUID, *, at: d
     params = {"publication_id": publication_id, "at": at}
     await session.execute(_TOUCH_PUBLICATION, params)
     await session.execute(_TOUCH_OAI, params)
+
+
+_UPDATE_OPTIONS: Final = text(
+    "UPDATE pub.publication SET expires_at = :expires, download_terms = :terms, updated_at = :at"
+    " WHERE id = :publication_id AND is_active"
+)
+
+
+async def update_options(
+    session: AsyncSession,
+    publication_id: UUID,
+    *,
+    expires_at: datetime | None,
+    download_terms: str,
+    at: datetime,
+) -> bool:
+    """The options changed in the private zone (E12.1c2): only the row of the publication, its
+    files are unchanged (`download_terms` is applied when a file is served). False when the copy
+    is not active. `updated_at` moves; the OAI-PMH date does not, its metadata (the licence)
+    being the same (an ended copy is dated at read time, API_SPECIFICATION §OAI)."""
+    params = {
+        "publication_id": publication_id,
+        "expires": expires_at,
+        "terms": download_terms,
+        "at": at,
+    }
+    result = await session.execute(_UPDATE_OPTIONS, params)
+    return bool(result.rowcount)  # type: ignore[attr-defined]  # CursorResult
 
 
 async def publication_is_active(session: AsyncSession, publication_id: UUID) -> bool:
