@@ -1,7 +1,8 @@
 """Private rows of a publication (DATABASE_DESIGN.md §12; E11.3b2, ADR 0072): `publication`,
 `publication_page`, `public_representation` and the `PUBLISHED` entry of `publication_history`;
 for a future page (E11.7b, ADR 0080), its rows and the `PAGE_ADDED` entry; at the end of a
-publication (E12.1a, H-23), `deleted_at` of its files.
+publication (E12.1a, H-23), `deleted_at` of its files; for one page removed from its
+publications (E12.3, ADR 0087), its `withdrawn_at`, `deleted_at` of its files and `PAGE_REMOVED`.
 
 Run as `app_rw` in the publisher's `UnitOfWork` (the organisation of the request: RLS isolates,
 INV-5). `trg_publication_page_number` refuses a page that is not archived, of another document or
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 from uuid import UUID
@@ -29,17 +31,25 @@ from kimoko.modules.publication.publisher.assembly import (
 )
 
 __all__ = [
+    "PAGE_REMOVED",
+    "HeldPage",
     "active_slug_holder",
     "existing_publication",
+    "held_page",
     "insert_page",
+    "insert_page_removed",
     "insert_publication",
+    "live_page_count",
     "lock_publisher",
     "mark_files_deleted",
+    "mark_page_removed",
+    "publications_holding",
     "request_of_publication",
 ]
 
 PUBLISHED: Final = "PUBLISHED"
 PAGE_ADDED: Final = "PAGE_ADDED"
+PAGE_REMOVED: Final = "PAGE_REMOVED"
 
 _EXISTING: Final = text(
     "SELECT id FROM app.publication WHERE organization_id = :org AND request_id = :request"
@@ -84,6 +94,29 @@ _MARK_DELETED: Final = text(
     "UPDATE app.public_representation r SET deleted_at = :at FROM app.publication_page p"
     " WHERE p.id = r.publication_page_id AND p.organization_id = :org"
     " AND p.publication_id = :publication AND r.organization_id = :org AND r.deleted_at IS NULL"
+)
+# The publications still showing a page (E12.3): online or suspended, the page not removed yet.
+_HOLDING: Final = text(
+    "SELECT pp.publication_id FROM app.publication_page pp"
+    " JOIN app.publication p ON p.id = pp.publication_id AND p.organization_id = pp.organization_id"
+    " WHERE pp.organization_id = :org AND pp.source_page_id = :page AND pp.withdrawn_at IS NULL"
+    " AND p.state IN ('published', 'suspended') ORDER BY pp.publication_id"
+)
+_HELD: Final = text(
+    "SELECT id, public_number FROM app.publication_page WHERE organization_id = :org"
+    " AND publication_id = :publication AND source_page_id = :page AND withdrawn_at IS NULL"
+)
+_WITHDRAW_PAGE: Final = text(
+    "UPDATE app.publication_page SET withdrawn_at = :at"
+    " WHERE organization_id = :org AND id = :id AND withdrawn_at IS NULL"
+)
+_MARK_PAGE_FILES: Final = text(
+    "UPDATE app.public_representation SET deleted_at = :at"
+    " WHERE organization_id = :org AND publication_page_id = :page AND deleted_at IS NULL"
+)
+_LIVE_PAGES: Final = text(
+    "SELECT count(*) FROM app.publication_page"
+    " WHERE organization_id = :org AND publication_id = :publication AND withdrawn_at IS NULL"
 )
 _INSERT_HISTORY: Final = text(
     "INSERT INTO app.publication_history (id, organization_id, request_id, publication_id,"
@@ -268,3 +301,65 @@ async def mark_files_deleted(
     params = {"org": organization_id, "publication": publication_id, "at": at}
     result = await session.execute(_MARK_DELETED, params)
     return int(getattr(result, "rowcount", 0) or 0)
+
+
+@dataclass(frozen=True, slots=True)
+class HeldPage:
+    """A page a publication still shows: `id` is also the id of its `pub.page` (ADR 0072)."""
+
+    id: UUID
+    number: int
+
+
+async def publications_holding(
+    session: AsyncSession, organization_id: UUID, page_id: UUID
+) -> list[UUID]:
+    """The `published` or `suspended` publications whose copy still holds the source page. Not
+    locked: each one is locked and read again by the caller."""
+    rows = await session.execute(_HOLDING, {"org": organization_id, "page": page_id})
+    return [UUID(str(row[0])) for row in rows]
+
+
+async def held_page(
+    session: AsyncSession, organization_id: UUID, publication_id: UUID, page_id: UUID
+) -> HeldPage | None:
+    """The row of the source page in the publication, None once removed (a replay)."""
+    params = {"org": organization_id, "publication": publication_id, "page": page_id}
+    row = (await session.execute(_HELD, params)).one_or_none()
+    return None if row is None else HeldPage(UUID(str(row[0])), int(row[1]))
+
+
+async def mark_page_removed(
+    session: AsyncSession, organization_id: UUID, publication_page_id: UUID, *, at: datetime
+) -> None:
+    """`withdrawn_at` on the page of the publication and `deleted_at` on its files (H-23: the
+    records stay, with their hashes)."""
+    await session.execute(
+        _WITHDRAW_PAGE, {"org": organization_id, "id": publication_page_id, "at": at}
+    )
+    await session.execute(
+        _MARK_PAGE_FILES, {"org": organization_id, "page": publication_page_id, "at": at}
+    )
+
+
+async def live_page_count(
+    session: AsyncSession, organization_id: UUID, publication_id: UUID
+) -> int:
+    """The pages the publication still shows (removed ones left out)."""
+    params = {"org": organization_id, "publication": publication_id}
+    return int((await session.execute(_LIVE_PAGES, params)).scalar_one())
+
+
+async def insert_page_removed(
+    session: AsyncSession,
+    *,
+    organization_id: UUID,
+    request_id: UUID,
+    publication_id: UUID,
+    details: Mapping[str, object],
+    at: datetime,
+) -> None:
+    """The `PAGE_REMOVED` entry of the history, by the system (identifiers only, DB-17)."""
+    await _insert_history(
+        session, organization_id, request_id, publication_id, PAGE_REMOVED, at, details
+    )
