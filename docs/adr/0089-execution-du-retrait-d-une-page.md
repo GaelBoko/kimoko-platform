@@ -1,6 +1,6 @@
 # 0089 — Exécution du retrait d'une page archivée
 
-- Statut : proposé
+- Statut : accepté
 - Date : 28/12/2026
 - Tâche : E12.4b
 - Règles concernées : H-02, INV-1, INV-2, INV-4, INV-6, INV-9, DOM-14
