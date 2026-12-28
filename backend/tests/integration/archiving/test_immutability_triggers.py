@@ -17,6 +17,7 @@ import pytest
 from kimoko.core.ids import new_id
 from tests.fixtures.postgres import KimokoPostgres
 from tests.fixtures.tenants import ORG_A, USERS, row_id, seed_two_organizations, set_scope
+from tests.fixtures.withdrawals import withdraw_page
 
 pytestmark = pytest.mark.docker
 
@@ -157,7 +158,7 @@ async def test_an_archived_page_can_be_withdrawn_and_nothing_else_after(conn: as
         conn, "page_sealed",
         "UPDATE app.page SET state = 'withdrawn', title = 'x' WHERE id = $1", SEALED_A,
     )  # fmt: skip
-    await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", SEALED_A)
+    await withdraw_page(conn, SEALED_A)
     await _fails(
         conn, "page_sealed", "UPDATE app.page SET state = 'archived' WHERE id = $1", SEALED_A
     )
@@ -187,7 +188,7 @@ async def test_the_document_state_follows_its_pages(conn: asyncpg.Connection):
     assert await conn.fetchval(state, document) == "in_construction"
     await _archive(conn, page)
     assert await conn.fetchval(state, document) == "archived"
-    await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", page)
+    await withdraw_page(conn, page)
     assert await conn.fetchval(state, document) == "archived"  # withdrawn still counts
 
 
@@ -257,7 +258,7 @@ async def test_the_status_and_validation_of_an_archived_block_still_change(
 
 async def test_blocks_of_a_withdrawn_page_stay_frozen(conn: asyncpg.Connection):
     page, block = await _archived_with_block(conn)
-    await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", page)
+    await withdraw_page(conn, page)
     await _fails(conn, "page_sealed", "DELETE FROM app.block WHERE id = $1", block)
 
 
