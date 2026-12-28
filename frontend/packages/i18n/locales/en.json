@@ -1188,6 +1188,19 @@
       "changedNow": "Here is its current state.",
       "forbidden": "You are not allowed to do this to this publication.",
       "changedUnread": "Its current state could not be read again.",
+      "options": {
+        "action": "Change the options",
+        "form": "Options of the publication",
+        "futureHelp": "Each new page is checked before it is published. Pages already published stay so if you turn this option off.",
+        "note": "The public title, the licence and the chosen pages cannot be changed here. To change them, withdraw this publication, then prepare a new request.",
+        "save": "Save the options",
+        "cancel": "Cancel",
+        "conflict": "This publication was changed elsewhere since you opened it. Your choices were not saved. Reload it, then make your choices again.",
+        "reload": "Reload the publication",
+        "offline": "You are offline. The options cannot be saved without the network.",
+        "done": "Options saved. The portal will be updated in a moment.",
+        "doneSuspended": "Options saved. They will apply on the portal when the publication is resumed."
+      },
       "suspend": {
         "action": "Suspend the publication",
         "title": "Suspend the publication?",

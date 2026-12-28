@@ -18,6 +18,7 @@ import {
   pageRuns,
   type usePortal,
 } from "./portal";
+import { usePublicationOptions } from "./PublicationOptions";
 import type { Publication } from "./queries";
 import { fromRequest } from "./scope";
 import { StateBadge } from "./StateBadge";
@@ -141,6 +142,19 @@ export function PortalSection({
     refusedRef,
     onOutcome,
   });
+  const options = usePublicationOptions({
+    documentId,
+    record,
+    portal,
+    online,
+    offlineId,
+    headingRef,
+    refusedRef,
+    onOutcome,
+  });
+  // The form takes the place of the facts and of the other actions.
+  const reading = options.form === null;
+  const { resume, suspend, withdraw } = lifecycle.buttons;
 
   const state = record?.state;
   // Said as long as it is true: the state may change again, elsewhere.
@@ -218,7 +232,13 @@ export function PortalSection({
         )}
         {/* Always there: a live region announces what comes into it. */}
         <div role="status">
-          {done !== null && <p className="register-ok">{t(`publication.live.${done}.done`)}</p>}
+          {done !== null && (
+            <p className="register-ok">
+              {t(
+                `publication.live.${done}.${done === "options" && state === "suspended" ? "doneSuspended" : "done"}`,
+              )}
+            </p>
+          )}
           {done === null && announced && state === "published" && (
             <span className="sr-only">{`${t("publication.live.title")} : ${t("publication.states.published")}`}</span>
           )}
@@ -228,13 +248,15 @@ export function PortalSection({
             <p>
               {refusal.gone
                 ? t("publication.live.notFound")
-                : [
-                    t("publication.live.changed"),
-                    !refusal.stale && t("publication.live.changedNow"),
-                    refusal.failed !== undefined && t("publication.live.changedUnread"),
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
+                : outcome?.what === "forbidden"
+                  ? t("publication.live.forbidden")
+                  : [
+                      t("publication.live.changed"),
+                      !refusal.stale && t("publication.live.changedNow"),
+                      refusal.failed !== undefined && t("publication.live.changedUnread"),
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
             </p>
             {refusal.failed !== undefined && shouldRetry(0, refusal.failed.error) && (
               <KeepFocus to={refusedRef}>
@@ -250,7 +272,7 @@ export function PortalSection({
             )}
           </div>
         )}
-        {!online && !refusal.gone && (
+        {!online && !refusal.gone && reading && (
           <p id={offlineId} className="import-offline">
             {t(`publication.live.${record === undefined ? "offlineUnread" : "offline"}`)}
           </p>
@@ -278,7 +300,8 @@ export function PortalSection({
             </p>
           </div>
         )}
-        {facts.length > 0 && (
+        {options.form}
+        {reading && facts.length > 0 && (
           <dl className="archive-facts">
             {facts.map(([label, value]) => (
               <div key={label}>
@@ -288,7 +311,7 @@ export function PortalSection({
             ))}
           </dl>
         )}
-        {record !== undefined && event.isError && !isMfa(event.error) && (
+        {reading && record !== undefined && event.isError && !isMfa(event.error) && (
           <Failure
             query={event}
             messageKey="publication.live.reasonError"
@@ -304,7 +327,7 @@ export function PortalSection({
             </p>
           </div>
         )}
-        {(linked || lifecycle.buttons.length > 0) && (
+        {reading && (linked || resume || options.button || suspend || withdraw) && (
           <div className="pub-actions">
             {linked && (
               <KeepFocus to={headingRef}>
@@ -327,7 +350,10 @@ export function PortalSection({
                 )}
               </KeepFocus>
             )}
-            {lifecycle.buttons}
+            {resume}
+            {options.button}
+            {suspend}
+            {withdraw}
           </div>
         )}
         {lifecycle.dialog}

@@ -19,7 +19,8 @@ la recherche publique sans toucher la page archivée, et que les refus sont dits
 - Aucun bouton pour suspendre, reprendre ou modifier une publication (E12.5c et E12.5d). La
   suspension se fait ici par l'API. À partir d'E12.5c, l'administrateur voit « Suspendre la
   publication » et « Reprendre la publication » ([RCT-E12-15](RCT-E12-15-suspendre-et-reprendre-a-l-ecran.md)) :
-  ne pas les noter KO.
+  ne pas les noter KO. À partir d'E12.5d, « Modifier les options » apparaît aussi : ne pas noter KO sa
+  présence (voir [RCT-E12-17](RCT-E12-17-modifier-les-options-a-l-ecran.md)).
 - La demande de second facteur **au moment du retrait** ne se provoque pas à la main : un
   administrateur ou un archiviste sans second facteur reçoit ce refus dès la lecture, et l'écran ne
   lui montre alors aucun bouton (étape 29). Le refus à l'envoi relève des tests automatiques.

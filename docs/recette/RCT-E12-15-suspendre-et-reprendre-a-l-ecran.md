@@ -16,7 +16,9 @@ que le public sache pourquoi, que la reprise la remet, et que les refus sont dit
 
 ## Ce que cette version ne couvre pas
 
-- Aucun bouton « Modifier les options » (E12.5d).
+- La modification des options. À partir d'E12.5d, « Modifier les options » apparaît aux personnes qui
+  peuvent autoriser la publication : ne pas noter KO sa présence (voir
+  [RCT-E12-17](RCT-E12-17-modifier-les-options-a-l-ecran.md)).
 - La demande de second facteur **au moment de l'action** ne se provoque pas à la main (voir
   [RCT-E12-14](RCT-E12-14-retirer-une-publication-a-l-ecran.md), « Ce que cette version ne couvre
   pas »).

@@ -49,7 +49,10 @@ describe("Sur le portail (E12.5a)", () => {
     expect(screen.getAllByText("Publiée", { exact: true })).toHaveLength(1);
     expect(reads(fetch, "/history")).toBe(0);
     const buttons = within(screen.getByRole("main")).getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Retirer la publication"]);
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      "Modifier les options",
+      "Retirer la publication",
+    ]);
     expect(screen.queryByLabelText(/^Titre public/)).toBeNull();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     await waitFor(() => expect(document.title).toContain("Publier « Mouyondzi »"));
