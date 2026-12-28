@@ -1,4 +1,4 @@
-# RCT-E12-12 — Retirer une publication à l'écran
+# RCT-E12-14 — Retirer une publication à l'écran
 
 | | |
 |---|---|
@@ -107,7 +107,7 @@ même écran.
 |---|---|---|---|---|
 | 19 | `archivist@dev.local` : écran Publication de B, retirer avec le motif valide | `202` ; message de succès, « Retirée » et « Retirée le ». **Aucune** ligne « Motif » (hors fonds institutionnel, l'archiviste ne relit pas son motif) et pas de « Préparer une publication ». | | |
 | 20 | Auteur : écran Publication de B | « Retirée », « Motif » avec le texte de l'archiviste, « Préparer une publication ». Après une minute, `pirogue` introuvable sur le portail. | | |
-| 21 | Suspendre C par l'API (jeton de `admin@dev.local`, `Idempotency-Key: rct-e12-12-suspendre`). Auteur : recharger l'écran Publication de C | État « Suspendue » ; « Retirer la publication » reste proposé à l'auteur. Ouvrir le dialogue puis « Revenir », sans retirer. | | |
+| 21 | Suspendre C par l'API (jeton de `admin@dev.local`, `Idempotency-Key: rct-e12-14-suspendre`). Auteur : recharger l'écran Publication de C | État « Suspendue » ; « Retirer la publication » reste proposé à l'auteur. Ouvrir le dialogue puis « Revenir », sans retirer. | | |
 | 22 | `admin@dev.local` : écran Publication de C, retirer avec le motif valide | « Retirée », message de succès, « Motif » visible. Plus de « Suspendue le » ni de texte sur la suspension. La page du portail reste introuvable et `lanterne` ne donne rien. | | |
 
 ### État changé entre-temps (`409`)
