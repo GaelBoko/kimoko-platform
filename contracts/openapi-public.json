@@ -1015,6 +1015,68 @@
           }
         }
       }
+    },
+    "/public/v1/reports/challenge": {
+      "get": {
+        "tags": [
+          "signalement"
+        ],
+        "summary": "Challenge",
+        "operationId": "challenge_public_v1_reports_challenge_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportChallenge"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/v1/reports": {
+      "post": {
+        "tags": [
+          "signalement"
+        ],
+        "summary": "Report",
+        "operationId": "report_public_v1_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportReceived"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1818,6 +1880,105 @@
           "checks"
         ],
         "title": "ReadinessStatus"
+      },
+      "ReportChallenge": {
+        "properties": {
+          "challenge_token": {
+            "type": "string",
+            "title": "Challenge Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "challenge_token"
+        ],
+        "title": "ReportChallenge"
+      },
+      "ReportIn": {
+        "properties": {
+          "publication": {
+            "type": "string",
+            "maxLength": 201,
+            "pattern": "^[a-z0-9][a-z0-9-]{0,99}/[a-z0-9][a-z0-9-]{0,99}$",
+            "title": "Publication"
+          },
+          "page_number": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Number"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 320
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "challenge_token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Challenge Token"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "publication",
+          "reason",
+          "challenge_token"
+        ],
+        "title": "ReportIn"
+      },
+      "ReportReason": {
+        "type": "string",
+        "enum": [
+          "illegal",
+          "personal_data",
+          "rights",
+          "error",
+          "other"
+        ]
+      },
+      "ReportReceived": {
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "const": true,
+            "title": "Received",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "ReportReceived"
       },
       "SearchHit": {
         "properties": {
