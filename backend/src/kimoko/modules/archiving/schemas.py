@@ -200,3 +200,55 @@ class ImportPagesOut(BaseModel):
 class ImportFileLinkOut(BaseModel):
     url: str
     expires_at: datetime
+
+
+# E12.4a: exceptional withdrawal of an archived page (H-02, API_SPECIFICATION.md §9.13).
+WithdrawalReasonIn = Literal["legal_obligation", "personal_data", "sacred_knowledge"]
+WithdrawalStateOut = Literal["awaiting_approvals", "approved", "executed", "cancelled"]
+
+
+class WithdrawalRequestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason_code: WithdrawalReasonIn
+    reason_text: str = Field(max_length=4000)  # 10-2000 once trimmed: `422 VALIDATION_ERROR`
+    public_notice: str = Field(max_length=1000)  # 10-500 once trimmed
+    crypto_shred: bool = False  # only for `legal_obligation` and `personal_data` (DB-15)
+
+
+class WithdrawalApprovalOut(BaseModel):
+    id: UUID
+    at: datetime
+
+
+class WithdrawalApprovalsOut(BaseModel):
+    org_admin: WithdrawalApprovalOut | None = None
+    archivist: WithdrawalApprovalOut | None = None
+
+
+class WithdrawalCanOut(BaseModel):
+    approve: bool = False
+    cancel: bool = False
+
+
+class WithdrawalOut(BaseModel):
+    """A withdrawal request: never the content of the page (SEC, canary)."""
+
+    id: UUID
+    page_id: UUID
+    state: WithdrawalStateOut
+    reason_code: WithdrawalReasonIn
+    reason_text: str | None = None
+    public_notice: str | None = None
+    crypto_shred: bool = False
+    requested_by: UUID | None = None
+    requested_at: datetime | None = None
+    approvals: WithdrawalApprovalsOut
+    executed_at: datetime | None = None
+    cancelled_at: datetime | None = None
+    can: WithdrawalCanOut | None = None
+
+
+class WithdrawalListOut(BaseModel):
+    items: list[WithdrawalOut]
+    next_cursor: str | None = None

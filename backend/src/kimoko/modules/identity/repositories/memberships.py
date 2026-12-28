@@ -254,6 +254,21 @@ async def administrators(session: AsyncSession, organization_id: UUID) -> frozen
     return frozenset(rows)
 
 
+_ROLE_HOLDERS = text(
+    "SELECT m.user_id FROM app.membership m"
+    " JOIN app.membership_role r"
+    "   ON r.membership_id = m.id AND r.organization_id = m.organization_id"
+    " WHERE m.organization_id = :org AND m.revoked_at IS NULL AND r.role_code = :role"
+)
+
+
+async def role_holders(session: AsyncSession, organization_id: UUID, role: str) -> frozenset[UUID]:
+    """The active members of the organisation who hold `role`."""
+    params = {"org": organization_id, "role": role}
+    rows = (await session.execute(_ROLE_HOLDERS, params)).scalars().all()
+    return frozenset(rows)
+
+
 async def revoke_roles(
     session: AsyncSession, membership_id: UUID, organization_id: UUID, roles: frozenset[str]
 ) -> None:

@@ -84,8 +84,10 @@ from kimoko.modules.documents.services.publication_source import (
 from kimoko.modules.documents.services.sealed import (
     SealedBlock,
     SealedContent,
+    WithdrawalSubject,
     list_archived_page_ids,
     read_sealed_content,
+    read_withdrawal_subject,
     require_archived_page,
 )
 from kimoko.modules.documents.services.sealing import (
@@ -145,6 +147,7 @@ __all__ = [
     "SourceService",
     "SourceView",
     "UploadedFiles",
+    "WithdrawalSubject",
     "add_imported_draft",
     "bulk_archive_allowed",
     "citation_out",
@@ -165,6 +168,7 @@ __all__ = [
     "read_publishable_document",
     "read_scope_catalog",
     "read_sealed_content",
+    "read_withdrawal_subject",
     "readable_document_ids",
     "referenced_files",
     "register_policies",

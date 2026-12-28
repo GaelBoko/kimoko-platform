@@ -217,6 +217,12 @@ async def member_policy(
     return AccessPolicy(context, registry, SECOND_FACTOR)
 
 
+async def role_holders(uow: UnitOfWork, organization_id: UUID, role: str) -> frozenset[UUID]:
+    """The active members of the organisation of the transaction who hold `role` (E12.4a: who
+    else could fill a seat of a withdrawal request, H-02)."""
+    return await memberships.role_holders(uow.session, organization_id, role)
+
+
 async def display_names(
     uow: UnitOfWork, organization_id: UUID, user_ids: Sequence[UUID]
 ) -> dict[UUID, str]:
@@ -274,5 +280,6 @@ __all__ = (
     "platform_context",
     "require_second_factor",
     "requires_second_factor",
+    "role_holders",
     "signatory",
 )
