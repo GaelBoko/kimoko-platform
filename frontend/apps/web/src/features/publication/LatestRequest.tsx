@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError, shouldRetry } from "../../api/client";
 import { LoadError } from "../session/LoadError";
-import { KeepFocus } from "./KeepFocus";
+import { KeepFocus, useSecondFactorFocus } from "./KeepFocus";
 import { isActive, requestUnderWay } from "./portal";
 import { useLatestRequest, usePublicationOf } from "./queries";
 import { StateBadge } from "./StateBadge";
@@ -26,6 +26,8 @@ export function LatestRequest({
   const boxRef = useRef<HTMLDivElement>(null);
   const published = usePublicationOf(documentId);
   const latest = useLatestRequest(documentId, canPrepare);
+  const mfa = published.error instanceof ApiError && published.error.code === "MFA_REQUIRED";
+  useSecondFactorFocus(mfa, boxRef);
   const waits = (query: { isPending: boolean; fetchStatus: string }) =>
     query.isPending && query.fetchStatus !== "paused";
   // While read, the line holds the place of a state and its link, laid out as they will be (one
@@ -85,22 +87,19 @@ export function LatestRequest({
           )}
         </p>
       )}
-      {!canPrepare &&
-        published.isError &&
-        publication === null &&
-        !(published.error instanceof ApiError && published.error.code === "MFA_REQUIRED") && (
-          <KeepFocus to={boxRef}>
-            <LoadError
-              error={published.error}
-              messageKey={
-                shouldRetry(0, published.error)
-                  ? "publication.live.error"
-                  : "publication.live.notFound"
-              }
-              onRetry={() => void published.refetch()}
-            />
-          </KeepFocus>
-        )}
+      {!canPrepare && published.isError && publication === null && !mfa && (
+        <KeepFocus to={boxRef}>
+          <LoadError
+            error={published.error}
+            messageKey={
+              shouldRetry(0, published.error)
+                ? "publication.live.error"
+                : "publication.live.notFound"
+            }
+            onRetry={() => void published.refetch()}
+          />
+        </KeepFocus>
+      )}
       {underWay !== null && (
         <p className="pub-latest">
           <StateBadge state={underWay.state} />

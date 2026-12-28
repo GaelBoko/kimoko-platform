@@ -48,7 +48,8 @@ describe("Sur le portail (E12.5a)", () => {
     // Said once; no history needed; no action of the parts to come, no form.
     expect(screen.getAllByText("Publiée", { exact: true })).toHaveLength(1);
     expect(reads(fetch, "/history")).toBe(0);
-    expect(within(screen.getByRole("main")).queryByRole("button")).toBeNull();
+    const buttons = within(screen.getByRole("main")).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Retirer la publication"]);
     expect(screen.queryByLabelText(/^Titre public/)).toBeNull();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     await waitFor(() => expect(document.title).toContain("Publier « Mouyondzi »"));
@@ -237,25 +238,44 @@ describe("Sur le portail: rights, failures and the network (E12.5a)", () => {
   });
 });
 
-it("published while shown: the section comes with it and takes the focus of the state", async () => {
-  const publications: Publication[] = [];
-  let state = "ready";
-  open(`${SCREEN}?request=${REQ}`, {
-    answer: (path) => {
-      if (path === "/api/v1/publications") return json({ items: publications, next_cursor: null });
-      if (path.endsWith(PUB)) return json(publication(), 200, { ETag: '"p1"' });
-      return path.endsWith(REQ) ? json(request({ state }), 200, { ETag: `"${state}"` }) : null;
-    },
-  });
-  const ready = await screen.findByText("Prête", { exact: true });
-  (ready.closest("p") as HTMLElement).focus();
-  publications.push(publication());
-  state = "published";
-  // The real delay of the polling (5 s).
-  const section = await screen.findByRole("region", { name: "Sur le portail" }, { timeout: 9_000 });
-  await waitFor(() => expect(document.activeElement?.textContent).toBe("Publiée"));
-  expect(section.contains(document.activeElement)).toBe(true);
-}, 20_000);
+it.each([
+  ["on the state: it goes to the section", true],
+  ["elsewhere: it stays, the change is announced", false],
+])(
+  "published while shown, the focus %s",
+  async (_name, onState) => {
+    const publications: Publication[] = [];
+    let state = "ready";
+    open(`${SCREEN}?request=${REQ}`, {
+      answer: (path) => {
+        if (path === "/api/v1/publications")
+          return json({ items: publications, next_cursor: null });
+        if (path.endsWith(PUB)) return json(publication(), 200, { ETag: '"p1"' });
+        return path.endsWith(REQ) ? json(request({ state }), 200, { ETag: `"${state}"` }) : null;
+      },
+    });
+    const ready = await screen.findByText("Prête", { exact: true });
+    const back = screen.getByRole("link", { name: /Retour au document/ });
+    (onState ? (ready.closest("p") as HTMLElement) : back).focus();
+    publications.push(publication());
+    state = "published";
+    // The real delay of the polling (5 s).
+    const section = await screen.findByRole(
+      "region",
+      { name: "Sur le portail" },
+      { timeout: 9_000 },
+    );
+    if (onState) {
+      await waitFor(() => expect(document.activeElement?.textContent).toBe("Publiée"));
+      expect(section.contains(document.activeElement)).toBe(true);
+    } else {
+      const said = await screen.findByText(/Sur le portail : Publiée/);
+      expect(said.closest("[role='status']")).toBeTruthy();
+      expect(document.activeElement).toBe(back);
+    }
+  },
+  20_000,
+);
 
 describe("Sur le portail: what goes with a failure or another request (E12.5a, QA)", () => {
   const isRequests = (path: string) => path === "/api/v1/publication-requests";
@@ -345,6 +365,27 @@ describe("Sur le portail: what goes with a failure or another request (E12.5a, Q
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
   });
 
+  it.each([
+    ["list", "/api/v1/publications"],
+    ["publication", `/api/v1/publications/${PUB}`],
+    ["history", `/api/v1/publications/${PUB}/history`],
+  ])("Réessayer (%s) asks for a second factor: the banner takes the focus", async (_n, failing) => {
+    let answer = down;
+    open(SCREEN, {
+      ...ended,
+      author: false,
+      answer: (path) => (path === failing ? answer() : null),
+    });
+    const button = await screen.findByRole("button", { name: "Réessayer" });
+    answer = () => problem(403, "MFA_REQUIRED");
+    button.focus();
+    fireEvent.click(button);
+    const banner = await screen.findByRole("button", {
+      name: "Se reconnecter avec un second facteur",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(banner));
+  });
+
   it("a focus moved elsewhere before the answer stays there", async () => {
     let failed = true;
     open(SCREEN, {
@@ -396,6 +437,27 @@ describe("Sur le portail: what goes with a failure or another request (E12.5a, Q
     setNetwork(false);
     for (const cut of cuts) cut();
     expect(await screen.findByText(/La publication s'affichera au retour du réseau/)).toBeTruthy();
+    expect(screen.queryByText(/Chargement/)).toBeNull();
+  });
+
+  it("offline, nothing published, the pages never read: says why, not a loading without end", async () => {
+    const cuts: (() => void)[] = [];
+    const fetch = open(SCREEN, { publications: [] });
+    const answer = fetch.getMockImplementation();
+    fetch.mockImplementation((r: Request) =>
+      new URL(r.url).pathname.endsWith("/pages")
+        ? new Promise<Response>((_resolve, reject) => {
+            cuts.push(() => reject(new TypeError("Failed to fetch")));
+          })
+        : (answer?.(r) as Promise<Response>),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Publier « Mouyondzi »" });
+    await waitFor(() => expect(reads(fetch, "/publications")).toBe(1));
+    setNetwork(false);
+    for (const cut of cuts) cut();
+    expect(
+      await screen.findByText(/reconnectez-vous au réseau pour ouvrir cet écran/),
+    ).toBeTruthy();
     expect(screen.queryByText(/Chargement/)).toBeNull();
   });
 

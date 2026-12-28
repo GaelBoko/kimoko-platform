@@ -1183,6 +1183,23 @@
       "error": "La publication n'a pas pu être chargée. Vérifiez votre connexion, puis réessayez.",
       "reasonError": "La date et le motif n'ont pas pu être chargés. Vérifiez votre connexion, puis réessayez.",
       "reasonUnavailable": "Le détail de ce changement d'état n'est pas disponible.",
+      "reasonLength": "Le motif doit compter de 10 à 1 000 caractères.",
+      "changed": "Cette publication a changé d'état entre-temps. Votre action n'a pas été faite.",
+      "changedNow": "Voici son état actuel.",
+      "changedUnread": "Son état actuel n'a pas pu être relu.",
+      "withdraw": {
+        "action": "Retirer la publication",
+        "title": "Retirer la publication ?",
+        "effects": {
+          "copy": "La copie publique sera supprimée du portail et de la recherche publique. Cela peut prendre un peu de temps.",
+          "final": "Le retrait est définitif. Pour publier de nouveau, il faudra une nouvelle demande.",
+          "pages": "Les pages archivées ne changent pas.",
+          "seen": "Un contenu déjà consulté ou copié ne peut pas être repris."
+        },
+        "help": "De 10 à 1 000 caractères. Lu seulement par les personnes qui peuvent autoriser cette publication. N'y recopiez pas le contenu du document.",
+        "offline": "Vous êtes hors connexion. La publication ne peut pas être retirée sans réseau.",
+        "done": "Publication retirée. La copie publique est en cours de suppression : elle peut rester visible un peu de temps."
+      },
       "notFound": "Cette publication est introuvable. Elle n'existe pas, ou vous n'y avez pas accès."
     },
     "empty": {
