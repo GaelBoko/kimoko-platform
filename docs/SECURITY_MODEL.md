@@ -407,7 +407,7 @@ Seul mode de destruction : l'effacement cryptographique (§9.3). Seule suppressi
 | Ajout seul | `REVOKE UPDATE, DELETE, TRUNCATE` + trigger |
 | Vérification | Quotidienne (`audit.verify_chain`) + à la demande (`/audit:verify`) ; rupture → alerte de sévérité critique et incident (§19) |
 | Accès | Voir matrice (`audit.read`) ; la supervision centrale ne voit que des agrégats |
-| Fin de vie d'une publication | `PUBLICATION_WITHDRAWN` et `PUBLICATION_EXPIRED` (catalogue `DOMAIN_MODEL.md` §12) : `request_id`, `document_id`, `from_state`, `to_state`, puis `reason_length` (retrait) ou `expires_at` (expiration, acteur système `system:publication-expiry`). Le motif d'un retrait est dans `publication_history.details.reason` (base privée), jamais dans le journal (E12.1a, ADR 0083) ; `GET /publications/{id}/history` ne le rend qu'aux personnes qui ont `publication.authorize` sur le document, les autres lecteurs voient l'évènement sans motif (E12.1c1, ADR 0085). `PUBLICATION_SUSPENDED` (`request_id`, `document_id`, `from_state`, `to_state`, `reason_length`, jamais le texte) et `PUBLICATION_RESUMED` (mêmes champs sans motif, DOM-11) ; `publication.suspend` : `org_admin` seul en E12.1b, `platform_operator` en E13 (E12.1b, ADR 0084) |
+| Fin de vie d'une publication | `PUBLICATION_WITHDRAWN` et `PUBLICATION_EXPIRED` (catalogue `DOMAIN_MODEL.md` §12) : `request_id`, `document_id`, `from_state`, `to_state`, puis `reason_length` (retrait) ou `expires_at` (expiration, acteur système `system:publication-expiry`). Le motif d'un retrait est dans `publication_history.details.reason` (base privée), jamais dans le journal (E12.1a, ADR 0083) ; `GET /publications/{id}/history` ne le rend qu'aux personnes qui ont `publication.authorize` sur le document, les autres lecteurs voient l'évènement sans motif (E12.1c1, ADR 0085). `PUBLICATION_SUSPENDED` (`request_id`, `document_id`, `from_state`, `to_state`, `reason_length`, jamais le texte) et `PUBLICATION_RESUMED` (mêmes champs sans motif, DOM-11) ; `publication.suspend` : `org_admin` seul en E12.1b, `platform_operator` en E13 (E12.1b, ADR 0084). `PUBLICATION_PAGE_REMOVED` (acteur système `system:consent-revocation`) : `request_id`, `state`, `files`, `page_id`, `number`, `cause`, `consent_id` ; ni motif ni personne (E12.3, ADR 0087) |
 | Conservation | Illimitée (pas de purge) |
 | Séparation | Distinct des journaux techniques (Loki, 30 jours) |
 
@@ -555,7 +555,7 @@ Voir `DOMAIN_MODEL.md` §8.3. Résumé de sécurité :
 | Rectification | Brouillon : modification ; page archivée : **erratum** (R3) ; données de compte : modification |
 | Opposition à la publication | Retrait de la publication (la page archivée reste privée) ; révocation du consentement → retrait automatique |
 | Effacement | Brouillon : suppression (avec ses consentements, ADR 0026) ; page archivée : **retrait exceptionnel** (H-02, double validation) avec effacement cryptographique si l'obligation légale l'impose ; compte : désactivation et pseudonymisation du nom affiché dans l'interface (l'identifiant reste dans le journal) 🔷 SEC-15 |
-| Révocation d'un consentement | `ConsentRevoked` → retrait des publications concernées ; la page archivée n'est pas modifiée |
+| Révocation d'un consentement | `ConsentRevoked` → retrait de la page concernée de toutes ses publications (toute la page, même pour un consentement de bloc ; publication retirée si plus aucune page ; E12.3, ADR 0087) ; la page archivée n'est pas modifiée |
 
 ### 14.4 Conservation
 

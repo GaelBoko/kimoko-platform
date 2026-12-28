@@ -587,7 +587,7 @@ Une demande est prête (`ready`) si et seulement si **toutes les règles bloquan
 
 ### 6.8 Consentement
 
-Un consentement est **valide** à une date si : il n'est pas révoqué, il n'est pas expiré, et sa portée couvre l'usage (`archive_only` couvre l'archivage ; `archive_and_publish` couvre archivage et publication ; `educational_use` couvre l'usage pédagogique, phase 3). La révocation est un événement (`ConsentRevoked`) qui entraîne le retrait des publications concernées ; elle ne modifie pas la page archivée.
+Un consentement est **valide** à une date si : il n'est pas révoqué, il n'est pas expiré, et sa portée couvre l'usage (`archive_only` couvre l'archivage ; `archive_and_publish` couvre archivage et publication ; `educational_use` couvre l'usage pédagogique, phase 3). La révocation est un événement (`ConsentRevoked`) qui entraîne le retrait des pages concernées de leurs publications ; elle ne modifie pas la page archivée. Réalisation (E12.3, ADR 0087) : un consentement sur un bloc retire toute la page ; une publication `suspended` n'est changée que côté privé ; une publication qui n'a plus de page est retirée par le système (`system:consent-revocation`) ; aucune mention publique au numéro retiré.
 
 ---
 
@@ -876,7 +876,7 @@ Réalisation (E12.1c1, ADR 0085) : l'historique d'une publication se consulte pa
 | Confirmer un type de source | `source.type.confirm` (archiviste) | Possible après archivage | `SOURCE_TYPE_CONFIRMED` |
 | Enregistrer un consentement | `consent.manage` (auteur sur ses documents, archiviste, org_admin) | Preuve obligatoire pour `community_fpic` | `CONSENT_RECORDED` |
 | Supprimer un brouillon qui en porte | qui peut supprimer le brouillon | Les consentements disparaissent avec lui (ADR 0026) | `CONSENT_DELETED_DRAFT` |
-| Révoquer un consentement | mêmes rôles | Retrait automatique des publications concernées | `CONSENT_REVOKED` + `ConsentRevoked` |
+| Révoquer un consentement | mêmes rôles | Retrait automatique des pages concernées de leurs publications (E12.3, ADR 0087) | `CONSENT_REVOKED` + `ConsentRevoked` ; puis `PUBLICATION_PAGE_REMOVED` (et `PUBLICATION_WITHDRAWN` si plus aucune page) |
 
 ### 9.19 Changer un statut ou un niveau de validation (R19, H-01)
 
@@ -968,7 +968,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 | Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
 | Import | `IMPORT_UPLOADED`, `IMPORT_CONVERTED`, `IMPORT_CONVERSION_FAILED`, `IMPORT_PAGE_EDITED`, `IMPORT_PAGE_REVIEWED`, `IMPORT_ACCEPTED`, `IMPORT_ACCEPT_FAILED`, `IMPORT_REJECTED` |
 | Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |
-| Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_SUBMITTED`, `PUBLICATION_CANCELLED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORT_HANDLED`, `PUBLIC_ZONE_REBUILT` |
+| Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_SUBMITTED`, `PUBLICATION_CANCELLED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_PAGE_REMOVED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORT_HANDLED`, `PUBLIC_ZONE_REBUILT` |
 | Accès et intégrité | `FILE_ACCESSED`, `FIXITY_CHECKED`, `FIXITY_FAILED`, `ORPHAN_PURGED`, `WORKING_FILE_PURGED`, `EXPORT_CREATED`, `AUDIT_CHAIN_VERIFIED` |
 | Organisations | `ORGANIZATION_CREATED` (organisation canari, acteur `system:canary`, E11.8, ADR 0082) |
 | Paramètres | `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` |
