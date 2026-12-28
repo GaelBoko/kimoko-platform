@@ -81,4 +81,5 @@ secrets:
   action_token_hmac_key: { file: /etc/kimoko/secrets/action_token_hmac_key }
   cursor_hmac_key_api: { file: /etc/kimoko/secrets/cursor_hmac_key_api }
   cursor_hmac_key_public_api: { file: /etc/kimoko/secrets/cursor_hmac_key_public_api }
+  report_challenge_key: { file: /etc/kimoko/secrets/report_challenge_key }
   smtp_password: { file: /etc/kimoko/secrets/smtp_password }

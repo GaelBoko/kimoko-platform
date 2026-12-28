@@ -984,6 +984,7 @@ Servie par `public-api`, lecture seule sur `kimoko_public` et le bucket `public`
 | GET | `/publications/{org_slug}/{slug}/pages/{number}/positions` | 200 | Positions publiques des mots (surlignage) |
 | GET | `/search?q=&org=&type=&category=&from=&to=&cursor=` | 200 | Recherche multi-organisations (P9) |
 | GET | `/cite/{org_slug}/{slug}/{number}?format=text\|ris\|bibtex\|csl-json` | 200 | Citation stable |
+| GET | `/reports/challenge` | 200 | Jeton anti-robot du formulaire de signalement (§10.3, API-18, ADR 0086) |
 | POST | `/reports` | 202 | Signalement (§10.3) |
 | GET | `/health` | 200 | Santé du service public |
 
@@ -1070,6 +1071,13 @@ Précisions de la réalisation (E11.4c, ADR 0076) :
 - `challenge_token` : preuve anti-robot légère délivrée par le portail 🔷 API-18.
 - Débit : 5 signalements par heure et par adresse IP.
 
+Précisions de la réalisation (E12.2a, ADR 0086) :
+
+- **Jeton** : `GET /public/v1/reports/challenge` → `200 { "challenge_token" }`, `Cache-Control: no-store`. Jeton signé (HMAC-SHA256 : date d'émission et nonce aléatoire) par une clé propre à `public-api` (`REPORT_CHALLENGE_KEY_FILE`) ; aucune clé partagée avec la zone privée, aucun service tiers. Il se dépense **une fois**, entre 3 secondes et 30 minutes après son émission (nonces dépensés gardés en mémoire de l'instance, comme le débit, ADR 0074).
+- **Refus** : `400 REPORT_CHALLENGE_INVALID` si l'en-tête `Origin` n'est pas celle du portail (`KIMOKO_PUBLIC_URL`), ou si le jeton est absent, faux, trop jeune, trop vieux ou déjà dépensé. Corps mal formé : `422` (`publication` de la forme `{org}/{slug}`, `page_number` ≥ 1 facultatif, `reason` parmi `illegal`, `personal_data`, `rights`, `error`, `other`, `message` ≤ 4000 caractères et `contact` ≤ 320, facultatifs ; champ inconnu refusé).
+- **Réponse** : `202 { "received": true }`, identique que la publication et la page existent ou non. Seul un signalement sur une publication active et non échue (et, si `page_number` est donné, sur une de ses pages qui n'est pas une mention de retrait) est écrit dans `pub.incoming_report` (INV-9) ; message et contact vides sont enregistrés `null`. Ni le message ni le contact ne sont journalisés.
+- **Relève** (E12.2a2) : la tâche `publication.collect_incoming_reports` du publisher (toutes les 5 minutes) range chaque signalement dans `app.publication_report` de l'organisation émettrice (même `id`, contact chiffré, DB-13), écrit l'historique `REPORTED`, le journal `PUBLICATION_REPORTED` et une notification `publication_reported` à chaque `org_admin`, puis supprime la ligne publique. Le traitement par l'`org_admin` (`/publication-reports`) vient en E12.2b.
+
 ### 10.4 Limitation de débit (indicative, paramétrable)
 
 | Route | Limite |
@@ -1080,7 +1088,7 @@ Précisions de la réalisation (E11.4c, ADR 0076) :
 | `/oai` | 30 requêtes / minute / IP |
 | API privée (par utilisateur) | 600 requêtes / minute ; `archive:preview` 30 / minute |
 
-Réalisation (ADR 0074) : compteur en fenêtre fixe dans la mémoire de chaque instance, par adresse (celle de `X-Forwarded-For` posé par le proxy) ; la limite effective est multipliée par le nombre d'instances. Dépassement : `429 RATE_LIMITED` avec `Retry-After`. `/oai` suit sa règle depuis E11.5 (`GET` et `POST`) ; `POST /reports` (E12.2) la rejoindra avec son endpoint.
+Réalisation (ADR 0074) : compteur en fenêtre fixe dans la mémoire de chaque instance, par adresse (celle de `X-Forwarded-For` posé par le proxy) ; la limite effective est multipliée par le nombre d'instances. Dépassement : `429 RATE_LIMITED` avec `Retry-After`. `/oai` suit sa règle depuis E11.5 (`GET` et `POST`) ; `POST /reports` suit la sienne depuis E12.2a (`RATE_LIMITS.public_reports`, ADR 0086), `GET /reports/challenge` celle des autres `GET`.
 
 ---
 
@@ -1134,6 +1142,7 @@ Constantes dans `backend/src/kimoko/core/errors.py` ; libellés dans les catalog
 | `MALFORMED_REQUEST` | 400 | JSON invalide |
 | `ORGANIZATION_REQUIRED` | 400 | `X-Organization-Id` absent |
 | `INVALID_CURSOR` | 400 | Curseur invalide ou expiré |
+| `REPORT_CHALLENGE_INVALID` | 400 | Signalement refusé : origine autre que le portail, ou jeton anti-robot absent, faux, trop jeune, expiré ou déjà utilisé (API-18, ADR 0086) |
 | `UNAUTHENTICATED` | 401 | Jeton absent ou invalide |
 | `FORBIDDEN_ACTION` | 403 | Action interdite sur une ressource lisible (API-02) |
 | `MFA_REQUIRED` | 403 | Permission d'un rôle sensible exercée sans second facteur (`SECURITY_MODEL.md` SEC-01) |

@@ -863,6 +863,8 @@ Réalisation (E12.1c2, ADR 0085) : `PATCH /publications/{id}` modifie `expires_a
 - **Effets** : signalement dans la file de l'**organisation émettrice** ; traitement par l'org_admin (résolution écrite) ; peut conduire à une suspension ou un retrait.
 - **Historique** : `REPORTED`.
 
+Réalisation (E12.2a1, ADR 0086) : le portail obtient un jeton anti-robot (`GET /public/v1/reports/challenge`), le visiteur envoie son signalement (`POST /public/v1/reports`, réponse toujours `202`) ; seul un signalement sur ce que le portail montre est écrit dans `pub.incoming_report`. La relève vers l'organisation émettrice vient en E12.2a2, le traitement (résolution, suspension, retrait, effacement du contact) en E12.2b.
+
 ### 9.17 Retirer exceptionnellement une page archivée (H-02)
 
 - **Demande** : `page.withdraw.request` (auteur sur ses documents, archiviste, org_admin) avec motif, justification et mention publique.

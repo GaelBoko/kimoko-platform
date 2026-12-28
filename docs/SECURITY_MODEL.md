@@ -501,7 +501,7 @@ La copie publique est **régénérée** : métadonnées EXIF/XMP/IPTC, propriét
 
 ### 13.5 CORS et CSRF
 
-API privée : origine de la PWA uniquement ; authentification par en-tête `Authorization` (pas de cookie) → pas de CSRF. API publique : `GET` ouverts ; `POST /reports` limité à l'origine du portail + jeton anti-robot (API-18).
+API privée : origine de la PWA uniquement ; authentification par en-tête `Authorization` (pas de cookie) → pas de CSRF. API publique : `GET` ouverts ; `POST /reports` limité à l'origine du portail + jeton anti-robot (API-18). Réalisation (E12.2a, ADR 0086) : CORS par chemin (`POST` accepté sur `/public/v1/reports` seulement, pour la seule origine du portail ; `GET` ouverts ailleurs), et en-tête `Origin` égal à l'origine de `KIMOKO_PUBLIC_URL` ; jeton de `GET /reports/challenge` signé HMAC-SHA256 par une clé propre à `public-api` (`REPORT_CHALLENGE_KEY_FILE`, montée dans ce seul conteneur), valable de 3 s à 30 min, à usage unique ; tout refus donne `400 REPORT_CHALLENGE_INVALID` sans écriture. Jeton accepté : toujours `202`, même pour une publication inconnue, retirée ou une page non publiée (INV-9). Le contact est illisible pour `public_reader` ; il sera scellé par la clé de l'organisation à la relève (E12.2a2, DB-13).
 
 ### 13.6 Identifiants et énumération
 

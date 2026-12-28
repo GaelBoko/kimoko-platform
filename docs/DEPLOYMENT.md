@@ -261,6 +261,7 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 | `KEY_PROVIDER` (`openbao` \| `local`), `OPENBAO_ADDR`, `OPENBAO_TOKEN_FILE` / `LOCAL_MASTER_KEY_FILE` | api, workers | Fournisseur de clés (SEC-05) |
 | `ACTION_TOKEN_HMAC_KEY_FILE` | api | Signature des jetons d'archivage |
 | `CURSOR_HMAC_KEY_FILE` | api, public-api | Signature des curseurs de pagination (clés distinctes par service) |
+| `REPORT_CHALLENGE_KEY_FILE` | public-api | Signature des jetons anti-robot du signalement public (ADR 0086) ; clé propre à `public-api`, jamais montée dans la zone privée |
 | `CLAMAV_HOST`, `CLAMAV_PORT` | worker-ingest | Antivirus ; pas dans worker-publisher, dont la copie publique ne rejoue pas l'antivirus (ADR 0071) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD_FILE`, `MAIL_FROM` | api, worker-default | Notifications par e-mail |
 | `UPLOAD_LIMITS` (JSON) | api | Tailles maximales par usage (SEC §12.2) |
@@ -280,7 +281,7 @@ Règle vérifiée par `tests/security/test_compose_isolation.py` : les variables
 | Mots de passe PostgreSQL (`app_owner`, `app_rw`, `publisher_writer`, `public_reader`, `keycloak`) | Aléatoire 32 octets à l'initialisation | Annuelle ou après incident |
 | Clés MinIO par service | Aléatoire à l'initialisation | Annuelle |
 | Jeton OpenBao de l'application | Politique limitée (`datakey`, `decrypt` sur `transit/keys/org-*`), durée renouvelable | Renouvellement automatique ; rotation trimestrielle |
-| Clés HMAC (jetons d'action, curseurs) | Aléatoire 32 octets | Annuelle, avec période de chevauchement (clé précédente acceptée en vérification) |
+| Clés HMAC (jetons d'action, curseurs, jetons anti-robot du signalement) | Aléatoire 32 octets | Annuelle, avec période de chevauchement (clé précédente acceptée en vérification) |
 | Secret du client d'administration Keycloak | Keycloak | Annuelle |
 | Clés de descellement OpenBao | Cérémonie d'initialisation, Shamir 2 sur 3 | Re-clé en cas de départ d'un porteur |
 | Clés des sauvegardes (pgBackRest, restic) | Aléatoires, conservées **hors** de l'hôte (coffre physique ou gestionnaire de secrets de l'organisation principale) | Selon politique ; jamais perdues |
