@@ -16,6 +16,9 @@
 E11.3b1: `object_store` and `key_provider` take any settings with the right attributes
 (`PrivateStorageSettings`, `KeySettings`), so that `worker-publisher` passes its own without this
 module naming `PublisherSettings` (rule `publisher-only`).
+
+E12.4c: `PageKeyShredding` erases the key of a withdrawn page (`storage.on_page_withdrawn`),
+`PageCryptoShredded` announces it, `page_key_shredded` says whether it happened (ADR 0091).
 """
 
 from __future__ import annotations
@@ -52,6 +55,7 @@ from kimoko.modules.storage.domain.object_store import (
     UploadedPart,
 )
 from kimoko.modules.storage.domain.orphans import TooManyOrphansError
+from kimoko.modules.storage.events import PageCryptoShredded
 from kimoko.modules.storage.providers.local_keys import LocalKeyProvider
 from kimoko.modules.storage.providers.openbao_keys import OpenBaoKeyProvider
 from kimoko.modules.storage.providers.s3 import S3ObjectStore
@@ -66,7 +70,7 @@ from kimoko.modules.storage.services.fixity import (
 )
 from kimoko.modules.storage.services.organization_keys import OrganizationKeys
 from kimoko.modules.storage.services.orphan_sweep import OrphanSweep
-from kimoko.modules.storage.services.page_keys import PageKeys
+from kimoko.modules.storage.services.page_keys import PageKeys, PageKeyShredding, page_key_shredded
 from kimoko.modules.storage.services.working_purge import FileUse, WorkingPurge
 
 __all__ = [
@@ -94,6 +98,8 @@ __all__ = [
     "OpenedFile",
     "OrganizationKeys",
     "OrphanSweep",
+    "PageCryptoShredded",
+    "PageKeyShredding",
     "PageKeys",
     "PrivateStorageSettings",
     "S3ArchiveSweeper",
@@ -117,6 +123,7 @@ __all__ = [
     "object_context",
     "object_store",
     "organization_keys",
+    "page_key_shredded",
     "plaintext_size",
 ]
 

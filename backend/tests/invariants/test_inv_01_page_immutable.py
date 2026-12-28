@@ -18,6 +18,7 @@ from kimoko.core.ids import new_id
 from kimoko.main_api import PREFIX
 from kimoko.modules.publication.publisher import handlers
 from kimoko.modules.publication.publisher.page_removal import remove_page_from_publications
+from kimoko.modules.storage.api import Bucket, S3ObjectStore
 from tests.fixtures.archive_api import ArchiveEnv
 from tests.fixtures.postgres import KimokoPostgres
 from tests.integration.documents.test_blocks_api import _call, _text
@@ -206,3 +207,29 @@ async def test_a_revoked_consent_takes_the_page_out_of_its_publication_never_out
     assert await world.sql(blocks_sql, page) == blocks
     with pytest.raises(asyncpg.PostgresError, match="page_sealed"):
         await world.sql("UPDATE app.page SET title = 'autre' WHERE id = $1", page)
+
+
+async def test_the_key_of_an_archived_page_is_never_erased(conn: asyncpg.Connection):
+    """H-02, ADR 0091: the cryptographic erasure is for a page withdrawn for it, never for an
+    archived page, by `app_rw` or by the owner (`trg_page_key_shred_allowed`)."""
+    await conn.execute(
+        "INSERT INTO app.page_key (page_id, organization_id, kek_ref, wrapped_dek)"
+        " SELECT $1, organization_id, 'local/keys/x:v1', '\\x01' FROM app.page WHERE id = $1"
+        " ON CONFLICT DO NOTHING",
+        SEALED_A,
+    )
+    await fails(
+        conn,
+        "page_key_shred_refused",
+        "UPDATE app.page_key SET wrapped_dek = NULL, shredded_at = now(),"
+        " shredded_by = (SELECT archived_by FROM app.page WHERE id = $1) WHERE page_id = $1",
+        SEALED_A,
+    )
+
+
+async def test_an_object_of_the_archive_is_never_deleted_even_after_an_erasure() -> None:
+    """Pas de suppression physique dans `archive` (CLAUDE.md §3): the erasure destroys the key,
+    the store refuses to delete an archived object before reaching the network."""
+    store = S3ObjectStore.__new__(S3ObjectStore)  # no client needed: refused before any call
+    with pytest.raises(PermissionError, match="INV-1"):
+        await store.delete(Bucket.ARCHIVE, "org/doc/page/archival_rendition/x.pdf")

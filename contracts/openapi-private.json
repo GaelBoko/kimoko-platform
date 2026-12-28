@@ -11466,6 +11466,12 @@
             "type": "boolean",
             "title": "Quarantine Read",
             "description": "Vrai si la personne est l'un des deux approbateurs : le contenu de la page lui est montré (quarantaine), et la lecture est journalisée."
+          },
+          "content_erased": {
+            "type": "boolean",
+            "title": "Content Erased",
+            "description": "Vrai si la clé de la page a été détruite (effacement cryptographique) : le contenu n'est plus lisible par personne, approbateurs compris.",
+            "default": false
           }
         },
         "type": "object",

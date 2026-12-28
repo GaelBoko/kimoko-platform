@@ -473,6 +473,11 @@ class PageWithdrawalNoticeOut(BaseModel):
         description="Vrai si la personne est l'un des deux approbateurs : le contenu de la page "
         "lui est montré (quarantaine), et la lecture est journalisée."
     )
+    content_erased: bool = Field(
+        default=False,
+        description="Vrai si la clé de la page a été détruite (effacement cryptographique) : "
+        "le contenu n'est plus lisible par personne, approbateurs compris.",
+    )
 
 
 class PageDetailOut(PageOut):

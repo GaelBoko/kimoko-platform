@@ -31,7 +31,7 @@ Règles : aucun secret, aucun mot de passe, aucun contenu documentaire, aucune d
 | `descellement-openbao.md` | Redémarrage de l'hôte, perte d'un porteur | à rédiger |
 | `rotation-cles.md` | Rotation annuelle des KEK | à rédiger |
 | `rotation-secrets.md` | Mots de passe, clés MinIO, HMAC | à rédiger |
-| `effacement-cryptographique.md` | Exécution technique d'un retrait H-02 avec destruction de clé | à rédiger |
+| `effacement-cryptographique.md` | Exécution technique d'un retrait H-02 avec destruction de clé | rédigé (28/12/2026, jamais exercé) |
 | `compte-compromis.md` | Désactivation, révocation des sessions, revue du journal | à rédiger |
 | `appareil-perdu.md` | Révocation des sessions d'un membre de terrain | à rédiger |
 | `ajout-idp.md` | Fédération d'un établissement | à rédiger |

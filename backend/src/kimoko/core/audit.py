@@ -83,6 +83,8 @@ class AuditOperation(StrEnum):
     PAGE_WITHDRAWAL_CANCELLED = "PAGE_WITHDRAWAL_CANCELLED"
     PAGE_WITHDRAWN = "PAGE_WITHDRAWN"
     PAGE_CRYPTO_SHREDDED = "PAGE_CRYPTO_SHREDDED"
+    # What was derived from a page whose key is erased is deleted (E12.4c, decision A)
+    PAGE_DERIVATIVES_ERASED = "PAGE_DERIVATIVES_ERASED"
     PAGE_QUARANTINE_READ = "PAGE_QUARANTINE_READ"  # an approver reads a withdrawn page (E12.4b3)
     # Import
     IMPORT_UPLOADED = "IMPORT_UPLOADED"

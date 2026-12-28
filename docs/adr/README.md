@@ -56,7 +56,7 @@
 | 0040 | Texte des PDF d'une page archivée et lecture de l'archive : pypdf en processus séparé, plafond du texte, objets altérés jamais indexés | proposé | E6.1b | [0040-texte-des-pdf-et-lecture-de-l-archive.md](0040-texte-des-pdf-et-lecture-de-l-archive.md) |
 | 0041 | OCR Tesseract des images et des PDF scannés : Tesseract par apt, positions chiffrées avec la clé d'organisation, rendu pypdfium2, plafonds | proposé | E6.1c | [0041-ocr-tesseract-des-images-et-des-pdf-scannes.md](0041-ocr-tesseract-des-images-et-des-pdf-scannes.md) |
 | 0042 | Transcription des enregistrements : faster-whisper `small` int8 en processus séparé, ffmpeg, une heure au plus, modèle embarqué | proposé | E6.1d | [0042-transcription-faster-whisper.md](0042-transcription-faster-whisper.md) |
-| 0043 | Dérivés d'une page : miniatures et versions légères en WebP, table `block_derivative`, aucune métadonnée de l'original | proposé | E6.3a | [0043-derives-miniatures-et-versions-legeres.md](0043-derives-miniatures-et-versions-legeres.md) |
+| 0043 | Dérivés d'une page : miniatures et versions légères en WebP, table `block_derivative`, aucune métadonnée de l'original | proposé ; point 6 partiellement remplacé par 0091 | E6.3a | [0043-derives-miniatures-et-versions-legeres.md](0043-derives-miniatures-et-versions-legeres.md) |
 | 0044 | Copie légère audio : Opus 48 kbps par ffmpeg, même table `block_derivative`, jamais plus lourde que l'original | proposé | E6.3b | [0044-copie-legere-audio-opus.md](0044-copie-legere-audio-opus.md) |
 | 0045 | Relancer la reconnaissance du texte sur demande : commande `kimoko ingestion rerun`, événement `PageRecognitionRequested`, le plus récent gagne | proposé | E6.4 | [0045-relancer-la-reconnaissance-du-texte.md](0045-relancer-la-reconnaissance-du-texte.md) |
 | 0046 | Lire le texte reconnu et les dérivés : `GET /pages/{id}/text`, liens à la demande, page retirée en 404 | proposé | E6.5 | [0046-lire-le-texte-reconnu-et-les-derives.md](0046-lire-le-texte-reconnu-et-les-derives.md) |
@@ -104,6 +104,7 @@
 | 0088 | Demande de retrait d'une page archivée et double validation | accepté | E12.4a | [0088-demande-de-retrait-d-une-page-et-double-validation.md](0088-demande-de-retrait-d-une-page-et-double-validation.md) |
 | 0089 | Exécution du retrait d'une page archivée | accepté | E12.4b | [0089-execution-du-retrait-d-une-page.md](0089-execution-du-retrait-d-une-page.md) |
 | 0090 | Mention publique d'une page retirée et sources retirées | proposé | E12.4b2, E12.4b3 | [0090-mention-publique-d-une-page-retiree.md](0090-mention-publique-d-une-page-retiree.md) |
+| 0091 | Effacement cryptographique d'une page retirée : clé de page, texte reconnu et dérivés supprimés, quarantaine fermée | proposé | E12.4c | [0091-effacement-cryptographique-d-une-page-retiree.md](0091-effacement-cryptographique-d-une-page-retiree.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

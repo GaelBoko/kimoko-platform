@@ -1,6 +1,6 @@
 # 0043 — Dérivés d'une page : miniatures et versions légères
 
-- Statut : proposé
+- Statut : proposé ; point 6 partiellement remplacé par [0091](0091-effacement-cryptographique-d-une-page-retiree.md) (les dérivés d'une page à clé effacée sont supprimés)
 - Date : 15/12/2026
 - Tâche : E6.3a
 - Règles concernées : H-20, INV-1, INV-6, DB-06 ; complète les ADR [0040](0040-texte-des-pdf-et-lecture-de-l-archive.md) et [0041](0041-ocr-tesseract-des-images-et-des-pdf-scannes.md)

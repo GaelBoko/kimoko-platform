@@ -589,6 +589,7 @@ def _withdrawal_out(withdrawal: PageWithdrawal) -> PageWithdrawalNoticeOut:
         withdrawn_at=withdrawal.withdrawn_at,
         public_notice=withdrawal.public_notice,
         quarantine_read=withdrawal.quarantine_read,
+        content_erased=withdrawal.content_erased,
     )
 
 

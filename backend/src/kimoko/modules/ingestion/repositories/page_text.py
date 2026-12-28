@@ -2,6 +2,8 @@
 
 A text is added, never changed: the one thing that changes is `is_current`, cleared on the old row
 before the new one is inserted (`uq_page_text_current` allows one current row per block).
+`erase_of_page` deletes every text of a page whose key is erased (E12.4c, decision A, ADR 0091;
+`trg_page_text_erasure` refuses it for any other page).
 """
 
 from __future__ import annotations
@@ -13,7 +15,14 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-__all__ = ["CurrentText", "current_of_page", "current_of_pages", "insert_current", "run_exists"]
+__all__ = [
+    "CurrentText",
+    "current_of_page",
+    "current_of_pages",
+    "erase_of_page",
+    "insert_current",
+    "run_exists",
+]
 
 _RUN_EXISTS = text(
     "SELECT 1 FROM app.page_text WHERE block_id = :block AND organization_id = :org"
@@ -26,6 +35,10 @@ _CLEAR_CURRENT = text(
 _CURRENT = text(
     "SELECT block_id, engine, engine_version, plain_text, quality_score, layout_file_id"
     " FROM app.page_text WHERE page_id = :page AND organization_id = :org AND is_current"
+)
+_ERASE = text(
+    "DELETE FROM app.page_text WHERE page_id = :page AND organization_id = :org"
+    " RETURNING layout_file_id"
 )
 _INSERT = text(
     "INSERT INTO app.page_text (id, organization_id, page_id, block_id, engine, engine_version,"
@@ -112,3 +125,11 @@ async def current_of_pages(
         {"org": organization_id, "pages": list(page_ids)},
     )
     return [(UUID(str(row[0])), CurrentText(*row[1:])) for row in rows.all()]
+
+
+async def erase_of_page(
+    session: AsyncSession, organization_id: UUID, page_id: UUID
+) -> tuple[int, frozenset[UUID]]:
+    """Every text of the page deleted: how many, and the layout files they named."""
+    rows = (await session.execute(_ERASE, {"page": page_id, "org": organization_id})).all()
+    return len(rows), frozenset(r.layout_file_id for r in rows if r.layout_file_id is not None)

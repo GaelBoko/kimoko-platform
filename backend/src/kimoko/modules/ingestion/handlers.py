@@ -11,6 +11,8 @@ re-writes it encrypted (E3.3c; `services.verification`), then announces `UploadV
 `ingestion.recognize_page` records the recognised text of a page once it is archived (E6.1;
 `services.recognition`): native text, text layer of a PDF, OCR of images and scans, and the
 transcription of recordings.
+`ingestion.on_page_crypto_shredded` deletes the recognised text and the derivatives of a page whose
+key was erased (E12.4c, decision A, ADR 0091; `services.erasure`).
 
 `PageArchived` and `ImportUploaded` belong to `archiving`, a sibling layer: they are looked up by
 name in the event registry (`core.events.event_class`), which the worker fills with every
@@ -23,6 +25,7 @@ from uuid import UUID
 
 import procrastinate
 
+from kimoko.core.audit import AuditActor
 from kimoko.core.config import WorkerSettings
 from kimoko.core.db import UnitOfWork
 from kimoko.core.events import DomainEvent, Outbox, event_class
@@ -45,18 +48,21 @@ from kimoko.modules.ingestion.providers.pypdf_splitter import PypdfSplitter
 from kimoko.modules.ingestion.providers.tesseract_ocr import TesseractOcr
 from kimoko.modules.ingestion.providers.webp_derivatives import WebpDerivatives
 from kimoko.modules.ingestion.services.derivatives import PageDerivatives
+from kimoko.modules.ingestion.services.erasure import DerivedErasure
 from kimoko.modules.ingestion.services.import_conversion import ImportConversion
 from kimoko.modules.ingestion.services.recognition import PageRecognition
 from kimoko.modules.ingestion.services.scan import UploadScanner
 from kimoko.modules.ingestion.services.verification import UploadVerifier
 from kimoko.modules.storage.api import (
     OrganizationKeys,
+    PageCryptoShredded,
     ScanState,
     key_provider,
     object_store,
 )
 
 blueprint = procrastinate.Blueprint()
+CRYPTO_SHRED_ACTOR = AuditActor.system_actor("system:crypto-shred")
 _pdf_extractor: PypdfExtractor | None = None
 _ocr_engine: TesseractOcr | None = None
 _transcriber_engine: FasterWhisperTranscriber | None = None
@@ -124,6 +130,7 @@ def _transcriber(settings: WorkerSettings) -> FasterWhisperTranscriber:
 def _settings(
     received: ReceivedEvent[UploadCompleted]
     | ReceivedEvent[UploadVerified]
+    | ReceivedEvent[PageCryptoShredded]
     | ReceivedEvent[DomainEvent],
 ) -> WorkerSettings:
     settings = received.resources.settings
@@ -247,4 +254,22 @@ async def convert_import(uow: UnitOfWork, received: ReceivedEvent[DomainEvent]) 
             page_rendition_file_ids=converted.page_rendition_file_ids,
             page_preview_file_ids=converted.page_preview_file_ids,
         ),
+    )
+
+
+@event_handler(
+    blueprint, PageCryptoShredded, name="ingestion.on_page_crypto_shredded", queue="default"
+)
+async def on_page_crypto_shredded(
+    uow: UnitOfWork, received: ReceivedEvent[PageCryptoShredded]
+) -> None:
+    """Decision A (ADR 0091): the key of the page is erased, so is what was derived from it."""
+    assert received.organization_id is not None  # a page belongs to an organisation
+    event = received.event
+    await DerivedErasure(object_store(_settings(received))).erase(
+        uow,
+        CRYPTO_SHRED_ACTOR,
+        received.organization_id,
+        page_id=event.page_id,
+        withdrawal_id=event.withdrawal_id,
     )

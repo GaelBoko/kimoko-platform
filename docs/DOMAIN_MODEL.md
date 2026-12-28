@@ -947,6 +947,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `PageRecognitionRequested` | Une commande demande de refaire le texte reconnu d'une page archivée (E6.4) | `page_id` | Traitements (`ingestion.rerun_ocr`) |
 | `DocumentSealed` | Un document est scellé | `document_id` | Publication |
 | `PageWithdrawn` | Un retrait exceptionnel est exécuté (E12.4b, ADR 0089) | `page_id`, `document_id`, `withdrawal_id`, `reason_code`, `crypto_shred` | Publication, Stockage (la recherche privée ne lit que les pages `archived`) |
+| `PageCryptoShredded` | La clé d'une page retirée est effacée (E12.4c, ADR 0091) | `page_id`, `withdrawal_id` | Ingestion (supprime texte reconnu et dérivés, décision A) |
 | `ConsentRevoked` | Un consentement est révoqué | `consent_id`, `page_id?`, `block_id?` | Publication |
 | `PublicationRequestSubmitted` | Une demande est envoyée à l'autorisation (E10.2a) | `request_id`, `document_id` | — |
 | `PublicationRequestCancelled` | Une demande est abandonnée avant autorisation (E10.2a) | `request_id`, `document_id` | — |
@@ -974,7 +975,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 | Identité | `USER_INVITED`, `USER_PROVISIONED`, `USER_PROFILE_UPDATED`, `ROLE_GRANTED`, `ROLE_REVOKED`, `MEMBERSHIP_REVOKED`, `INVITATION_ACCEPTED`, `GUEST_INVITED`, `GUEST_REVOKED` |
 | Documents | `DOCUMENT_CREATED`, `DOCUMENT_UPDATED`, `DOCUMENT_SEALED` |
 | Pages | `PAGE_CREATED`, `PAGE_DRAFT_UPDATED`, `PAGE_REORDERED`, `PAGE_DELETED_DRAFT`, `PAGE_ARCHIVED`, `PAGE_ERRATUM_ADDED`, `PAGE_TEXT_RECORDED`, `PAGE_DERIVATIVE_RECORDED`, `PAGE_RECOGNITION_REQUESTED` |
-| Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWAL_CANCELLED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED`, `PAGE_QUARANTINE_READ` (lecture d'une page retirée par l'un de ses deux approbateurs, E12.4b3) |
+| Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWAL_CANCELLED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED`, `PAGE_DERIVATIVES_ERASED` (texte reconnu et dérivés d'une page à clé effacée supprimés, E12.4c), `PAGE_QUARANTINE_READ` (lecture d'une page retirée par l'un de ses deux approbateurs, E12.4b3) |
 | Import | `IMPORT_UPLOADED`, `IMPORT_CONVERTED`, `IMPORT_CONVERSION_FAILED`, `IMPORT_PAGE_EDITED`, `IMPORT_PAGE_REVIEWED`, `IMPORT_ACCEPTED`, `IMPORT_ACCEPT_FAILED`, `IMPORT_REJECTED` |
 | Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |
 | Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_SUBMITTED`, `PUBLICATION_CANCELLED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_PAGE_REMOVED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_UPDATED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORTED`, `PUBLICATION_REPORT_HANDLED`, `PUBLIC_ZONE_REBUILT` |
