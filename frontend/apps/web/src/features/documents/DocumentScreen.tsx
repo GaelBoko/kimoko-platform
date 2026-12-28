@@ -19,7 +19,7 @@ import { Workshop } from "./Workshop";
 
 export function DocumentScreen({ documentId }: { documentId: string }) {
   const { t } = useTranslation();
-  const { api, activeOrganizationId } = useSession();
+  const { api, activeOrganizationId, me } = useSession();
   const [editing, setEditing] = useState(false);
   const document = useQuery({
     queryKey: ["document", activeOrganizationId, documentId],
@@ -97,10 +97,12 @@ export function DocumentScreen({ documentId }: { documentId: string }) {
               {t("documents.readInTime")}
             </Link>
           </p>
-          {/* Hypothesis (spec E10.5a §A.6): offered to whom may change the document, once it has
-              an archived page; the API answers 404 to anyone else who asks. */}
-          {record.can.update === true && record.state !== "in_construction" && (
-            <LatestRequest documentId={documentId} />
+          {/* Once it has an archived page: whoever reads the document sees its publication. */}
+          {record.state !== "in_construction" && (
+            <LatestRequest
+              documentId={documentId}
+              canPrepare={record.can.update === true && record.author_id === me.data?.id}
+            />
           )}
           {record.can.seal === true && !sealed && (
             <p>

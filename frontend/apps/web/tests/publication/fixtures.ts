@@ -75,7 +75,9 @@ export function publicationApi(
     if (path === `/api/v1/documents/${DOC}/pages`) {
       return json({ items: pages, next_cursor: null });
     }
-    return answer(req, path);
+    const custom = answer(req, path);
+    if (custom !== null || path !== "/api/v1/publications") return custom;
+    return json({ items: [], next_cursor: null });
   });
 }
 
