@@ -19,6 +19,10 @@ they need the public zone only. Two task names, one body: a handler takes a sing
 public copy goes, the private file records keep a null `deleted_at` (the state is not an end).
 `publication.republish` makes the recorded copy again on `PublicationResumed` (`publisher
 rebuild` for one publication); it needs the settings of `worker-publisher`, like publishing.
+
+`publication.on_consent_revoked` (E12.3, ADR 0087) takes the page a revoked consent covered out of
+every publication that shows it (`ConsentRevoked`, H-11, INV-12): the whole page, even for a
+consent on one block; it needs the public zone only.
 """
 
 from __future__ import annotations
@@ -30,11 +34,13 @@ from uuid import UUID
 import procrastinate
 import structlog
 
+from kimoko.core.audit import AuditActor
 from kimoko.core.config import PublisherSettings
 from kimoko.core.db import UnitOfWork
 from kimoko.core.handlers import ReceivedEvent, event_handler
 from kimoko.modules.archiving.api import SealVerification
 from kimoko.modules.ingestion.api import read_word_positions
+from kimoko.modules.provenance.api import ConsentRevoked
 from kimoko.modules.publication.events import (
     PublicationExpired,
     PublicationPageReady,
@@ -46,6 +52,7 @@ from kimoko.modules.publication.events import (
 from kimoko.modules.publication.providers.public_copy_maker import PublicCopyMaker
 from kimoko.modules.publication.publisher.ending import clear_public_copy
 from kimoko.modules.publication.publisher.future_pages import add_future_page
+from kimoko.modules.publication.publisher.page_removal import remove_page_from_publications
 from kimoko.modules.publication.publisher.rebuild import republish_publication
 from kimoko.modules.publication.publisher.service import (
     PublishTools,
@@ -59,6 +66,7 @@ __all__ = [
     "add_page",
     "blueprint",
     "generate_public_copy",
+    "on_consent_revoked",
     "publish_tools",
     "republish",
     "unpublish",
@@ -68,6 +76,7 @@ __all__ = [
 
 blueprint = procrastinate.Blueprint()
 _log = structlog.get_logger(__name__)
+CONSENT_REVOCATION_ACTOR = AuditActor.system_actor("system:consent-revocation")
 
 
 def _positions_reader(store: ObjectStore, provider: KeyProvider) -> WordPositionsReader:
@@ -224,4 +233,30 @@ async def republish(uow: UnitOfWork, received: ReceivedEvent[PublicationResumed]
     _log.info(
         "publication_republished" if made else "publication_republish_skipped",
         publication_id=str(publication_id),
+    )
+
+
+@event_handler(
+    blueprint, ConsentRevoked, name="publication.on_consent_revoked", queue="publication"
+)
+async def on_consent_revoked(uow: UnitOfWork, received: ReceivedEvent[ConsentRevoked]) -> None:
+    assert received.organization_id is not None  # a consent belongs to an organisation
+    zone = received.resources.public_zone
+    if not isinstance(zone, PublicZone):
+        raise RuntimeError("publication.on_consent_revoked runs in worker-publisher only")
+    event = received.event
+    removed = await remove_page_from_publications(
+        uow,
+        zone,
+        CONSENT_REVOCATION_ACTOR,
+        organization_id=received.organization_id,
+        page_id=event.page_id,
+        cause="consent_revoked",
+        details={"consent_id": str(event.consent_id)},
+    )
+    _log.info(
+        "publication_page_removed" if removed else "publication_page_kept",
+        page_id=str(event.page_id),
+        publications=len(removed),
+        withdrawn=sum(item.publication_withdrawn for item in removed),
     )
