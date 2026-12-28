@@ -1,9 +1,10 @@
 """The cryptographic erasure of a withdrawn page (E12.4c; H-02, DB-15, INV-1, INV-6; ADR 0091).
 
-The page is archived then withdrawn by the owner, as the services would leave it (both approvals,
-`executed_at`, `crypto_shred`), with a key. `PageKeyShredding` erases the key; `DerivedErasure`
-then deletes the recognised text and the derivatives (decision A). People (`people`): in B, Ben
-author, Cleo archivist, Dan administrator; Dan and Cleo approve, with the second factor.
+The page is archived then withdrawn by the owner through `withdraw_page`, as the services would
+leave it (both approvals, `executed_at`, `crypto_shred`), with a key. `PageKeyShredding` erases
+the key; `DerivedErasure` then deletes the recognised text and the derivatives (decision A).
+People (`people`): in B, Ben author, Cleo archivist, Dan administrator; Dan and Cleo approve, with
+the second factor.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from kimoko.modules.ingestion.services.erasure import DerivedErasure
 from kimoko.modules.storage.api import Bucket, PageKeyShredding
 from tests.fixtures.identity import owner_connection
 from tests.fixtures.postgres import KimokoPostgres
+from tests.fixtures.withdrawals import withdraw_page
 from tests.integration.documents.test_blocks_api import _call, _draft, _text
 from tests.integration.documents.test_documents_api import _owner_sql
 from tests.integration.documents.test_pages_api import _mark_archived
@@ -89,24 +91,23 @@ async def _withdrawn_page(
         ),
     ):
         await _owner_sql(pg, ORG_B, sql, *args)
-    withdrawal = new_id()
-    await _owner_sql(
-        pg,
-        ORG_B,
-        "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code, reason_text,"
-        " public_notice, crypto_shred, requested_by, requested_at, approved_by_admin,"
-        " approved_by_admin_at, approved_by_archivist, approved_by_archivist_at, executed_at)"
-        " VALUES ($1, $2, $3, 'personal_data', 'Une personne demande l''effacement.',"
-        " 'Page retirée.', $4, $5, now(), $6, now(), $7, now(), now())",
-        withdrawal,
-        ORG_B,
-        page_id,
-        crypto_shred,
-        people["sub-ben"],
-        people["sub-dan"],
-        people["sub-cleo"],
-    )
-    await _owner_sql(pg, ORG_B, "UPDATE app.page SET state = 'withdrawn' WHERE id = $1", page_id)
+    conn = await owner_connection(pg)
+    try:
+        async with conn.transaction():
+            await conn.execute("SELECT set_config('app.current_org_id', $1, true)", str(ORG_B))
+            withdrawal = await withdraw_page(
+                conn,
+                page_id,
+                reason_code="personal_data",
+                reason_text="Une personne demande l'effacement.",
+                public_notice="Page retirée.",
+                requested_by=people["sub-ben"],
+                approved_by_admin=people["sub-dan"],
+                approved_by_archivist=people["sub-cleo"],
+                crypto_shred=crypto_shred,
+            )
+    finally:
+        await conn.close()
     return document_id, page, withdrawal, derivative
 
 

@@ -24,6 +24,7 @@ async def withdraw_page(
     requested_by: UUID | None = None,
     approved_by_admin: UUID | None = None,
     approved_by_archivist: UUID | None = None,
+    crypto_shred: bool = False,
 ) -> UUID:
     """The id of the executed request; the page is `withdrawn`.
 
@@ -46,10 +47,10 @@ async def withdraw_page(
     request = new_id()
     await conn.execute(
         "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code, reason_text,"
-        " public_notice, requested_by, approved_by_admin, approved_by_admin_at,"
+        " public_notice, crypto_shred, requested_by, approved_by_admin, approved_by_admin_at,"
         " approved_by_archivist, approved_by_archivist_at)"
-        " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9, now())",
-        request, organization, page, reason_code, reason_text, public_notice,
+        " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10, now())",
+        request, organization, page, reason_code, reason_text, public_notice, crypto_shred,
         requester, admin, archivist,
     )  # fmt: skip
     await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", page)

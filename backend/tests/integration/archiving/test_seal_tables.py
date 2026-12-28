@@ -20,6 +20,7 @@ from kimoko.core.ids import new_id
 from tests.fixtures.identity import owner_connection
 from tests.fixtures.postgres import KimokoPostgres
 from tests.fixtures.tenants import ORG_A, ORG_B, USERS, row_id, seed_two_organizations, set_scope
+from tests.fixtures.withdrawals import withdraw_page
 
 pytestmark = pytest.mark.docker
 
@@ -111,15 +112,16 @@ async def _withdrawn(conn: asyncpg.Connection, *, crypto_shred: bool = True) -> 
         " VALUES ($1, $2, 'local/keys/x:v1', '\\x01')",
         page, ORG_A,
     )  # fmt: skip
-    await conn.execute(
-        "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code, reason_text,"
-        " public_notice, crypto_shred, requested_by, approved_by_admin, approved_by_admin_at,"
-        " approved_by_archivist, approved_by_archivist_at, executed_at)"
-        " VALUES ($1, $2, $3, 'legal_obligation', 'Décision de justice.', 'Page retirée.', $4,"
-        " $5, $5, now(), $6, now(), now())",
-        new_id(), ORG_A, page, crypto_shred, USER_A, USER_B,
-    )  # fmt: skip
-    await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", page)
+    await withdraw_page(
+        conn,
+        page,
+        reason_text="Décision de justice.",
+        public_notice="Page retirée.",
+        requested_by=USER_A,
+        approved_by_admin=USER_A,
+        approved_by_archivist=USER_B,
+        crypto_shred=crypto_shred,
+    )
     return page
 
 
