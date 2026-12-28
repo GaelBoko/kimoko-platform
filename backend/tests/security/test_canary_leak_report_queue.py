@@ -17,6 +17,7 @@ import pytest
 from kimoko.core import clock
 from kimoko.core.ids import new_id
 from kimoko.main_api import PREFIX
+from tests.fixtures.archive_api import archive_env, client, people  # noqa: F401
 from tests.integration.documents.test_blocks_api import _text
 from tests.integration.identity.test_me_api import ORG_B, ORG_C, _headers
 from tests.integration.publication.test_future_pages import owner_sql, published
