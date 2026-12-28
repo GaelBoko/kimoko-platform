@@ -547,6 +547,7 @@ async def test_the_application_runs_from_the_public_settings_alone(
         "S3_PUBLIC_READER_ACCESS_KEY_FILE": secret("ak", "reader"),
         "S3_PUBLIC_READER_SECRET_KEY_FILE": secret("sk", "reader-secret"),
         "CURSOR_HMAC_KEY_FILE": secret("cursor", "c" * 40),
+        "REPORT_CHALLENGE_KEY_FILE": secret("report", "r" * 40),
         "RATE_LIMITS": (
             '{"public_search": "60/minute/ip", "public_get": "300/minute/ip",'
             ' "public_reports": "5/hour/ip", "oai": "30/minute/ip",'

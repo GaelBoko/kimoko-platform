@@ -836,7 +836,7 @@ Même si l'API publique ou le portail contenaient un bogue, **ils ne pourraient 
 
 ### 15.3 Signalements (H-12)
 
-Le bouton « Signaler » du portail appelle `POST /public/v1/reports`. 🔷 **ARCH-07** — `public-api` étant en lecture seule sur `pub`, le signalement est écrit dans une table dédiée du schéma public en **ajout seul** (`pub.incoming_report`, rôle `public_reader` avec `INSERT` uniquement sur cette table) ; `worker-publisher` la relève périodiquement et la transfère vers la file de traitement de l'organisation (`publication_report`, base privée). C'est l'unique écriture autorisée depuis la zone publique, sans aucune lecture de données privées. À détailler dans `DATABASE_DESIGN.md` et `SECURITY_MODEL.md`.
+Le bouton « Signaler » du portail appelle `POST /public/v1/reports`. 🔷 **ARCH-07** — `public-api` étant en lecture seule sur `pub`, le signalement est écrit dans une table dédiée du schéma public en **ajout seul** (`pub.incoming_report`, rôle `public_reader` avec `INSERT` uniquement sur cette table) ; `worker-publisher` la relève périodiquement et la transfère vers la file de traitement de l'organisation (`publication_report`, base privée). C'est l'unique écriture autorisée depuis la zone publique, sans aucune lecture de données privées. Réalisation (E12.2a, ADR 0086) : `GET /public/v1/reports/challenge` donne un jeton anti-robot signé ; `POST /public/v1/reports` écrit dans une transaction propre (les autres routes restent en `READ ONLY`) et répond toujours `202` une fois l'origine et le jeton acceptés ; la relève (tâche `publication.collect_incoming_reports`) vient en E12.2a2. Droits : `DATABASE_DESIGN.md` §16 ; jeton et origine : `SECURITY_MODEL.md` §13.5.
 
 ---
 

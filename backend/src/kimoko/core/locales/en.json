@@ -67,6 +67,7 @@
   "errors.QUOTA_EXCEEDED.title": "The quota has been reached",
   "errors.RATE_LIMITED.title": "Too many requests, try again later",
   "errors.REORDER_SET_MISMATCH.title": "The list must contain exactly the pages under construction",
+  "errors.REPORT_CHALLENGE_INVALID.title": "The report form has expired, reload the page",
   "errors.RIGHTS_REQUIRED.title": "A licence or distribution rights are required",
   "errors.SACRED_NOT_PUBLISHABLE.title": "Sacred or restricted knowledge is never published",
   "errors.SCOPE_NOT_ARCHIVED.title": "Only archived content can be published",

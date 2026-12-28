@@ -267,6 +267,8 @@ class PublicApiSettings(_PublicUrls, _ObjectStorage, _Presign):
     s3_public_reader_access_key_file: SecretFile
     s3_public_reader_secret_key_file: SecretFile
     cursor_hmac_key_file: SecretFile
+    # ADR 0086: signs the anti-robot tokens of the public report form; public-api only.
+    report_challenge_key_file: SecretFile
     rate_limits: RateLimits
     # The proxies whose X-Forwarded-For gives the client address counted by the rate limits
     # (ADR 0074); `public-api` is reached through the proxy only. Passed to uvicorn by the CLI.
