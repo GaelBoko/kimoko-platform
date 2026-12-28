@@ -74,10 +74,10 @@ describe("screens (F1)", () => {
     serve(api());
     open("/");
     await title();
-    expect(document.title).toBe("Bonjour Auteur Dev · Kimoko");
+    await waitFor(() => expect(document.title).toBe("Bonjour Auteur Dev · Kimoko"));
     fireEvent.click(screen.getByRole("link", { name: "Mes documents" }));
     await screen.findByRole("heading", { level: 1, name: "Mes documents" });
-    expect(document.title).toBe("Mes documents · Kimoko");
+    await waitFor(() => expect(document.title).toBe("Mes documents · Kimoko"));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
     await expectAccessible();
   });
