@@ -1,6 +1,6 @@
 # 0087 — Retrait d'une page après la révocation d'un consentement
 
-- Statut : proposé
+- Statut : accepté
 - Date : 28/12/2026
 - Tâche : E12.3
 - Règles concernées : H-11, H-23, INV-1, INV-3, INV-5, INV-6, INV-9, INV-12 ; ADR 0067, 0072, 0073, 0080, 0083, 0084
