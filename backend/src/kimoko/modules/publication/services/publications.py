@@ -169,7 +169,7 @@ class PublicationQueryService:
         target = document.target
         live = row.state in (PublicationState.PUBLISHED, PublicationState.SUSPENDED)
         can = PublicationActions(
-            # The change of the options comes with E12.1c2, on the same right and states.
+            # The change of the options (E12.1c2): `publication.authorize`, in force only.
             update=live and policy.can(Permission.PUBLICATION_AUTHORIZE, target),
             withdraw=can_move(row.state, PublicationState.WITHDRAWN)
             and policy.can(Permission.PUBLICATION_WITHDRAW, target),

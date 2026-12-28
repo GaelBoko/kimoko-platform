@@ -55,9 +55,46 @@ describe("a new version", () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it("does not reload for a switch that comes too late to be the one asked for", async () => {
+    const { updates, install, takeOver, reload, now } = fakeBrowser();
+    await updates.start();
+    install();
+    updates.apply();
+    now.mockReturnValue(10_000);
+    takeOver();
+    expect(reload).not.toHaveBeenCalled();
+    expect(updates.getState()).toBe("elsewhere");
+  });
+
+  it("stays silent after Later when the next version fails to install", async () => {
+    const { updates, install, failToInstall } = fakeBrowser();
+    await updates.start();
+    install();
+    updates.later();
+    failToInstall();
+    expect(updates.getState()).toBe("none");
+    install();
+    expect(updates.getState()).toBe("waiting");
+  });
+
+  it("registers after the load, but hears of a switch made before it", async () => {
+    const { updates, container, takeOver } = fakeBrowser();
+    const ready = vi.spyOn(document, "readyState", "get").mockReturnValue("interactive");
+    const started = updates.start();
+    takeOver();
+    expect(updates.getState()).toBe("elsewhere");
+    expect(container.register).not.toHaveBeenCalled();
+    ready.mockRestore();
+    window.dispatchEvent(new Event("load"));
+    await started;
+    expect(container.register).toHaveBeenCalledOnce();
+  });
+
   it("leaves the application as it was without a worker", async () => {
     const { updates, container } = fakeBrowser();
     container.register.mockRejectedValue(new Error("refused"));
+    await expect(updates.start()).resolves.toBeUndefined();
+    container.register.mockResolvedValue(undefined);
     await expect(updates.start()).resolves.toBeUndefined();
     await expect(createUpdates().start()).resolves.toBeUndefined();
     expect(updates.getState()).toBe("none");

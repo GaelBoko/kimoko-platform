@@ -16,9 +16,11 @@ from kimoko.core.errors import ErrorCode, KimokoError
 
 __all__ = [
     "ENDED_STATES",
+    "LIVE_STATES",
     "PublicationState",
     "can_move",
     "is_public",
+    "require_live",
     "require_move",
 ]
 
@@ -57,3 +59,17 @@ def require_move(source: PublicationState, target: PublicationState) -> None:
 def is_public(state: PublicationState) -> bool:
     """Only a `published` publication has a public copy (API-17; ADR 0073, decision 2)."""
     return state is PublicationState.PUBLISHED
+
+
+# Its options may change while it is in force, online or suspended (E12.1c2, ADR 0085).
+LIVE_STATES: Final = frozenset({_S.PUBLISHED, _S.SUSPENDED})
+
+
+def require_live(state: PublicationState) -> None:
+    """`PUBLICATION_INVALID_TRANSITION` (409) once withdrawn or expired: an ended publication is
+    never changed; publishing again is a new request."""
+    if state not in LIVE_STATES:
+        raise KimokoError(
+            ErrorCode.PUBLICATION_INVALID_TRANSITION,
+            extensions={"from": state.value, "to": state.value},
+        )
