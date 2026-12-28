@@ -8,15 +8,17 @@ document someone else wrote, and the request made on it, are not shown to be the
 
 from __future__ import annotations
 
-from sqlalchemy import ColumnElement, false
+from sqlalchemy import ColumnElement, false, true
 
 from kimoko.core.security.access import PolicyRegistry
 from kimoko.core.security.permissions import Grant, Permission
 from kimoko.core.tenancy import ContextKind, TenantContext
 from kimoko.modules.documents.api import DocumentTarget
+from kimoko.modules.publication.domain.reports import ReportTarget
 
 __all__ = [
     "PublicationAuthorizeRule",
+    "PublicationReportRule",
     "PublicationRequestRule",
     "PublicationSuspendRule",
     "PublicationWithdrawRule",
@@ -119,8 +121,32 @@ class PublicationSuspendRule:
         return false()  # a publication is reached through its document
 
 
+class PublicationReportRule:
+    """`publication.report.handle` (H-12, E12.2b): the queue of reports of an organisation, read
+    and handled by its administrator alone (`all`). Anyone else gets a `404` on a report and an
+    empty list: the reports, their messages included, are not shown to be there."""
+
+    @property
+    def read_permission(self) -> Permission | None:
+        return Permission.PUBLICATION_REPORT_HANDLE
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        return (
+            isinstance(resource, ReportTarget)
+            and context.kind is ContextKind.ORGANIZATION
+            and resource.organization_id == context.organization_id
+            and context.user_id is not None
+            and grant is Grant.ALL
+        )
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        # The statement already names the organisation of the context (and RLS, INV-5).
+        return true() if Grant.ALL in grants else false()
+
+
 def register_policies(registry: PolicyRegistry) -> None:
     registry.register((Permission.PUBLICATION_REQUEST,), PublicationRequestRule())
     registry.register((Permission.PUBLICATION_AUTHORIZE,), PublicationAuthorizeRule())
     registry.register((Permission.PUBLICATION_WITHDRAW,), PublicationWithdrawRule())
     registry.register((Permission.PUBLICATION_SUSPEND,), PublicationSuspendRule())
+    registry.register((Permission.PUBLICATION_REPORT_HANDLE,), PublicationReportRule())
