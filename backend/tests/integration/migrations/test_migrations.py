@@ -70,7 +70,7 @@ async def test_up_down_up_on_both_trees(kimoko_postgres: KimokoPostgres):
         "private": (
             "kimoko_private",
             {"app", "procrastinate"},
-            "e12_1c2_private_pub_options",
+            "e12_2a_private_pub_report",
         ),
         "public": ("kimoko_public", {"pub"}, "e12_2a_public_incoming_report"),
     }
@@ -283,3 +283,33 @@ async def test_incoming_report_is_write_only_for_the_public_api(at_head: KimokoP
     finally:
         for conn in (reader, writer):
             await conn.close()
+
+
+async def test_publication_report_rights_of_app_rw(private_owner: asyncpg.Connection):
+    """E12.2a: read and insert; update only the handling columns (SEC-16); no delete."""
+    table = "app.publication_report"
+    rights = {
+        name: await private_owner.fetchval(
+            "SELECT has_table_privilege('app_rw', $1, $2)", table, name
+        )
+        for name in ("SELECT", "INSERT", "DELETE", "TRUNCATE")
+    }
+    assert rights == {"SELECT": True, "INSERT": True, "DELETE": False, "TRUNCATE": False}
+    columns = {
+        row["attname"]: row["ok"]
+        for row in await private_owner.fetch(
+            "SELECT attname, has_column_privilege('app_rw', $1, attname, 'UPDATE') AS ok"
+            " FROM pg_attribute WHERE attrelid = $1::regclass AND attnum > 0 AND NOT attisdropped",
+            table,
+        )
+    }
+    assert {c for c, ok in columns.items() if ok} == {
+        "handled_by",
+        "handled_at",
+        "resolution",
+        "reporter_contact_enc",
+    }
+    rls = await private_owner.fetchrow(
+        "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = $1::regclass", table
+    )
+    assert tuple(rls) == (True, True)

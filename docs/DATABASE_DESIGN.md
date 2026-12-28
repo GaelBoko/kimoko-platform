@@ -989,6 +989,7 @@ CREATE TABLE app.publication_report (        -- H-12, alimenté depuis pub.incom
 
 RLS : toutes les tables de cette section (règles globales de `publication_policy` : §4.4).
 
+Implémentation (E12.2a, migration `e12_2a_private_pub_report`, ADR 0086) : type `app.report_reason` (`illegal`, `personal_data`, `rights`, `error`, `other`) et table `publication_report` au DDL de référence, clé étrangère composite `(publication_id, organization_id)` vers `publication`, `ck_publication_report_message` (≤ 4000) et `ck_publication_report_page` (≥ 1) ; index `ix_publication_report_queue`, `ix_publication_report_publication`, `ix_publication_report_handled_by` (partiel). RLS `ENABLE` et `FORCE`, politique `tenant_isolation`. `app_rw` : `SELECT`, `INSERT`, et `UPDATE` sur `handled_by`, `handled_at`, `resolution`, `reporter_contact_enc` seulement (traitement en E12.2b, effacement du contact par la purge SEC-16, reportée) ; ni `DELETE` ni `TRUNCATE`. Le contact est scellé par la clé de l'organisation (DB-13) ; le message est en clair.
 
 Implémentation (E10.1, migration `e10_1_private_publication`, ADR 0057) : les types `publication_request_state`, `scope_item_type`, `check_outcome` et `check_severity` sont créés ici (`publication_state` viendra avec les tables du publisher, E11.2). Six tables et la vue `v_publication_run_ready` (`security_invoker`), au DDL de référence ; les références à une table de l'organisation sont des clés étrangères composites `(id, organization_id)`. `publication_policy` a `policy_read` et `policy_write` (§4.4) et reçoit les 14 règles globales de la phase 1, version 1, identifiants fixes (uuid5 du code) ; aucune gravité n'est modifiée (`privacy.pii` reste bloquante, à revoir en E10.3). Droits de `app_rw` : lecture et insertion partout ; mise à jour limitée à l'état et aux options d'une demande, à la fin d'une campagne et à la levée d'un résultat ; aucune suppression, aucune mise à jour d'une règle (nouvelle version). Pas de trigger : le changement d'état est de la responsabilité du service (E10.2), la machine à états est dans `publication.domain.request_state`.
 
@@ -1414,7 +1415,7 @@ CREATE TABLE pub.incoming_report (           -- ARCH-07 : seule écriture depuis
 
 Règles :
 - `public_reader` lit tout sauf `pub.incoming_report`, qu'il ne peut **qu'insérer**. `publisher_writer` le relève, crée `app.publication_report` (contact chiffré) puis **supprime** la ligne publique.
-- Implémentation (E12.2a, migration `e12_2a_public_incoming_report`, ADR 0086) : DDL ci-dessus, plus `ck_pub_incoming_report_page` (numéro ≥ 1) et l'index `ix_pub_incoming_report_created_at (created_at, id)` (ordre de relève). Les privilèges par défaut d'E0.6 sont révoqués : `public_reader` n'a que `INSERT`, `publisher_writer` n'a que `SELECT` et `DELETE`. La relève vers `app.publication_report` vient en E12.2a2.
+- Implémentation (E12.2a, migration `e12_2a_public_incoming_report`, ADR 0086) : DDL ci-dessus, plus `ck_pub_incoming_report_page` (numéro ≥ 1) et l'index `ix_pub_incoming_report_created_at (created_at, id)` (ordre de relève). Les privilèges par défaut d'E0.6 sont révoqués : `public_reader` n'a que `INSERT`, `publisher_writer` n'a que `SELECT` et `DELETE`. La relève (`publication.collect_incoming_reports`, toutes les 5 minutes) crée la ligne privée de même identifiant puis supprime la ligne publique.
 - Lors d'un retrait ou d'une expiration (H-23) : `pub.publication.is_active = false`, suppression des `pub.search_entry`, `pub.page`, `pub.block` de la publication, `pub.oai_record.is_deleted = true`. Lors d'une suspension : même purge qu'un retrait (ADR 0084, qui remplace « `is_active = false` seulement »).
 - Aucune donnée personnelle hors : nom du validateur (`validated_by_name`, choisi pour l'affichage public) et contact de signalement en transit.
 - Toute écriture du publisher sur une publication se fait **dans une transaction** de la base publique ; elle est idempotente (`INSERT … ON CONFLICT (id) DO UPDATE`).
@@ -1564,7 +1565,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | E8 | Triggers de scellement du document, `v_page_errata` |
 | E10 | `publication_request`, `publication_scope_item`, `publication_authorization`, `publication_policy` (+ règles globales), `publication_check_run`, `publication_check_result`, `v_publication_run_ready` |
 | E11 | Base publique §16 sauf `pub.incoming_report` (E11.1, faite : migration `e11_1_public_tables`, ADR 0066) ; `publication`, `publication_page`, `public_representation`, `publication_history` (E11.2a, faite : migration `e11_2a_private_publisher`, ADR 0067) |
-| E12 | `page_withdrawal`, `publication_report`, `pub.incoming_report` (E12.2a1, faite : migration `e12_2a_public_incoming_report`, ADR 0086) |
+| E12 | `page_withdrawal`, `publication_report` et `pub.incoming_report` (E12.2a, faite : migrations `e12_2a_private_pub_report` et `e12_2a_public_incoming_report`, ADR 0086) |
 | E13 | Fonctions de supervision (§15.3), index d'intégrité |
 
 ---
