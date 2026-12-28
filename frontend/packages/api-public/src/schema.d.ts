@@ -231,6 +231,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/v1/reports/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Challenge */
+        get: operations["challenge_public_v1_reports_challenge_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report */
+        post: operations["report_public_v1_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -471,6 +505,36 @@ export interface components {
             checks: {
                 [key: string]: "ok" | "unavailable";
             };
+        };
+        /** ReportChallenge */
+        ReportChallenge: {
+            /** Challenge Token */
+            challenge_token: string;
+        };
+        /** ReportIn */
+        ReportIn: {
+            /** Publication */
+            publication: string;
+            /** Page Number */
+            page_number?: number | null;
+            reason: components["schemas"]["ReportReason"];
+            /** Message */
+            message?: string | null;
+            /** Contact */
+            contact?: string | null;
+            /** Challenge Token */
+            challenge_token: string;
+        };
+        /** @enum {string} */
+        ReportReason: "illegal" | "personal_data" | "rights" | "error" | "other";
+        /** ReportReceived */
+        ReportReceived: {
+            /**
+             * Received
+             * @default true
+             * @constant
+             */
+            received: true;
         };
         /**
          * SearchHit
@@ -1008,6 +1072,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    challenge_public_v1_reports_challenge_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportChallenge"];
+                };
+            };
+        };
+    };
+    report_public_v1_reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportReceived"];
                 };
             };
             /** @description Validation Error */

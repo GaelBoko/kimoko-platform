@@ -545,6 +545,8 @@ Réalisation (E6.1a) : `ingestion.recognize_page` ne traite que le **texte natif
 | `publication.unpublish_suspended` | publication | `PublicationSuspended` | Même purge que `publication.unpublish`, sans marquer `deleted_at` des fichiers privés (état non terminal) ; un nom de tâche par évènement (E12.1b, ADR 0084) |
 | `publication.republish` | publication | `PublicationResumed` | Refait la copie enregistrée à l'identique (logique de `publisher rebuild`, ADR 0073), sans relancer les contrôles ; si elle ne peut plus l'être, la tâche échoue visiblement (ADR 0084) |
 | `publication.on_publication_resumed` | default | `PublicationResumed` | Rattrape les pages archivées pendant la suspension (campagnes H-03) et réémet `PublicationPageReady` pour les pages prêtes non publiées (ADR 0084) |
+| `publication.update_public_options` | publication | `PublicationUpdated` | Relit les options privées et met à jour la seule ligne `pub.publication` active (`expires_at`, `download_terms`, `updated_at`), vide le cache, sans refaire de fichier ni toucher à la date OAI-PMH ; sans effet si la publication n'est pas `published` (E12.1c2, ADR 0085) |
+| `publication.on_publication_updated` | default | `PublicationUpdated` | Si `future_pages_on` (`include_future_pages` passé à vrai), rattrape les pages futures (campagnes H-03) (E12.1c2, ADR 0085) |
 | `publication.expire_due` | publication | Quotidienne | Traite les `expires_at` dépassés : une transaction par publication, acteur `system:publication-expiry` (E12.1a, ADR 0083) |
 | `publication.collect_incoming_reports` | publication | Toutes les 5 minutes | Relève `pub.incoming_report` par lots de 200 : crée `publication_report` (contact scellé), historique `REPORTED`, journal `PUBLICATION_REPORTED`, notification `publication_reported` des `org_admin`, puis supprime la ligne publique ; rejouable, worker `publisher` seul (E12.2a, ADR 0086) |
 | `storage.on_page_withdrawn` | default | `PageWithdrawn` avec effacement cryptographique | Destruction de la clé de page |
@@ -583,7 +585,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `PublicationReady` | `publication` (fin de campagne `complete_campaign`, levée d'un doute `POST …/override`, E11.3b1) | publisher (`publication.generate_public_copy`, file `publication`, `worker-publisher`, E11.3b3) | 1 |
 | `PublicationPageReady` | `publication` (`publication.on_page_archived`, `publication.on_publication_published`, E11.7a) | publisher (E11.7b) ; aucun abonné avant | 1 |
 | `PublicationPublished` | `publication` (publisher, E11.3b3) | `watch` (ph. 3) | 1 |
-| `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed` | `publication` | `publication` (publisher) | 1 |
+| `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed`, `PublicationUpdated` | `publication` | `publication` (publisher) | 1 |
 | `FixityFailed` | `storage` | `admin` (alerte) | 1 |
 | `AuditVerificationRequested` | `admin` (`POST /audit:verify`, `/platform/audit:verify`) | `admin` (`admin.on_audit_verification_requested` : vérifie la chaîne et termine le rapport, E2.2b) | 1 |
 | `SealVerificationRequested` | `archiving` (`POST /pages/{id}/seal:verify`) | `archiving` (`archiving.on_seal_verification_requested`, E5.8) | 1 |

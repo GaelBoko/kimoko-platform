@@ -18,6 +18,7 @@ from typing import Final
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncEngine
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kimoko.core import db
 from kimoko.core.config import PublicApiSettings, RateLimits, secret_lines
@@ -79,6 +80,34 @@ def public_reader_bucket(settings: PublicApiSettings) -> PublicReaderBucket:
     )
 
 
+class _ScopedCors:
+    """CORS by path (API_SPECIFICATION.md §2; SECURITY_MODEL.md §13.5; E12.2a1, ADR 0086).
+
+    Every route: `GET` from any origin, no cookie read nor set (§3.2). `POST /reports` only: the
+    portal's origin alone, `POST` alone; without a portal URL, no origin at all. The route checks
+    the `Origin` header again, for clients that skip the preflight.
+    """
+
+    def __init__(self, app: ASGIApp, *, reports_path: str, portal_origin: str | None) -> None:
+        self._reports_path = reports_path
+        self._open = CORSMiddleware(
+            app, allow_origins=["*"], allow_methods=["GET"], allow_credentials=False
+        )
+        self._reports = CORSMiddleware(
+            app,
+            allow_origins=[] if portal_origin is None else [portal_origin],
+            allow_methods=["POST"],
+            allow_headers=["Content-Type"],
+            allow_credentials=False,
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"] == self._reports_path:
+            await self._reports(scope, receive, send)
+        else:
+            await self._open(scope, receive, send)
+
+
 def build_app(
     engine: AsyncEngine,
     *,
@@ -121,15 +150,10 @@ def build_app(
     if bucket is not None:
         probes.append(ReadinessProbe("bucket", bucket.check))
     install_problem_handlers(app)
-    # API_SPECIFICATION.md §2: public GETs open to any origin; no cookie read nor set (§3.2).
-    # `POST /reports` passes the preflight too: the route itself accepts the portal's origin only
-    # (SECURITY_MODEL.md §12, E12.2a).
     app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
-        allow_credentials=False,
+        _ScopedCors,
+        reports_path=f"{PREFIX}{reports.REPORTS_PATH}",
+        portal_origin=None if portal_url is None else PublicLinks(portal_url).origin,
     )
     if rate_limits is not None:
         app.add_middleware(RateLimitMiddleware, rules=rate_rules(rate_limits))

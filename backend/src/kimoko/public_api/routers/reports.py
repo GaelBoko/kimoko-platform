@@ -35,7 +35,7 @@ REPORTS_PATH: Final = "/reports"
 _NO_STORE: Final = {"Cache-Control": "no-store"}
 _PUBLICATION: Final = r"^[a-z0-9][a-z0-9-]{0,99}/[a-z0-9][a-z0-9-]{0,99}$"
 
-type Reason = Literal["illegal", "personal_data", "rights", "error", "other"]
+type ReportReason = Literal["illegal", "personal_data", "rights", "error", "other"]
 
 
 class ReportIn(BaseModel):
@@ -43,7 +43,7 @@ class ReportIn(BaseModel):
 
     publication: str = Field(pattern=_PUBLICATION, max_length=201)  # `{org}/{slug}`
     page_number: int | None = Field(default=None, ge=1, le=1_000_000)
-    reason: Reason
+    reason: ReportReason
     message: str | None = Field(default=None, max_length=4000)
     contact: str | None = Field(default=None, max_length=320)
     challenge_token: str = Field(min_length=1, max_length=200)

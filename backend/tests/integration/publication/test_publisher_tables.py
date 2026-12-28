@@ -234,6 +234,7 @@ async def test_download_terms_and_one_publication_per_request(conn: asyncpg.Conn
 
 async def test_history_event_is_from_the_catalogue(conn: asyncpg.Connection):
     await conn.execute(HISTORY, new_id(), ORG_A, PUBLICATION_A, "PAGE_ADDED")
+    await conn.execute(HISTORY, new_id(), ORG_A, PUBLICATION_A, "UPDATED")  # E12.1c2
     await fails(
         conn, "ck_publication_history_event", HISTORY, new_id(), ORG_A, PUBLICATION_A, "DELETED"
     )
@@ -265,6 +266,12 @@ async def test_a_slug_is_reusable_after_withdrawal(conn: asyncpg.Connection):
 async def test_app_rw_updates_only_the_end_of_life(app_rw: asyncpg.Connection):
     await app_rw.execute(
         "UPDATE app.publication SET state = 'suspended' WHERE id = $1", PUBLICATION_A
+    )
+    # The options of a publication in force (E12.1c2, ADR 0085).
+    await app_rw.execute(
+        "UPDATE app.publication SET expires_at = now() + interval '1 day',"
+        " download_terms = 'download_allowed' WHERE id = $1",
+        PUBLICATION_A,
     )
     await app_rw.execute(
         "UPDATE app.publication SET state = 'withdrawn', ended_at = now() WHERE id = $1",

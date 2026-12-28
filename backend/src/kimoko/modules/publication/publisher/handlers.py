@@ -20,6 +20,9 @@ public copy goes, the private file records keep a null `deleted_at` (the state i
 `publication.republish` makes the recorded copy again on `PublicationResumed` (`publisher
 rebuild` for one publication); it needs the settings of `worker-publisher`, like publishing.
 
+`publication.update_public_options` (E12.1c2, ADR 0085) writes the options changed in the private
+zone on the public row of a publication online (`PublicationUpdated`); the public zone only.
+
 `publication.collect_incoming_reports` (E12.2a, ADR 0086) is periodic: every 5 minutes it files
 the visitors' reports of `pub.incoming_report` for their organisation (`publisher/reports.py`).
 """
@@ -45,11 +48,13 @@ from kimoko.modules.publication.events import (
     PublicationReady,
     PublicationResumed,
     PublicationSuspended,
+    PublicationUpdated,
     PublicationWithdrawn,
 )
 from kimoko.modules.publication.providers.public_copy_maker import PublicCopyMaker
 from kimoko.modules.publication.publisher.ending import clear_public_copy
 from kimoko.modules.publication.publisher.future_pages import add_future_page
+from kimoko.modules.publication.publisher.options import update_public_options
 from kimoko.modules.publication.publisher.rebuild import republish_publication
 from kimoko.modules.publication.publisher.reports import collect_incoming_reports
 from kimoko.modules.publication.publisher.service import (
@@ -76,6 +81,7 @@ __all__ = [
     "unpublish",
     "unpublish_expired",
     "unpublish_suspended",
+    "update_options",
 ]
 
 blueprint = procrastinate.Blueprint()
@@ -235,6 +241,24 @@ async def republish(uow: UnitOfWork, received: ReceivedEvent[PublicationResumed]
         maker.close()
     _log.info(
         "publication_republished" if made else "publication_republish_skipped",
+        publication_id=str(publication_id),
+    )
+
+
+@event_handler(
+    blueprint, PublicationUpdated, name="publication.update_public_options", queue="publication"
+)
+async def update_options(uow: UnitOfWork, received: ReceivedEvent[PublicationUpdated]) -> None:
+    assert received.organization_id is not None  # a publication belongs to an organisation
+    zone = received.resources.public_zone
+    if not isinstance(zone, PublicZone):
+        raise RuntimeError("publication.update_public_options runs in worker-publisher only")
+    publication_id = received.event.publication_id
+    updated = await update_public_options(
+        uow, zone, organization_id=received.organization_id, publication_id=publication_id
+    )
+    _log.info(
+        "publication_options_published" if updated else "publication_options_kept_private",
         publication_id=str(publication_id),
     )
 

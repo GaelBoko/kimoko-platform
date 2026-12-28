@@ -2,7 +2,8 @@
 rights check here (CLAUDE.md §7.2): `PublicationRequestService` decides with `AccessPolicy`.
 `authorize` and `recheck` come with E10.3; the withdrawal of a publication with E12.1a, its
 suspension and resumption with E12.1b (`PublicationLifecycleService`); their reading with
-E12.1c1 (`PublicationQueryService`)."""
+E12.1c1 (`PublicationQueryService`), the change of their options with E12.1c2
+(`PublicationOptionsService`)."""
 
 from __future__ import annotations
 
@@ -69,6 +70,7 @@ from kimoko.modules.publication.schemas import (
     PublicationStateOut,
     PublicationSummaryOut,
     PublicationSuspendIn,
+    PublicationUpdateIn,
     PublicationWarningOut,
     PublicationWithdrawIn,
 )
@@ -77,6 +79,7 @@ from kimoko.modules.publication.services.lifecycle import (
     PublicationLifecycleService,
     PublicationMove,
 )
+from kimoko.modules.publication.services.options import OPTION_FIELDS, PublicationOptionsService
 from kimoko.modules.publication.services.policies import PolicyService
 from kimoko.modules.publication.services.publications import (
     PublicationDetail,
@@ -829,8 +832,8 @@ async def list_publications(
     response_model=PublicationOut,
     summary="Détail d'une publication, ses pages et son lien public",
     description="`404` si l'appelant ne lit pas le document. En-tête `ETag` (version de la "
-    "publication). `can` dit ce que l'appelant peut faire : retirer, suspendre, reprendre ; "
-    "`update` annonce la modification des options (E12.1c2).",
+    "publication). `can` dit ce que l'appelant peut faire : modifier les options (`PATCH`), "
+    "retirer, suspendre, reprendre.",
 )
 async def get_publication(
     publication_id: UUID,
@@ -840,6 +843,38 @@ async def get_publication(
     cursors: Cursors,
     portal: PortalUrl,
 ) -> PublicationOut:
+    detail = await _queries(sessions, cursors, portal).get(policy, publication_id)
+    response.headers["ETag"] = detail.etag
+    return _publication_out(detail)
+
+
+@router.patch(
+    "/publications/{publication_id}",
+    response_model=PublicationOut,
+    summary="Modifier les options d'une publication en vigueur (If-Match obligatoire)",
+    description="Champs envoyés seulement : `expires_at` (dans le futur ; `null` retire "
+    "l'échéance), `download_terms`, `include_future_pages`. Publication `published` ou "
+    "`suspended`. `428` sans `If-Match`, `412 VERSION_CONFLICT`, `409 "
+    "PUBLICATION_INVALID_TRANSITION` si retirée ou expirée, `422 VALIDATION_ERROR`, `404` sans "
+    "`publication.authorize` sur le document. La copie publique suit (publisher).",
+)
+async def update_publication(
+    publication_id: UUID,
+    body: PublicationUpdateIn,
+    response: Response,
+    policy: Policy,
+    sessions: Sessions,
+    cursors: Cursors,
+    portal: PortalUrl,
+    if_match: IfMatch = None,
+) -> PublicationOut:
+    sent = body.model_dump(exclude_unset=True)
+    await PublicationOptionsService(sessions).update(
+        policy,
+        publication_id,
+        if_match=if_match,
+        changes={name: sent[name] for name in OPTION_FIELDS if name in sent},
+    )
     detail = await _queries(sessions, cursors, portal).get(policy, publication_id)
     response.headers["ETag"] = detail.etag
     return _publication_out(detail)

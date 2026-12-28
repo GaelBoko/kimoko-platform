@@ -6634,7 +6634,7 @@
           "publication"
         ],
         "summary": "Détail d'une publication, ses pages et son lien public",
-        "description": "`404` si l'appelant ne lit pas le document. En-tête `ETag` (version de la publication). `can` dit ce que l'appelant peut faire : retirer, suspendre, reprendre ; `update` annonce la modification des options (E12.1c2).",
+        "description": "`404` si l'appelant ne lit pas le document. En-tête `ETag` (version de la publication). `can` dit ce que l'appelant peut faire : modifier les options (`PATCH`), retirer, suspendre, reprendre.",
         "operationId": "get_publication_api_v1_publications__publication_id__get",
         "parameters": [
           {
@@ -6665,6 +6665,91 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Modifier les options d'une publication en vigueur (If-Match obligatoire)",
+        "description": "Champs envoyés seulement : `expires_at` (dans le futur ; `null` retire l'échéance), `download_terms`, `include_future_pages`. Publication `published` ou `suspended`. `428` sans `If-Match`, `412 VERSION_CONFLICT`, `409 PUBLICATION_INVALID_TRANSITION` si retirée ou expirée, `422 VALIDATION_ERROR`, `404` sans `publication.authorize` sur le document. La copie publique suit (publisher).",
+        "operationId": "update_publication_api_v1_publications__publication_id__patch",
+        "parameters": [
+          {
+            "name": "publication_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Publication Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationUpdateIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -12680,6 +12765,52 @@
           "reason"
         ],
         "title": "PublicationSuspendIn"
+      },
+      "PublicationUpdateIn": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "download_terms": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "view_only",
+                  "download_allowed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Terms"
+          },
+          "include_future_pages": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Include Future Pages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PublicationUpdateIn",
+        "description": "Fields sent only (E12.1c2). `expires_at: null` removes the end date; `null` is refused for\nthe two others. At least one field (`422 VALIDATION_ERROR`, `EMPTY`)."
       },
       "PublicationWarningOut": {
         "properties": {

@@ -3,7 +3,8 @@ of `app.publication_history` the module writes itself (DATABASE_DESIGN.md §12; 
 
 The publisher writes the publications (ADR 0072); the module reads them to follow the future
 pages of a publication (H-03) and moves their state (E12.1: withdrawal, expiry, suspension,
-resumption; `state` and `ended_at` are the only columns `app_rw` may update).
+resumption; `state` and `ended_at`) and its options (E12.1c2: `expires_at` and `download_terms`,
+the other columns `app_rw` may update).
 `publication_history` is append only (R17); its details hold identifiers and counts, and the
 reason a member gave for a withdrawal or a suspension (ADR 0083, ADR 0084), never documentary
 content. RLS isolates the organisations (INV-5); the caller sets the clock (`core.clock`) and
@@ -33,6 +34,7 @@ __all__ = [
     "REPORTED",
     "RESUMED",
     "SUSPENDED",
+    "UPDATED",
     "WITHDRAWN",
     "FollowingPublication",
     "PublicationRecord",
@@ -44,6 +46,7 @@ __all__ = [
     "publication_of_request",
     "published_pages",
     "read_publication",
+    "set_options",
 ]
 
 CHECK_FAILED: Final = "CHECK_FAILED"
@@ -53,6 +56,7 @@ EXPIRED: Final = "EXPIRED"
 SUSPENDED: Final = "SUSPENDED"
 RESUMED: Final = "RESUMED"
 REPORTED: Final = "REPORTED"  # a visitor's report filed (E12.2a, ADR 0086)
+UPDATED: Final = "UPDATED"
 _READ_SQL: Final = (
     "SELECT id, request_id, document_id, state, expires_at, ended_at FROM app.publication"
     " WHERE organization_id = :org AND id = :id"
@@ -61,6 +65,10 @@ _READ: Final = text(_READ_SQL)
 _READ_LOCKED: Final = text(_READ_SQL + " FOR UPDATE")
 _MOVE: Final = text(
     "UPDATE app.publication SET state = CAST(:state AS app.publication_state), ended_at = :at"
+    " WHERE organization_id = :org AND id = :id"
+)
+_SET_OPTIONS: Final = text(
+    "UPDATE app.publication SET expires_at = :expires, download_terms = :terms"
     " WHERE organization_id = :org AND id = :id"
 )
 # `ix_publication_expiry`. Not locked: each one is locked and checked again by the service.
@@ -134,6 +142,25 @@ async def move_publication(
     (`ck_publication_ended`)."""
     params = {"org": organization_id, "id": publication_id, "state": state.value, "at": ended_at}
     await session.execute(_MOVE, params)
+
+
+async def set_options(
+    session: AsyncSession,
+    organization_id: UUID,
+    publication_id: UUID,
+    *,
+    expires_at: datetime | None,
+    download_terms: str,
+) -> None:
+    """The options the publication copies from its request, changed with it (E12.1c2): a copy
+    made again (`publisher rebuild`, resumption) compares them with the request's."""
+    params = {
+        "org": organization_id,
+        "id": publication_id,
+        "expires": expires_at,
+        "terms": download_terms,
+    }
+    await session.execute(_SET_OPTIONS, params)
 
 
 async def due_for_expiry(session: AsyncSession, organization_id: UUID, now: datetime) -> list[UUID]:

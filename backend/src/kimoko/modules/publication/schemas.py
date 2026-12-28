@@ -145,6 +145,24 @@ class PublicationSuspendIn(BaseModel):
     reason: str  # 10 to 1000 characters once trimmed (`422 VALIDATION_ERROR`, field `reason`)
 
 
+class PublicationUpdateIn(BaseModel):
+    """Fields sent only (E12.1c2). `expires_at: null` removes the end date; `null` is refused for
+    the two others. At least one field (`422 VALIDATION_ERROR`, `EMPTY`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expires_at: datetime | None = None
+    download_terms: Literal["view_only", "download_allowed"] | None = None
+    include_future_pages: bool | None = None
+
+    @field_validator("download_terms", "include_future_pages", mode="before")
+    @classmethod
+    def _not_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("null is not allowed")
+        return value
+
+
 _PublicationStateValue = Literal["published", "suspended", "withdrawn", "expired"]
 
 

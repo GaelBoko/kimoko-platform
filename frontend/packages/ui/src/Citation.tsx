@@ -1,5 +1,3 @@
-import { defaultLanguage, type Language } from "@kimoko/i18n";
-
 import { CopyButton } from "./CopyButton";
 import { words } from "./trust";
 
@@ -18,13 +16,11 @@ export interface PublicReference {
 export function Citation({
   identifier,
   published,
-  lang = defaultLanguage,
 }: {
   identifier: string;
   published?: PublicReference;
-  lang?: Language;
 }) {
-  const t = words(lang);
+  const t = words;
   if (published === undefined) {
     return (
       <p className="flex flex-wrap items-center gap-3">

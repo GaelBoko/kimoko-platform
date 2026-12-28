@@ -273,18 +273,52 @@ async def test_only_the_portal_origin_may_report(
     assert await _reports(world) == []
 
 
-async def test_a_malformed_report_is_refused(client: httpx.AsyncClient, frozen: FrozenClock):
+# Two tests: the rate limit (5 an hour, counted before the body is read) allows 5 posts each.
+async def test_a_report_with_a_bad_field_is_refused(client: httpx.AsyncClient, frozen: FrozenClock):
     token = await _token(client, frozen)
     for body in (
         _body(token, reason="spam"),
         _body(token, publication="pas un slug"),
+        _body(token, page_number=0),
+    ):
+        response = await _post(client, body)
+        assert response.status_code == 422, body
+
+
+async def test_a_report_too_long_or_with_an_extra_field_is_refused(
+    client: httpx.AsyncClient, frozen: FrozenClock
+):
+    token = await _token(client, frozen)
+    for body in (
         _body(token, message="x" * 4001),
         _body(token, contact="x" * 321),
-        _body(token, page_number=0),
         {**_body(token), "extra": 1},
     ):
         response = await _post(client, body)
         assert response.status_code == 422, body
+
+
+async def test_cors_lets_only_the_portal_post_a_report(client: httpx.AsyncClient):
+    """ADR 0086: the preflight of `POST /reports` passes for the portal's origin only."""
+
+    def preflight(origin: str, method: str = "POST") -> dict[str, str]:
+        return {
+            "Origin": origin,
+            "Access-Control-Request-Method": method,
+            "Access-Control-Request-Headers": "content-type",
+        }
+
+    portal = await client.options(PATH, headers=preflight(PORTAL))
+    assert portal.status_code == 200
+    assert portal.headers["access-control-allow-origin"] == PORTAL
+    assert "POST" in portal.headers["access-control-allow-methods"]
+    other = await client.options(PATH, headers=preflight("https://ailleurs.test"))
+    assert other.status_code == 400
+    assert "access-control-allow-origin" not in other.headers
+    challenge = await client.options(
+        f"{PATH}/challenge", headers=preflight("https://ailleurs.test", "GET")
+    )
+    assert challenge.status_code == 200  # the token itself is a public GET
 
 
 async def test_five_reports_an_hour_per_address(client: httpx.AsyncClient, frozen: FrozenClock):

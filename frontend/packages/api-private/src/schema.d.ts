@@ -1458,7 +1458,7 @@ export interface paths {
         };
         /**
          * Détail d'une publication, ses pages et son lien public
-         * @description `404` si l'appelant ne lit pas le document. En-tête `ETag` (version de la publication). `can` dit ce que l'appelant peut faire : retirer, suspendre, reprendre ; `update` annonce la modification des options (E12.1c2).
+         * @description `404` si l'appelant ne lit pas le document. En-tête `ETag` (version de la publication). `can` dit ce que l'appelant peut faire : modifier les options (`PATCH`), retirer, suspendre, reprendre.
          */
         get: operations["get_publication_api_v1_publications__publication_id__get"];
         put?: never;
@@ -1466,7 +1466,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Modifier les options d'une publication en vigueur (If-Match obligatoire)
+         * @description Champs envoyés seulement : `expires_at` (dans le futur ; `null` retire l'échéance), `download_terms`, `include_future_pages`. Publication `published` ou `suspended`. `428` sans `If-Match`, `412 VERSION_CONFLICT`, `409 PUBLICATION_INVALID_TRANSITION` si retirée ou expirée, `422 VALIDATION_ERROR`, `404` sans `publication.authorize` sur le document. La copie publique suit (publisher).
+         */
+        patch: operations["update_publication_api_v1_publications__publication_id__patch"];
         trace?: never;
     };
     "/api/v1/publications/{publication_id}/history": {
@@ -3797,6 +3801,19 @@ export interface components {
         PublicationSuspendIn: {
             /** Reason */
             reason: string;
+        };
+        /**
+         * PublicationUpdateIn
+         * @description Fields sent only (E12.1c2). `expires_at: null` removes the end date; `null` is refused for
+         *     the two others. At least one field (`422 VALIDATION_ERROR`, `EMPTY`).
+         */
+        PublicationUpdateIn: {
+            /** Expires At */
+            expires_at?: string | null;
+            /** Download Terms */
+            download_terms?: ("view_only" | "download_allowed") | null;
+            /** Include Future Pages */
+            include_future_pages?: boolean | null;
         };
         /** PublicationWarningOut */
         PublicationWarningOut: {
@@ -7225,6 +7242,44 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_publication_api_v1_publications__publication_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicationUpdateIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

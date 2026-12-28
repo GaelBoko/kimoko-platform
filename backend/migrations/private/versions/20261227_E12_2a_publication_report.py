@@ -1,7 +1,7 @@
 """E12.2a: `publication_report`, the reports of the visitors filed for their organisation.
 
-Revision ID: e12_2a_private_publication_report
-Revises: e11_3a_private_repr_block
+Revision ID: e12_2a_private_pub_report
+Revises: e12_1c2_private_pub_options
 Create Date: 2026-12-27
 
 DATABASE_DESIGN.md §12 (`publication_report`), §2.2 (`report_reason`), §3.2; H-12, DB-13, SEC-16;
@@ -21,8 +21,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
-revision: str = "e12_2a_private_publication_report"
-down_revision: str | Sequence[str] | None = "e11_3a_private_repr_block"
+revision: str = "e12_2a_private_pub_report"
+down_revision: str | Sequence[str] | None = "e12_1c2_private_pub_options"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

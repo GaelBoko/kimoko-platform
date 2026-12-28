@@ -12,9 +12,11 @@ from kimoko.core.tenancy import TenantContext
 from kimoko.modules.documents.api import DocumentTarget
 from kimoko.modules.publication.domain.publication_state import (
     ENDED_STATES,
+    LIVE_STATES,
     PublicationState,
     can_move,
     is_public,
+    require_live,
     require_move,
 )
 from kimoko.modules.publication.domain.request_state import RequestState
@@ -114,3 +116,16 @@ def test_suspend_rule_is_the_administrator_of_the_organisation_alone():
     assert not rule.allows(platform, Grant.ALL, _target())  # the platform route comes in E13
     assert not rule.allows(admin, Grant.ALL, object())
     assert rule.read_permission is not None  # a refusal is a 404
+
+
+@pytest.mark.parametrize("state", list(PublicationState))
+def test_only_a_publication_in_force_has_its_options_changed(state: PublicationState):
+    """E12.1c2: `published` and `suspended` change; an ended publication is refused (409)."""
+    if state in (PublicationState.PUBLISHED, PublicationState.SUSPENDED):
+        assert state in LIVE_STATES
+        require_live(state)
+        return
+    with pytest.raises(KimokoError) as refused:
+        require_live(state)
+    assert refused.value.code is ErrorCode.PUBLICATION_INVALID_TRANSITION
+    assert refused.value.extensions == {"from": state.value, "to": state.value}
