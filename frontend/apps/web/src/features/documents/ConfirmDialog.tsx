@@ -1,4 +1,4 @@
-// Confirmation of a removal (front-design-system). Opened by a button that is not a Radix
+// Confirmation of a removal or of a loss (front-design-system). Opened by a button that is not a Radix
 // trigger, so the focus is given back to it here.
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { Button } from "@kimoko/ui";
@@ -9,6 +9,8 @@ export interface Confirmation {
   title: string;
   text: string;
   action: string;
+  /** "Annuler" unless told otherwise. */
+  cancel?: string;
   onConfirm: () => void;
 }
 
@@ -61,7 +63,7 @@ export function ConfirmDialog({
             )}
             <div>
               <AlertDialog.Cancel asChild>
-                <Button>{t("dialog.cancel")}</Button>
+                <Button>{request.cancel ?? t("dialog.cancel")}</Button>
               </AlertDialog.Cancel>
               <AlertDialog.Action asChild>
                 <Button

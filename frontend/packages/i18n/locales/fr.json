@@ -35,6 +35,17 @@
     "comeBack": "Vous reviendrez à l'écran demandé après la connexion.",
     "logoutOffline": "Vous êtes hors connexion : reconnectez-vous au réseau pour vous déconnecter."
   },
+  "signOut": {
+    "title": "Des collectes ne sont pas envoyées",
+    "text_one": "Cet appareil garde {{count}} document collecté qui n'est pas envoyé à {{name}}. Si vous vous déconnectez, il est effacé définitivement : il n'en existe pas d'autre copie.",
+    "text_other": "Cet appareil garde {{count}} documents collectés qui ne sont pas envoyés à {{name}}. Si vous vous déconnectez, ils sont effacés définitivement : il n'en existe pas d'autre copie.",
+    "others_one": "Il a été saisi par une autre personne sur cet appareil.",
+    "others_other": "Certaines ont été saisies par une autre personne sur cet appareil : elles seront effacées aussi.",
+    "unknown": "{{name}} n'a pas pu vérifier si cet appareil garde des collectes non envoyées. Si vous vous déconnectez, elles sont effacées définitivement.",
+    "back": "Revenir",
+    "confirm": "Effacer et se déconnecter",
+    "eraseFailed": "Les données de cet appareil n'ont pas pu être effacées. Choisissez à nouveau « Se déconnecter » pour vous déconnecter quand même."
+  },
   "mfa": {
     "required": "Cette action demande un second facteur d'authentification (clé de sécurité ou code à usage unique).",
     "reconnect": "Se reconnecter avec un second facteur",
