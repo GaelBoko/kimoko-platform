@@ -9,13 +9,13 @@
 
 ## Objectif
 
-Vérifier qu'une demande de retrait exceptionnel d'une page archivée est créée par une personne autorisée, approuvée par deux personnes distinctes (siège administrateur et siège archiviste), qu'elle s'arrête à l'état `approved` sans exécution, que la page reste archivée et intacte, que le demandeur n'approuve sa propre demande que s'il est seul dans le rôle (décision B), et que le journal ne garde ni les textes ni le contenu.
+Vérifier qu'une demande de retrait exceptionnel d'une page archivée est créée par une personne autorisée, approuvée par deux personnes distinctes (siège administrateur et siège archiviste), que la seconde approbation exécute le retrait (état `executed`, depuis E12.4b, ADR 0089 ; détail dans RCT-E12-10), que le demandeur n'approuve sa propre demande que s'il est seul dans le rôle (décision B), et que le journal ne garde ni les textes ni le contenu.
 
 ## Prérequis
 
 - `make dev`, `make migrate` et `make seed`.
 - Dans une même organisation : Ben (auteur), Ada (auteur d'autres documents), Awa (unique archiviste), Dan (administrateur), Eve (membre sans rôle) ; Fay, membre d'une autre organisation. Awa et Dan se connectent avec le second facteur.
-- Deux pages archivées de Ben : `P1` (texte `canarie124a`) et `P2`. Un brouillon de Ben : `BR`.
+- Trois pages archivées de Ben : `P1` (texte `canarie124a`), `P2` et `P3` (pour l'annulation, étape 17). Un brouillon de Ben : `BR`.
 - Raccourcis : `API=https://app.kimoko.localhost/api/v1` ; `SQL_PRIV='docker exec -u postgres kimoko-database psql -d kimoko_private -c'`. Chaque `POST` porte une `Idempotency-Key` nouvelle, sauf indication contraire.
 
 ## Données
@@ -38,11 +38,11 @@ Fictives. Motif : « Une décision de justice impose le retrait de cette page. �
 | 10 | Dan : `POST .../approve` sans `Idempotency-Key` | `428 IDEMPOTENCY_KEY_REQUIRED`. | | |
 | 11 | Dan : `POST .../approve` | `200`, `approvals.org_admin.id` = Dan, `state` = `awaiting_approvals`. | | |
 | 12 | Dan de nouveau (nouvelle clé) | `403 WITHDRAWAL_APPROVAL_INVALID` : une personne, une approbation. | | |
-| 13 | Awa : `POST .../approve` | `200`, `state` = `approved`, `executed_at` nul : rien n'est exécuté (E12.4b). | | |
-| 14 | Reprendre l'étape 1 | Même état `archived`, même numéro, même empreinte (INV-1). La page est toujours lisible par Ben. | | |
+| 13 | Awa : `POST .../approve` | `200`, `state` = `executed`, `executed_at` renseigné : la seconde approbation exécute le retrait (E12.4b, ADR 0089 ; suite dans RCT-E12-10). | | |
+| 14 | Reprendre l'étape 1 | État `withdrawn`, même numéro, même empreinte (INV-1) ; plus aucun contenu lisible par Ben (quarantaine, RCT-E12-10). | | |
 | 15 | `$SQL_PRIV "SELECT operation, details FROM app.audit_log WHERE object_type = 'page_withdrawal' ORDER BY seq"` | `PAGE_WITHDRAWAL_REQUESTED` (`page_id`, `document_id`, `reason_code`, `crypto_shred`) puis deux `PAGE_WITHDRAWAL_APPROVED` (`seat`, `requester_approved` faux). **Jamais** le motif, la mention ni `canarie124a`. | | |
-| 16 | **Décision B, unique titulaire du rôle.** Awa demande le retrait de `P2` ; Dan approuve ; Awa approuve | `200`, `state` = `approved`. Le dernier `PAGE_WITHDRAWAL_APPROVED` porte `requester_approved` vrai. | | |
-| 17 | Awa, qui a fait la demande de `P2`, l'annule : `POST $API/withdrawal-requests/<W2>/cancel` | `200`, `state` = `cancelled`. Journal : `PAGE_WITHDRAWAL_CANCELLED`. | | |
+| 16 | **Décision B, unique titulaire du rôle.** Awa demande le retrait de `P2` ; Dan approuve ; Awa approuve | `200`, `state` = `executed`. Le dernier `PAGE_WITHDRAWAL_APPROVED` porte `requester_approved` vrai. | | |
+| 17 | Awa, qui a fait la demande de `P2`, l'annule : `POST $API/withdrawal-requests/<W2>/cancel` | `409 WITHDRAWAL_ALREADY_EXECUTED` : un retrait exécuté ne s'annule plus. Pour vérifier l'annulation, jouer cette étape sur une demande de `P3` approuvée une seule fois : `200`, `state` = `cancelled`, journal `PAGE_WITHDRAWAL_CANCELLED`. | | |
 | 18 | **Décision B, rôle partagé.** Donner le rôle `archivist` à un second membre (Gus, écran Membres). Awa demande de nouveau le retrait de `P2` ; Awa tente d'approuver | `403 WITHDRAWAL_APPROVAL_INVALID`. Gus approuve : `200`, `approvals.archivist.id` = Gus. | | |
 | 19 | Awa, qui n'a pas demandé `W1` : `POST $API/withdrawal-requests/<W1>/cancel` | `403` : seuls le demandeur et l'administrateur annulent. | | |
 | 20 | Ben annule `W1`, puis Dan rejoue l'annulation (nouvelle clé), puis Dan tente d'approuver | `200 cancelled` ; puis `200` sans changement (une seule ligne `PAGE_WITHDRAWAL_CANCELLED`) ; puis `403 WITHDRAWAL_APPROVAL_INVALID`. | | |
