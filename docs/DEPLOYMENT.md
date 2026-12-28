@@ -447,6 +447,7 @@ Mises à jour sans migration : redémarrage progressif des réplicas, sans inter
 - **Sans migration** : redéploiement des images précédentes (par empreinte).
 - **Avec migration réversible** : `alembic downgrade` vers la révision précédente, puis images précédentes.
 - **Migration non réversible** (exception documentée par ADR) : restauration PITR à l'instant précédant la migration ; les opérations effectuées entre-temps sont perdues → ces migrations exigent une fenêtre de maintenance sans écriture.
+- **Retour à une image `kimoko-web` antérieure à E14.1** (sans `sw.js`) : les postes déjà équipés garderaient la version retirée, servie par leur cache. Livrer alors un `sw.js` d'arrêt, qui s'active aussitôt, vide les caches et se désinscrit.
 - Une page archivée après une mise à jour ne doit **jamais** être perdue par un retour arrière : en cas de doute, on corrige en avant plutôt que de restaurer 🔷 DEP-17.
 
 ---

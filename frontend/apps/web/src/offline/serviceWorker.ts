@@ -5,6 +5,8 @@
 export type UpdateState = "none" | "waiting" | "elsewhere";
 
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
+/** The switch takes a moment. Later, it is another tab's: this one must not reload any more. */
+const REQUEST_LIFETIME_MS = 10_000;
 
 export function createUpdates({
   // Absent outside a secure context, whatever its type says.
@@ -14,7 +16,7 @@ export function createUpdates({
 } = {}) {
   let state: UpdateState = "none";
   let registration: ServiceWorkerRegistration | undefined;
-  let requested = false;
+  let requestedUntil = 0;
   const listeners = new Set<() => void>();
   const set = (next: UpdateState) => {
     state = next;
@@ -35,21 +37,33 @@ export function createUpdates({
         // The first installation takes control of a page that had no worker: nothing to say.
         if (controlled) set("elsewhere");
         controlled = true;
-        if (!requested) return;
-        requested = false;
+        if (now() >= requestedUntil) return;
+        requestedUntil = 0;
         reload();
       });
 
+      // Storing the application must not slow down its first display.
+      if (document.readyState !== "complete") {
+        await new Promise((done) => window.addEventListener("load", done, { once: true }));
+      }
       try {
         registration = await container.register("/sw.js");
       } catch {
         return; // The application works without it, as before.
       }
-      const current = registration;
+      const current = registration as ServiceWorkerRegistration | undefined;
+      // Playwright blocks the workers by answering nothing, whatever the type says.
+      if (current === undefined) return;
       const announce = () => {
         if (current.waiting !== null && container.controller !== null) set("waiting");
       };
-      const watch = () => current.installing?.addEventListener("statechange", announce);
+      const watch = () => {
+        const worker = current.installing;
+        // A version that fails to install changes state too, and announces nothing.
+        worker?.addEventListener("statechange", () => {
+          if (worker.state === "installed") announce();
+        });
+      };
       announce();
       watch();
       current.addEventListener("updatefound", watch);
@@ -68,7 +82,7 @@ export function createUpdates({
     apply() {
       const waiting = registration?.waiting;
       if (!waiting) return reload();
-      requested = true;
+      requestedUntil = now() + REQUEST_LIFETIME_MS;
       waiting.postMessage({ type: "SKIP_WAITING" });
     },
 
