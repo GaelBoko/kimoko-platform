@@ -249,12 +249,14 @@ _DB_MESSAGE_CODES: Final[Mapping[str, ErrorCode]] = {
     "publication_scope_frozen": ErrorCode.PUBLICATION_INVALID_TRANSITION,  # E10.2a
     "policy_blocking_disabled": ErrorCode.POLICY_NOT_WEAKENABLE,  # E10.4b, API-12
     "policy_inactive_enabled": ErrorCode.POLICY_NOT_WEAKENABLE,
+    "page_not_archived": ErrorCode.PAGE_NOT_ARCHIVED,  # E12.4a, H-02
 }
 # Unique constraints a user can meet, by name (a duplicate key is a business outcome there).
 _DB_CONSTRAINT_CODES: Final[Mapping[str, ErrorCode]] = {
     "uq_document_org_slug": ErrorCode.SLUG_TAKEN,
     "uq_imported_file_active_document": ErrorCode.IMPORT_IN_PROGRESS,  # R13
     "uq_publication_policy_org": ErrorCode.VERSION_CONFLICT,  # E10.4b: two versions at once
+    "uq_page_withdrawal_open": ErrorCode.WITHDRAWAL_ALREADY_OPEN,  # E12.4a: one open request
 }
 _UNIQUE_VIOLATION_SQLSTATE: Final = "23505"
 _UNIQUE_CONSTRAINT = re.compile(r'unique constraint "([a-z][a-z0-9_]*)"')
