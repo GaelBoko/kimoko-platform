@@ -857,6 +857,8 @@ Réalisation (E12.1b, ADR 0084) : la suspension et la reprise font passer ensemb
 
 Réalisation (E12.1c1, ADR 0085) : l'historique d'une publication se consulte par `GET /publications/{id}/history` (ordre chronologique, paginé par curseur, R17), réservé aux lecteurs du document (`document.read`) ; le motif d'un retrait ou d'une suspension n'est rendu qu'à ceux qui ont `publication.authorize` sur le document (la clé `details.reason` est retirée pour les autres).
 
+Réalisation (E12.1c2, ADR 0085) : `PATCH /publications/{id}` modifie `expires_at` (futur ou `null`), `download_terms` et `include_future_pages` d'une publication `published` ou `suspended` (`publication.authorize` sur le document ; `PUBLICATION_INVALID_TRANSITION` sinon ; valeurs refusées en `VALIDATION_ERROR` : `NOT_IN_THE_FUTURE`, `EMPTY`, `INVALID`). Si rien ne change, aucune trace. Demande et publication changent ensemble ; historique `UPDATED`, journal `PUBLICATION_UPDATED` (noms des champs et nouvelle échéance, jamais de contenu) et évènement `PublicationUpdated` (`publication_id`, `request_id`, `document_id`, `future_pages_on`) dans la même transaction. Le publisher met à jour la seule ligne publique ; si `include_future_pages` passe à vrai, les pages futures sont rattrapées (H-03).
+
 ### 9.16 Signaler un contenu publié (H-12)
 
 - **Qui** : tout visiteur, avec limitation de débit.
@@ -951,6 +953,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `PublicationWithdrawn` | Une publication est retirée | `publication_id`, `request_id`, `document_id` (E12.1a) | Publication (publisher) |
 | `PublicationExpired` | Une publication a expiré | `publication_id`, `request_id`, `document_id` (E12.1a) | Publication (publisher) |
 | `PublicationSuspended` / `PublicationResumed` | Modération | `publication_id` | Publication (publisher) |
+| `PublicationUpdated` | Modification des options (E12.1c2, ADR 0085) | `publication_id`, `request_id`, `document_id`, `future_pages_on` | Publication (publisher) |
 | `FixityFailed` | Une vérification d'intégrité échoue | `file_object_id`, `copy_location` | Administration |
 | `SealVerificationRequested` | Un lecteur demande la vérification du sceau d'une page | `page_id` | Archivage |
 
@@ -970,13 +973,13 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 | Retrait de page | `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED`, `PAGE_WITHDRAWAL_CANCELLED`, `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED` |
 | Import | `IMPORT_UPLOADED`, `IMPORT_CONVERTED`, `IMPORT_CONVERSION_FAILED`, `IMPORT_PAGE_EDITED`, `IMPORT_PAGE_REVIEWED`, `IMPORT_ACCEPTED`, `IMPORT_ACCEPT_FAILED`, `IMPORT_REJECTED` |
 | Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |
-| Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_SUBMITTED`, `PUBLICATION_CANCELLED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORT_HANDLED`, `PUBLIC_ZONE_REBUILT` |
+| Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_SUBMITTED`, `PUBLICATION_CANCELLED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_UPDATED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORT_HANDLED`, `PUBLIC_ZONE_REBUILT` |
 | Accès et intégrité | `FILE_ACCESSED`, `FIXITY_CHECKED`, `FIXITY_FAILED`, `ORPHAN_PURGED`, `WORKING_FILE_PURGED`, `EXPORT_CREATED`, `AUDIT_CHAIN_VERIFIED` |
 | Organisations | `ORGANIZATION_CREATED` (organisation canari, acteur `system:canary`, E11.8, ADR 0082) |
 | Paramètres | `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` |
 | IA (phase 2) | `AI_CALL` (modèle, version, identifiants des passages envoyés) |
 
-🔷 **DOM-13** — Les codes `USER_PROVISIONED`, `USER_PROFILE_UPDATED` (E1.5b), `MEMBERSHIP_REVOKED`, `GUEST_INVITED`, `GUEST_REVOKED`, `PAGE_REORDERED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_RESUMED`, `PUBLICATION_REPORT_HANDLED`, `AUDIT_CHAIN_VERIFIED`, `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` complètent l'extrait du dossier technique (§6.8), qui était annoncé « à compléter ».
+🔷 **DOM-13** — Les codes `USER_PROVISIONED`, `USER_PROFILE_UPDATED` (E1.5b), `MEMBERSHIP_REVOKED`, `GUEST_INVITED`, `GUEST_REVOKED`, `PAGE_REORDERED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_RESUMED`, `PUBLICATION_UPDATED`, `PUBLICATION_REPORT_HANDLED`, `AUDIT_CHAIN_VERIFIED`, `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` complètent l'extrait du dossier technique (§6.8), qui était annoncé « à compléter ».
 
 `PUBLIC_ZONE_REBUILT` (E11.3c, ADR 0073) : écrite par `kimoko publisher rebuild`, objet `organization`, acteur système `system:publisher`, `details` = compteurs seulement (`rebuilt`, `withdrawn`, `refused`, `deleted_objects`). Aucune ligne `publication_history`.
 

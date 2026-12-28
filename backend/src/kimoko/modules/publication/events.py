@@ -178,3 +178,18 @@ class PublicationResumed(DomainEvent):
     publication_id: UUID
     request_id: UUID
     document_id: UUID
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PublicationUpdated(DomainEvent):
+    """A person changed the options of a publication in force (E12.1c2, ADR 0085): the publisher
+    updates its public row; `future_pages_on` says the future pages were just turned on (H-03)."""
+
+    event_type: ClassVar[str] = "PublicationUpdated"
+    aggregate_type: ClassVar[str] = "publication"
+    aggregate_field: ClassVar[str] = "publication_id"
+
+    publication_id: UUID
+    request_id: UUID
+    document_id: UUID
+    future_pages_on: bool

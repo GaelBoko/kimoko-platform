@@ -97,11 +97,12 @@ async def test_app_rw_cannot_change_the_block_of_a_file(
         )
 
 
-async def test_the_migration_goes_down_one_step_and_up_again(
+async def test_the_migration_goes_down_and_up_again(
     kimoko_postgres_at_head: KimokoPostgres,
 ):
     pg = kimoko_postgres_at_head
-    await asyncio.to_thread(alembic, pg, "private", "downgrade", "-1")
+    # The revision before E11.3a by name: later migrations stack on top of it.
+    await asyncio.to_thread(alembic, pg, "private", "downgrade", "e11_2a_private_publisher")
     owner = await asyncpg.connect(pg.dsn("app_owner", "kimoko_private"))
     try:
         column = (

@@ -1,7 +1,7 @@
 """E12.4a: the exceptional withdrawal of an archived page, asked then approved twice (H-02).
 
 Revision ID: e12_4a_private_page_withdrawal
-Revises: e11_3a_private_repr_block
+Revises: e12_1c2_private_pub_options
 Create Date: 2026-12-28
 
 DATABASE_DESIGN.md §10 (`page_withdrawal`, DB-15); DOMAIN_MODEL.md §5.10; ADR 0088. The request
@@ -29,7 +29,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "e12_4a_private_page_withdrawal"
-down_revision: str | Sequence[str] | None = "e11_3a_private_repr_block"
+down_revision: str | Sequence[str] | None = "e12_1c2_private_pub_options"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

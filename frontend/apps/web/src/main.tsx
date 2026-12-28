@@ -41,5 +41,4 @@ createRoot(container).render(
   </StrictMode>,
 );
 
-// After the load: storing the application must not slow down its first display.
-if (import.meta.env.PROD) window.addEventListener("load", () => void updates.start());
+if (import.meta.env.PROD) void updates.start();

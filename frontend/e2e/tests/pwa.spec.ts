@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { AUTHOR, createDocument, personOf, signIn, uniqueTitle } from "./support";
 
 test("the cache holds the application only, which reloads offline", async ({ browser }) => {
-  const { context, page } = await personOf(browser, AUTHOR);
+  const { context, page, errors } = await personOf(browser, AUTHOR);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   // The worker controls the pages loaded after its installation; the session is in memory only.
   await page.reload();
@@ -22,6 +22,9 @@ test("the cache holds the application only, which reloads offline", async ({ bro
   expect(stored.length).toBeGreaterThan(0);
   expect(stored.filter((url) => new URL(url).origin !== origin)).toEqual([]);
   expect(stored.filter((url) => new URL(url).pathname.startsWith("/api"))).toEqual([]);
+  // Nothing of the return from the sign-in, whose address holds a code.
+  expect(stored.filter((url) => /[?&](code|state)=/.test(url))).toEqual([]);
+  expect(errors).toEqual([]);
 
   // An address of the API opened in the browser is answered by the API, not by the application.
   const health = await page.goto("/api/v1/health");
