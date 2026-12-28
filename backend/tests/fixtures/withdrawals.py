@@ -27,14 +27,30 @@ async def withdraw_page(conn: asyncpg.Connection, page: UUID) -> UUID:
         "SELECT id FROM app.app_user WHERE id <> $1 ORDER BY id LIMIT 1", requester
     )
     assert archivist is not None, "a second member is needed to approve a withdrawal"
-    request = new_id()
+    # A request may already be open on the page (the seeded one): approve it instead of a second.
+    request = await conn.fetchval(
+        "SELECT id FROM app.page_withdrawal WHERE page_id = $1"
+        " AND executed_at IS NULL AND cancelled_at IS NULL",
+        page,
+    )
+    if request is None:
+        request = new_id()
+        await conn.execute(
+            "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code,"
+            " reason_text, public_notice, requested_by) VALUES ($1, $2, $3, 'legal_obligation',"
+            " 'Motif fictif', 'Page retirée', $4)",
+            request, organization, page, requester,
+        )  # fmt: skip
+    requester = await conn.fetchval(
+        "SELECT requested_by FROM app.page_withdrawal WHERE id = $1", request
+    )
+    archivist = await conn.fetchval(
+        "SELECT id FROM app.app_user WHERE id <> $1 ORDER BY id LIMIT 1", requester
+    )
     await conn.execute(
-        "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code, reason_text,"
-        " public_notice, requested_by, approved_by_admin, approved_by_admin_at,"
-        " approved_by_archivist, approved_by_archivist_at)"
-        " VALUES ($1, $2, $3, 'legal_obligation', 'Motif fictif', 'Page retirée', $4, $4, now(),"
-        " $5, now())",
-        request, organization, page, requester, archivist,
+        "UPDATE app.page_withdrawal SET approved_by_admin = $2, approved_by_admin_at = now(),"
+        " approved_by_archivist = $3, approved_by_archivist_at = now() WHERE id = $1",
+        request, requester, archivist,
     )  # fmt: skip
     await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", page)
     await conn.execute("UPDATE app.page_withdrawal SET executed_at = now() WHERE id = $1", request)
