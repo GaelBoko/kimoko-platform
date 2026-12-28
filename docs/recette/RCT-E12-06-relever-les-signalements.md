@@ -22,7 +22,7 @@ Le traitement (liste, résolution) relève d'E12.2b.
 ## Prérequis
 
 - `make dev`, `make migrate` et `make seed`.
-- Alembic privé à `e12_2a_private_publication_report`, public à `e12_2a_public_incoming_report`.
+- Alembic privé à `e12_2a_private_pub_report`, public à `e12_2a_public_incoming_report`.
 - Chloé est `org_admin` de l'organisation de Ben (auteur).
 - Un signalement déposé selon RCT-E12-05, étape 3 : publication `<org>/<slug>`, page `N`, motif `error`, message `MSG-RCT-E12-05`, contact `visiteur@example.org`.
 - Raccourcis :
