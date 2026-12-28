@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import { createUpdates } from "../src/offline/serviceWorker";
 
 export class FakeWorker extends EventTarget {
+  state = "installing";
   postMessage = vi.fn();
 }
 
@@ -42,8 +43,18 @@ export function fakeBrowser() {
       registration.dispatchEvent(new Event("updatefound"));
       registration.installing = null;
       registration.waiting = worker;
+      worker.state = "installed";
       worker.dispatchEvent(new Event("statechange"));
       return worker;
+    },
+    /** The browser finds a version, whose files cannot all be stored. */
+    failToInstall() {
+      const worker = new FakeWorker();
+      registration.installing = worker;
+      registration.dispatchEvent(new Event("updatefound"));
+      registration.installing = null;
+      worker.state = "redundant";
+      worker.dispatchEvent(new Event("statechange"));
     },
     /** The waiting version takes over every tab. */
     takeOver() {
