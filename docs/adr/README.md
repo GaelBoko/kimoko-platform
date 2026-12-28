@@ -104,7 +104,7 @@
 | 0088 | Demande de retrait d'une page archivée et double validation | accepté | E12.4a | [0088-demande-de-retrait-d-une-page-et-double-validation.md](0088-demande-de-retrait-d-une-page-et-double-validation.md) |
 | 0089 | Exécution du retrait d'une page archivée | accepté | E12.4b | [0089-execution-du-retrait-d-une-page.md](0089-execution-du-retrait-d-une-page.md) |
 | 0090 | Mention publique d'une page retirée et sources retirées | proposé | E12.4b2, E12.4b3 | [0090-mention-publique-d-une-page-retiree.md](0090-mention-publique-d-une-page-retiree.md) |
-| 0091 | Effacement cryptographique d'une page retirée : clé de page, texte reconnu et dérivés supprimés, quarantaine fermée | proposé | E12.4c | [0091-effacement-cryptographique-d-une-page-retiree.md](0091-effacement-cryptographique-d-une-page-retiree.md) |
+| 0091 | Effacement cryptographique d'une page retirée : clé de page, texte reconnu et dérivés supprimés, quarantaine fermée | accepté | E12.4c | [0091-effacement-cryptographique-d-une-page-retiree.md](0091-effacement-cryptographique-d-une-page-retiree.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

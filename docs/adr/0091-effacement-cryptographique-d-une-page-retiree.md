@@ -1,6 +1,6 @@
 # 0091 — Effacement cryptographique d'une page retirée et de ce qui en est dérivé
 
-- Statut : proposé
+- Statut : accepté
 - Date : 28/12/2026
 - Tâche : E12.4c
 - Règles concernées : H-02, H-20, DB-15, INV-1, INV-4, INV-6 ; remplace le point 6 de l'ADR [0043](0043-derives-miniatures-et-versions-legeres.md) (« le dérivé doit survivre à un effacement cryptographique de la page ») ; complète les ADR [0088](0088-demande-de-retrait-d-une-page-et-double-validation.md), [0089](0089-execution-du-retrait-d-une-page.md) et [0090](0090-mention-publique-d-une-page-retiree.md)
