@@ -17,12 +17,14 @@ The archived page is intact (INV-1).
 
 from __future__ import annotations
 
+import io
 from typing import Any
 from uuid import UUID
 
 import asyncpg
 import httpx
 import pytest
+from pypdf import PdfWriter
 
 from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.core.ids import new_id
@@ -39,6 +41,7 @@ from tests.integration.publication.test_publication_requests_service import (  #
     world,
 )
 from tests.integration.publication.test_publisher_service import (
+    FakeArchive,
     _archive,
     _no_positions,
     _page,
@@ -64,6 +67,30 @@ CANARY_WORD = "canarirevoque"
 GONE = f"{CANARY_WORD} {new_id().hex[-16:]} visage reconnaissable"
 
 
+def _blank_pdf() -> bytes:
+    """A real one-page PDF: a whole page reuses its archived PDF, which the maker cleans."""
+    writer = PdfWriter()
+    writer.add_blank_page(595, 842)
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+async def _archive_with_pdfs(world: World) -> FakeArchive:
+    """The files of `_archive`, the PDFs among them made readable."""
+    archive = await _archive(world)
+    pdf = _blank_pdf()
+    return FakeArchive(
+        {
+            page: [
+                (file, media, role, pdf if media == "application/pdf" else data)
+                for file, media, role, data in files
+            ]
+            for page, files in archive.files.items()
+        }
+    )
+
+
 async def _publish_two(world: World, side: PublicSide) -> UUID:
     """Two pages published together; the source page of the second one."""
     await _page(world, _text(STAYS), recognized={0: STAYS})
@@ -74,7 +101,7 @@ async def _publish_two(world: World, side: PublicSide) -> UUID:
     try:
         tools = PublishTools(
             maker=maker,
-            archived=await _archive(world),
+            archived=await _archive_with_pdfs(world),
             word_positions=_no_positions,
             oai_domain="kimoko.test",
             portal_url=PORTAL,
