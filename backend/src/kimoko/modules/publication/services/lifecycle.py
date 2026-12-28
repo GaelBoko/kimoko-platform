@@ -62,7 +62,14 @@ from kimoko.modules.publication.repositories import publications, requests
 from kimoko.modules.publication.repositories.publications import PublicationRecord
 from kimoko.modules.publication.repositories.requests import RequestRecord
 
-__all__ = ["EXPIRY_ACTOR", "PublicationLifecycleService", "PublicationMove", "withdraw_emptied"]
+__all__ = [
+    "EXPIRY_ACTOR",
+    "PublicationLifecycleService",
+    "PublicationMove",
+    "moderate",
+    "move_by_member",
+    "withdraw_emptied",
+]
 
 EXPIRY_ACTOR: Final = AuditActor.system_actor("system:publication-expiry")
 _log = structlog.get_logger(__name__)
@@ -165,30 +172,9 @@ class PublicationLifecycleService:
         journal: Mapping[str, str | int],
         on_commit: CommitHook[PublicationMove] | None,
     ) -> PublicationMove:
-        """The document read with the caller's rights and locked, then `permission` required on
-        it (`404` otherwise: the publication is reached through its document)."""
-        organization_id = policy.context.organization_id
-        user_id = policy.context.user_id
-        if organization_id is None or user_id is None:
-            raise NotFoundError()  # an organisation context and a member only
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
-            found = await publications.read_publication(
-                uow.session, organization_id, publication_id
-            )
-            if found is None:
-                raise NotFoundError()
-            document = await read_publishable_document(uow, policy, found.document_id, lock=True)
-            policy.require(permission, document.target)
-            request, publication = await _locked(uow, organization_id, found)
-            moved = await _move(
-                uow,
-                AuditActor.of(policy.context),
-                request,
-                publication,
-                target,
-                actor_id=user_id,
-                history=history,
-                journal=journal,
+            moved = await move_by_member(
+                uow, policy, publication_id, permission, target, history=history, journal=journal
             )
             if on_commit is not None:
                 await on_commit(uow, moved)
@@ -234,6 +220,67 @@ class PublicationLifecycleService:
             journal={"expires_at": expires_at},
         )
         return True
+
+
+async def move_by_member(
+    uow: UnitOfWork,
+    policy: AccessPolicy,
+    publication_id: UUID,
+    permission: Permission,
+    target: PublicationState,
+    *,
+    history: Mapping[str, JsonValue],
+    journal: Mapping[str, str | int],
+) -> PublicationMove:
+    """In the caller's transaction: the document read with the caller's rights and locked, then
+    `permission` required on it (`404` otherwise: the publication is reached through its
+    document), then the move. Also used by the handling of a report (E12.2b), in its own
+    transaction, so the report and the move are written together."""
+    organization_id = policy.context.organization_id
+    user_id = policy.context.user_id
+    if organization_id is None or user_id is None:
+        raise NotFoundError()  # an organisation context and a member only
+    found = await publications.read_publication(uow.session, organization_id, publication_id)
+    if found is None:
+        raise NotFoundError()
+    document = await read_publishable_document(uow, policy, found.document_id, lock=True)
+    policy.require(permission, document.target)
+    request, publication = await _locked(uow, organization_id, found)
+    return await _move(
+        uow,
+        AuditActor.of(policy.context),
+        request,
+        publication,
+        target,
+        actor_id=user_id,
+        history=history,
+        journal=journal,
+    )
+
+
+async def moderate(
+    uow: UnitOfWork,
+    policy: AccessPolicy,
+    publication_id: UUID,
+    target: PublicationState,
+    reason: str,
+) -> PublicationMove:
+    """Suspend or withdraw with a reason, in the caller's transaction (E12.2b): the same rights,
+    history and journal as `suspend` and `withdraw`."""
+    permission = {
+        PublicationState.SUSPENDED: Permission.PUBLICATION_SUSPEND,
+        PublicationState.WITHDRAWN: Permission.PUBLICATION_WITHDRAW,
+    }[target]
+    text = require_reason(reason)
+    return await move_by_member(
+        uow,
+        policy,
+        publication_id,
+        permission,
+        target,
+        history={"reason": text},
+        journal={"reason_length": len(text)},
+    )
 
 
 async def withdraw_emptied(
