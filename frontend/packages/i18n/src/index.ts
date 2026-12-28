@@ -8,6 +8,9 @@ export type Language = (typeof supportedLanguages)[number];
 
 export type Catalogue = typeof fr;
 
+/** French alone: an application that offers no other language does not carry them. */
+export const french = { translation: fr };
+
 export const resources: Record<Language, { translation: Catalogue }> = {
   fr: { translation: fr },
   en: { translation: en },
