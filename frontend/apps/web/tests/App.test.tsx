@@ -61,7 +61,7 @@ describe("sign-in", () => {
     renderApp(client);
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Kimoko");
     fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
-    expect(client.signinRedirect).toHaveBeenCalledWith({});
+    await waitFor(() => expect(client.signinRedirect).toHaveBeenCalledWith({}));
   });
 
   it("exchanges the code once on the callback address, then leaves it", async () => {

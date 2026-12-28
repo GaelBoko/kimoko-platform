@@ -14,7 +14,8 @@ gardés sur le poste, et qu'une nouvelle version n'est jamais appliquée sans vo
 
 ## Ce que cette version ne couvre pas
 
-- Ouvrir l'application sans réseau, avec un écran d'explication (E14.1b).
+- Ouvrir l'application sans réseau : voir
+  [RCT-E14-03](RCT-E14-03-ouvrir-l-application-sans-reseau.md).
 - Les brouillons hors connexion (E14.2).
 - L'icône (« K » blanc sur fond latérite) est **provisoire**.
 - **Téléphone** : un téléphone n'atteint pas `kimoko.localhost`. Les gestes Android et iPhone

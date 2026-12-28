@@ -274,7 +274,7 @@ describe("review", () => {
     }
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(sent(fetch, "POST", "/accept")).toHaveLength(0);
-    expect(screen.getByText(/hors connexion/)).toBeTruthy();
+    expect(within(screen.getByRole("main")).getByText(/hors connexion/)).toBeTruthy();
   });
 
   it("is accessible", async () => {
@@ -375,6 +375,6 @@ describe("start", () => {
     fireEvent.click(submit);
     expect(upload.run).not.toHaveBeenCalled();
     expect(sent(fetch, "POST", "/imports")).toHaveLength(0);
-    expect(screen.getByText(/hors connexion/)).toBeTruthy();
+    expect(within(screen.getByRole("main")).getByText(/hors connexion/)).toBeTruthy();
   });
 });

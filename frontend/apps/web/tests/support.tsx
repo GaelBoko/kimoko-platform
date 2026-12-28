@@ -1,6 +1,6 @@
 // Shared by the screen tests: a signed-in application against a faked API, and the axe check.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, configure, render } from "@testing-library/react";
+import { act, cleanup, configure, render } from "@testing-library/react";
 import axe from "axe-core";
 import { User } from "oidc-client-ts";
 import type { ReactNode } from "react";
@@ -38,6 +38,8 @@ export function fakeClient(
     signinSilent: vi.fn().mockResolvedValue(null),
     signoutRedirect: vi.fn().mockResolvedValue(undefined),
     removeUser: vi.fn().mockResolvedValue(undefined),
+    reachable: vi.fn().mockResolvedValue(true),
+    returnState: vi.fn().mockResolvedValue(undefined),
     events: {
       addUserLoaded: () => () => undefined,
       addUserUnloaded: () => () => undefined,
@@ -59,13 +61,19 @@ export function renderApp(client: AuthClient, path = "/", replaceUrl = vi.fn()) 
   const wrapper = ({ children }: { children: ReactNode }) => (
     <AuthProvider
       client={client}
-      location={{ pathname: path, href: `https://app.test${path}` }}
+      location={new URL(path, "https://app.test")}
       replaceUrl={replaceUrl}
     >
       <QueryClientProvider client={queries}>{children}</QueryClientProvider>
     </AuthProvider>
   );
   return render(<App />, { wrapper });
+}
+
+/** The browser loses the network, or finds it again. */
+export function setNetwork(online: boolean) {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+  act(() => void window.dispatchEvent(new Event(online ? "online" : "offline")));
 }
 
 /** Each test starts on the home address with nothing remembered. */
