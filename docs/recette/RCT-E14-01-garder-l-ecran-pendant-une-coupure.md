@@ -18,8 +18,9 @@ n'apparaît que si le service de connexion **refuse** de renouveler la session.
 
 - Au-delà de **30 minutes** sans échange avec le service de connexion, celui-ci ferme la session
   et la saisie non enregistrée est **perdue**. Garder chaque coupure sous 15 minutes.
-- **Recharger la page sans réseau** n'est pas couvert (E14.1b). Ne pas recharger pendant une
-  coupure.
+- **Recharger la page sans réseau** est couvert par
+  [RCT-E14-03](RCT-E14-03-ouvrir-l-application-sans-reseau.md). Ne pas recharger pendant une
+  coupure de cette fiche : la saisie serait perdue.
 - Les **brouillons hors connexion** arriveront avec E14.2 : rien n'est enregistré pendant une
   coupure.
 
@@ -67,7 +68,7 @@ cliquer **Enregistrer**.
 | 10 | **Préparer la saisie**. Fermer la session côté service de connexion (commandes sous le tableau), puis attendre **jusqu'à 6 minutes** sans rien cliquer | Écran « Se connecter » avec « Votre session a expiré. Reconnectez-vous pour continuer. » La saisie est perdue : c'est attendu dans ce cas. | | |
 | 11 | Cliquer **Se connecter** et se reconnecter | Le mot de passe est redemandé, puis retour sur **le même document** (même adresse). Il porte le titre enregistré, pas la saisie perdue. | | |
 | 12 | Cliquer **Se déconnecter** | Retour à l'écran « Se connecter », **sans** message de session expirée. | | |
-| 13 | Sans se reconnecter : **Hors ligne** 30 secondes, rétablir le réseau, attendre **6 minutes** | On reste déconnecté, sans message de session expirée. **Se connecter** redemande le mot de passe. | | |
+| 13 | Sans se reconnecter : **Hors ligne** 30 secondes, rétablir le réseau, attendre **6 minutes** | Pendant la coupure, « Pas de réseau » ; au retour, « Le réseau est revenu. ». On reste déconnecté, sans message de session expirée. **Se connecter** redemande le mot de passe. | | |
 | 14 | Se reconnecter. **Hors ligne** 6 à 7 minutes, rétablir, et **aussitôt** choisir « Organisation canari » dans la liste **Organisation active**, puis ouvrir **Mes documents** | Passage à l'accueil de l'organisation choisie. **Mes documents** ne montre **aucun** document de la première organisation (« Mouyondzi » absent). Revenir à la première organisation : « Mouyondzi » réapparaît. | | |
 | 15 | F12 → mode appareil, largeur **375 px**. Rejouer les étapes 2 à 4 | Même comportement ; formulaire et boutons utilisables, sans défilement horizontal. | | |
 | 16 | Au **clavier seul** (Tab, Maj+Tab, Entrée) : rejouer les étapes 2 à 4, en ne touchant à la souris que pour couper et rétablir le réseau | La saisie reste ; le curseur n'est pas renvoyé ailleurs pendant la coupure ; **Enregistrer** s'atteint et s'active au clavier, avec un focus visible. | | |

@@ -18,6 +18,7 @@ from typing import Final
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncEngine
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kimoko.core import db
 from kimoko.core.config import PublicApiSettings, RateLimits, secret_lines
@@ -29,7 +30,8 @@ from kimoko.core.rate_limit import FixedWindowLimiter, RateLimitMiddleware, Rate
 from kimoko.public_api.bucket import PublicReaderBucket
 from kimoko.public_api.dependencies import PREFIX, CursorValue, PublicLinks
 from kimoko.public_api.oai_protocol import Repository
-from kimoko.public_api.routers import oai, pages, publications, search
+from kimoko.public_api.report_challenge import ReportChallenges
+from kimoko.public_api.routers import oai, pages, publications, reports, search
 
 SERVICE: Final = "public-api"
 __all__ = ["PREFIX", "SERVICE", "build_app", "create_app", "rate_rules"]
@@ -50,8 +52,14 @@ class _Cursors:
 
 
 def rate_rules(limits: RateLimits) -> list[RateRule]:
-    """API_SPECIFICATION.md §10.4: search first (more specific), then every other `GET`."""
+    """API_SPECIFICATION.md §10.4: search first (more specific), then every other `GET`; the
+    reports (`POST`, E12.2a) have their own limit."""
     return [
+        RateRule(
+            f"{PREFIX}{reports.REPORTS_PATH}",
+            FixedWindowLimiter(parse_rate(limits.public_reports)),
+            methods=frozenset({"POST"}),
+        ),
         RateRule(f"{PREFIX}/search", FixedWindowLimiter(parse_rate(limits.public_search))),
         RateRule(PREFIX, FixedWindowLimiter(parse_rate(limits.public_get))),
         RateRule(
@@ -72,6 +80,34 @@ def public_reader_bucket(settings: PublicApiSettings) -> PublicReaderBucket:
     )
 
 
+class _ScopedCors:
+    """CORS by path (API_SPECIFICATION.md §2; SECURITY_MODEL.md §13.5; E12.2a1, ADR 0086).
+
+    Every route: `GET` from any origin, no cookie read nor set (§3.2). `POST /reports` only: the
+    portal's origin alone, `POST` alone; without a portal URL, no origin at all. The route checks
+    the `Origin` header again, for clients that skip the preflight.
+    """
+
+    def __init__(self, app: ASGIApp, *, reports_path: str, portal_origin: str | None) -> None:
+        self._reports_path = reports_path
+        self._open = CORSMiddleware(
+            app, allow_origins=["*"], allow_methods=["GET"], allow_credentials=False
+        )
+        self._reports = CORSMiddleware(
+            app,
+            allow_origins=[] if portal_origin is None else [portal_origin],
+            allow_methods=["POST"],
+            allow_headers=["Content-Type"],
+            allow_credentials=False,
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"] == self._reports_path:
+            await self._reports(scope, receive, send)
+        else:
+            await self._open(scope, receive, send)
+
+
 def build_app(
     engine: AsyncEngine,
     *,
@@ -80,6 +116,7 @@ def build_app(
     bucket: PublicReaderBucket | None = None,
     portal_url: str | None = None,
     oai_repository: Repository | None = None,
+    report_challenges: ReportChallenges | None = None,
 ) -> FastAPI:
     """Application around an existing engine (disposed when the application stops)."""
 
@@ -107,13 +144,16 @@ def build_app(
         app.state.public_links = PublicLinks(portal_url)
     if oai_repository is not None:
         app.state.oai_repository = oai_repository
+    if report_challenges is not None:
+        app.state.report_challenges = report_challenges
     probes = [database_probe(engine)]
     if bucket is not None:
         probes.append(ReadinessProbe("bucket", bucket.check))
     install_problem_handlers(app)
-    # API_SPECIFICATION.md §2: public GETs open to any origin; no cookie read nor set (§3.2).
     app.add_middleware(
-        CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_credentials=False
+        _ScopedCors,
+        reports_path=f"{PREFIX}{reports.REPORTS_PATH}",
+        portal_origin=None if portal_url is None else PublicLinks(portal_url).origin,
     )
     if rate_limits is not None:
         app.add_middleware(RateLimitMiddleware, rules=rate_rules(rate_limits))
@@ -122,6 +162,7 @@ def build_app(
     app.include_router(publications.router, prefix=PREFIX)
     app.include_router(pages.router, prefix=PREFIX)
     app.include_router(search.router, prefix=PREFIX)
+    app.include_router(reports.router, prefix=PREFIX)
     app.include_router(oai.router)  # `/oai`, outside `/public/v1` (API_SPECIFICATION.md §11)
     return app
 
@@ -143,4 +184,6 @@ def create_app(settings: PublicApiSettings) -> FastAPI:
             base_url=str(settings.kimoko_public_url).rstrip("/") + oai.OAI_PATH,
             admin_email=settings.kimoko_oai_admin_email,
         ),
+        # API-18 (ADR 0086): the cursor key, separated by its context (`report_challenge`).
+        report_challenges=ReportChallenges(secret_lines(settings.report_challenge_key_file)),
     )

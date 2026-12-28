@@ -421,7 +421,7 @@ describe("check rules: changing a rule (E10.5c)", () => {
     fireEvent.click(editButton("Sources"));
     fireEvent.click(screen.getByRole("checkbox", { name: "Règle active" }));
     network(false);
-    const note = await screen.findByText(/^Vous êtes hors connexion/);
+    const note = await within(screen.getByRole("main")).findByText(/^Vous êtes hors connexion/);
     expect(save().getAttribute("aria-disabled")).toBe("true");
     expect(save().getAttribute("aria-describedby")).toContain(note.id);
     fireEvent.click(save());

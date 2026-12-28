@@ -230,6 +230,12 @@ async def display_names(
     return await memberships.display_names(uow.session, organization_id, user_ids)
 
 
+async def organization_administrators(uow: UnitOfWork, organization_id: UUID) -> frozenset[UUID]:
+    """The active `org_admin` of the organisation of the transaction (E12.2a: who is told of a
+    visitor's report)."""
+    return await memberships.administrators(uow.session, organization_id)
+
+
 async def organization_brief(uow: UnitOfWork, organization_id: UUID) -> OrganizationBrief | None:
     """Slug, name and portal presentation of an organisation, for the publisher (E11.3b1). No
     rights check: `organization` is a global table without RLS (DATABASE_DESIGN.md §6) and holds
@@ -273,6 +279,7 @@ __all__ = (
     "find_active_member",
     "identity_provider",
     "member_policy",
+    "organization_administrators",
     "organization_brief",
     "organization_context",
     "organization_settings",

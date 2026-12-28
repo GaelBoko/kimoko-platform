@@ -80,7 +80,7 @@ it("does not reload offline, and says why", async () => {
   expect(waiting?.postMessage).not.toHaveBeenCalled();
   act(() => void window.dispatchEvent(new Event("offline")));
   fireEvent.click(button("Mettre à jour"));
-  expect(screen.getByText(/^Vous êtes hors connexion : reconnectez-vous/)).toBeTruthy();
+  expect(screen.getByText(/^Vous êtes hors connexion : .* pour mettre à jour/)).toBeTruthy();
   expect(button("Recharger").getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(button("Recharger"));
   expect(screen.getByRole("alertdialog")).toBeTruthy();

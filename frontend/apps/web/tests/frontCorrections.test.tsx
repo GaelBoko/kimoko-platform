@@ -166,7 +166,9 @@ describe("return after signing in again (F1)", () => {
     const client = fakeClient(null);
     renderApp(client);
     fireEvent.click(await screen.findByRole("button", { name: "Se connecter" }));
-    expect(client.signinRedirect).toHaveBeenCalledWith({ state: "/documents" });
+    await waitFor(() =>
+      expect(client.signinRedirect).toHaveBeenCalledWith({ state: "/documents" }),
+    );
   });
 
   it.each([
