@@ -10,16 +10,31 @@ from uuid import UUID
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError, NotFoundError
 from kimoko.core.security.access import AccessPolicy
+from kimoko.modules.documents.policies import DocumentTarget
 from kimoko.modules.documents.repositories import blocks, pages
-from kimoko.modules.documents.services.common import read_page
+from kimoko.modules.documents.services.common import load_target, read_document, read_page
 
 __all__ = [
     "SealedBlock",
     "SealedContent",
+    "WithdrawalSubject",
     "list_archived_page_ids",
     "read_sealed_content",
+    "read_withdrawal_subject",
     "require_archived_page",
 ]
+
+
+@dataclass(frozen=True, slots=True)
+class WithdrawalSubject:
+    """An archived page asked to be withdrawn (H-02, E12.4a): what the rule and the request
+    need, never its content."""
+
+    page_id: UUID
+    document_id: UUID
+    number: int | None
+    state: str
+    target: DocumentTarget
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +65,19 @@ async def require_archived_page(
         raise NotFoundError()
     if record.state != "archived":
         raise KimokoError(ErrorCode.PAGE_NOT_ARCHIVED)
+
+
+async def read_withdrawal_subject(
+    uow: UnitOfWork, policy: AccessPolicy, page_id: UUID, *, lock: bool = False
+) -> WithdrawalSubject:
+    """`404` unless the caller reads the page (`document.read`); with `lock`, the document then
+    the page are locked (`FOR UPDATE`), as when a page is archived. The state is the caller's to
+    judge; `page.withdraw.request` is decided on `target`."""
+    found = await read_page(uow, policy, page_id)
+    document = await read_document(uow, policy, found.document_id, lock=lock)
+    record = await read_page(uow, policy, page_id, lock=True) if lock else found
+    target = await load_target(uow, document)
+    return WithdrawalSubject(record.id, record.document_id, record.number, record.state, target)
 
 
 async def list_archived_page_ids(

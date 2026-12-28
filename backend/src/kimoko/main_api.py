@@ -37,7 +37,9 @@ from kimoko.modules.archiving.api import (
     VeraPdfValidator,
     WeasyPrintRenderer,
 )
+from kimoko.modules.archiving.api import register_policies as register_archiving_policies
 from kimoko.modules.archiving.router import router as archiving_router
+from kimoko.modules.archiving.withdrawal_router import router as withdrawal_router
 from kimoko.modules.documents.api import register_policies as register_documents_policies
 from kimoko.modules.documents.consents_router import router as consents_router
 from kimoko.modules.documents.guests_router import router as guests_router
@@ -118,6 +120,7 @@ def build_app(
     register_ingestion_policies(app.state.policies)  # uploads (E3.3b)
     register_documents_policies(app.state.policies)  # document.read/update (E4.2)
     register_publication_policies(app.state.policies)  # publication.request (E10.2a)
+    register_archiving_policies(app.state.policies)  # page.withdraw.* (E12.4a)
     app.state.uploaded_files = OwnUploads()  # own files (documents, E4.4)
     app.state.page_seals = RecordedSeals()  # seal of a page read (documents, E5.9)
     if object_store is not None:  # uploads (storage, E3.3b)
@@ -142,6 +145,7 @@ def build_app(
     app.include_router(ingestion_router, prefix=PREFIX)  # /uploads (E3.3b)
     app.include_router(documents_router, prefix=PREFIX)  # /documents (E4.2)
     app.include_router(archiving_router, prefix=PREFIX)  # /pages/{id}/archive:preview (E5.3)
+    app.include_router(withdrawal_router, prefix=PREFIX)  # /withdrawal-requests (E12.4a)
     app.include_router(sources_router, prefix=PREFIX)  # /sources (E4.5)
     app.include_router(consents_router, prefix=PREFIX)  # /consents (E4.5)
     app.include_router(guests_router, prefix=PREFIX)  # /documents/{id}/members (E4.6)

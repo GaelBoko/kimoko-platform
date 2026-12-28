@@ -11,6 +11,9 @@ ADR 0084).
   (`publication.suspend`; anyone else: `404`) moves a `published` publication to `suspended`
   (reason: 10 to 1000 characters) and back. The publisher deletes the public copy on suspension
   and makes the recorded copy again on resumption; `ended_at` stays null.
+- `withdraw_emptied` (E12.3, ADR 0087): the system withdraws a `published` or `suspended`
+  publication left without any page (the last one removed after a revoked consent), in the
+  caller's transaction; the history and the journal carry a cause code, never a person.
 
 All, in one transaction: the request then the publication locked (the order of the publisher,
 ADR 0080), the state of both moved (`ended_at` for an end), the history entry (`WITHDRAWN` or
@@ -65,6 +68,7 @@ __all__ = [
     "PublicationMove",
     "moderate",
     "move_by_member",
+    "withdraw_emptied",
 ]
 
 EXPIRY_ACTOR: Final = AuditActor.system_actor("system:publication-expiry")
@@ -276,6 +280,30 @@ async def moderate(
         target,
         history={"reason": text},
         journal={"reason_length": len(text)},
+    )
+
+
+async def withdraw_emptied(
+    uow: UnitOfWork, actor: AuditActor, organization_id: UUID, publication_id: UUID, *, cause: str
+) -> PublicationMove | None:
+    """The system withdraws a publication that no longer holds any page, in the caller's
+    transaction (its locks taken again: same order). None when it cannot be withdrawn (already
+    ended or unknown). `cause` is a code (`consent_revoked`), never a text nor a person."""
+    found = await publications.read_publication(uow.session, organization_id, publication_id)
+    if found is None:
+        return None
+    request, publication = await _locked(uow, organization_id, found)
+    if not can_move(publication.state, PublicationState.WITHDRAWN):
+        return None
+    return await _move(
+        uow,
+        actor,
+        request,
+        publication,
+        PublicationState.WITHDRAWN,
+        actor_id=None,
+        history={"cause": cause},
+        journal={"cause": cause},
     )
 
 
