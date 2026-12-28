@@ -30,6 +30,7 @@ from kimoko.modules.publication.api import (
 )
 from tests.fixtures.identity import owner_connection
 from tests.fixtures.postgres import KimokoPostgres
+from tests.fixtures.withdrawals import withdraw_page
 from tests.integration.documents.test_blocks_api import _text
 from tests.integration.documents.test_documents_api import _create
 from tests.integration.documents.test_pages_api import _add
@@ -130,6 +131,16 @@ class World:
         finally:
             await conn.close()
 
+    async def withdraw(self, page: UUID) -> None:
+        """Withdraw an archived page as the service does (H-02, `trg_page_withdrawn_approved`)."""
+        conn = await owner_connection(self.pg)
+        try:
+            async with conn.transaction():
+                await conn.execute("SELECT set_config('app.current_org_id', $1, true)", str(ORG_B))
+                await withdraw_page(conn, page)
+        finally:
+            await conn.close()
+
 
 @pytest.fixture
 async def world(
@@ -205,7 +216,7 @@ async def test_a_page_withdrawn_since_does_not_break_the_read(world: World):
     view = await world.service.create(
         world.policy(), world.document, scope=[WHOLE, _page_item(gone)], options=OPTIONS
     )
-    await world.sql("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", gone)
+    await world.withdraw(gone)
 
     read = await world.service.get(world.policy(), view.request.id)
 
@@ -364,7 +375,7 @@ async def test_a_page_withdrawn_before_the_submission_stops_it(world: World):
     view = await world.service.create(
         world.policy(), world.document, scope=[WHOLE, _page_item(gone)], options=OPTIONS
     )
-    await world.sql("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", gone)
+    await world.withdraw(gone)
 
     refused = await _refused(world.service.submit(world.policy(), view.request.id))
 
