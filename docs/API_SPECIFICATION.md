@@ -394,7 +394,7 @@ Précisions de la réalisation (E5.8, sceau, ADR 0039) : `GET /pages/{id}/seal` 
 | POST | `/pages/{id}/withdrawal-requests` | `page.withdraw.request` | A | 201 | `WITHDRAWAL_ALREADY_OPEN`, `PAGE_NOT_ARCHIVED` | `{ "reason_code", "reason_text", "public_notice", "crypto_shred" }` |
 | GET | `/withdrawal-requests?state=open` | `page.withdraw.approve`, demandeur | | 200 | | File des demandes |
 | GET | `/withdrawal-requests/{id}` | `page.withdraw.approve`, demandeur | | 200 | | Détail (sans contenu de la page) |
-| POST | `/withdrawal-requests/{id}/approve` | `page.withdraw.approve` | **O** | 200 | `WITHDRAWAL_APPROVAL_INVALID`, `WITHDRAWAL_ALREADY_EXECUTED` | Approbation ; à la seconde, la demande passe à `approved` (exécution : E12.4b, ADR 0088) |
+| POST | `/withdrawal-requests/{id}/approve` | `page.withdraw.approve` | **O** | 200 | `WITHDRAWAL_APPROVAL_INVALID`, `WITHDRAWAL_ALREADY_EXECUTED` | Approbation ; la seconde exécute le retrait dans la même transaction (E12.4b, ADR 0089) |
 | POST | `/withdrawal-requests/{id}/cancel` | demandeur, `org_admin` | A | 200 | `WITHDRAWAL_ALREADY_EXECUTED` | Annule une demande non exécutée |
 
 ### 8.5 Téléversement
@@ -957,7 +957,7 @@ Règles :
 `WITHDRAWAL_APPROVAL_INVALID` : approbateur sans le rôle attendu pour la place restante, ou qui a déjà approuvé.
 
 **Précisions E12.4a (ADR 0088).**
-- La seconde approbation **n'exécute pas** encore le retrait : réponse `200` avec `state: "approved"` et `executed_at: null` ; l'exécution arrive en E12.4b.
+- E12.4a : la seconde approbation n'exécutait pas le retrait (`state: "approved"`). **Depuis E12.4b (ADR 0089)**, elle l'exécute dans sa transaction : réponse `200` avec `state: "executed"` et `executed_at` ; la page passe à `withdrawn` (seul `state` change, numéro réservé), journal `PAGE_WITHDRAWN`, évènement `PageWithdrawn`. L'état `approved` ne s'observe plus.
 - États : `awaiting_approvals`, `approved`, `executed`, `cancelled`, dérivés des dates.
 - Réponse complète (`WithdrawalOut`) : `id`, `page_id`, `state`, `reason_code`, `reason_text`, `public_notice`, `crypto_shred`, `requested_by`, `requested_at`, `approvals`, `executed_at`, `cancelled_at` et `can` (`approve`, `cancel`). Jamais le contenu de la page.
 - Textes : `reason_text` de 10 à 2000 caractères et `public_notice` de 10 à 500, espaces de bord retirés. `crypto_shred` n'est accepté que pour `legal_obligation` et `personal_data` (DB-15). Sinon `422 VALIDATION_ERROR` sur chaque champ fautif.

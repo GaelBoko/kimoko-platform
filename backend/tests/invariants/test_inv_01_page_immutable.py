@@ -50,6 +50,12 @@ async def test_an_archived_page_cannot_be_modified_replaced_or_deleted(conn: asy
 
 
 async def test_the_only_way_out_of_archived_is_withdrawn_and_it_is_final(conn: asyncpg.Connection):
+    await fails(
+        conn,
+        "page_sealed",
+        "UPDATE app.page SET state = 'withdrawn', title = 'autre' WHERE id = $1",
+        SEALED_A,
+    )  # nothing else changes with the state (H-02)
     await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", SEALED_A)
     await fails(
         conn, "page_sealed", "UPDATE app.page SET state = 'archived' WHERE id = $1", SEALED_A
@@ -132,14 +138,14 @@ async def test_suspending_and_resuming_a_publication_leaves_its_archived_pages_a
         assert await world.sql(blocks_sql, page) == blocks
 
 
-async def test_a_withdrawal_request_approved_twice_leaves_the_page_and_its_blocks_as_they_were(
+async def test_a_withdrawal_approved_twice_only_moves_the_page_to_withdrawn(
     archive_env: ArchiveEnv, people: dict[str, UUID]
 ):
-    """E12.4a (H-02): asking and approving a withdrawal writes beside the page, never on it;
-    only the execution (E12.4b) will move it to `withdrawn`."""
+    """E12.4b (H-02): the second approval executes the request; the state is the only column of
+    the page that changes, the number stays reserved (INV-2), the blocks are untouched."""
     env = archive_env
     _, page = await env.seal_one()
-    columns = "title, number, state::text, sealed_hash, archived_at, archival_file_id"
+    columns = "title, number, sealed_hash, archived_at, archival_file_id"
     page_sql = f"SELECT {columns} FROM app.page WHERE id = $1"  # noqa: S608
     blocks_sql = "SELECT row_to_json(b)::text FROM app.block b WHERE page_id = $1 ORDER BY id"
     before = (await env.rows(page_sql, UUID(page)), await env.rows(blocks_sql, UUID(page)))
@@ -160,8 +166,9 @@ async def test_a_withdrawal_request_approved_twice_leaves_the_page_and_its_block
             headers=_headers(subject, ORG_B) | {"Idempotency-Key": str(new_id())},
         )
         assert approved.status_code == 200, approved.text
-    assert approved.json()["state"] == "approved"
+    assert approved.json()["state"] == "executed"
 
     after = (await env.rows(page_sql, UUID(page)), await env.rows(blocks_sql, UUID(page)))
     assert after == before
-    assert after[0][0]["state"] == "archived"
+    (state,) = await env.rows("SELECT state::text AS s FROM app.page WHERE id = $1", UUID(page))
+    assert state["s"] == "withdrawn"

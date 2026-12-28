@@ -75,3 +75,20 @@ class DocumentSealed(DomainEvent):
 
     document_id: UUID
     page_count: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PageWithdrawn(DomainEvent):
+    """A withdrawal is executed (H-02, E12.4b; DOMAIN_MODEL.md §11): the publisher puts the notice
+    in place of the public page, `storage` erases the key of the page when `crypto_shred` (E12.4c).
+    The private search already reads archived pages only."""
+
+    event_type: ClassVar[str] = "PageWithdrawn"
+    aggregate_type: ClassVar[str] = "page"
+    aggregate_field: ClassVar[str] = "page_id"
+
+    page_id: UUID
+    document_id: UUID
+    withdrawal_id: UUID
+    reason_code: str
+    crypto_shred: bool

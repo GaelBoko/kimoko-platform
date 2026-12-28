@@ -16,7 +16,7 @@ from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.modules.documents.repositories import blocks, documents, pages
 
-__all__ = ["mark_page_archived", "reserve_page_number"]
+__all__ = ["mark_page_archived", "mark_page_withdrawn", "reserve_page_number"]
 
 
 async def reserve_page_number(uow: UnitOfWork, organization_id: UUID, document_id: UUID) -> int:
@@ -56,3 +56,13 @@ async def mark_page_archived(
     if not done:
         raise KimokoError(ErrorCode.PAGE_SEALED)
     return await documents.state_of(session, organization_id, document_id)
+
+
+async def mark_page_withdrawn(uow: UnitOfWork, organization_id: UUID, page_id: UUID) -> UUID:
+    """Move an archived page to `withdrawn` (H-02, E12.4b), under the approved request that
+    `archiving` holds, and return its document; `409 PAGE_NOT_ARCHIVED` if it is no longer
+    archived. No right is checked here: the approvals are the decision."""
+    document_id = await pages.mark_withdrawn(uow.session, organization_id, page_id)
+    if document_id is None:
+        raise KimokoError(ErrorCode.PAGE_NOT_ARCHIVED)
+    return document_id

@@ -1,5 +1,6 @@
 """Facade of module `documents`: the only entry point for other modules (ARCHITECTURE.md §6.3).
 
+E12.4b: `mark_page_withdrawn`, the documents side of executing a withdrawal (H-02).
 E11.8: `NewBlock`, the blocks of the canary pages (`admin`).
 E11.3b1: `read_publication_source`, what the publisher reads to make the public copy.
 E10.2a: `read_publishable_document` and `read_scope_catalog`, for a publication request.
@@ -42,7 +43,11 @@ from kimoko.modules.documents.presentation import citation_out, citation_text, s
 from kimoko.modules.documents.repositories.catalog import CatalogBlock, CatalogPage
 from kimoko.modules.documents.repositories.documents import has_invitation
 from kimoko.modules.documents.schemas import CitationOut, PageDateModel, SealOut, SensitivityOut
-from kimoko.modules.documents.services.archived import mark_page_archived, reserve_page_number
+from kimoko.modules.documents.services.archived import (
+    mark_page_archived,
+    mark_page_withdrawn,
+    reserve_page_number,
+)
 from kimoko.modules.documents.services.blocks import BlockService, BlockView
 from kimoko.modules.documents.services.bulk import (
     ArchivedColumns,
@@ -160,6 +165,7 @@ __all__ = [
     "lock_import_document",
     "mark_document_sealed",
     "mark_page_archived",
+    "mark_page_withdrawn",
     "read_archived_page",
     "read_block_texts",
     "read_bulk_selection",
