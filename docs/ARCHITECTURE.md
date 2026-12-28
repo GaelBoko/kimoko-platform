@@ -875,6 +875,8 @@ Dépendances autorisées : `web` → `ui`, `api-private`, `i18n` ; `portal` → 
 
 Application installable (E14.1a) : le service worker `/sw.js` ne met en cache que l'application (scripts, styles, HTML, polices, icônes, manifeste), jamais une réponse de l'API ni un fichier de document (`SECURITY_MODEL.md` §16). Une nouvelle version n'est jamais appliquée par un rechargement automatique : elle est proposée au changement d'écran et rechargée à la demande, dans le seul onglet concerné.
 
+Ouverture sans réseau (E14.1b) : l'application vérifie que le service de connexion répond avant de s'y rendre ; sinon elle reste affichée et l'explique. Ouverte sans réseau, elle ne montre aucun document, la session n'existant qu'en mémoire.
+
 ### 16.3 Portail (`apps/portal`)
 
 Rendu serveur, cache HTTP court (`s-maxage=300`) avec clés de purge par publication, poids cible < 300 Ko par page hors image, accessibilité WCAG 2.1 AA / RGAA. Routes : accueil, résultats, organisation, publication, page (`p/[org]/[slug]/[number]`), mentions légales.

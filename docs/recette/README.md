@@ -145,6 +145,7 @@ sera écrite avec la tâche qui livre le comportement.
 | [RCT-E12-04](RCT-E12-04-modifier-une-publication.md) | Modifier une publication : prolonger, raccourcir, supprimer l'échéance, `422` date passée, `428`/`412`, `409` publication retirée, droits (`404`), publication suspendue modifiée puis reprise avec les nouvelles options, portail à jour, pages futures, historique `UPDATED`, journal | E12.1c2 | E12.1c2 | jouable (non jouée) |
 | [RCT-E14-01](RCT-E14-01-garder-l-ecran-pendant-une-coupure.md) | Garder l'écran et la saisie pendant une coupure (réseau, service de connexion, veille) ; session expirée seulement sur refus ; déconnexion, changement d'organisation, jetons jamais stockés, 375 px et clavier | E14.1 (correctif) | E14.1 | jouable (non jouée) |
 | [RCT-E14-02](RCT-E14-02-installer-l-application.md) | Installer l'application et la mettre à jour : service worker, application seule en cache, installation, bandeau de nouvelle version, autre onglet, hors connexion, écran introuvable, 375 px et clavier ; gestes téléphone à jouer plus tard | E14.1 (E14.1a) | E14.1 | jouable (non jouée) |
+| [RCT-E14-03](RCT-E14-03-ouvrir-l-application-sans-reseau.md) | Ouvrir l'application sans réseau : écran « Pas de réseau » sans aucun document, retour à l'écran demandé, service de connexion arrêté, déconnexion bloquée hors ligne, application installée, jetons jamais stockés, 375 px et clavier | E14.1 (E14.1b) | E14.1 | jouable (non jouée) |
 
 ## Écrire une fiche
 
