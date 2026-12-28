@@ -1829,6 +1829,10 @@
     .pub-fix-actions > button {
       flex: 1 1 100%;
     }
+    .pub-actions > div > * {
+      box-sizing: border-box;
+      width: 100%;
+    }
   }
 }
 

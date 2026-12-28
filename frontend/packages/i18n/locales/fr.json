@@ -1186,7 +1186,32 @@
       "reasonLength": "Le motif doit compter de 10 à 1 000 caractères.",
       "changed": "Cette publication a changé d'état entre-temps. Votre action n'a pas été faite.",
       "changedNow": "Voici son état actuel.",
+      "forbidden": "Vous n'avez pas le droit de faire cette action sur cette publication.",
       "changedUnread": "Son état actuel n'a pas pu être relu.",
+      "suspend": {
+        "action": "Suspendre la publication",
+        "title": "Suspendre la publication ?",
+        "effects": {
+          "copy": "La copie publique sera supprimée du portail. Cela peut prendre un peu de temps.",
+          "hidden": "Le public verra une page introuvable, sans mention de la suspension.",
+          "later": "Un administrateur pourra reprendre la publication plus tard."
+        },
+        "help": "De 10 à 1 000 caractères. L'auteur du document pourra lire ce motif, jamais le public. N'y recopiez pas le contenu du document.",
+        "offline": "Vous êtes hors connexion. La publication ne peut pas être suspendue sans réseau.",
+        "done": "Publication suspendue. La copie publique est en cours de suppression : elle peut rester visible un peu de temps."
+      },
+      "resume": {
+        "action": "Reprendre la publication",
+        "title": "Reprendre la publication ?",
+        "effects": {
+          "copy": "La même copie publique sera remise sur le portail, avec les options actuelles. Cela peut prendre un peu de temps.",
+          "checks": "Les contrôles ne sont pas relancés sur les pages déjà publiées.",
+          "future": "Si les pages archivées plus tard sont incluses, celles de la période de suspension seront contrôlées avant d'être ajoutées."
+        },
+        "offline": "Vous êtes hors connexion. La publication ne peut pas être reprise sans réseau.",
+        "error": "L'action n'a pas abouti. Vérifiez votre connexion, puis réessayez.",
+        "done": "Publication reprise. La copie publique est en cours de remise sur le portail : cela peut prendre un peu de temps."
+      },
       "withdraw": {
         "action": "Retirer la publication",
         "title": "Retirer la publication ?",

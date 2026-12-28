@@ -1,6 +1,7 @@
 // Reads of the publication screen. Rights are the API's: nothing is filtered here (INV-4).
 import type { components, PrivateApiClient } from "@kimoko/api-private";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 import { ApiError, codeOf } from "../../api/client";
 import { useSession } from "../session/SessionProvider";
@@ -200,6 +201,16 @@ export function usePublicationEvent(publicationId: string | undefined, state: st
   const { api, activeOrganizationId } = useSession();
   const wanted = EVENTS[state ?? ""];
   const enabled = publicationId !== undefined && wanted !== undefined;
+  const queryClient = useQueryClient();
+  const over = state !== undefined && state !== "suspended";
+  useEffect(() => {
+    // Forgotten once over, here or elsewhere: another suspension has its own date and reason.
+    if (over) {
+      queryClient.removeQueries({
+        queryKey: ["publication-event", activeOrganizationId, publicationId, EVENTS.suspended],
+      });
+    }
+  }, [over, queryClient, activeOrganizationId, publicationId]);
   const query = useQuery({
     queryKey: ["publication-event", activeOrganizationId, publicationId, wanted],
     enabled: activeOrganizationId !== null && enabled,

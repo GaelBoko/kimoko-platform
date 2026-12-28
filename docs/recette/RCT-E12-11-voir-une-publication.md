@@ -24,6 +24,11 @@ Le retrait à l'écran (E12.5b) est vérifié par
 « Retirer la publication » apparaît aux personnes qui peuvent retirer : ne pas noter KO son
 apparition aux étapes 2, 6, 7 et 11.
 
+La suspension et la reprise à l'écran (E12.5c) sont vérifiées par
+[RCT-E12-15](RCT-E12-15-suspendre-et-reprendre-a-l-ecran.md). À partir de cette version,
+l'administrateur voit aussi « Suspendre la publication » (étape 7) et « Reprendre la publication »
+(étape 11) : ne pas les noter KO.
+
 ## Prérequis
 
 - [RCT-00](RCT-00-preparer-le-poste.md) et [RCT-E1-02](RCT-E1-02-amorcer-installation.md) jouées ;
