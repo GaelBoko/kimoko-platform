@@ -207,7 +207,7 @@ async def test_a_page_withdrawn_since_the_request_is_reported_not_raised(world: 
     created = await world.service.create(
         world.policy(), world.document, scope=[WHOLE, _page_item(gone)], options=OPTIONS
     )
-    await world.sql("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", gone)
+    await world.withdraw(gone)
 
     outcome = await _again(world, created.request.id)
 

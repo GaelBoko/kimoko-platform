@@ -23,10 +23,10 @@ E12.4b est découpée en deux PR pour rester sous 600 lignes :
 5. **Évènement `PageWithdrawn`** : `page_id`, `document_id`, `withdrawal_id`, `reason_code`, `crypto_shred`. `withdrawal_id` s'ajoute aux champs du pack : le publisher (E12.4b2) lit la mention publique dans la demande, et `storage` (E12.4c) relie l'effacement à sa demande.
 6. **Quarantaine.** Les lectures privées excluaient déjà le contenu d'une page `withdrawn` : `GET /pages/{id}` rend `blocks: []` et aucun consentement ; les fichiers de blocs, le texte reconnu et les dérivés répondent `404` ; la recherche privée, la chronologie, la file de recherche de sceau et la publication ne retiennent que les pages `archived`. E12.4b1 ne change aucune de ces lectures. Les approbateurs n'ont pas encore leur accès : c'est E12.4b2. D'ici là, la règle est plus stricte que le pack, jamais plus large.
 7. **Recherche privée.** Elle ne lit que les pages `archived` (`search.repositories.hits`) : la page retirée en sort dès le commit, sans tâche.
+8. **Garde-fou ajouté en base (décision de Gael, 28/12/2026).** Le trigger `trg_page_withdrawn_approved` (migration `e12_4b_private_withdrawn_guard`) refuse `archived → withdrawn` sans une demande `page_withdrawal` de la même organisation pour cette page, approuvée deux fois et non annulée (`withdrawal_not_approved`). `executed_at` n'est pas exigé, car le service met la page à `withdrawn` avant d'écrire `executed_at`, dans la même transaction. C'est une seconde garantie, à côté de `trg_a_page_immutable`. Les tests qui retirent une page en SQL passent par `tests/fixtures/withdrawals.withdraw_page`, qui écrit d'abord une demande approuvée deux fois.
 
 ## Options écartées
 
-- **Un trigger qui refuse `archived → withdrawn` sans demande approuvée deux fois.** Ce serait une seconde garantie en base. Mais une dizaine de tests existants retirent une page directement en SQL (numéro réservé, état du document, blocs figés, demandes de publication). Ils devraient tous fabriquer une demande approuvée par deux personnes distinctes. `trg_a_page_immutable` garantit déjà que rien d'autre ne change. Le passage reste réservé au service. À reprendre si Gael veut cette garantie en base.
 - **Une tâche asynchrone d'exécution après l'approbation** : laisserait une demande `approved` et une page `archived` entre les deux, sans gain ; le pack demande une seule transaction.
 - **Tout livrer dans une PR** : plus de 600 lignes.
 
@@ -34,5 +34,5 @@ E12.4b est découpée en deux PR pour rester sous 600 lignes :
 
 - Code : `archiving.services.withdrawal` (`_execute`), `archiving.events.PageWithdrawn`, `archiving.repositories.withdrawals.execute`, `documents.api.mark_page_withdrawn`, `documents.repositories.pages.mark_withdrawn`.
 - Données : une page retirée l'est pour toujours. La demande garde ses dates ; l'empreinte, le numéro et le journal sont conservés.
-- Migration : aucune.
+- Migration : `e12_4b_private_withdrawn_guard` (trigger et fonction ; le downgrade les supprime).
 - Tant qu'E12.4b2 n'est pas fusionnée, aucun handler n'écoute `PageWithdrawn` : une copie publique de la page reste en ligne. **Ne pas livrer E12.4b1 en production sans E12.4b2.**
