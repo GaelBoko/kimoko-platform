@@ -546,7 +546,7 @@ Précisions de la réalisation (E11.7c, pages futures bloquées, ADR 0081) :
 | GET | `/audit/verifications/{id}` | `org_admin` | 200 | Rapport d'une vérification de la chaîne de l'organisation (E2.2b) |
 | GET | `/admin/fixity-reports?from=&outcome=` | `archivist`, `org_admin` | 200 | Résultats d'intégrité (sans contenu) |
 | GET | `/admin/processing-register` | `org_admin` | 200 | Registre des traitements |
-| PUT | `/admin/processing-register` | `org_admin` | 200 | Remplace le registre (If-Match) |
+| PUT | `/admin/processing-register` | `org_admin` | 200 | Remplace tout le registre par différence : corps `{items}`, `If-Match` obligatoire (`428`, `412 VERSION_CONFLICT`), `422 VALIDATION_ERROR` ; `ETag` en réponse ; second facteur exigé (E13.5a, ADR 0096) |
 | GET | `/admin/publication-policies` | `policy.manage` (`org_admin`) | 200 | Règles qui s'appliquent à l'organisation (globales fusionnées avec la dernière version de l'organisation) |
 | PUT | `/admin/publication-policies/{code}` | `policy.manage` (`org_admin`) | 200 | Paramètres propres à l'organisation : crée une **nouvelle version** (idem. A) ; erreurs `POLICY_NOT_WEAKENABLE` 409, `VALIDATION_ERROR` 422, `VERSION_CONFLICT` 412 ; ne peut pas désactiver une règle globale bloquante 🔷 API-12 |
 | GET | `/admin/quality-queue` | `archivist` | 200 | File de reprise : pages au score OCR faible |

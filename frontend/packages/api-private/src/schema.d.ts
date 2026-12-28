@@ -278,6 +278,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/processing-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Registre des traitements de l'organisation active
+         * @description Réservé à `org_admin` avec second facteur. En-tête `ETag` : version du registre.
+         */
+        get: operations["get_processing_register_api_v1_admin_processing_register_get"];
+        /**
+         * Remplacer le registre des traitements (If-Match obligatoire)
+         * @description Remplace tout le registre : lignes ajoutées, modifiées ou supprimées en une transaction. `428` sans `If-Match`, `412 VERSION_CONFLICT` si le registre a changé, `422 VALIDATION_ERROR` (texte vide, aucune catégorie, nom en double). Le journal ne contient que des nombres.
+         */
+        put: operations["replace_processing_register_api_v1_admin_processing_register_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/uploads": {
         parameters: {
             query?: never;
@@ -3138,6 +3162,90 @@ export interface components {
             /** Page Count */
             page_count: number;
         };
+        /**
+         * ProcessingActivityIn
+         * @description Un traitement de données personnelles de l'organisation (une ligne par `name`).
+         */
+        ProcessingActivityIn: {
+            /**
+             * Name
+             * @description Nom du traitement, unique dans le registre.
+             */
+            name: string;
+            /**
+             * Purpose
+             * @description Finalité.
+             */
+            purpose: string;
+            /**
+             * Legal Basis
+             * @description Base légale.
+             */
+            legal_basis: string;
+            /**
+             * Data Categories
+             * @description Catégories de données traitées.
+             */
+            data_categories: string[];
+            /**
+             * Retention
+             * @description Durée de conservation.
+             */
+            retention: string;
+        };
+        /** ProcessingActivityOut */
+        ProcessingActivityOut: {
+            /**
+             * Name
+             * @description Nom du traitement, unique dans le registre.
+             */
+            name: string;
+            /**
+             * Purpose
+             * @description Finalité.
+             */
+            purpose: string;
+            /**
+             * Legal Basis
+             * @description Base légale.
+             */
+            legal_basis: string;
+            /**
+             * Data Categories
+             * @description Catégories de données traitées.
+             */
+            data_categories: string[];
+            /**
+             * Retention
+             * @description Durée de conservation.
+             */
+            retention: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string | null;
+        };
+        /**
+         * ProcessingRegisterIn
+         * @description Le registre complet : il remplace l'existant (ajout, modification, suppression).
+         */
+        ProcessingRegisterIn: {
+            /** Items */
+            items: components["schemas"]["ProcessingActivityIn"][];
+        };
+        /** ProcessingRegisterOut */
+        ProcessingRegisterOut: {
+            /** Items */
+            items: components["schemas"]["ProcessingActivityOut"][];
+        };
         /** PublicationAuthorizeIn */
         PublicationAuthorizeIn: {
             /** Declaration Version */
@@ -4731,6 +4839,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditVerificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_processing_register_api_v1_admin_processing_register_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingRegisterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_processing_register_api_v1_admin_processing_register_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessingRegisterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingRegisterOut"];
                 };
             };
             /** @description Validation Error */

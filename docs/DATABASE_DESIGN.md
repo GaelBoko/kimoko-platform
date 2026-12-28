@@ -135,7 +135,7 @@ Par défaut **aucun** droit ; chaque migration qui crée une table accorde expli
 | `processed_event` | ✔ | ✔ | — | ✔ (purge > 90 j) | |
 | `idempotency_key` | ✔ | ✔ | — | ✔ (purge > 7 j) | |
 | `fixity_check` | ✔ | ✔ | — | — | Ajout seul |
-| `processing_register` | ✔ | ✔ | ✔ | — | |
+| `processing_register` | ✔ | ✔ | ✔ | ✔ | `DELETE` depuis E13.5a (remplacement par différence, ADR 0096) |
 | `invitation` | ✔ | ✔ | ✔ | ✔ (purge des expirées) | `trg_invitation_purge_only` refuse de supprimer une invitation acceptée ou encore valide (E2.4b, `identity.cleanup_invitations`) |
 | `notification` | ✔ | ✔ | colonne `read_at` | ✔ (purge) | `trg_notification_read_once` (lue une fois), `trg_notification_purge_only` (lues depuis plus de 180 jours seulement) ; politiques restrictives « destinataire seul » (E2.6) |
 
@@ -373,6 +373,9 @@ CREATE TABLE app.processing_register (       -- registre des traitements
   updated_by         uuid REFERENCES app.app_user(id)
 );
 CREATE INDEX ix_processing_register_organization_id ON app.processing_register (organization_id);
+-- E13.5a (migration 20261228_E13_5a_processing_register, ADR 0096) : ck_processing_register_{name,purpose,
+-- legal_basis,retention}_not_blank (btrim(col) <> ''), ck_processing_register_data_categories_not_empty
+-- (cardinality > 0), uq_processing_register_org_name UNIQUE (organization_id, name) ; app_rw reçoit DELETE.
 
 CREATE TABLE app.invitation (                -- E1.5e, H-28, ADR 0016
   id                 uuid PRIMARY KEY,

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
 class AuditVerificationOut(BaseModel):
@@ -30,3 +30,40 @@ class AuditVerificationOut(BaseModel):
     reason: Literal["seq_gap", "prev_hash_mismatch", "entry_hash_mismatch"] | None = Field(
         description="Cause de la rupture, si `broken`."
     )
+
+
+_Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+_Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+_Category = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class ProcessingActivityIn(BaseModel):
+    """Un traitement de données personnelles de l'organisation (une ligne par `name`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: _Name = Field(description="Nom du traitement, unique dans le registre.")
+    purpose: _Text = Field(description="Finalité.")
+    legal_basis: _Text = Field(description="Base légale.")
+    data_categories: list[_Category] = Field(
+        min_length=1, max_length=30, description="Catégories de données traitées."
+    )
+    retention: _Text = Field(description="Durée de conservation.")
+
+
+class ProcessingRegisterIn(BaseModel):
+    """Le registre complet : il remplace l'existant (ajout, modification, suppression)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[ProcessingActivityIn] = Field(max_length=200)
+
+
+class ProcessingActivityOut(ProcessingActivityIn):
+    id: UUID
+    updated_at: datetime
+    updated_by: UUID | None
+
+
+class ProcessingRegisterOut(BaseModel):
+    items: list[ProcessingActivityOut]
