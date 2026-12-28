@@ -5,6 +5,7 @@ Plain reads, no rights in the statements: the caller read the document with its 
 
 from __future__ import annotations
 
+# ruff: noqa: S608 - constant SQL, every value is a bound parameter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -12,6 +13,8 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from kimoko.modules.documents.repositories.blocks import NO_LIVE_SOURCE
 
 __all__ = ["CatalogBlock", "CatalogPage", "block_texts", "blocks_of", "pages_of"]
 
@@ -31,7 +34,7 @@ class CatalogBlock:
     id: UUID
     page_id: UUID
     sensitivity: str
-    unsourced: bool  # no `block_source` (INV-8)
+    unsourced: bool  # no `block_source` but to a withdrawn page (INV-8, decision C)
     position: int  # in its page, for the targets of a check result
     file_id: UUID | None = None  # image, PDF or audio blocks
 
@@ -44,7 +47,7 @@ _PAGES = text(
 )
 _BLOCKS = text(
     "SELECT b.id, b.page_id, b.sensitivity::text,"
-    " NOT EXISTS (SELECT 1 FROM app.block_source s WHERE s.block_id = b.id), b.position,"
+    " " + NO_LIVE_SOURCE + ", b.position,"  # decision C: a withdrawn page is no source
     " b.file_id"
     " FROM app.block b"
     " JOIN app.page p ON p.id = b.page_id AND p.organization_id = b.organization_id"

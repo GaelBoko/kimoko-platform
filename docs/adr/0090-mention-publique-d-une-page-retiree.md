@@ -33,7 +33,7 @@ E12.4b2 est découpée en deux PR :
    - Chaque lecture d'un approbateur est journalisée dans sa transaction : `PAGE_QUARANTINE_READ` sur la page, `withdrawal_id`, `document_id` et, pour un fichier, `file_id` (INV-6). Les lectures des autres ne sont pas journalisées : elles ne montrent rien du contenu.
    - Le second facteur est exigé : un approbateur sans lui reçoit `MFA_REQUIRED` plutôt que la page sans contenu (SEC-01, fail closed).
    - Le texte reconnu et les dérivés d'une page retirée restent en `404` pour tous (plus strict que le pack, point ouvert).
-8. **Décision C côté privé (E12.4b3).** Le drapeau `unsourced` des blocs lus dans l'espace privé ignore les sources qui désignent une page `withdrawn` : le bloc s'affiche « Non sourcé », sans écriture. Le même drapeau sert aux transitions de validation (`trust`), qui deviennent plus strictes pour ces blocs.
+8. **Décision C côté privé (E12.4b3).** Le drapeau `unsourced` des blocs lus dans l'espace privé ignore les sources qui désignent une page `withdrawn` : le bloc s'affiche « Non sourcé », sans écriture. Le même drapeau sert aux transitions de validation (`trust`), qui deviennent plus strictes pour ces blocs. La même règle (`documents.repositories.blocks.NO_LIVE_SOURCE`) vaut pour le catalogue d'une demande de publication : le contrôle `sources.unsourced` compte ces blocs comme « Non sourcé ».
 
 ## Options écartées
 
