@@ -1,6 +1,6 @@
 # 0090 — Mention publique d'une page retirée et sources retirées
 
-- Statut : proposé
+- Statut : accepté
 - Date : 28/12/2026
 - Tâche : E12.4b2, E12.4b3
 - Règles concernées : H-02, H-23, INV-1, INV-2, INV-3, INV-6, INV-8, INV-9, ADR 0072 (décision 8), ADR 0073, ADR 0087, ADR 0089
