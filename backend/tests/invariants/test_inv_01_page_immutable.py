@@ -21,6 +21,7 @@ from kimoko.modules.publication.publisher.page_removal import remove_page_from_p
 from kimoko.modules.storage.api import Bucket, S3ObjectStore
 from tests.fixtures.archive_api import ArchiveEnv
 from tests.fixtures.postgres import KimokoPostgres
+from tests.fixtures.withdrawals import withdraw_page
 from tests.integration.documents.test_blocks_api import _call, _text
 from tests.integration.documents.test_pages_api import _delete, _page, _patch
 from tests.integration.identity.test_me_api import ORG_B, _headers
@@ -30,7 +31,7 @@ from tests.integration.publication.test_publication_requests_service import (  #
     world,
 )
 from tests.integration.publication.test_publisher_service import Zone, zone  # noqa: F401
-from tests.invariants._archived import SEALED_A, connection, fails
+from tests.invariants._archived import ORG_A, SEALED_A, USER_A, connection, fails
 
 pytestmark = pytest.mark.docker
 
@@ -61,11 +62,43 @@ async def test_the_only_way_out_of_archived_is_withdrawn_and_it_is_final(conn: a
         "UPDATE app.page SET state = 'withdrawn', title = 'autre' WHERE id = $1",
         SEALED_A,
     )  # nothing else changes with the state (H-02)
-    await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", SEALED_A)
+    await withdraw_page(conn, SEALED_A)
     await fails(
         conn, "page_sealed", "UPDATE app.page SET state = 'archived' WHERE id = $1", SEALED_A
     )
     await fails(conn, "page_sealed", "DELETE FROM app.page WHERE id = $1", SEALED_A)
+
+
+async def test_a_page_is_withdrawn_only_with_a_request_approved_twice(conn: asyncpg.Connection):
+    """H-02, ADR 0089: `trg_page_withdrawn_approved`, a second guarantee besides the service."""
+    withdraw = "UPDATE app.page SET state = 'withdrawn' WHERE id = $1"
+    insert = (
+        "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code, reason_text,"
+        " public_notice, requested_by, approved_by_admin, approved_by_admin_at,"
+        " approved_by_archivist, approved_by_archivist_at, cancelled_at)"
+        " VALUES ($1, $2, $3, 'legal_obligation', 'Motif fictif', 'Page retirée', $4, $4, now(),"
+        " $5::uuid, CASE WHEN $5::uuid IS NULL THEN NULL ELSE now() END, $6)"
+    )
+    other = await conn.fetchval(
+        "SELECT id FROM app.app_user WHERE id <> $1 ORDER BY id LIMIT 1", USER_A
+    )
+    await fails(conn, "withdrawal_not_approved", withdraw, SEALED_A)  # no request
+    cancelled = await conn.fetchval("SELECT now()")
+    await conn.execute(insert, new_id(), ORG_A, SEALED_A, USER_A, other, cancelled)
+    await fails(conn, "withdrawal_not_approved", withdraw, SEALED_A)  # approved twice, cancelled
+    request = new_id()
+    await conn.execute(insert, request, ORG_A, SEALED_A, USER_A, None, None)
+    await fails(conn, "withdrawal_not_approved", withdraw, SEALED_A)  # one approval only
+    await conn.execute(
+        "UPDATE app.page_withdrawal SET approved_by_archivist = $2,"
+        " approved_by_archivist_at = now() WHERE id = $1",
+        request, other,
+    )  # fmt: skip
+    await conn.execute(withdraw, SEALED_A)  # both approvals: the service then sets `executed_at`
+    assert (
+        await conn.fetchval("SELECT state::text FROM app.page WHERE id = $1", SEALED_A)
+        == "withdrawn"
+    )
 
 
 async def test_through_the_api_an_archived_page_and_its_blocks_no_longer_change(

@@ -1,7 +1,7 @@
 """E12.4c: the cryptographic erasure of a withdrawn page and of what was derived from it (H-02).
 
 Revision ID: e12_4c_private_crypto_shred
-Revises: e12_4a_private_page_withdrawal
+Revises: e12_4b_private_withdrawn_guard
 Create Date: 2026-12-28
 
 DATABASE_DESIGN.md §10 (`page_key`), §14 (`page_text`, `block_derivative`); ADR 0091. The shred
@@ -29,7 +29,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "e12_4c_private_crypto_shred"
-down_revision: str | Sequence[str] | None = "e12_4a_private_page_withdrawal"
+down_revision: str | Sequence[str] | None = "e12_4b_private_withdrawn_guard"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

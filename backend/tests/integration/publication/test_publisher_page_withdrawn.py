@@ -21,6 +21,7 @@ from kimoko.core.jobs import JobResources
 from kimoko.modules.archiving.api import PageWithdrawn
 from kimoko.modules.publication.publisher import handlers
 from tests.fixtures.identity import owner_connection
+from tests.fixtures.withdrawals import withdraw_page
 from tests.integration.documents.test_blocks_api import _text
 from tests.integration.identity.test_me_api import ORG_B
 from tests.integration.publication.test_publication_requests_service import (  # noqa: F401
@@ -68,19 +69,23 @@ async def _online(world: World, zone: Zone, *pages: str) -> tuple[UUID, list[UUI
 
 async def _withdraw(world: World, page_id: UUID) -> UUID:
     """What the second approval leaves (ADR 0089): an executed request, the page `withdrawn`."""
-    withdrawal_id = new_id()
     people = world.people
-    await world.sql(
-        "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code, reason_text,"
-        " public_notice, requested_by, approved_by_admin, approved_by_admin_at,"
-        " approved_by_archivist, approved_by_archivist_at, executed_at) VALUES ($1, $2, $3,"
-        " 'personal_data', 'Une personne demande l''effacement.', $4, $5, $6, now(), $7, now(),"
-        " now())",
-        withdrawal_id, ORG_B, page_id, NOTICE,
-        people["sub-ben"], people["sub-dan"], people["sub-cleo"],
-    )  # fmt: skip
-    await world.sql("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", page_id)
-    return withdrawal_id
+    conn = await owner_connection(world.pg)
+    try:
+        async with conn.transaction():
+            await conn.execute("SELECT set_config('app.current_org_id', $1, true)", str(ORG_B))
+            return await withdraw_page(
+                conn,
+                page_id,
+                reason_code="personal_data",
+                reason_text="Une personne demande l'effacement.",
+                public_notice=NOTICE,
+                requested_by=people["sub-ben"],
+                approved_by_admin=people["sub-dan"],
+                approved_by_archivist=people["sub-cleo"],
+            )
+    finally:
+        await conn.close()
 
 
 def _received(page_id: UUID, withdrawal_id: UUID, zone: Zone | None, document: UUID) -> Any:
