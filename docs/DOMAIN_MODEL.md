@@ -861,6 +861,8 @@ Réalisation (E12.1c1, ADR 0085) : l'historique d'une publication se consulte pa
 - **Effets** : signalement dans la file de l'**organisation émettrice** ; traitement par l'org_admin (résolution écrite) ; peut conduire à une suspension ou un retrait.
 - **Historique** : `REPORTED`.
 
+Réalisation du traitement (E12.2b, ADR 0086) : l'`org_admin` (`publication.report.handle`, second facteur) lit la file de son organisation, sans jamais voir le contact, puis traite chaque signalement **une fois** : résolution écrite (10 à 1000 caractères), action `none`, `suspend` ou `withdraw`. Dans une transaction, le signalement est fermé, le contact effacé (SEC-16), le journal `PUBLICATION_REPORT_HANDLED` écrit sans texte, et la publication suspendue ou retirée par le même chemin qu'au §9.15, la résolution servant de motif (historique `SUSPENDED` ou `WITHDRAWN`). Si la publication ne peut pas changer d'état, rien n'est écrit et le signalement reste ouvert.
+
 Réalisation (E12.2a, ADR 0086) : le portail obtient un jeton anti-robot (`GET /public/v1/reports/challenge`), le visiteur envoie son signalement (`POST /public/v1/reports`, réponse toujours `202`) ; seul un signalement sur ce que le portail montre est écrit dans `pub.incoming_report`. Toutes les 5 minutes, le publisher le range dans `publication_report` de l'organisation émettrice (contact chiffré, message tel qu'écrit), écrit l'historique `REPORTED` et le journal `PUBLICATION_REPORTED` (sans message ni contact), avertit chaque `org_admin` (notification `publication_reported`), puis supprime la ligne publique. Le traitement (résolution, suspension, retrait, effacement du contact) vient en E12.2b.
 
 ### 9.17 Retirer exceptionnellement une page archivée (H-02)

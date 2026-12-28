@@ -1,8 +1,8 @@
-# 0086 — Signalement d'un contenu public : réception et relève
+# 0086 — Signalement d'un contenu public : réception, relève et traitement
 
 - Statut : proposé
 - Date : 27/12/2026
-- Tâche : E12.2a (E12.2a1, E12.2a2)
+- Tâche : E12.2a (E12.2a1, E12.2a2), E12.2b
 - Règles concernées : INV-3, INV-5, INV-6, INV-9, H-12, ARCH-07, DB-13, SEC-16, API-18 ; ADR 0074, 0084
 
 ## Contexte
@@ -21,7 +21,9 @@ E12.2 est découpée : **E12.2a** livre la réception (**E12.2a1** : table publi
 6. **Relève.** Tâche périodique `publication.collect_incoming_reports` (file `publication`, toutes les 5 minutes, verrou de même nom, worker `publisher`). Par lot de 200, dans l'ordre d'arrivée : création de `app.publication_report` (même identifiant, `ON CONFLICT DO NOTHING` : rejouable), contact **scellé** par la clé de l'organisation (DB-13, contexte lié à l'identifiant du signalement), message **en clair**, puis suppression de la ligne publique. Une ligne dont la publication n'existe plus en privé est supprimée sans suite (journal technique avec identifiants seulement).
 7. **Traces.** Dans la transaction de création : évènement d'historique `REPORTED`, opération d'audit **`PUBLICATION_REPORTED`** (nouvelle, ajoutée au catalogue), notification de chaque `org_admin` de l'organisation par le nouveau type **`publication_reported`**. Le message et le contact n'entrent ni dans l'historique, ni dans le journal, ni dans la notification : seulement le motif, le numéro de page, et deux booléens (`has_message`, `has_contact`).
 8. **Droits.** `pub.incoming_report` : `INSERT` seul pour `public_reader` ; `SELECT` et `DELETE` seuls pour `publisher_writer` (les privilèges par défaut d'E0.6 sont révoqués explicitement). `app.publication_report` : RLS (`ENABLE`, `FORCE`, `tenant_isolation`) ; `app_rw` a `SELECT`, `INSERT` et `UPDATE` sur les seules colonnes de traitement (`handled_by`, `handled_at`, `resolution`, `reporter_contact_enc`), ni `DELETE` ni `TRUNCATE`.
-9. **Purge à trois ans (SEC-16) reportée.** Elle demande l'effacement de `reporter_contact_enc` (colonne déjà modifiable par `app_rw`) ; la tâche sera ajoutée avec le traitement (E12.2b) ou en E13.
+9. **Purge à trois ans (SEC-16) reportée.** Elle demande la suppression des signalements de plus de trois ans, que `app_rw` ne peut pas faire (aucun `DELETE`) : une tâche dédiée et ses droits viendront en E13 ou E15. Le contact, lui, est effacé dès le traitement (décision 10).
+
+10. **Traitement par l'organisation (E12.2b).** Permission `publication.report.handle` (administrateur de l'organisation, second facteur ; règle `PublicationReportRule`). `GET /api/v1/publication-reports?state=open|handled` : la file, les plus anciens d'abord, paginée par curseur ; le droit est dans la requête (INV-4) : tout autre membre obtient une liste vide. La réponse donne le motif, le numéro de page et le message, **jamais le contact**. `POST /api/v1/publication-reports/{id}/resolve` (`Idempotency-Key` obligatoire) : corps `{resolution, action}`, résolution écrite de 10 à 1000 caractères, action `none`, `suspend` ou `withdraw` ; tout autre appelant : `404`. Dans **une seule transaction** : le signalement verrouillé, traité une fois (`409 REPORT_ALREADY_HANDLED`, nouveau code), `handled_by`, `handled_at`, `resolution` écrits, **contact effacé** (`reporter_contact_enc = NULL`, SEC-16), journal `PUBLICATION_REPORT_HANDLED` (identifiants, motif choisi par le visiteur, action, longueur de la résolution ; jamais le message, le contact ni la résolution), et pour `suspend` ou `withdraw` la publication déplacée par le même chemin que `POST /publications/{id}/suspend|withdraw` (mêmes droits, historique, journal, évènement), **la résolution servant de motif**. Si la publication ne peut pas changer d'état (`409 PUBLICATION_INVALID_TRANSITION`), rien n'est écrit et le signalement reste ouvert. Réponse `200 {id, publication_id, action, handled_at, handled_by, publication_state}`.
 
 ## Options écartées
 
@@ -30,10 +32,12 @@ E12.2 est découpée : **E12.2a** livre la réception (**E12.2a1** : table publi
 - **`404` pour une publication inconnue** : révèle ce qui existe (INV-9).
 - **Message chiffré** : il doit être lu par l'organisation pour traiter le signalement et ne désigne pas le visiteur ; seul le contact est une donnée personnelle.
 - **Relève à chaque requête** : ferait écrire `public-api` dans la zone privée, interdit (INV-3).
+- **Traiter le signalement puis appeler l'action dans une seconde transaction** (E12.2b) : un échec de la suspension laisserait un signalement fermé sans effet ; une seule transaction garde les deux ensemble.
+- **Une seconde saisie du motif** pour l'action : double saisie pour l'administrateur ; la résolution écrite est déjà le motif.
 
 ## Conséquences
 
-- Code : `public_api/report_challenge.py`, `public_api/routers/reports.py`, `public_api/repositories/reports.py` ; `publication/publisher/reports.py` et sa tâche ; façade `identity.api.organization_administrators`.
+- Code : `public_api/report_challenge.py`, `public_api/routers/reports.py`, `public_api/repositories/reports.py` ; `publication/publisher/reports.py` et sa tâche ; façade `identity.api.organization_administrators`. E12.2b : `publication/domain/reports.py`, `repositories/report_queue.py`, `services/reports.py` ; `services/lifecycle.py` expose `moderate` et `move_by_member` (suspension ou retrait dans la transaction de l'appelant) ; nouveau code d'erreur `REPORT_ALREADY_HANDLED` (409). Aucune migration en E12.2b.
 - Migrations : `e12_2a_public_incoming_report` (publique) et `e12_2a_private_publication_report` (privée, type `app.report_reason`). Réversibles. La migration publique est livrée avec E12.2a1, la migration privée avec E12.2a2 (seule la relève l'utilise). La migration privée a pour parent `e11_3a_private_repr_block`, comme celle d'E12.1c2 (`e12_1c2_private_pub_options`) : elle sera rattachée à `e12_1c2_private_pub_options` une fois E12.1c2 fusionnée (`down_revision` et tête attendue dans `tests/integration/migrations/test_migrations.py`).
 - Infrastructure : variable `REPORT_CHALLENGE_KEY_FILE` et secret `report_challenge_key` (`infra/compose/docker-compose.yml`, `docker-compose.prod.yml`, `.env.example`, `scripts/gen-dev-secrets.sh`) ; en production, créer `/etc/kimoko/secrets/report_challenge_key` avant la mise à jour, sinon `public-api` ne démarre pas.
 - Nonces mémorisés en mémoire : avec plusieurs processus `public-api`, un jeton pourrait servir une fois par processus ; la limite de débit par IP reste la borne. Un registre partagé sera à prévoir si `public-api` passe à plusieurs instances.

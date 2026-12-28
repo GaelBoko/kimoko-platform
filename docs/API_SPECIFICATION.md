@@ -516,6 +516,12 @@ Précisions de la réalisation (E11.7c, pages futures bloquées, ADR 0081) :
 - **`GET /publications/{id}/history?cursor=&limit=`.** `{ items, next_cursor }`, entrées `{ id, event, actor_id, occurred_at, details }` de cette publication seule, ordre chronologique (`occurred_at`, `id`, R17), pagination par curseur. La clé `details.reason` (motif d'un retrait ou d'une suspension) est retirée pour qui n'a pas `publication.authorize` sur le document ; ces lecteurs voient l'évènement sans motif.
 - **À venir en E12.1c2** : `PATCH /publications/{id}` (`expires_at`, `download_terms`), non réalisé en E12.1c1.
 
+**Précisions de la réalisation (E12.2b, ADR 0086).**
+
+- **Droit** : `publication.report.handle`, l'`org_admin` seul, avec second facteur (`403 MFA_REQUIRED` sans lui).
+- **`GET /publication-reports?state=open|handled&cursor=&limit=`.** `state` vaut `open` par défaut ; autre valeur : `422 VALIDATION_ERROR`. `{ items, next_cursor }`, les plus anciens d'abord (`created_at`, `id`), paginés par curseur. Chaque élément : `id`, `publication_id`, `page_number`, `reason`, `message` (tel que le visiteur l'a écrit, DB-13), `created_at`, `handled_at`, `handled_by`, `resolution`. **Le contact n'est jamais rendu.** Le droit est dans la requête (INV-4) : tout autre membre, ou une autre organisation, obtient une liste vide.
+- **`POST /publication-reports/{id}/resolve`.** `Idempotency-Key` obligatoire (`428`). Corps `{ resolution, action }` : `resolution` de 10 à 1000 caractères après `strip` (`422 VALIDATION_ERROR`, champ `resolution`), `action` parmi `none`, `suspend`, `withdraw`. Tout autre appelant, ou un signalement inconnu : `404`. Déjà traité : `409 REPORT_ALREADY_HANDLED`. Dans une transaction : signalement traité (`handled_by`, `handled_at`, `resolution`), **contact effacé** (SEC-16), journal `PUBLICATION_REPORT_HANDLED` (`publication_id`, `reason`, `action`, `resolution_length` ; jamais le message, le contact ni la résolution) ; pour `suspend` ou `withdraw`, la publication change d'état comme par `POST /publications/{id}/suspend|withdraw`, la résolution servant de motif. Transition impossible : `409 PUBLICATION_INVALID_TRANSITION`, rien n'est écrit, le signalement reste ouvert. Réponse `200 { id, publication_id, action, handled_at, handled_by, publication_state }` (`publication_state` : `null` pour `none`).
+
 `suspend` et `resume` sont aussi accessibles au `platform_operator` via `/platform/publications/{id}/suspend|resume` (contexte de plateforme, sans contenu privé) 🔷 API-11.
 
 ### 8.10 Synchronisation hors connexion (P11)
@@ -1069,7 +1075,7 @@ Précisions de la réalisation (E12.2a, ADR 0086) :
 - **Jeton** : `GET /public/v1/reports/challenge` → `200 { "challenge_token" }`, `Cache-Control: no-store`. Jeton signé (HMAC-SHA256 : date d'émission et nonce aléatoire) par une clé propre à `public-api` (`REPORT_CHALLENGE_KEY_FILE`) ; aucune clé partagée avec la zone privée, aucun service tiers. Il se dépense **une fois**, entre 3 secondes et 30 minutes après son émission (nonces dépensés gardés en mémoire de l'instance, comme le débit, ADR 0074).
 - **Refus** : `400 REPORT_CHALLENGE_INVALID` si l'en-tête `Origin` n'est pas celle du portail (`KIMOKO_PUBLIC_URL`), ou si le jeton est absent, faux, trop jeune, trop vieux ou déjà dépensé. Corps mal formé : `422` (`publication` de la forme `{org}/{slug}`, `page_number` ≥ 1 facultatif, `reason` parmi `illegal`, `personal_data`, `rights`, `error`, `other`, `message` ≤ 4000 caractères et `contact` ≤ 320, facultatifs ; champ inconnu refusé).
 - **Réponse** : `202 { "received": true }`, identique que la publication et la page existent ou non. Seul un signalement sur une publication active et non échue (et, si `page_number` est donné, sur une de ses pages qui n'est pas une mention de retrait) est écrit dans `pub.incoming_report` (INV-9) ; message et contact vides sont enregistrés `null`. Ni le message ni le contact ne sont journalisés.
-- **Relève** (E12.2a2) : la tâche `publication.collect_incoming_reports` du publisher (toutes les 5 minutes) range chaque signalement dans `app.publication_report` de l'organisation émettrice (même `id`, contact chiffré, DB-13), écrit l'historique `REPORTED`, le journal `PUBLICATION_REPORTED` et une notification `publication_reported` à chaque `org_admin`, puis supprime la ligne publique. Le traitement par l'`org_admin` (`/publication-reports`) vient en E12.2b.
+- **Relève** (E12.2a2) : la tâche `publication.collect_incoming_reports` du publisher (toutes les 5 minutes) range chaque signalement dans `app.publication_report` de l'organisation émettrice (même `id`, contact chiffré, DB-13), écrit l'historique `REPORTED`, le journal `PUBLICATION_REPORTED` et une notification `publication_reported` à chaque `org_admin`, puis supprime la ligne publique. Le traitement par l'`org_admin` (`/publication-reports`) vient en E12.2b (précisions au §8.9).
 
 ### 10.4 Limitation de débit (indicative, paramétrable)
 
@@ -1177,6 +1183,7 @@ Constantes dans `backend/src/kimoko/core/errors.py` ; libellés dans les catalog
 | `PUBLICATION_INVALID_TRANSITION` | 409 | Transition de publication interdite |
 | `CHECK_NOT_OVERRIDABLE` | 409 | Décision humaine sur autre chose qu'un `uncertain` |
 | `POLICY_NOT_WEAKENABLE` | 409 | Une organisation désactive une règle bloquante ou active une règle globale inactive |
+| `REPORT_ALREADY_HANDLED` | 409 | Signalement déjà traité (E12.2b, ADR 0086) |
 | `WITHDRAWAL_ALREADY_OPEN` | 409 | Demande de retrait déjà ouverte |
 | `WITHDRAWAL_ALREADY_EXECUTED` | 409 | Retrait déjà exécuté |
 | `WITHDRAWAL_APPROVAL_INVALID` | 403 | Approbation invalide (DOM-14) |

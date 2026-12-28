@@ -29,6 +29,7 @@
   "errors.ARCHIVE_TOKEN_STALE.title": "The page has changed since the preview",
   "errors.BULK_ORDER_INVALID.title": "Pages must be archived in the displayed order",
   "errors.POLICY_NOT_WEAKENABLE.title": "An organisation cannot weaken a check rule",
+  "errors.REPORT_ALREADY_HANDLED.title": "This report has already been handled",
   "errors.CHECK_NOT_OVERRIDABLE.title": "Only an uncertain check can receive a human decision",
   "errors.CONSENT_ALREADY_REVOKED.title": "This consent is already revoked",
   "errors.CONSENT_PROOF_REQUIRED.title": "A proof of consent is required",

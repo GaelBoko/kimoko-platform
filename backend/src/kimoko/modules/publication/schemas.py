@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
+from kimoko.modules.publication.domain.reports import ReportReason
+
 __all__ = [
     "PublicationRequestIn",
     "PublicationRequestListOut",
@@ -213,6 +215,42 @@ class PublicationHistoryEntryOut(BaseModel):
 class PublicationHistoryOut(BaseModel):
     items: list[PublicationHistoryEntryOut]
     next_cursor: str | None
+
+
+class PublicationReportOut(BaseModel):
+    """A report of the queue (E12.2b). The message is the visitor's, as written (DB-13); the
+    contact is never given (sealed, then erased once handled, SEC-16)."""
+
+    id: UUID
+    publication_id: UUID
+    page_number: int | None
+    reason: ReportReason
+    message: str | None
+    created_at: datetime
+    handled_at: datetime | None
+    handled_by: UUID | None
+    resolution: str | None
+
+
+class PublicationReportListOut(BaseModel):
+    items: list[PublicationReportOut]
+    next_cursor: str | None
+
+
+class PublicationReportResolveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    resolution: str  # 10 to 1000 characters once trimmed; the reason of `suspend` or `withdraw`
+    action: Literal["none", "suspend", "withdraw"]
+
+
+class PublicationReportResolvedOut(BaseModel):
+    id: UUID
+    publication_id: UUID
+    action: Literal["none", "suspend", "withdraw"]
+    handled_at: datetime
+    handled_by: UUID
+    publication_state: _PublicationStateValue | None  # after the action; null for `none`
 
 
 class PublicationPageRecheckOut(BaseModel):

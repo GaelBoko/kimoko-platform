@@ -1489,6 +1489,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publication-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * File des signalements de l'organisation (H-12)
+         * @description Réservé à l'administrateur de l'organisation (`publication.report.handle`) ; tout autre membre reçoit une liste vide. `state` : `open` (par défaut) ou `handled`. Les plus anciens d'abord, paginés par curseur. Le contact du visiteur n'est jamais rendu.
+         */
+        get: operations["list_publication_reports_api_v1_publication_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publication-reports/{report_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Traiter un signalement (H-12, SEC-16)
+         * @description `Idempotency-Key` obligatoire (`428`). Réservé à l'administrateur de l'organisation ; tout autre appelant : `404`. Corps `{ resolution, action }` : résolution écrite de 10 à 1000 caractères (`422 VALIDATION_ERROR`), action `none`, `suspend` ou `withdraw`. Pour `suspend` et `withdraw`, la résolution sert de motif et la publication change d'état dans la même transaction (`409 PUBLICATION_INVALID_TRANSITION` sinon, le signalement reste ouvert). Un signalement déjà traité : `409 REPORT_ALREADY_HANDLED`. Le contact du visiteur est effacé.
+         */
+        post: operations["resolve_publication_report_api_v1_publication_reports__report_id__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/files/content/{token}": {
         parameters: {
             query?: never;
@@ -3416,6 +3456,90 @@ export interface components {
             global_version: number;
             /** Can Disable */
             can_disable: boolean;
+        };
+        /** PublicationReportListOut */
+        PublicationReportListOut: {
+            /** Items */
+            items: components["schemas"]["PublicationReportOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * PublicationReportOut
+         * @description A report of the queue (E12.2b). The message is the visitor's, as written (DB-13); the
+         *     contact is never given (sealed, then erased once handled, SEC-16).
+         */
+        PublicationReportOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Publication Id
+             * Format: uuid
+             */
+            publication_id: string;
+            /** Page Number */
+            page_number: number | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "illegal" | "personal_data" | "rights" | "error" | "other";
+            /** Message */
+            message: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Handled At */
+            handled_at: string | null;
+            /** Handled By */
+            handled_by: string | null;
+            /** Resolution */
+            resolution: string | null;
+        };
+        /** PublicationReportResolveIn */
+        PublicationReportResolveIn: {
+            /** Resolution */
+            resolution: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "none" | "suspend" | "withdraw";
+        };
+        /** PublicationReportResolvedOut */
+        PublicationReportResolvedOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Publication Id
+             * Format: uuid
+             */
+            publication_id: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "none" | "suspend" | "withdraw";
+            /**
+             * Handled At
+             * Format: date-time
+             */
+            handled_at: string;
+            /**
+             * Handled By
+             * Format: uuid
+             */
+            handled_by: string;
+            /** Publication State */
+            publication_state: ("published" | "suspended" | "withdrawn" | "expired") | null;
         };
         /** PublicationRequestCan */
         PublicationRequestCan: {
@@ -7145,6 +7269,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicationHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_publication_reports_api_v1_publication_reports_get: {
+        parameters: {
+            query?: {
+                state?: string;
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationReportListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_publication_report_api_v1_publication_reports__report_id__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicationReportResolveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationReportResolvedOut"];
                 };
             };
             /** @description Validation Error */
