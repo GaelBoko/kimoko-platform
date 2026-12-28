@@ -5,7 +5,8 @@ rows. `write_publication` makes `pub` hold exactly the given content of one publ
 longer in it lose their blocks, search entry and row (children before parents, no cascade, ADR
 0066); the blocks of a page are written again, with new ids. No RLS on `pub` (public data, ADR
 0066). `add_page` writes one future page into an active publication and leaves the others (E11.7b,
-ADR 0080). The caller sets the clock (`updated_at`, `datestamp`: `core.clock`, never `now()`).
+ADR 0080); `remove_page` takes one page out of it (E12.3, ADR 0087). The caller sets the clock
+(`updated_at`, `datestamp`: `core.clock`, never `now()`).
 """
 
 # ruff: noqa: S608 - constant SQL, every value is a bound parameter
@@ -40,6 +41,7 @@ __all__ = [
     "mark_republished",
     "page_id_by_number",
     "publication_is_active",
+    "remove_page",
     "update_options",
     "withdraw_publication",
     "write_publication",
@@ -238,6 +240,38 @@ async def mark_republished(session: AsyncSession, publication_id: UUID, *, at: d
     `at`, so an incremental harvest that saw the deletion sees the record come back."""
     params = {"publication_id": publication_id, "at": at}
     await session.execute(_TOUCH_PUBLICATION, params)
+    await session.execute(_TOUCH_OAI, params)
+
+
+# One page out of its publication (E12.3): children first; the erratum links to its number
+# follow the rule of the assembly (ADR 0072, decision 8: both pages in the publication, the
+# latest erratum still there), so `publisher rebuild` makes the same rows.
+_REMOVE_PAGE: Final = (
+    text("DELETE FROM pub.search_entry WHERE page_id = :page_id"),
+    text("DELETE FROM pub.block WHERE page_id = :page_id"),
+    text("DELETE FROM pub.page WHERE id = :page_id AND publication_id = :publication_id"),
+    text(
+        "UPDATE pub.page SET corrects_page_number = NULL"
+        " WHERE publication_id = :publication_id AND corrects_page_number = :number"
+    ),
+    text(
+        "UPDATE pub.page p SET errata_page_number = (SELECT max(e.number) FROM pub.page e"
+        " WHERE e.publication_id = :publication_id AND e.corrects_page_number = p.number)"
+        " WHERE p.publication_id = :publication_id AND p.errata_page_number = :number"
+    ),
+)
+
+
+async def remove_page(
+    session: AsyncSession, publication_id: UUID, page_id: UUID, number: int, *, at: datetime
+) -> None:
+    """One page of an active publication removed (a revoked consent, E12.3): its search entry,
+    blocks and row go, no notice takes its number, the erratum links to it follow, the page
+    count is recounted, `updated_at` and the OAI datestamp move on. Idempotent."""
+    params = {"publication_id": publication_id, "page_id": page_id, "number": number, "at": at}
+    for statement in _REMOVE_PAGE:
+        await session.execute(statement, params)
+    await session.execute(_RECOUNT, params)
     await session.execute(_TOUCH_OAI, params)
 
 

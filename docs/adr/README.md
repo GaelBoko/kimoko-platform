@@ -99,7 +99,8 @@
 | 0083 | Retrait et expiration d'une publication | accepté | E12.1a | [0083-retrait-et-expiration-d-une-publication.md](0083-retrait-et-expiration-d-une-publication.md) |
 | 0084 | Suspension et reprise d'une publication | accepté | E12.1b | [0084-suspension-et-reprise-d-une-publication.md](0084-suspension-et-reprise-d-une-publication.md) |
 | 0085 | Lecture et modification d'une publication | proposé | E12.1c | [0085-lecture-et-modification-d-une-publication.md](0085-lecture-et-modification-d-une-publication.md) |
-| 0086 | Signalement d'un contenu public : réception, relève et traitement | proposé | E12.2a1, E12.2a2, E12.2b | [0086-signalement-public.md](0086-signalement-public.md) |
+| 0086 | Signalement d'un contenu public : réception, relève et traitement | accepté | E12.2a1, E12.2a2, E12.2b | [0086-signalement-public.md](0086-signalement-public.md) |
+| 0087 | Retrait d'une page après la révocation d'un consentement | accepté | E12.3 | [0087-retrait-d-une-page-apres-revocation-d-un-consentement.md](0087-retrait-d-une-page-apres-revocation-d-un-consentement.md) |
 | 0088 | Demande de retrait d'une page archivée et double validation | accepté | E12.4a | [0088-demande-de-retrait-d-une-page-et-double-validation.md](0088-demande-de-retrait-d-une-page-et-double-validation.md) |
 | 0089 | Exécution du retrait d'une page archivée | accepté | E12.4b | [0089-execution-du-retrait-d-une-page.md](0089-execution-du-retrait-d-une-page.md) |
 

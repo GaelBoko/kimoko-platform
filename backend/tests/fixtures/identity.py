@@ -50,6 +50,11 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute(
                 "ALTER TABLE app.page_key DISABLE TRIGGER trg_a_page_key_no_delete_truncate"
             )
+            # A withdrawal request is kept for ever (E12.4a): only the reset empties it.
+            await conn.execute(
+                "ALTER TABLE app.page_withdrawal"
+                " DISABLE TRIGGER trg_a_page_withdrawal_no_delete_truncate"
+            )
             # Same for the invitations still valid or accepted (E2.4b): the purge keeps them.
             await conn.execute(
                 "ALTER TABLE app.invitation DISABLE TRIGGER trg_invitation_purge_only"
@@ -70,7 +75,8 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("TRUNCATE app.notification")
             # No DELETE on a file record (E3.1).
             await conn.execute(
-                "TRUNCATE app.publication_report,"  # E12.2a
+                "TRUNCATE app.page_withdrawal,"  # E12.4a
+                " app.publication_report,"  # E12.2a
                 " app.publication_history, app.public_representation,"  # E11.2a
                 " app.publication_page, app.publication,"
                 " app.publication_check_result, app.publication_check_run,"  # E10.1
@@ -114,6 +120,10 @@ async def _clean(pg: KimokoPostgres) -> None:
             )
             await conn.execute(
                 "ALTER TABLE app.page_key ENABLE TRIGGER trg_a_page_key_no_delete_truncate"
+            )
+            await conn.execute(
+                "ALTER TABLE app.page_withdrawal"
+                " ENABLE TRIGGER trg_a_page_withdrawal_no_delete_truncate"
             )
             await conn.execute("ALTER TABLE app.audit_log ENABLE TRIGGER trg_a_append_only")
             await conn.execute(

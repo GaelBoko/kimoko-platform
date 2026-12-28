@@ -1,6 +1,6 @@
 # 0086 — Signalement d'un contenu public : réception, relève et traitement
 
-- Statut : proposé
+- Statut : accepté
 - Date : 27/12/2026
 - Tâche : E12.2a (E12.2a1, E12.2a2), E12.2b
 - Règles concernées : INV-3, INV-5, INV-6, INV-9, H-12, ARCH-07, DB-13, SEC-16, API-18 ; ADR 0074, 0084
