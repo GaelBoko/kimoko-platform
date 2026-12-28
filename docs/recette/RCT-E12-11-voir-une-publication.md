@@ -19,6 +19,11 @@ publication.
 Aucun bouton pour retirer, suspendre, reprendre ou modifier une publication (E12.5b à E12.5d). La
 suspension, la reprise et le retrait se font ici par l'API.
 
+Le retrait à l'écran (E12.5b) est vérifié par
+[RCT-E12-14](RCT-E12-14-retirer-une-publication-a-l-ecran.md). À partir de cette version,
+« Retirer la publication » apparaît aux personnes qui peuvent retirer : ne pas noter KO son
+apparition aux étapes 2, 6, 7 et 11.
+
 ## Prérequis
 
 - [RCT-00](RCT-00-preparer-le-poste.md) et [RCT-E1-02](RCT-E1-02-amorcer-installation.md) jouées ;
