@@ -13,17 +13,16 @@ import { PublicationError, refusal } from "./errors";
 import { KeepFocus, secondFactorButton } from "./KeepFocus";
 import type { Action, Outcome } from "./portal";
 import {
-  latestKey,
   type Publication,
   publicationsKey,
   type PublicationSummary,
   requestKey,
+  type PublicationVersion,
   type RequestVersion,
+  useRereadPublication,
 } from "./queries";
 import { ReasonDialog } from "./ReasonDialog";
 
-/** In the order of their buttons. */
-const ACTIONS: Action[] = ["resume", "suspend", "withdraw"];
 /** What the dialog says of each. */
 const EFFECTS: Record<Action, string[]> = {
   resume: ["copy", "checks", "future"],
@@ -49,17 +48,7 @@ function useSend(documentId: string, onOutcome: (outcome: Outcome) => void) {
   // Forgotten, not only read again: the reason of a past suspension is not the one in force.
   const forgetReason = (id: string) =>
     queryClient.removeQueries({ queryKey: ["publication-event", org, id] });
-  // Not awaited: the dialog does not wait for reads that the network may hold.
-  const readAgain = (requestId: string) => {
-    for (const queryKey of [
-      publicationsKey(org, documentId),
-      ["publication", org],
-      requestKey(org, requestId),
-      latestKey(org, documentId),
-    ]) {
-      void queryClient.invalidateQueries({ queryKey });
-    }
-  };
+  const readAgain = useRereadPublication(documentId);
   const send = useMutation({
     retry: false,
     networkMode: "always",
@@ -89,16 +78,13 @@ function useSend(documentId: string, onOutcome: (outcome: Outcome) => void) {
         publicationsKey(org, documentId),
         (known) => (known?.id === id ? { ...known, ...over } : known),
       );
-      queryClient.setQueryData<{ record: Publication; etag: string }>(
-        ["publication", org, id],
-        (known) => {
-          if (known === undefined) return known;
-          // Options change in both active states: the request stays readable meanwhile.
-          const update = action !== "withdraw" && known.record.can.update;
-          const can = { update, withdraw: false, suspend: false, resume: false };
-          return { ...known, record: { ...known.record, ...over, can } };
-        },
-      );
+      queryClient.setQueryData<PublicationVersion>(["publication", org, id], (known) => {
+        if (known === undefined) return known;
+        // Options change in both active states: the request stays readable meanwhile.
+        const update = action !== "withdraw" && known.record.can.update;
+        const can = { update, withdraw: false, suspend: false, resume: false };
+        return { etag: "", record: { ...known.record, ...over, can } };
+      });
       queryClient.setQueryData<RequestVersion>(
         requestKey(org, request_id),
         (known) => known && { ...known, record: { ...known.record, state } },
@@ -118,7 +104,7 @@ function useSend(documentId: string, onOutcome: (outcome: Outcome) => void) {
 }
 
 /** Where a refusal is said, and how. */
-function refusalOf(error: unknown): {
+export function refusalOf(error: unknown): {
   where: "field" | "dialog" | "section" | "mfa";
   key: string;
   retry?: boolean;
@@ -165,7 +151,7 @@ export function useLifecycle({
   refusedRef: RefObject<HTMLElement>;
   /** What the section is to say; null when a new action starts. */
   onOutcome: (outcome: Outcome | null) => void;
-}): { buttons: ReactNode[]; dialog: ReactNode } {
+}): { buttons: Record<Action, ReactNode>; dialog: ReactNode } {
   const { t } = useTranslation();
   const { send, renew, readAgain } = useSend(documentId, onOutcome);
   const [open, setOpen] = useState(false);
@@ -205,9 +191,9 @@ export function useLifecycle({
     );
   };
 
-  return {
-    buttons: ACTIONS.filter((offered) => record?.can[offered] === true).map((offered) => (
-      <KeepFocus key={offered} to={headingRef}>
+  const button = (offered: Action) =>
+    record?.can[offered] === true && (
+      <KeepFocus to={headingRef}>
         <Button
           variant={offered === "resume" && primary ? "primary" : "outline"}
           aria-disabled={!online}
@@ -226,7 +212,14 @@ export function useLifecycle({
           {t(`publication.live.${offered}.action`)}
         </Button>
       </KeepFocus>
-    )),
+    );
+
+  return {
+    buttons: {
+      resume: button("resume"),
+      suspend: button("suspend"),
+      withdraw: button("withdraw"),
+    },
     dialog: (
       <ReasonDialog
         key={openings}

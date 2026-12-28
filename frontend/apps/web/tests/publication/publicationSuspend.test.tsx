@@ -27,6 +27,7 @@ afterEach(() => setNetwork(true));
 const SUSPEND = "Suspendre la publication";
 const RESUME = "Reprendre la publication";
 const WITHDRAW = "Retirer la publication";
+const OPTIONS = "Modifier les options";
 const WHY = "Vérification demandée par la famille.";
 const AGAIN = "Second signalement, reçu par courrier.";
 const LOST = /^L'action n'a pas abouti\. Vérifiez votre connexion, puis réessayez/;
@@ -115,7 +116,7 @@ describe("suspending and resuming: who (E12.5c)", () => {
   it("administrator, published: the portal first, then suspend and withdraw", async () => {
     world();
     expect((await button(SUSPEND)).className).not.toContain("primary");
-    expect(await names()).toEqual([SUSPEND, WITHDRAW]);
+    expect(await names()).toEqual([OPTIONS, SUSPEND, WITHDRAW]);
     const link = (await portal()).getByRole("link", { name: /Voir sur le portail/ });
     const after = link.compareDocumentPosition(await button(SUSPEND));
     expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -124,7 +125,7 @@ describe("suspending and resuming: who (E12.5c)", () => {
   it("administrator, suspended: resuming is the main action", async () => {
     world(paused());
     const resume = await button(RESUME);
-    expect(await names()).toEqual([RESUME, WITHDRAW]);
+    expect(await names()).toEqual([RESUME, OPTIONS, WITHDRAW]);
     expect(resume.className).not.toBe((await button(WITHDRAW)).className);
     expect(screen.queryByText(BY_ADMIN)).toBeNull();
   });
@@ -135,7 +136,7 @@ describe("suspending and resuming: who (E12.5c)", () => {
   ])("%s, published: neither", async (_name, author) => {
     world(publication({ can: { ...NONE, ...ADMIN } }), undefined, { author });
     await button(WITHDRAW);
-    expect(await names()).toEqual([WITHDRAW]);
+    expect(await names()).toEqual([OPTIONS, WITHDRAW]);
   });
 
   it.each([
@@ -144,7 +145,7 @@ describe("suspending and resuming: who (E12.5c)", () => {
   ])("%s, suspended: told who may resume", async (_name, author) => {
     world(publication({ state: "suspended", can: { ...NONE, ...ADMIN } }), undefined, { author });
     await button(WITHDRAW);
-    expect(await names()).toEqual([WITHDRAW]);
+    expect(await names()).toEqual([OPTIONS, WITHDRAW]);
     expect(await screen.findByText(BY_ADMIN)).toBeTruthy();
   });
 });

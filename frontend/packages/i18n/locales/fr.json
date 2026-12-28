@@ -1188,6 +1188,19 @@
       "changedNow": "Voici son état actuel.",
       "forbidden": "Vous n'avez pas le droit de faire cette action sur cette publication.",
       "changedUnread": "Son état actuel n'a pas pu être relu.",
+      "options": {
+        "action": "Modifier les options",
+        "form": "Options de la publication",
+        "futureHelp": "Chaque nouvelle page est contrôlée avant d'être publiée. Les pages déjà publiées le restent si vous désactivez cette option.",
+        "note": "Le titre public, la licence et les pages choisies ne se modifient pas ici. Pour les changer, retirez cette publication, puis préparez une nouvelle demande.",
+        "save": "Enregistrer les options",
+        "cancel": "Annuler",
+        "conflict": "Cette publication a été modifiée ailleurs depuis que vous l'avez ouverte. Vos choix n'ont pas été enregistrés. Rechargez-la, puis refaites vos choix.",
+        "reload": "Recharger la publication",
+        "offline": "Vous êtes hors connexion. Les options ne peuvent pas être enregistrées sans réseau.",
+        "done": "Options enregistrées. Le portail sera mis à jour dans un moment.",
+        "doneSuspended": "Options enregistrées. Elles s'appliqueront sur le portail à la reprise de la publication."
+      },
       "suspend": {
         "action": "Suspendre la publication",
         "title": "Suspendre la publication ?",
