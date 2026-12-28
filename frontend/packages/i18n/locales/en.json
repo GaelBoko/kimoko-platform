@@ -1186,7 +1186,32 @@
       "reasonLength": "The reason must be 10 to 1,000 characters long.",
       "changed": "This publication changed state in the meantime. Your action was not done.",
       "changedNow": "Here is its current state.",
+      "forbidden": "You are not allowed to do this to this publication.",
       "changedUnread": "Its current state could not be read again.",
+      "suspend": {
+        "action": "Suspend the publication",
+        "title": "Suspend the publication?",
+        "effects": {
+          "copy": "The public copy will be removed from the portal. This may take a little time.",
+          "hidden": "The public will see a page not found, with no mention of the suspension.",
+          "later": "An administrator will be able to resume the publication later."
+        },
+        "help": "From 10 to 1,000 characters. The author of the document will be able to read this reason, the public never. Do not copy the content of the document into it.",
+        "offline": "You are offline. The publication cannot be suspended without the network.",
+        "done": "Publication suspended. The public copy is being removed: it may stay visible for a little time."
+      },
+      "resume": {
+        "action": "Resume the publication",
+        "title": "Resume the publication?",
+        "effects": {
+          "copy": "The same public copy will be put back on the portal, with the current options. This may take a little time.",
+          "checks": "The checks are not run again on the pages already published.",
+          "future": "If pages archived later are included, those of the suspension period will be checked before they are added."
+        },
+        "offline": "You are offline. The publication cannot be resumed without the network.",
+        "error": "The action did not succeed. Check your connection, then try again.",
+        "done": "Publication resumed. The public copy is being put back on the portal: this may take a little time."
+      },
       "withdraw": {
         "action": "Withdraw the publication",
         "title": "Withdraw the publication?",

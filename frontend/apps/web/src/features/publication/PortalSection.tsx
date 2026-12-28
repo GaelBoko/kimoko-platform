@@ -8,6 +8,7 @@ import { ApiError, shouldRetry } from "../../api/client";
 import { dateFormat } from "../../dateFormat";
 import { LoadError } from "../session/LoadError";
 import { KeepFocus, useSecondFactorFocus } from "./KeepFocus";
+import { useLifecycle } from "./lifecycle";
 import { useLicenseLabel } from "./OptionsSection";
 import {
   afterRefusal,
@@ -20,7 +21,6 @@ import {
 import type { Publication } from "./queries";
 import { fromRequest } from "./scope";
 import { StateBadge } from "./StateBadge";
-import { useWithdrawal } from "./withdrawal";
 
 /** "12 pages : 1 à 4 et 6 à 13. Page 3 : en partie." */
 function PublishedPages({ pages }: { pages: Publication["pages"] }) {
@@ -131,10 +131,11 @@ export function PortalSection({
     refusedRef,
   );
   const offlineId = "pub-portal-offline";
-  const withdrawal = useWithdrawal({
+  const lifecycle = useLifecycle({
     documentId,
     record,
     online,
+    primary,
     offlineId,
     headingRef,
     refusedRef,
@@ -142,6 +143,11 @@ export function PortalSection({
   });
 
   const state = record?.state;
+  // Said as long as it is true: the state may change again, elsewhere.
+  const done =
+    outcome?.what === "done" && outcome.id === record?.id && outcome.state === state
+      ? outcome.action
+      : null;
   const active = record !== undefined && isActive(record);
   const url = record?.public_url ?? "";
   const linked = state === "published" && /^https?:\/\//.test(url);
@@ -212,10 +218,8 @@ export function PortalSection({
         )}
         {/* Always there: a live region announces what comes into it. */}
         <div role="status">
-          {outcome?.what === "done" && outcome.id === record?.id && (
-            <p className="register-ok">{t("publication.live.withdraw.done")}</p>
-          )}
-          {announced && state === "published" && (
+          {done !== null && <p className="register-ok">{t(`publication.live.${done}.done`)}</p>}
+          {done === null && announced && state === "published" && (
             <span className="sr-only">{`${t("publication.live.title")} : ${t("publication.states.published")}`}</span>
           )}
         </div>
@@ -267,7 +271,10 @@ export function PortalSection({
             <p>
               <b>{t("publication.live.suspendedNote")}</b>
               {t("publication.live.suspendedHelp")}
-              {record?.can.resume === false && ` ${t("publication.live.suspendedByAdmin")}`}
+              {/* Whoever has just suspended it may resume it, before the API says so again. */}
+              {record?.can.resume === false &&
+                done !== "suspend" &&
+                ` ${t("publication.live.suspendedByAdmin")}`}
             </p>
           </div>
         )}
@@ -297,30 +304,33 @@ export function PortalSection({
             </p>
           </div>
         )}
-        {(linked || record?.can.withdraw === true) && (
-          <p className="pub-actions">
-            {linked &&
-              (online ? (
-                <a href={url} target="_blank" rel="noreferrer noopener" className={linkClass}>
-                  {t("publication.live.open")}
-                  <span className="sr-only"> {t("publication.live.newTab")}</span>
-                </a>
-              ) : (
-                // Not an anchor: nothing to open without the network.
-                <span
-                  role="link"
-                  tabIndex={0}
-                  aria-disabled="true"
-                  aria-describedby={offlineId}
-                  className={linkClass}
-                >
-                  {t("publication.live.open")}
-                </span>
-              ))}
-            {withdrawal.button}
-          </p>
+        {(linked || lifecycle.buttons.length > 0) && (
+          <div className="pub-actions">
+            {linked && (
+              <KeepFocus to={headingRef}>
+                {online ? (
+                  <a href={url} target="_blank" rel="noreferrer noopener" className={linkClass}>
+                    {t("publication.live.open")}
+                    <span className="sr-only"> {t("publication.live.newTab")}</span>
+                  </a>
+                ) : (
+                  // Not an anchor: nothing to open without the network.
+                  <span
+                    role="link"
+                    tabIndex={0}
+                    aria-disabled="true"
+                    aria-describedby={offlineId}
+                    className={linkClass}
+                  >
+                    {t("publication.live.open")}
+                  </span>
+                )}
+              </KeepFocus>
+            )}
+            {lifecycle.buttons}
+          </div>
         )}
-        {withdrawal.dialog}
+        {lifecycle.dialog}
         {!refusal.stale && next}
       </section>
     </KeepFocus>

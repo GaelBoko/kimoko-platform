@@ -83,13 +83,14 @@ export function usePortal(documentId: string, isAuthor: boolean) {
   };
 }
 
+export type Action = "resume" | "suspend" | "withdraw";
+
 /** What became of an action on a publication, and when: said by the section until the next one. */
-export interface Outcome {
-  id: string;
-  /** Done; refused, its state having changed (409); or not found any more (404). */
-  what: "done" | "changed" | "gone";
-  at: number;
-}
+export type Outcome = { id: string; at: number } & (
+  | { what: "done"; action: Action; state: string }
+  /** Refused, its state having changed (409); or not found any more (404). */
+  | { what: "changed" | "gone" }
+);
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
 

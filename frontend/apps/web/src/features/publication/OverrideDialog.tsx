@@ -17,11 +17,13 @@ export function OverrideDialog({
       texts={{
         title: t(`${base}.title`, { rule, target }),
         body: t(`${base}.body`),
-        label: t(`${base}.reason`),
-        help: t(`${base}.reasonHelp`),
-        placeholder: t(`${base}.reasonPlaceholder`),
+        reason: {
+          label: t(`${base}.reason`),
+          help: t(`${base}.reasonHelp`),
+          placeholder: t(`${base}.reasonPlaceholder`),
+          length: t(`${base}.errors.length`),
+        },
         submit: t(`${base}.submit`),
-        length: t(`${base}.errors.length`),
         offline: t("publication.offline"),
       }}
     />

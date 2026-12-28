@@ -1,4 +1,5 @@
-// A decision with a reason: lift a doubt (E10.5b), withdraw a publication (E12.5b). Stays open
+// A decision, with its reason when it asks for one: lift a doubt (E10.5b), withdraw or suspend a
+// publication, resume it (none, E12.5b and c). Stays open
 // while sending: neither Échap nor « Revenir » close it then (as ArchivePage). A refusal about
 // the reason is said under it, another one inside the dialog. Without the network it cannot be
 // confirmed, nor tried again (CLAUDE.md §10.1). The reason is kept here only: typing draws the
@@ -15,12 +16,15 @@ export interface ReasonTexts {
   title: string;
   /** What the decision does: a sentence, or one element holding a list. */
   body: ReactNode;
-  label: string;
-  help: string;
-  placeholder?: string;
+  /** The field for the reason; without it, the decision is only confirmed. */
+  reason?: {
+    label: string;
+    help: string;
+    placeholder?: string;
+    /** Said under the reason when it is too short or too long. */
+    length: string;
+  };
   submit: string;
-  /** Said under the reason when it is too short or too long. */
-  length: string;
   /** Why it cannot be confirmed without the network. */
   offline: string;
 }
@@ -51,18 +55,27 @@ export function ReasonDialog({
   /** The reason changed: another body, so another `Idempotency-Key`. */
   onReasonChange: () => void;
   onClose: () => void;
-  /** The reason, trimmed and of an accepted length; « Réessayer » sends it again. */
+  /** The reason, trimmed and of an accepted length, or "" when none is asked; « Réessayer » sends it again. */
   onConfirm: (reason: string) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
   const [reason, setReason] = useState("");
   const [badLength, setBadLength] = useState(false);
-  const shownError = badLength ? texts.length : fieldError === null ? null : t(fieldError);
+  const field = texts.reason;
+  const shownError = badLength
+    ? (field?.length ?? null)
+    : fieldError === null
+      ? null
+      : t(fieldError);
   const described = [`${id}-help`, shownError !== null && `${id}-error`].filter(Boolean).join(" ");
   const offlineId = `${id}-offline`;
   const confirm = () => {
     if (pending || offline) return;
+    if (field === undefined) {
+      onConfirm("");
+      return;
+    }
     const trimmed = reason.trim();
     // Checked before sending, counted as the server does: characters, once trimmed.
     const length = [...trimmed].length;
@@ -85,6 +98,8 @@ export function ReasonDialog({
         <AlertDialog.Content
           className="confirm-dialog"
           onOpenAutoFocus={(event) => {
+            // Without a reason, Radix gives the focus to « Revenir ».
+            if (field === undefined) return;
             event.preventDefault();
             reasonRef.current?.focus();
           }}
@@ -102,36 +117,38 @@ export function ReasonDialog({
           <AlertDialog.Description asChild>
             {typeof texts.body === "string" ? <p>{texts.body}</p> : texts.body}
           </AlertDialog.Description>
-          <p className={shownError === null ? "pub-field" : "pub-field pub-field-error"}>
-            <label htmlFor={`${id}-reason`}>
-              {texts.label} <span className="pub-req">{t("publication.options.required")}</span>
-            </label>
-            <span id={`${id}-help`} className="muted block">
-              {texts.help}
-            </span>
-            <textarea
-              id={`${id}-reason`}
-              ref={reasonRef}
-              rows={4}
-              maxLength={REASON_MAX}
-              value={reason}
-              // Sent as it is now: not changed meanwhile, but it keeps the focus.
-              readOnly={pending}
-              placeholder={texts.placeholder}
-              aria-invalid={shownError !== null}
-              aria-describedby={described}
-              onChange={(event) => {
-                setReason(event.target.value);
-                setBadLength(false);
-                onReasonChange();
-              }}
-            />
-            {shownError !== null && (
-              <span id={`${id}-error`} className="pub-error block">
-                {shownError}
+          {field !== undefined && (
+            <p className={shownError === null ? "pub-field" : "pub-field pub-field-error"}>
+              <label htmlFor={`${id}-reason`}>
+                {field.label} <span className="pub-req">{t("publication.options.required")}</span>
+              </label>
+              <span id={`${id}-help`} className="muted block">
+                {field.help}
               </span>
-            )}
-          </p>
+              <textarea
+                id={`${id}-reason`}
+                ref={reasonRef}
+                rows={4}
+                maxLength={REASON_MAX}
+                value={reason}
+                // Sent as it is now: not changed meanwhile, but it keeps the focus.
+                readOnly={pending}
+                placeholder={field.placeholder}
+                aria-invalid={shownError !== null}
+                aria-describedby={described}
+                onChange={(event) => {
+                  setReason(event.target.value);
+                  setBadLength(false);
+                  onReasonChange();
+                }}
+              />
+              {shownError !== null && (
+                <span id={`${id}-error`} className="pub-error block">
+                  {shownError}
+                </span>
+              )}
+            </p>
+          )}
           {error !== null && (
             <div role="alert" className="pub-alert">
               <p>{t(error.key)}</p>
