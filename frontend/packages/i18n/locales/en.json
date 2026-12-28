@@ -35,6 +35,17 @@
     "comeBack": "You will come back to the screen you asked for after signing in.",
     "logoutOffline": "You are offline: reconnect to the network to sign out."
   },
+  "signOut": {
+    "title": "Some collected documents have not been sent",
+    "text_one": "This device keeps {{count}} collected document that has not been sent to {{name}}. If you sign out, it is permanently erased: there is no other copy.",
+    "text_other": "This device keeps {{count}} collected documents that have not been sent to {{name}}. If you sign out, they are permanently erased: there is no other copy.",
+    "others_one": "It was entered by another person on this device.",
+    "others_other": "Some were entered by another person on this device: they will be erased too.",
+    "unknown": "{{name}} could not check whether this device keeps collected documents that have not been sent. If you sign out, they are permanently erased.",
+    "back": "Go back",
+    "confirm": "Erase and sign out",
+    "eraseFailed": "The data on this device could not be erased. Choose “Sign out” again to sign out anyway."
+  },
   "mfa": {
     "required": "This action requires a second authentication factor (security key or one-time code).",
     "reconnect": "Sign in again with a second factor",

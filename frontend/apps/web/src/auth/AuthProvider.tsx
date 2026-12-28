@@ -100,9 +100,10 @@ export interface AuthState {
    * Null: the session is over. Rejects when the identity service cannot be reached.
    */
   accessToken(refused?: string): Promise<string | null>;
-  /** Both leave the application; false: the identity service is out of reach, nothing changed. */
+  /** Both leave the application; false: still here, the identity service is out of reach. */
   login(options?: { secondFactor?: boolean }): Promise<boolean>;
-  logout(): Promise<boolean>;
+  /** `beforeLeaving` runs once the service has answered; false from it also gives up leaving. */
+  logout(beforeLeaving?: () => Promise<boolean>): Promise<boolean>;
   /** The API refused the token (401): the session is over. */
   expire(): void;
 }
@@ -272,19 +273,23 @@ export function AuthProvider({ client, location, replaceUrl, children }: AuthPro
     [client],
   );
 
-  const logout = useCallback(async () => {
-    // The library forgets the user before it leaves: too late to find out.
-    if (!(await client.reachable())) return false;
-    closed.current = true;
-    window.clearTimeout(retry.current.timer);
-    try {
-      await client.signoutRedirect();
-      return true;
-    } catch (error) {
-      closed.current = false;
-      throw error;
-    }
-  }, [client]);
+  const logout = useCallback(
+    async (beforeLeaving?: () => Promise<boolean>) => {
+      // The library forgets the user before it leaves: too late to find out.
+      if (!(await client.reachable())) return false;
+      if (beforeLeaving !== undefined && !(await beforeLeaving())) return false;
+      closed.current = true;
+      window.clearTimeout(retry.current.timer);
+      try {
+        await client.signoutRedirect();
+        return true;
+      } catch (error) {
+        closed.current = false;
+        throw error;
+      }
+    },
+    [client],
+  );
 
   const value = useMemo<AuthState>(
     () => ({ status, notice, accessToken, login, logout, expire }),
