@@ -944,6 +944,132 @@
         }
       }
     },
+    "/api/v1/admin/processing-register": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Registre des traitements de l'organisation active",
+        "description": "Réservé à `org_admin` avec second facteur. En-tête `ETag` : version du registre.",
+        "operationId": "get_processing_register_api_v1_admin_processing_register_get",
+        "parameters": [
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingRegisterOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Remplacer le registre des traitements (If-Match obligatoire)",
+        "description": "Remplace tout le registre : lignes ajoutées, modifiées ou supprimées en une transaction. `428` sans `If-Match`, `412 VERSION_CONFLICT` si le registre a changé, `422 VALIDATION_ERROR` (texte vide, aucune catégorie, nom en double). Le journal ne contient que des nombres.",
+        "operationId": "replace_processing_register_api_v1_admin_processing_register_put",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessingRegisterIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingRegisterOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/uploads": {
       "post": {
         "tags": [
@@ -11518,6 +11644,175 @@
           "page_count"
         ],
         "title": "PreviewFileOut"
+      },
+      "ProcessingActivityIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Nom du traitement, unique dans le registre."
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Purpose",
+            "description": "Finalité."
+          },
+          "legal_basis": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Legal Basis",
+            "description": "Base légale."
+          },
+          "data_categories": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Data Categories",
+            "description": "Catégories de données traitées."
+          },
+          "retention": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Retention",
+            "description": "Durée de conservation."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "purpose",
+          "legal_basis",
+          "data_categories",
+          "retention"
+        ],
+        "title": "ProcessingActivityIn",
+        "description": "Un traitement de données personnelles de l'organisation (une ligne par `name`)."
+      },
+      "ProcessingActivityOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Nom du traitement, unique dans le registre."
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Purpose",
+            "description": "Finalité."
+          },
+          "legal_basis": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Legal Basis",
+            "description": "Base légale."
+          },
+          "data_categories": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Data Categories",
+            "description": "Catégories de données traitées."
+          },
+          "retention": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Retention",
+            "description": "Durée de conservation."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "purpose",
+          "legal_basis",
+          "data_categories",
+          "retention",
+          "id",
+          "updated_at",
+          "updated_by"
+        ],
+        "title": "ProcessingActivityOut"
+      },
+      "ProcessingRegisterIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProcessingActivityIn"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ProcessingRegisterIn",
+        "description": "Le registre complet : il remplace l'existant (ajout, modification, suppression)."
+      },
+      "ProcessingRegisterOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProcessingActivityOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ProcessingRegisterOut"
       },
       "PublicationAuthorizeIn": {
         "properties": {

@@ -39,7 +39,7 @@ EXPECTED_RIGHTS = {
     "membership": (True, True, True, False),
     "membership_role": (True, True, True, True),
     "platform_role": (True, True, True, True),
-    "processing_register": (True, True, True, False),
+    "processing_register": (True, True, True, True),  # E13.5a: replaced by diff
 }
 
 
