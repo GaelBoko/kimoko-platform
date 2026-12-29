@@ -13,6 +13,7 @@ from uuid import UUID
 import asyncpg
 import pytest
 
+from kimoko.core import clock
 from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.core.ids import new_id
 from kimoko.main_api import PREFIX
@@ -77,6 +78,13 @@ async def test_a_page_is_withdrawn_only_with_a_request_approved_twice(conn: asyn
         " approved_by_archivist, approved_by_archivist_at, cancelled_at)"
         " VALUES ($1, $2, $3, 'legal_obligation', 'Motif fictif', 'Page retirée', $4, $4, now(),"
         " $5::uuid, CASE WHEN $5::uuid IS NULL THEN NULL ELSE now() END, $6)"
+    )
+    # The fixture leaves one open request on the sealed page: cancel it (`uq_page_withdrawal_open`).
+    await conn.execute(
+        "UPDATE app.page_withdrawal SET cancelled_at = $2"
+        " WHERE page_id = $1 AND executed_at IS NULL AND cancelled_at IS NULL",
+        SEALED_A,
+        clock.now(),
     )
     other = await conn.fetchval(
         "SELECT id FROM app.app_user WHERE id <> $1 ORDER BY id LIMIT 1", USER_A

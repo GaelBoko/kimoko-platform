@@ -866,6 +866,7 @@ describe("checks: lifting a doubt (E10.5b)", () => {
     await waitFor(() => expect(calls(fetch, "POST", OVERRIDE)).toHaveLength(1));
     const back = dialog.getByRole("button", { name: "Revenir" });
     await waitFor(() => expect(back.getAttribute("aria-disabled")).toBe("true"));
+    expect(field.readOnly).toBe(true);
     fireEvent.keyDown(field, { key: "Escape" });
     fireEvent.click(back);
     await settle();

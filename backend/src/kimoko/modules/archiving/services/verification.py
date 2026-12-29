@@ -9,6 +9,11 @@ files. Each file gets one check and one journal entry.
 
 Anyone who reads a page may ask, and a page weighs up to 50 MiB: a demand older than a conclusive
 verification of the page runs nothing.
+
+E13.2a (ADR 0092): a verification reads one copy, `primary` by default. On another copy (the
+replica) the files are hashed again but the database is not compared with the manifest: that
+comparison says nothing about the copy and is made on the primary. `sweep` is the daily check of
+`ArchiveFixitySweep`: it always runs, whatever was found before.
 """
 
 from __future__ import annotations
@@ -46,6 +51,7 @@ from kimoko.modules.documents.api import (
     require_archived_page,
 )
 from kimoko.modules.storage.api import (
+    PRIMARY,
     FixityOutcome,
     FixityService,
     KeyProvider,
@@ -122,9 +128,15 @@ class ExaminedPage[R]:
 
 
 class SealVerification:
-    def __init__(self, store: ObjectStore, provider: KeyProvider) -> None:
+    def __init__(
+        self, store: ObjectStore, provider: KeyProvider, *, copy_location: str = PRIMARY
+    ) -> None:
         self._provider = provider
-        self._fixity = FixityService(store, OrganizationKeys(provider))
+        self._fixity = FixityService(store, OrganizationKeys(provider), copy_location=copy_location)
+
+    @property
+    def copy_location(self) -> str:
+        return self._fixity.copy_location
 
     async def read(
         self,
@@ -180,9 +192,43 @@ class SealVerification:
         ):
             return
 
+        await self._check(uow, actor, organization_id, page_id, record, content)
+
+    async def sweep(
+        self, uow: UnitOfWork, actor: AuditActor, organization_id: UUID, page_id: UUID
+    ) -> bool | None:
+        """Hash every file of the page again on this copy and record each result (E13.2a).
+        `None` if the page has no seal to compare with any more (withdrawn), else whether every
+        file is intact."""
+        await seal.lock_verification(uow.session, page_id)
+        if await read_sealed_content(uow, organization_id, page_id) is None:
+            return None
+        record, content = await self._sealed(uow, organization_id, page_id)
+        return await self._check(uow, actor, organization_id, page_id, record, content)
+
+    async def last_checked(
+        self, uow: UnitOfWork, organization_id: UUID, page_ids: list[UUID]
+    ) -> dict[UUID, datetime | None]:
+        """When each sealed page was last swept on this copy, by its manifest (always checked
+        with the other files); `None` if never."""
+        manifests = await seal.manifest_files(uow.session, organization_id, page_ids)
+        checked = await self._fixity.last_checked(uow, organization_id, list(manifests.values()))
+        return {page: checked.get(manifest) for page, manifest in manifests.items()}
+
+    async def _check(
+        self,
+        uow: UnitOfWork,
+        actor: AuditActor,
+        organization_id: UUID,
+        page_id: UUID,
+        record: seal.SealRecord,
+        content: SealedContent,
+    ) -> bool:
         manifest, others = await self._examine_all(uow, organization_id, page_id, record, content)
-        for result in (manifest, *(outcome for outcome, _ in others)):  # read before the journal
+        results = (manifest, *(outcome for outcome, _ in others))
+        for result in results:  # every file read before the journal is locked
             await self._fixity.record(uow, actor, organization_id, result)
+        return all(result.ok for result in results)
 
     async def examine[R](
         self,
@@ -252,7 +298,8 @@ class SealVerification:
                 except Exception:  # the file stays uninspected; the rule says so
                     _log.warning("file_inspection_failed", file_id=str(file_id))
             others.append((replace(result, content=None), found))
-        if manifest.content is not None:  # intact: it can be the reference
+        # Intact: it can be the reference. The database is compared on the primary only.
+        if manifest.content is not None and self.copy_location == PRIMARY:
             held = await self._held_digests(uow, organization_id, content)
             if (
                 content.sealed_hash != record.manifest_sha256

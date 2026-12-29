@@ -31,7 +31,8 @@ render_policy() { # replace bucket placeholders in a policy template
   sed -e "s/@WORKING@/$KIMOKO_STORAGE_BUCKET_WORKING/g" \
       -e "s/@ARCHIVE@/$KIMOKO_STORAGE_BUCKET_ARCHIVE/g" \
       -e "s/@DERIVATIVES@/$KIMOKO_STORAGE_BUCKET_DERIVATIVES/g" \
-      -e "s/@PUBLIC@/$KIMOKO_STORAGE_BUCKET_PUBLIC/g" "$1"
+      -e "s/@PUBLIC@/$KIMOKO_STORAGE_BUCKET_PUBLIC/g" \
+      -e "s/@ARCHIVE_REPLICA@/${KIMOKO_STORAGE_BUCKET_ARCHIVE_REPLICA:-}/g" "$1"
 }
 
 account() { # account POLICY_NAME ACCESS_KEY_SECRET SECRET_KEY_SECRET
@@ -52,6 +53,12 @@ account svc-public-writer s3_public_writer_access_key s3_public_writer_secret_ke
 account svc-public-reader s3_public_reader_access_key s3_public_reader_secret_key
 # The only account allowed to bypass the retention, for storage.orphan_sweep (ADR 0028).
 account svc-orphan-sweeper s3_orphan_sweeper_access_key s3_orphan_sweeper_secret_key
+# Read-only reader of the archive replica, for storage.fixity_sweep (ADR 0092). Only when a
+# replica bucket is named (E13.3 sets up the replication; MINIO_ENDPOINT must then be the MinIO
+# holding the replica). svc-private gets no right on it.
+if [[ -n "${KIMOKO_STORAGE_BUCKET_ARCHIVE_REPLICA:-}" ]]; then
+  account svc-fixity-reader s3_fixity_reader_access_key s3_fixity_reader_secret_key
+fi
 
 # --- Check: a locked archive object cannot be deleted by svc-private --------
 # The probe is written once and stays locked (no bypass anywhere); each run re-checks it.

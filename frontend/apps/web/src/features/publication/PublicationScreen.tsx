@@ -3,18 +3,28 @@
 // from the first save. Rights, scope and checks are the API's; the screen only shows its answers.
 // Once authorized, section 4 shows the checks (E10.5b): run them again, lift a doubt. Every
 // write goes through `start()`: never offline, never twice at once.
+// Once published, "Sur le portail" comes first (E12.5a), for whoever reads the document; what is
+// below follows the right to read or to prepare a request.
 import { Button, buttonVariants } from "@kimoko/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type UseQueryResult } from "@tanstack/react-query";
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, shouldRetry } from "../../api/client";
 import { ConfirmDialog, type Confirmation } from "../documents/ConfirmDialog";
 import { useOnline } from "../imports/useOnline";
 import { LoadError } from "../session/LoadError";
-import { SECOND_FACTOR_BANNER_ID } from "../session/Workspace";
 import { ScreenTitle } from "../session/ScreenTitle";
+import { useSession } from "../session/SessionProvider";
 import { AuthorizeDialog } from "./AuthorizeDialog";
 import { type CheckRow, toCorrect } from "./checks";
 import { ChecksSection } from "./ChecksSection";
@@ -26,24 +36,30 @@ import {
   publicationErrorKey,
   recheckErrorKey,
 } from "./errors";
+import { secondFactorButton } from "./KeepFocus";
 import { OverrideDialog } from "./OverrideDialog";
 import { blankForm, formOf, type RequestForm, usePublicationActions } from "./mutations";
 import { OptionsSection, useLicenseLabel } from "./OptionsSection";
+import {
+  afterRefusal,
+  isActive,
+  type Outcome,
+  requestUnderWay,
+  useFollowRequest,
+  usePortal,
+} from "./portal";
+import { PortalSection } from "./PortalSection";
 import {
   type ArchivedPage,
   type RequestVersion,
   useArchivedPages,
   useDocument,
+  useLatestRequest,
   useRequest,
 } from "./queries";
 import { RequestHeader } from "./RequestHeader";
 import { pageNumbers, type ScopeUpdate } from "./scope";
 import { ScopeSection } from "./ScopeSection";
-
-/** The button of the second-factor banner, which says what to do after `403 MFA_REQUIRED`. */
-const secondFactorButton = () =>
-  window.document.getElementById(SECOND_FACTOR_BANNER_ID)?.querySelector<HTMLElement>("button") ??
-  null;
 
 const notFound = (error: unknown) =>
   error instanceof ApiError && (error.status === 404 || error.status === 422);
@@ -75,14 +91,68 @@ export function PublicationScreen({
   const createdHere = useRef<string | undefined>(undefined);
   const [seen, setSeen] = useState(requestId);
   const [panel, setPanel] = useState({ key: 0, id: requestId });
+  // What the section says of the last action; another address is another matter.
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // The request of a publication seen in force, with none in the address.
+  const [followed, setFollowed] = useState<string | undefined>(undefined);
   if (requestId !== seen) {
     setSeen(requestId);
-    if (requestId !== createdHere.current) {
+    // No request in the address is always a new form ("Préparer une publication").
+    if (requestId === undefined || requestId !== createdHere.current) {
       createdHere.current = undefined;
+      setOutcome(null);
+      setFollowed(undefined);
       setPanel({ key: panel.key + 1, id: requestId });
     }
   }
-  const request = useRequest(panel.id, online);
+  // Only the author prepares a request (`publication.request`, SECURITY_MODEL.md §5.3).
+  const { me } = useSession();
+  const isAuthor = record !== undefined && record.author_id === me.data?.id;
+  const portal = usePortal(documentId, isAuthor);
+  const { summary } = portal;
+  // A reader given the address of the request: the section says it all, the request is a 404.
+  const readable = isAuthor || summary?.request_id !== panel.id || portal.requestId !== undefined;
+  const requested = readable ? panel.id : undefined;
+  if (requested === undefined && portal.requestId !== undefined && portal.requestId !== followed) {
+    setFollowed(portal.requestId);
+  }
+  // It ended while shown, by whoever's hand: its author stays on it instead of a blank form, and
+  // prepares a new request when asked.
+  const endedHere =
+    requested === undefined &&
+    isAuthor &&
+    summary !== null &&
+    !isActive(summary) &&
+    summary.request_id === followed
+      ? followed
+      : undefined;
+  const shownId = requested ?? portal.requestId ?? endedHere;
+  const request = useRequest(shownId, online);
+  useFollowRequest(documentId, request.data?.record, summary);
+  // Once the publication is over, its author prepares another request, or goes on with the one
+  // under way. Nothing is offered before the answer; a failed read still leaves "Préparer".
+  const ended = summary !== null && !isActive(summary);
+  const latest = useLatestRequest(documentId, isAuthor && ended);
+  const underWay = isAuthor && ended ? requestUnderWay(latest.data, summary) : null;
+  const mayPrepare =
+    isAuthor && ended && underWay === null && (latest.data !== undefined || latest.isError);
+  const asking = isAuthor && ended && latest.isPending && latest.fetchStatus !== "paused";
+  // Drawn once, everything read (CLS); then kept: a publication read again does not take the
+  // form away.
+  const [drawn, setDrawn] = useState(false);
+  if (portal.ready && !asking && record !== undefined && !drawn) setDrawn(true);
+  const covered = portal.detail.data !== undefined && summary?.request_id === shownId;
+  const headRef = useRef<HTMLParagraphElement>(null);
+  // No blank form over an unknown: the publication may exist.
+  const known = portal.list.data !== undefined;
+  const hasPanel = shownId !== undefined || (isAuthor && known);
+  const { refused, gone } = afterRefusal(outcome, portal);
+  const hasSection = summary !== null || !known || refused;
+  // No loading without end: the section says that the network is gone, or this does.
+  const waitsForNetwork =
+    !online && (pages.isPending || (shownId !== undefined && request.isPending));
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [announced, setAnnounced] = useState(false);
   const created = (id: string) => {
     if (id === createdHere.current) return;
     createdHere.current = id;
@@ -95,6 +165,21 @@ export function PublicationScreen({
     });
   };
 
+  // The address that says it, so that "Préparer une publication" leads elsewhere.
+  const createdRef = useRef(created);
+  createdRef.current = created;
+  useEffect(() => {
+    if (endedHere !== undefined) createdRef.current(endedHere);
+  }, [endedHere]);
+  // Another request shown: the link that led to it is gone with the focus it had.
+  useEffect(() => {
+    const active = window.document.activeElement;
+    if (panel.key > 0 && (active === null || active === window.document.body)) {
+      titleRef.current?.focus();
+    }
+  }, [panel.key]);
+  const offlineScreen = <p className="import-offline">{t("update.screenOffline")}</p>;
+
   return (
     <div className="register-screen pub-screen">
       <Link to="/documents/$documentId" params={{ documentId }}>
@@ -103,7 +188,12 @@ export function PublicationScreen({
         </span>
         {t("publication.back")}
       </Link>
-      {document.isPending && <p role="status">{t("publication.loading")}</p>}
+      {document.isPending &&
+        (document.fetchStatus === "paused" ? (
+          offlineScreen
+        ) : (
+          <p role="status">{t("publication.loading")}</p>
+        ))}
       {document.isError && (
         <>
           {record === undefined && <ScreenTitle title={t("documents.fallbackTitle")} />}
@@ -122,35 +212,99 @@ export function PublicationScreen({
             title={t("publication.title", { title: record.title })}
             // The title stops at three lines (styles.css): the whole of it on pointing.
             hint={t("publication.title", { title: record.title })}
+            headingRef={titleRef}
           />
           {!archived ? (
             <div className="register-empty">
               <p>{t("publication.empty.noArchivedPage")}</p>
               <p className="muted">{t("publication.empty.noArchivedPageHelp")}</p>
             </div>
-          ) : pages.isError && pages.data === undefined ? (
-            <LoadError
-              error={pages.error}
-              messageKey="publication.error.load"
-              onRetry={() => void pages.refetch()}
-            />
-          ) : pages.data === undefined ? (
+          ) : !drawn ? (
             <p role="status">{t("publication.loading")}</p>
           ) : (
-            <RequestPanel
-              key={panel.key}
-              documentId={documentId}
-              documentTitle={record.title}
-              pages={pages.data}
-              requestId={panel.id}
-              request={request}
-              online={online}
-              onCreated={created}
-            />
+            <>
+              {hasSection && (
+                <PortalSection
+                  documentId={documentId}
+                  portal={portal}
+                  announced={announced}
+                  mayPrepare={mayPrepare}
+                  titleRef={titleRef}
+                  online={online}
+                  primary={covered || !hasPanel}
+                  badgeRef={covered ? headRef : undefined}
+                  next={
+                    covered &&
+                    (mayPrepare || underWay !== null) && (
+                      <RequestLink documentId={documentId} request={underWay?.id} />
+                    )
+                  }
+                  outcome={outcome}
+                  onOutcome={setOutcome}
+                />
+              )}
+              {gone ? null : !hasPanel ? (
+                known &&
+                summary === null && (
+                  <div className="register-empty">
+                    <p>{t("publication.empty.noRequest")}</p>
+                    <p className="muted">{t("publication.live.authorOnly")}</p>
+                  </div>
+                )
+              ) : waitsForNetwork ? (
+                !hasSection && offlineScreen
+              ) : pages.isError && pages.data === undefined ? (
+                <LoadError
+                  error={pages.error}
+                  messageKey="publication.error.load"
+                  onRetry={() => void pages.refetch()}
+                />
+              ) : pages.data === undefined ? (
+                <p role="status">{t("publication.loading")}</p>
+              ) : (
+                <RequestPanel
+                  // The request of the publication is not the form of a new one.
+                  key={`${panel.key}-${requested === undefined ? (shownId ?? "") : ""}`}
+                  documentId={documentId}
+                  documentTitle={record.title}
+                  pages={pages.data}
+                  requestId={shownId}
+                  request={request}
+                  online={online}
+                  covered={covered}
+                  headRef={headRef}
+                  onCreated={created}
+                  onPublished={setAnnounced}
+                />
+              )}
+            </>
           )}
         </>
       )}
     </div>
+  );
+}
+
+/** The way to a request under way, else to the form of a new one. */
+function RequestLink({
+  documentId,
+  request,
+}: {
+  documentId: string;
+  request?: string | undefined;
+}) {
+  const { t } = useTranslation();
+  return (
+    <p className="pub-actions">
+      <Link
+        to="/documents/$documentId/publication"
+        params={{ documentId }}
+        search={request === undefined ? {} : { request }}
+        className={buttonVariants({ variant: "primary" })}
+      >
+        {t(`publication.actions.${request === undefined ? "prepare" : "open"}`)}
+      </Link>
+    </p>
   );
 }
 
@@ -161,7 +315,10 @@ function RequestPanel({
   requestId,
   request,
   online,
+  covered,
+  headRef,
   onCreated,
+  onPublished,
 }: {
   documentId: string;
   documentTitle: string;
@@ -169,7 +326,13 @@ function RequestPanel({
   requestId: string | undefined;
   request: UseQueryResult<RequestVersion>;
   online: boolean;
+  /** "Sur le portail" speaks of this very request: its state is said there, once. */
+  covered: boolean;
+  /** The state of the request, here or in that section: takes the focus of what is gone. */
+  headRef: RefObject<HTMLParagraphElement>;
   onCreated: (id: string) => void;
+  /** Published while shown, the focus being elsewhere: the section is to announce it. */
+  onPublished: (announce: boolean) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -200,7 +363,6 @@ function RequestPanel({
   const licenseRef = useRef<HTMLSelectElement>(null);
   const boxRef = useRef<HTMLInputElement>(null);
   const authorizeRef = useRef<HTMLButtonElement>(null);
-  const headRef = useRef<HTMLParagraphElement>(null);
   // Where the focus goes when the authorize dialog closes: its opener, the field a refusal
   // names, the declaration box, the state of the request, or the second-factor banner.
   const afterClose = useRef<"opener" | "field" | "box" | "head" | "mfa">("opener");
@@ -273,7 +435,18 @@ function RequestPanel({
     if (done > 0 && (active === null || active === window.document.body)) {
       headRef.current?.focus();
     }
-  }, [done]);
+  }, [done, headRef]);
+  // Published while shown: the section replaces the header, and the focus it may have had; with
+  // the focus elsewhere, the section announces itself.
+  const headed = useRef(false);
+  useEffect(() => {
+    const active = window.document.activeElement;
+    if (covered && headed.current) {
+      if (active === null || active === window.document.body) headRef.current?.focus();
+      else onPublished(true);
+    }
+    headed.current = !covered;
+  }, [covered, headRef, onPublished]);
 
   /** Any edit: the form changes, and a failed action is no longer what the screen says. */
   const edit = (next: (form: RequestForm) => RequestForm) => {
@@ -544,47 +717,40 @@ function RequestPanel({
 
   return (
     <>
-      <RequestHeader
-        record={rec}
-        online={online}
-        offlineId={offlineId}
-        headRef={headRef}
-        corrections={needsCorrection ? toCorrect(rec?.last_check_run ?? null) : 0}
-      >
-        {(rec?.can.recheck === true || (needsCorrection && cancelButton)) && (
-          <p className="pub-actions">
-            {rec?.can.recheck === true && (
-              <Button variant="primary" {...writeProps(doRecheck)}>
-                {t("publication.actions.recheck")}
-              </Button>
-            )}
-            {needsCorrection && cancelButton}
-          </p>
-        )}
-        {needsCorrection && rec?.can.recheck === false && (
-          <p className="muted">{t("publication.checks.recheckRestricted")}</p>
-        )}
-        {recheckFailure?.key != null && (
-          <div role="alert" tabIndex={-1} ref={recheckAlertRef} className="pub-alert">
-            <p>{t(recheckFailure.key)}</p>
-            {recheckFailure.retry && (
-              <Button {...writeProps(doRecheck)}>{t("session.retry")}</Button>
-            )}
-          </div>
-        )}
-        {(state === "rejected" || state === "cancelled") && (
-          <p className="pub-actions">
-            <Link
-              to="/documents/$documentId/publication"
-              params={{ documentId }}
-              search={{}}
-              className={buttonVariants({ variant: "primary" })}
-            >
-              {t("publication.actions.prepare")}
-            </Link>
-          </p>
-        )}
-      </RequestHeader>
+      {!covered && (
+        <RequestHeader
+          record={rec}
+          online={online}
+          offlineId={offlineId}
+          headRef={headRef}
+          corrections={needsCorrection ? toCorrect(rec?.last_check_run ?? null) : 0}
+        >
+          {(rec?.can.recheck === true || (needsCorrection && cancelButton)) && (
+            <p className="pub-actions">
+              {rec?.can.recheck === true && (
+                <Button variant="primary" {...writeProps(doRecheck)}>
+                  {t("publication.actions.recheck")}
+                </Button>
+              )}
+              {needsCorrection && cancelButton}
+            </p>
+          )}
+          {needsCorrection && rec?.can.recheck === false && (
+            <p className="muted">{t("publication.checks.recheckRestricted")}</p>
+          )}
+          {recheckFailure?.key != null && (
+            <div role="alert" tabIndex={-1} ref={recheckAlertRef} className="pub-alert">
+              <p>{t(recheckFailure.key)}</p>
+              {recheckFailure.retry && (
+                <Button {...writeProps(doRecheck)}>{t("session.retry")}</Button>
+              )}
+            </div>
+          )}
+          {(state === "rejected" || state === "cancelled") && (
+            <RequestLink documentId={documentId} />
+          )}
+        </RequestHeader>
+      )}
       {scopeError && (
         <div role="alert" tabIndex={-1} ref={scopeAlertRef} className="pub-alert">
           <p>{t("publication.error.scopeNotArchivedUnknown")}</p>
@@ -728,7 +894,6 @@ function RequestPanel({
           override.reset();
         }}
         onConfirm={doOverride}
-        onRetry={() => doOverride()}
       />
       <ConfirmDialog
         request={cancelling}
