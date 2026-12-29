@@ -60,3 +60,9 @@ Gael a validé les choix recommandés du plan E13.2 le 28/12/2026.
 - Données : aucune migration ; des lignes `fixity_check` de copie `replica` apparaissent dès qu'une réplique est configurée.
 - Réversibilité : couper la tâche (`FIXITY_SWEEP_ENABLED=false`) ou vider le bucket de réplique suffit. Les lignes écrites restent, comme tout contrôle.
 - Suite : E13.2b ajoute la permission `fixity.read` et `GET /admin/fixity-reports` (couverture à 30 jours par copie), calculés depuis `fixity_check`.
+
+## E13.2b (réalisé)
+
+- Permission `fixity.read` (archiviste, administrateur d'organisation ; matrice §5.3 : 34 permissions). Le test de matrice passe de 33 à 34 lignes ; aucune cellule n'est affaiblie.
+- `GET /admin/fixity-reports` : liste de `fixity_check` de l'organisation, du plus récent au plus ancien (curseur `(checked_at, id)` lié aux filtres `from` et `outcome`), et couverture à 30 jours par copie (fichiers distincts vérifiés, fichiers en échec, dernière vérification, sur les fichiers du bucket `archive`). Aucune nouvelle table, aucune migration ; la copie `primary` figure toujours dans la couverture.
+- La réponse ne contient ni empreinte observée, ni clé d'objet, ni contenu : test canari dans `test_fixity_reports_api.py`.

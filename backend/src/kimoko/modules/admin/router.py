@@ -3,25 +3,32 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core import idempotency
 from kimoko.core.idempotency import IdempotentRequest, IdempotentResponse, StoredResponse
+from kimoko.core.pagination import CursorCodec, clamp_limit, cursor_codec
 from kimoko.core.security.access import AccessPolicy
 from kimoko.modules.admin.domain.processing_register import Activity
 from kimoko.modules.admin.repositories.verifications import VerificationRecord
 from kimoko.modules.admin.schemas import (
     AuditVerificationOut,
+    FixityCheckOut,
+    FixityCopyCoverageOut,
+    FixityCoverageOut,
+    FixityReportOut,
     ProcessingActivityOut,
     ProcessingRegisterIn,
     ProcessingRegisterOut,
 )
 from kimoko.modules.admin.services.audit_verification import AuditVerificationService
+from kimoko.modules.admin.services.fixity_reports import COVERAGE_DAYS, FixityReportService
 from kimoko.modules.admin.services.processing_register import (
     ProcessingRegisterService,
     RegisterView,
@@ -40,6 +47,7 @@ OrganizationPolicy = Annotated[AccessPolicy, Depends(access_policy)]
 PlatformPolicy = Annotated[AccessPolicy, Depends(platform_access_policy)]
 IdempotencyKey = Annotated[IdempotentRequest | None, Depends(idempotency_key)]
 
+Cursors = Annotated[CursorCodec, Depends(cursor_codec)]
 IfMatch = Annotated[str | None, Header(alias="If-Match")]
 
 _ACCEPTED = "Vérification acceptée ; le rapport (`pending`) est à suivre à l'adresse `Location`."
@@ -93,6 +101,43 @@ async def get_platform_audit_verification(
     verification_id: UUID, policy: PlatformPolicy, sessions: Sessions
 ) -> AuditVerificationOut:
     return _out(await AuditVerificationService(sessions).get(policy, verification_id))
+
+
+@router.get(
+    "/admin/fixity-reports",
+    summary="Rapport d'intégrité des copies d'archive de l'organisation active",
+    description="Contrôles de `fixity_check`, du plus récent au plus ancien (curseur), et "
+    "couverture à 30 jours par copie. Réservé à `archivist` et `org_admin`. Identifiants, copie, "
+    "date et résultat seulement : aucun contenu. Seul `ok` est un succès (INV-11).",
+)
+async def get_fixity_reports(
+    policy: OrganizationPolicy,
+    sessions: Sessions,
+    cursors: Cursors,
+    from_: Annotated[datetime | None, Query(alias="from")] = None,
+    outcome: Annotated[
+        Literal["ok", "mismatch", "missing", "unreadable", "error"] | None, Query()
+    ] = None,
+    limit: Annotated[int | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
+) -> FixityReportOut:
+    report = await FixityReportService(sessions, cursors).report(
+        policy, since=from_, outcome=outcome, limit=clamp_limit(limit), cursor=cursor
+    )
+    return FixityReportOut.model_validate(
+        {
+            "items": [FixityCheckOut.model_validate(r, from_attributes=True) for r in report.items],
+            "next_cursor": report.next_cursor,
+            "coverage": FixityCoverageOut(
+                window_days=COVERAGE_DAYS,
+                archive_files=report.archive_files,
+                copies=[
+                    FixityCopyCoverageOut.model_validate(c, from_attributes=True)
+                    for c in report.copies
+                ],
+            ),
+        }
+    )
 
 
 @router.get(
