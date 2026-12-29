@@ -102,6 +102,8 @@ class OrganizationMetricsOut(_OrganizationCounts):
 
 class PlatformMetricsOut(BaseModel):
     items: list[OrganizationMetricsOut]
+
+
 class FixityCheckOut(BaseModel):
     """One integrity check of one file on one copy: identifiers, date and outcome, no content."""
 

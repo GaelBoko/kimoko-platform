@@ -14,6 +14,7 @@ from kimoko.core.security.access import PolicyRegistry
 from kimoko.core.security.permissions import Grant, Permission
 from kimoko.core.tenancy import ContextKind, TenantContext
 from kimoko.modules.documents.api import DocumentTarget
+from kimoko.modules.publication.domain.moderation import PlatformPublicationTarget
 from kimoko.modules.publication.domain.reports import ReportTarget
 
 __all__ = [
@@ -102,13 +103,16 @@ class PublicationWithdrawRule:
 class PublicationSuspendRule:
     """`publication.suspend` (DOMAIN_MODEL.md §9.15, H-12, E12.1b): suspend and resume, the
     administrator of the organisation alone (`all`). Anyone else gets a `404`: the publication is
-    reached through its document. The operator acts in the platform context (E13, API-11)."""
+    reached through its document. The operator acts in the platform context (E13.5c, API-11,
+    ADR 0095): grant `all` on a `PlatformPublicationTarget` only, which carries no content."""
 
     @property
     def read_permission(self) -> Permission | None:
         return Permission.PUBLICATION_SUSPEND
 
     def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        if isinstance(resource, PlatformPublicationTarget):
+            return context.kind is ContextKind.PLATFORM and grant is Grant.ALL
         return (
             isinstance(resource, DocumentTarget)
             and context.kind is ContextKind.ORGANIZATION

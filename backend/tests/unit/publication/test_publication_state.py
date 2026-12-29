@@ -10,6 +10,7 @@ from kimoko.core.ids import new_id
 from kimoko.core.security.permissions import Grant
 from kimoko.core.tenancy import TenantContext
 from kimoko.modules.documents.api import DocumentTarget
+from kimoko.modules.publication.domain.moderation import PlatformPublicationTarget
 from kimoko.modules.publication.domain.publication_state import (
     ENDED_STATES,
     LIVE_STATES,
@@ -113,9 +114,20 @@ def test_suspend_rule_is_the_administrator_of_the_organisation_alone():
         TenantContext.for_member(new_id(), OTHER, ["org_admin"], mfa=True), Grant.ALL, _target()
     )
     platform = TenantContext.for_platform(AUTHOR, ["platform_operator"], mfa=True)
-    assert not rule.allows(platform, Grant.ALL, _target())  # the platform route comes in E13
+    assert not rule.allows(platform, Grant.ALL, _target())  # a document: never from the platform
     assert not rule.allows(admin, Grant.ALL, object())
     assert rule.read_permission is not None  # a refusal is a 404
+
+
+def test_suspend_rule_lets_the_operator_moderate_from_the_platform_only():
+    """E13.5c (API-11, ADR 0095): grant `all` on a located publication, platform context only."""
+    rule = PublicationSuspendRule()
+    located = PlatformPublicationTarget(new_id(), ORG, PublicationState.PUBLISHED)
+    platform = TenantContext.for_platform(AUTHOR, ["platform_operator"], mfa=True)
+    assert rule.allows(platform, Grant.ALL, located)
+    assert not rule.allows(platform, Grant.AGGREGATE, located)
+    admin = TenantContext.for_member(ORG, OTHER, ["org_admin"], mfa=True)
+    assert not rule.allows(admin, Grant.ALL, located)  # the organisation goes through its document
 
 
 @pytest.mark.parametrize("state", list(PublicationState))
