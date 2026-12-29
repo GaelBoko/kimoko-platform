@@ -46,6 +46,7 @@ from kimoko.modules.identity.repositories import memberships, organizations
 from kimoko.modules.identity.repositories.organizations import (
     OrganizationBrief,
     OrganizationRecord,
+    OrganizationSummary,
 )
 from kimoko.modules.identity.services.authentication import (
     AuthenticatedUser,
@@ -278,6 +279,7 @@ __all__ = (
     "OrganizationBrief",
     "OrganizationDirectory",
     "OrganizationRecord",
+    "OrganizationSummary",
     "Signatory",
     "TenancyService",
     "access_policy",

@@ -577,6 +577,12 @@ Précisions (E2.2b, décision du 04/12/2026 : rapport consultable = ressource d�
 - Corps d'un rapport : `id`, `chain` (`organization` \| `platform`), `kind` (`scheduled` : tâche quotidienne `audit.verify_chain` ; `on_demand`), `state` (`pending` \| `completed`), `requested_by`, `requested_at`, `completed_at`, `result` (`valid` \| `broken`, `null` tant que `pending`), `entries_checked`, `last_seq`, `broken_seq` et `reason` (`seq_gap` \| `prev_hash_mismatch` \| `entry_hash_mismatch`) si `broken`. Aucun contenu de journal.
 - Contexte de plateforme (premières routes `/platform/*`) : `X-Organization-Id` présent → `422 VALIDATION_ERROR` (champ `X-Organization-Id`, code `NOT_ALLOWED`) ; rôles de plateforme lus en base (`platform_role`) ; sans rôle de plateforme, aucune permission (`403`).
 
+Précisions (E13.5b, ADR 0094) :
+
+- `GET /platform/anomalies?since=` : `audit.read`, grant `aggregate`, donc `central_supervisor` seul (`platform_operator` : `403`) ; `GET /platform/metrics` : `platform.metrics.read`, les deux rôles de plateforme. Second facteur exigé (`403 MFA_REQUIRED`) ; rôle d'organisation, même `org_admin` : `403 FORBIDDEN_ACTION`.
+- `since` : date ISO 8601 avec fuseau ; défaut 30 jours ; dans le futur, sans fuseau ou à plus d'un an : `422 VALIDATION_ERROR` (champ `since`).
+- Réponse de `anomalies` : `{ "since", "items": [{ "organization_id", "slug", "name", "is_canary", "checks_failed", "checks_uncertain", "reports_open", "fixity_failures" }] }` ; réponse de `metrics` : `{ "items": [{ "organization_id", "slug", "name", "is_canary", "archived_pages", "active_members" }] }`. `active_members` : adhésions non révoquées de comptes non désactivés. Une entrée par organisation, organisation canari comprise (`is_canary: true`, ADR 0082). Jamais d'identifiant de document, de page, de bloc ou de fichier, jamais de texte. Pas de journal (lecture).
+
 ---
 
 ## 9. API privée — contrats détaillés des actions critiques
