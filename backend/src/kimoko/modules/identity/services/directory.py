@@ -12,7 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.modules.identity.repositories import organizations
-from kimoko.modules.identity.repositories.organizations import OrganizationRecord
+from kimoko.modules.identity.repositories.organizations import (
+    OrganizationRecord,
+    OrganizationSummary,
+)
 
 
 class OrganizationDirectory:
@@ -26,3 +29,8 @@ class OrganizationDirectory:
     async def all(self) -> list[OrganizationRecord]:
         async with UnitOfWork(self._sessions, DbScope.for_platform()) as uow:
             return await organizations.all_organizations(uow.session)
+
+    async def summaries(self) -> list[OrganizationSummary]:
+        """Identifier, slug, name and canary mark of every organisation (E13.5b)."""
+        async with UnitOfWork(self._sessions, DbScope.for_platform()) as uow:
+            return await organizations.summaries(uow.session)

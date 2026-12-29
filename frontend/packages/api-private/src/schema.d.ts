@@ -278,6 +278,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Anomalies de chaque organisation, sans contenu
+         * @description Réservé à `central_supervisor`. Des nombres par organisation seulement : contrôles `failed` et `uncertain` et échecs d'intégrité depuis `since`, signalements ouverts. `since` : 30 jours par défaut, au plus un an, avec fuseau, sinon `422`. Contexte de plateforme : sans `X-Organization-Id` ; second facteur exigé.
+         */
+        get: operations["get_platform_anomalies_api_v1_platform_anomalies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Critères du pilote de chaque organisation, sans contenu
+         * @description `central_supervisor` et `platform_operator`. Pages archivées et membres actifs (adhésions non révoquées de comptes non désactivés) par organisation. Contexte de plateforme : sans `X-Organization-Id` ; second facteur exigé.
+         */
+        get: operations["get_platform_metrics_api_v1_platform_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/fixity-reports": {
         parameters: {
             query?: never;
@@ -3045,12 +3085,82 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * OrganizationAnomaliesOut
+         * @description Counts of one organisation over the window (E13.5b): integers only, never a content.
+         */
+        OrganizationAnomaliesOut: {
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /**
+             * Is Canary
+             * @description Organisation canari (ADR 0082) : comptée comme les autres, à écarter des critères du pilote.
+             */
+            is_canary: boolean;
+            /**
+             * Checks Failed
+             * @description Résultats de contrôle `failed` dans la fenêtre.
+             */
+            checks_failed: number;
+            /**
+             * Checks Uncertain
+             * @description Résultats de contrôle `uncertain` (INV-11).
+             */
+            checks_uncertain: number;
+            /**
+             * Reports Open
+             * @description Signalements publics non traités (toutes dates).
+             */
+            reports_open: number;
+            /**
+             * Fixity Failures
+             * @description Contrôles d'intégrité en échec dans la fenêtre.
+             */
+            fixity_failures: number;
+        };
         /** OrganizationCan */
         OrganizationCan: {
             /** Manage Members */
             manage_members: boolean;
             /** Manage Settings */
             manage_settings: boolean;
+        };
+        /**
+         * OrganizationMetricsOut
+         * @description Pilot criteria of one organisation (E13.5b): integers only.
+         */
+        OrganizationMetricsOut: {
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /**
+             * Is Canary
+             * @description Organisation canari (ADR 0082) : comptée comme les autres, à écarter des critères du pilote.
+             */
+            is_canary: boolean;
+            /**
+             * Archived Pages
+             * @description Pages archivées.
+             */
+            archived_pages: number;
+            /**
+             * Active Members
+             * @description Adhésions non révoquées de comptes non désactivés.
+             */
+            active_members: number;
         };
         /** OrganizationOut */
         OrganizationOut: {
@@ -3342,6 +3452,22 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+        };
+        /** PlatformAnomaliesOut */
+        PlatformAnomaliesOut: {
+            /**
+             * Since
+             * Format: date-time
+             * @description Début de la fenêtre (défaut : 30 jours).
+             */
+            since: string;
+            /** Items */
+            items: components["schemas"]["OrganizationAnomaliesOut"][];
+        };
+        /** PlatformMetricsOut */
+        PlatformMetricsOut: {
+            /** Items */
+            items: components["schemas"]["OrganizationMetricsOut"][];
         };
         /** PreviewFileOut */
         PreviewFileOut: {
@@ -5134,6 +5260,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditVerificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_platform_anomalies_api_v1_platform_anomalies_get: {
+        parameters: {
+            query?: {
+                /** @description Début de la fenêtre (ISO 8601). */
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAnomaliesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_platform_metrics_api_v1_platform_metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformMetricsOut"];
                 };
             };
             /** @description Validation Error */

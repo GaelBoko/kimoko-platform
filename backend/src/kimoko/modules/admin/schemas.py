@@ -69,6 +69,41 @@ class ProcessingRegisterOut(BaseModel):
     items: list[ProcessingActivityOut]
 
 
+class _OrganizationCounts(BaseModel):
+    organization_id: UUID
+    slug: str
+    name: str
+    is_canary: bool = Field(
+        description="Organisation canari (ADR 0082) : comptée comme les autres, à écarter des "
+        "critères du pilote."
+    )
+
+
+class OrganizationAnomaliesOut(_OrganizationCounts):
+    """Counts of one organisation over the window (E13.5b): integers only, never a content."""
+
+    checks_failed: int = Field(description="Résultats de contrôle `failed` dans la fenêtre.")
+    checks_uncertain: int = Field(description="Résultats de contrôle `uncertain` (INV-11).")
+    reports_open: int = Field(description="Signalements publics non traités (toutes dates).")
+    fixity_failures: int = Field(description="Contrôles d'intégrité en échec dans la fenêtre.")
+
+
+class PlatformAnomaliesOut(BaseModel):
+    since: datetime = Field(description="Début de la fenêtre (défaut : 30 jours).")
+    items: list[OrganizationAnomaliesOut]
+
+
+class OrganizationMetricsOut(_OrganizationCounts):
+    """Pilot criteria of one organisation (E13.5b): integers only."""
+
+    archived_pages: int = Field(description="Pages archivées.")
+    active_members: int = Field(description="Adhésions non révoquées de comptes non désactivés.")
+
+
+class PlatformMetricsOut(BaseModel):
+    items: list[OrganizationMetricsOut]
+
+
 class FixityCheckOut(BaseModel):
     """One integrity check of one file on one copy: identifiers, date and outcome, no content."""
 

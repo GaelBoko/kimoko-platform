@@ -944,6 +944,91 @@
         }
       }
     },
+    "/api/v1/platform/anomalies": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Anomalies de chaque organisation, sans contenu",
+        "description": "Réservé à `central_supervisor`. Des nombres par organisation seulement : contrôles `failed` et `uncertain` et échecs d'intégrité depuis `since`, signalements ouverts. `since` : 30 jours par défaut, au plus un an, avec fuseau, sinon `422`. Contexte de plateforme : sans `X-Organization-Id` ; second facteur exigé.",
+        "operationId": "get_platform_anomalies_api_v1_platform_anomalies_get",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Début de la fenêtre (ISO 8601).",
+              "title": "Since"
+            },
+            "description": "Début de la fenêtre (ISO 8601)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformAnomaliesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/metrics": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Critères du pilote de chaque organisation, sans contenu",
+        "description": "`central_supervisor` et `platform_operator`. Pages archivées et membres actifs (adhésions non révoquées de comptes non désactivés) par organisation. Contexte de plateforme : sans `X-Organization-Id` ; second facteur exigé.",
+        "operationId": "get_platform_metrics_api_v1_platform_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformMetricsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/fixity-reports": {
       "get": {
         "tags": [
@@ -11141,6 +11226,61 @@
         "title": "NotificationPageOut",
         "description": "Page de notifications, les plus récentes d'abord (API_SPECIFICATION.md §6)."
       },
+      "OrganizationAnomaliesOut": {
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_canary": {
+            "type": "boolean",
+            "title": "Is Canary",
+            "description": "Organisation canari (ADR 0082) : comptée comme les autres, à écarter des critères du pilote."
+          },
+          "checks_failed": {
+            "type": "integer",
+            "title": "Checks Failed",
+            "description": "Résultats de contrôle `failed` dans la fenêtre."
+          },
+          "checks_uncertain": {
+            "type": "integer",
+            "title": "Checks Uncertain",
+            "description": "Résultats de contrôle `uncertain` (INV-11)."
+          },
+          "reports_open": {
+            "type": "integer",
+            "title": "Reports Open",
+            "description": "Signalements publics non traités (toutes dates)."
+          },
+          "fixity_failures": {
+            "type": "integer",
+            "title": "Fixity Failures",
+            "description": "Contrôles d'intégrité en échec dans la fenêtre."
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization_id",
+          "slug",
+          "name",
+          "is_canary",
+          "checks_failed",
+          "checks_uncertain",
+          "reports_open",
+          "fixity_failures"
+        ],
+        "title": "OrganizationAnomaliesOut",
+        "description": "Counts of one organisation over the window (E13.5b): integers only, never a content."
+      },
       "OrganizationCan": {
         "properties": {
           "manage_members": {
@@ -11158,6 +11298,49 @@
           "manage_settings"
         ],
         "title": "OrganizationCan"
+      },
+      "OrganizationMetricsOut": {
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_canary": {
+            "type": "boolean",
+            "title": "Is Canary",
+            "description": "Organisation canari (ADR 0082) : comptée comme les autres, à écarter des critères du pilote."
+          },
+          "archived_pages": {
+            "type": "integer",
+            "title": "Archived Pages",
+            "description": "Pages archivées."
+          },
+          "active_members": {
+            "type": "integer",
+            "title": "Active Members",
+            "description": "Adhésions non révoquées de comptes non désactivés."
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization_id",
+          "slug",
+          "name",
+          "is_canary",
+          "archived_pages",
+          "active_members"
+        ],
+        "title": "OrganizationMetricsOut",
+        "description": "Pilot criteria of one organisation (E13.5b): integers only."
       },
       "OrganizationOut": {
         "properties": {
@@ -11890,6 +12073,45 @@
           "expires_at"
         ],
         "title": "PendingInvitationOut"
+      },
+      "PlatformAnomaliesOut": {
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since",
+            "description": "Début de la fenêtre (défaut : 30 jours)."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationAnomaliesOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "since",
+          "items"
+        ],
+        "title": "PlatformAnomaliesOut"
+      },
+      "PlatformMetricsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationMetricsOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PlatformMetricsOut"
       },
       "PreviewFileOut": {
         "properties": {

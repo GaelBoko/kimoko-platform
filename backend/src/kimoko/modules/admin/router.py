@@ -23,6 +23,10 @@ from kimoko.modules.admin.schemas import (
     FixityCopyCoverageOut,
     FixityCoverageOut,
     FixityReportOut,
+    OrganizationAnomaliesOut,
+    OrganizationMetricsOut,
+    PlatformAnomaliesOut,
+    PlatformMetricsOut,
     ProcessingActivityOut,
     ProcessingRegisterIn,
     ProcessingRegisterOut,
@@ -33,6 +37,7 @@ from kimoko.modules.admin.services.processing_register import (
     ProcessingRegisterService,
     RegisterView,
 )
+from kimoko.modules.admin.services.supervision import PlatformSupervisionService
 from kimoko.modules.identity.api import (
     access_policy,
     database_sessions,
@@ -101,6 +106,63 @@ async def get_platform_audit_verification(
     verification_id: UUID, policy: PlatformPolicy, sessions: Sessions
 ) -> AuditVerificationOut:
     return _out(await AuditVerificationService(sessions).get(policy, verification_id))
+
+
+_PLATFORM = " Contexte de plateforme : sans `X-Organization-Id` ; second facteur exigé."
+
+
+@router.get(
+    "/platform/anomalies",
+    summary="Anomalies de chaque organisation, sans contenu",
+    description="Réservé à `central_supervisor`. Des nombres par organisation seulement : "
+    "contrôles `failed` et `uncertain` et échecs d'intégrité depuis `since`, signalements "
+    "ouverts. `since` : 30 jours par défaut, au plus un an, avec fuseau, sinon `422`." + _PLATFORM,
+)
+async def get_platform_anomalies(
+    policy: PlatformPolicy,
+    sessions: Sessions,
+    since: Annotated[datetime | None, Query(description="Début de la fenêtre (ISO 8601).")] = None,
+) -> PlatformAnomaliesOut:
+    view = await PlatformSupervisionService(sessions).anomalies(policy, since)
+    return PlatformAnomaliesOut(
+        since=view.since,
+        items=[
+            OrganizationAnomaliesOut(
+                organization_id=item.organization.id,
+                slug=item.organization.slug,
+                name=item.organization.name,
+                is_canary=item.organization.is_canary,
+                checks_failed=item.counts.checks_failed,
+                checks_uncertain=item.counts.checks_uncertain,
+                reports_open=item.counts.reports_open,
+                fixity_failures=item.counts.fixity_failures,
+            )
+            for item in view.items
+        ],
+    )
+
+
+@router.get(
+    "/platform/metrics",
+    summary="Critères du pilote de chaque organisation, sans contenu",
+    description="`central_supervisor` et `platform_operator`. Pages archivées et membres actifs "
+    "(adhésions non révoquées de comptes non désactivés) par organisation." + _PLATFORM,
+)
+async def get_platform_metrics(policy: PlatformPolicy, sessions: Sessions) -> PlatformMetricsOut:
+    items = await PlatformSupervisionService(sessions).metrics(policy)
+    return PlatformMetricsOut(
+        items=[
+            OrganizationMetricsOut(
+                organization_id=item.organization.id,
+                slug=item.organization.slug,
+                name=item.organization.name,
+                is_canary=item.organization.is_canary,
+                archived_pages=item.counts.archived_pages,
+                active_members=item.counts.active_members,
+            )
+            for item in items
+        ]
+    )
 
 
 @router.get(
