@@ -37,6 +37,16 @@ class OrganizationBrief:
     public_profile: Mapping[str, object]  # the presentation of the portal
 
 
+@dataclass(frozen=True, slots=True)
+class OrganizationSummary:
+    """What the platform supervision shows of an organisation (E13.5b, ADR 0094)."""
+
+    id: UUID
+    slug: str
+    name: str
+    is_canary: bool  # its author is the synthetic subject `canary:<slug>` (ADR 0082)
+
+
 _BRIEF = text("SELECT id, slug, name, public_profile FROM app.organization WHERE id = :id")
 _DETAIL = text(
     "SELECT id, slug, name, is_main, hosting_country, public_profile, settings"
@@ -45,6 +55,12 @@ _DETAIL = text(
 _MAIN = text("SELECT id, slug FROM app.organization WHERE is_main")
 _BY_SLUG = text("SELECT id, slug FROM app.organization WHERE slug = :slug")
 _ALL = text("SELECT id, slug FROM app.organization ORDER BY slug")
+# `app_user` is a global table too: readable in the platform scope (DB-04).
+_SUMMARIES = text(
+    "SELECT o.id, o.slug, o.name, EXISTS (SELECT 1 FROM app.app_user u"
+    " WHERE u.keycloak_sub = 'canary:' || o.slug) AS is_canary"
+    " FROM app.organization o ORDER BY o.slug"
+)
 # `settings` keeps its empty default: DOMAIN_MODEL §14 defaults apply when a value is absent.
 # A concurrent bootstrap loses on uq_organization_one_main or uq_organization_slug and inserts
 # nothing; the caller then reads the winner's row.
@@ -114,3 +130,10 @@ async def by_slug(session: AsyncSession, slug: str) -> OrganizationRecord | None
 
 async def all_organizations(session: AsyncSession) -> list[OrganizationRecord]:
     return [OrganizationRecord(id=row.id, slug=row.slug) for row in await session.execute(_ALL)]
+
+
+async def summaries(session: AsyncSession) -> list[OrganizationSummary]:
+    return [
+        OrganizationSummary(id=row.id, slug=row.slug, name=row.name, is_canary=row.is_canary)
+        for row in await session.execute(_SUMMARIES)
+    ]

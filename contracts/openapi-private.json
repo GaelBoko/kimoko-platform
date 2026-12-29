@@ -944,6 +944,340 @@
         }
       }
     },
+    "/api/v1/platform/anomalies": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Anomalies de chaque organisation, sans contenu",
+        "description": "Réservé à `central_supervisor`. Des nombres par organisation seulement : contrôles `failed` et `uncertain` et échecs d'intégrité depuis `since`, signalements ouverts. `since` : 30 jours par défaut, au plus un an, avec fuseau, sinon `422`. Contexte de plateforme : sans `X-Organization-Id` ; second facteur exigé.",
+        "operationId": "get_platform_anomalies_api_v1_platform_anomalies_get",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Début de la fenêtre (ISO 8601).",
+              "title": "Since"
+            },
+            "description": "Début de la fenêtre (ISO 8601)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformAnomaliesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/metrics": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Critères du pilote de chaque organisation, sans contenu",
+        "description": "`central_supervisor` et `platform_operator`. Pages archivées et membres actifs (adhésions non révoquées de comptes non désactivés) par organisation. Contexte de plateforme : sans `X-Organization-Id` ; second facteur exigé.",
+        "operationId": "get_platform_metrics_api_v1_platform_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformMetricsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/fixity-reports": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Rapport d'intégrité des copies d'archive de l'organisation active",
+        "description": "Contrôles de `fixity_check`, du plus récent au plus ancien (curseur), et couverture à 30 jours par copie. Réservé à `archivist` et `org_admin`. Identifiants, copie, date et résultat seulement : aucun contenu. Seul `ok` est un succès (INV-11).",
+        "operationId": "get_fixity_reports_api_v1_admin_fixity_reports_get",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ok",
+                    "mismatch",
+                    "missing",
+                    "unreadable",
+                    "error"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixityReportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/processing-register": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Registre des traitements de l'organisation active",
+        "description": "Réservé à `org_admin` avec second facteur. En-tête `ETag` : version du registre.",
+        "operationId": "get_processing_register_api_v1_admin_processing_register_get",
+        "parameters": [
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingRegisterOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Remplacer le registre des traitements (If-Match obligatoire)",
+        "description": "Remplace tout le registre : lignes ajoutées, modifiées ou supprimées en une transaction. `428` sans `If-Match`, `412 VERSION_CONFLICT` si le registre a changé, `422 VALIDATION_ERROR` (texte vide, aucune catégorie, nom en double). Le journal ne contient que des nombres.",
+        "operationId": "replace_processing_register_api_v1_admin_processing_register_put",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessingRegisterIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingRegisterOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/uploads": {
       "post": {
         "tags": [
@@ -9791,6 +10125,158 @@
         ],
         "title": "ErratumRefOut"
       },
+      "FixityCheckOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "file_object_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Object Id"
+          },
+          "copy_location": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "replica",
+              "offsite"
+            ],
+            "title": "Copy Location"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "mismatch",
+              "missing",
+              "unreadable",
+              "error"
+            ],
+            "title": "Outcome",
+            "description": "Seul `ok` est un succès : `error` n'est ni un succès ni un verdict (INV-11)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "file_object_id",
+          "copy_location",
+          "checked_at",
+          "outcome"
+        ],
+        "title": "FixityCheckOut",
+        "description": "One integrity check of one file on one copy: identifiers, date and outcome, no content."
+      },
+      "FixityCopyCoverageOut": {
+        "properties": {
+          "copy_location": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "replica",
+              "offsite"
+            ],
+            "title": "Copy Location"
+          },
+          "checked_files": {
+            "type": "integer",
+            "title": "Checked Files",
+            "description": "Fichiers d'archive vérifiés sur cette copie."
+          },
+          "failed_files": {
+            "type": "integer",
+            "title": "Failed Files",
+            "description": "Fichiers dont une vérification n'a pas réussi."
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "copy_location",
+          "checked_files",
+          "failed_files",
+          "last_checked_at"
+        ],
+        "title": "FixityCopyCoverageOut"
+      },
+      "FixityCoverageOut": {
+        "properties": {
+          "window_days": {
+            "type": "integer",
+            "title": "Window Days",
+            "description": "Fenêtre de couverture, en jours (30)."
+          },
+          "archive_files": {
+            "type": "integer",
+            "title": "Archive Files",
+            "description": "Fichiers du bucket `archive` de l'organisation."
+          },
+          "copies": {
+            "items": {
+              "$ref": "#/components/schemas/FixityCopyCoverageOut"
+            },
+            "type": "array",
+            "title": "Copies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "window_days",
+          "archive_files",
+          "copies"
+        ],
+        "title": "FixityCoverageOut"
+      },
+      "FixityReportOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FixityCheckOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/FixityCoverageOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "coverage"
+        ],
+        "title": "FixityReportOut"
+      },
       "GuestIn": {
         "properties": {
           "user_id": {
@@ -10740,6 +11226,61 @@
         "title": "NotificationPageOut",
         "description": "Page de notifications, les plus récentes d'abord (API_SPECIFICATION.md §6)."
       },
+      "OrganizationAnomaliesOut": {
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_canary": {
+            "type": "boolean",
+            "title": "Is Canary",
+            "description": "Organisation canari (ADR 0082) : comptée comme les autres, à écarter des critères du pilote."
+          },
+          "checks_failed": {
+            "type": "integer",
+            "title": "Checks Failed",
+            "description": "Résultats de contrôle `failed` dans la fenêtre."
+          },
+          "checks_uncertain": {
+            "type": "integer",
+            "title": "Checks Uncertain",
+            "description": "Résultats de contrôle `uncertain` (INV-11)."
+          },
+          "reports_open": {
+            "type": "integer",
+            "title": "Reports Open",
+            "description": "Signalements publics non traités (toutes dates)."
+          },
+          "fixity_failures": {
+            "type": "integer",
+            "title": "Fixity Failures",
+            "description": "Contrôles d'intégrité en échec dans la fenêtre."
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization_id",
+          "slug",
+          "name",
+          "is_canary",
+          "checks_failed",
+          "checks_uncertain",
+          "reports_open",
+          "fixity_failures"
+        ],
+        "title": "OrganizationAnomaliesOut",
+        "description": "Counts of one organisation over the window (E13.5b): integers only, never a content."
+      },
       "OrganizationCan": {
         "properties": {
           "manage_members": {
@@ -10757,6 +11298,49 @@
           "manage_settings"
         ],
         "title": "OrganizationCan"
+      },
+      "OrganizationMetricsOut": {
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_canary": {
+            "type": "boolean",
+            "title": "Is Canary",
+            "description": "Organisation canari (ADR 0082) : comptée comme les autres, à écarter des critères du pilote."
+          },
+          "archived_pages": {
+            "type": "integer",
+            "title": "Archived Pages",
+            "description": "Pages archivées."
+          },
+          "active_members": {
+            "type": "integer",
+            "title": "Active Members",
+            "description": "Adhésions non révoquées de comptes non désactivés."
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization_id",
+          "slug",
+          "name",
+          "is_canary",
+          "archived_pages",
+          "active_members"
+        ],
+        "title": "OrganizationMetricsOut",
+        "description": "Pilot criteria of one organisation (E13.5b): integers only."
       },
       "OrganizationOut": {
         "properties": {
@@ -11490,6 +12074,45 @@
         ],
         "title": "PendingInvitationOut"
       },
+      "PlatformAnomaliesOut": {
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since",
+            "description": "Début de la fenêtre (défaut : 30 jours)."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationAnomaliesOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "since",
+          "items"
+        ],
+        "title": "PlatformAnomaliesOut"
+      },
+      "PlatformMetricsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationMetricsOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PlatformMetricsOut"
+      },
       "PreviewFileOut": {
         "properties": {
           "pdf_url": {
@@ -11518,6 +12141,175 @@
           "page_count"
         ],
         "title": "PreviewFileOut"
+      },
+      "ProcessingActivityIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Nom du traitement, unique dans le registre."
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Purpose",
+            "description": "Finalité."
+          },
+          "legal_basis": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Legal Basis",
+            "description": "Base légale."
+          },
+          "data_categories": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Data Categories",
+            "description": "Catégories de données traitées."
+          },
+          "retention": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Retention",
+            "description": "Durée de conservation."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "purpose",
+          "legal_basis",
+          "data_categories",
+          "retention"
+        ],
+        "title": "ProcessingActivityIn",
+        "description": "Un traitement de données personnelles de l'organisation (une ligne par `name`)."
+      },
+      "ProcessingActivityOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Nom du traitement, unique dans le registre."
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Purpose",
+            "description": "Finalité."
+          },
+          "legal_basis": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Legal Basis",
+            "description": "Base légale."
+          },
+          "data_categories": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Data Categories",
+            "description": "Catégories de données traitées."
+          },
+          "retention": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Retention",
+            "description": "Durée de conservation."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "purpose",
+          "legal_basis",
+          "data_categories",
+          "retention",
+          "id",
+          "updated_at",
+          "updated_by"
+        ],
+        "title": "ProcessingActivityOut"
+      },
+      "ProcessingRegisterIn": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProcessingActivityIn"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ProcessingRegisterIn",
+        "description": "Le registre complet : il remplace l'existant (ajout, modification, suppression)."
+      },
+      "ProcessingRegisterOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProcessingActivityOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ProcessingRegisterOut"
       },
       "PublicationAuthorizeIn": {
         "properties": {

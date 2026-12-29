@@ -15,6 +15,7 @@ __all__ = [
     "insert_page_key",
     "insert_page_seal",
     "lock_verification",
+    "manifest_files",
     "read_page_key",
     "read_page_seal",
     "sealed_by",
@@ -48,6 +49,10 @@ _READ_SEAL = text(
 _READ_KEY = text(
     "SELECT kek_ref, wrapped_dek FROM app.page_key"
     " WHERE page_id = :page AND organization_id = :org AND wrapped_dek IS NOT NULL"
+)
+_MANIFESTS = text(
+    "SELECT page_id, manifest_file_id FROM app.page_seal"
+    " WHERE organization_id = :org AND page_id = ANY(:pages)"
 )
 # `page_seal` is append-only (no UPDATE right, so no row lock): an advisory lock instead.
 _LOCK_VERIFICATION = text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
@@ -86,6 +91,14 @@ async def read_page_key(
         await session.execute(_READ_KEY, {"page": page_id, "org": organization_id})
     ).one_or_none()
     return None if row is None else (row.kek_ref, bytes(row.wrapped_dek))
+
+
+async def manifest_files(
+    session: AsyncSession, organization_id: UUID, page_ids: list[UUID]
+) -> dict[UUID, UUID]:
+    """The manifest file of each sealed page of `page_ids`."""
+    rows = (await session.execute(_MANIFESTS, {"org": organization_id, "pages": page_ids})).all()
+    return {row.page_id: row.manifest_file_id for row in rows}
 
 
 async def lock_verification(session: AsyncSession, page_id: UUID) -> None:

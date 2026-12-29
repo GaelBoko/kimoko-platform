@@ -544,9 +544,9 @@ Précisions de la réalisation (E11.7c, pages futures bloquées, ADR 0081) :
 | GET | `/audit?object_type=&object_id=&operation=&actor_id=&from=&to=` | `audit.read` | 200 | Journal de l'organisation (curseur par `seq`) |
 | POST | `/audit:verify` | `org_admin` | 202 | Vérifie la chaîne de l'organisation ; rapport consultable |
 | GET | `/audit/verifications/{id}` | `org_admin` | 200 | Rapport d'une vérification de la chaîne de l'organisation (E2.2b) |
-| GET | `/admin/fixity-reports?from=&outcome=` | `archivist`, `org_admin` | 200 | Résultats d'intégrité (sans contenu) |
+| GET | `/admin/fixity-reports?from=&outcome=&limit=&cursor=` | `fixity.read` (`archivist`, `org_admin`) | 200 | Résultats d'intégrité (sans contenu) : `items` (`id`, `file_object_id`, `copy_location`, `checked_at`, `outcome`), du plus récent au plus ancien, curseur lié aux filtres (`400 INVALID_CURSOR` sinon) ; `coverage` : `window_days` (30), `archive_files`, et par copie `checked_files`, `failed_files`, `last_checked_at` ; la copie `primary` figure toujours. `outcome` : `ok`, `mismatch`, `missing`, `unreadable`, `error` (seul `ok` est un succès). Autre organisation : `404` (E13.2b, ADR 0092) |
 | GET | `/admin/processing-register` | `org_admin` | 200 | Registre des traitements |
-| PUT | `/admin/processing-register` | `org_admin` | 200 | Remplace le registre (If-Match) |
+| PUT | `/admin/processing-register` | `org_admin` | 200 | Remplace tout le registre par différence : corps `{items}`, `If-Match` obligatoire (`428`, `412 VERSION_CONFLICT`), `422 VALIDATION_ERROR` ; `ETag` en réponse ; second facteur exigé (E13.5a, ADR 0096) |
 | GET | `/admin/publication-policies` | `policy.manage` (`org_admin`) | 200 | Règles qui s'appliquent à l'organisation (globales fusionnées avec la dernière version de l'organisation) |
 | PUT | `/admin/publication-policies/{code}` | `policy.manage` (`org_admin`) | 200 | Paramètres propres à l'organisation : crée une **nouvelle version** (idem. A) ; erreurs `POLICY_NOT_WEAKENABLE` 409, `VALIDATION_ERROR` 422, `VERSION_CONFLICT` 412 ; ne peut pas désactiver une règle globale bloquante 🔷 API-12 |
 | GET | `/admin/quality-queue` | `archivist` | 200 | File de reprise : pages au score OCR faible |
@@ -576,6 +576,12 @@ Précisions (E2.2b, décision du 04/12/2026 : rapport consultable = ressource d�
 - `GET …/verifications/{id}` : même permission vérifiée d'abord (un membre sans elle reçoit `403`, quel que soit l'identifiant), puis rapport de la chaîne du contexte seulement : inconnu, d'une autre organisation ou de l'autre chaîne → `404`.
 - Corps d'un rapport : `id`, `chain` (`organization` \| `platform`), `kind` (`scheduled` : tâche quotidienne `audit.verify_chain` ; `on_demand`), `state` (`pending` \| `completed`), `requested_by`, `requested_at`, `completed_at`, `result` (`valid` \| `broken`, `null` tant que `pending`), `entries_checked`, `last_seq`, `broken_seq` et `reason` (`seq_gap` \| `prev_hash_mismatch` \| `entry_hash_mismatch`) si `broken`. Aucun contenu de journal.
 - Contexte de plateforme (premières routes `/platform/*`) : `X-Organization-Id` présent → `422 VALIDATION_ERROR` (champ `X-Organization-Id`, code `NOT_ALLOWED`) ; rôles de plateforme lus en base (`platform_role`) ; sans rôle de plateforme, aucune permission (`403`).
+
+Précisions (E13.5b, ADR 0094) :
+
+- `GET /platform/anomalies?since=` : `audit.read`, grant `aggregate`, donc `central_supervisor` seul (`platform_operator` : `403`) ; `GET /platform/metrics` : `platform.metrics.read`, les deux rôles de plateforme. Second facteur exigé (`403 MFA_REQUIRED`) ; rôle d'organisation, même `org_admin` : `403 FORBIDDEN_ACTION`.
+- `since` : date ISO 8601 avec fuseau ; défaut 30 jours ; dans le futur, sans fuseau ou à plus d'un an : `422 VALIDATION_ERROR` (champ `since`).
+- Réponse de `anomalies` : `{ "since", "items": [{ "organization_id", "slug", "name", "is_canary", "checks_failed", "checks_uncertain", "reports_open", "fixity_failures" }] }` ; réponse de `metrics` : `{ "items": [{ "organization_id", "slug", "name", "is_canary", "archived_pages", "active_members" }] }`. `active_members` : adhésions non révoquées de comptes non désactivés. Une entrée par organisation, organisation canari comprise (`is_canary: true`, ADR 0082). Jamais d'identifiant de document, de page, de bloc ou de fichier, jamais de texte. Pas de journal (lecture).
 
 ---
 

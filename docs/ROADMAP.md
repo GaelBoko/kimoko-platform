@@ -471,6 +471,10 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 | E12.2 | Signalements publics : `pub.incoming_report` en ajout seul, relève par le publisher vers `publication_report`, jeton anti-robot, contact effacé après traitement ; ADR 0007 | ARCH-07 ; API-18 ; SEC-16 ; H-12 |
 | E12.3 | Révocation de consentement → retrait automatique (`ConsentRevoked`) | ARCH-06 |
 | E12.4 | Retrait exceptionnel de page : `page_withdrawal`, double validation, quarantaine, effacement cryptographique (motif légal ou données personnelles seulement), mention publique au numéro de la page | H-02 ; DOM-14 ; DB-15 ; `SECURITY_MODEL.md` (crypto-shredding) |
+| E12.5a | Front : gérer une publication, consultation et accès : section « Sur le portail » en tête de l'écran Publication (état, titre public, dates, pages publiées, licence, téléchargement, fin, motif, « Voir sur le portail »), lien « Voir la publication » sur l'écran du document, écran adapté aux non-auteurs ; aucune action | R17 ; H-21 ; INV-4, INV-9 ; ADR 0085 |
+| E12.5b | Front : retirer une publication (dialogue, motif, confirmation) | R17 ; H-23 ; ADR 0083 |
+| E12.5c | Front : suspendre et reprendre une publication (administrateur) | H-12 ; DOM-11 ; ADR 0084 |
+| E12.5d | Front : modifier les options (fin, téléchargement, pages archivées plus tard ; cette dernière masquée pour une sélection) | H-03 ; ADR 0085 |
 
 🎬 Retirer une publication et constater sa disparition immédiate du portail, de la recherche et du bucket public ; envoyer un signalement depuis le portail et le traiter ; retirer une page archivée avec double validation et montrer la mention publique.
 
@@ -478,6 +482,7 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 - ⛔ Après retrait, la page n'est plus accessible (404 sur l'API publique, absente de la recherche, objet absent du bucket public) et la page archivée est intacte (`sealed_hash` inchangé).
 - ⛔ Après effacement cryptographique, l'objet `archive` existe mais n'est plus déchiffrable, et la mention de retrait est visible au numéro de la page.
 - Une approbation de retrait par la même personne que la demande → `WITHDRAWAL_APPROVAL_INVALID` (DOM-14).
+- E12.5 : « Voir la publication » est proposé à toute personne qui lit le document ; les actions affichées suivent seulement `can` ; le motif d'un retrait ou d'une suspension n'apparaît qu'aux personnes qui ont `publication.authorize` sur le document (l'auteur lit le motif d'une suspension ; un archiviste hors fonds institutionnel ne relit pas le motif de son retrait) ; aucune action hors connexion (RCT-E12-11 pour la consultation).
 - Un effacement cryptographique pour un motif autre que légal ou données personnelles est refusé (DB-15).
 - `public-api` n'écrit que dans `pub.incoming_report` (test de privilèges).
 
@@ -516,7 +521,9 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 | Tâche | Contenu | Références |
 |---|---|---|
 | E14.1 | Service worker (Workbox), cache de l'application, installation | `ARCHITECTURE.md` (PWA) |
-| E14.2 | Dexie : brouillons, fichiers capturés (photo, audio), file d'opérations ; purge locale à la déconnexion | SEC-17 |
+| E14.2a | Base locale (Dexie) : collectes rangées par personne et organisation, file d'opérations, purge à la déconnexion après avertissement s'il reste des collectes non envoyées, éléments synchronisés gardés 7 jours au plus | SEC-17 |
+| E14.2b | Écran de collecte : liste, nouveau document, pages et texte, ouvert sans réseau pour la dernière personne connectée ; nouveaux documents seulement | SEC-17 ; P11 |
+| E14.2c | Photos et sons par les applications du téléphone, légende, appareil plein | SEC-17 ; H-24 |
 | E14.3 | `/sync/drafts` (dont `create_document`), gestion des conflits (copie de brouillon), reprise des téléversements ; refus des actions irréversibles reçues hors connexion | API-16 ; DOM-15 ; API-09 |
 | E14.4 | Mode « connexion faible » : aperçus réduits d'abord, original toujours envoyé | H-24 |
 

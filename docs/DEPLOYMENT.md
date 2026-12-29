@@ -256,6 +256,9 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 | `S3_ORPHAN_SWEEPER_ACCESS_KEY_FILE`, `…_SECRET_KEY_FILE` | **worker-default** (tâche `storage.orphan_sweep` seulement) | Seul compte autorisé à contourner la rétention, pour les objets jamais référencés |
 | `ORPHAN_SWEEP_ENABLED` | **worker-default** | Active `storage.orphan_sweep` ; `false` par défaut, à remettre à `false` avant toute restauration de la base (§16.4, ADR 0037) |
 | `WORKING_PURGE_ENABLED` | **worker-default** | Active `storage.working_purge` (fichiers inutilisés de `working`) ; `false` par défaut (ADR 0038) |
+| `FIXITY_SWEEP_ENABLED` | **worker-default** | Active `storage.fixity_sweep` ; `true` par défaut (ADR 0092) |
+| `KIMOKO_STORAGE_BUCKET_ARCHIVE_REPLICA`, `S3_REPLICA_ENDPOINT` | **worker-default** (facultatives) | Bucket et point d'accès de la réplique de l'archive, vérifiée par `storage.fixity_sweep` ; réplique ignorée si le bucket est vide, point d'accès `S3_ENDPOINT` si vide (ADR 0092) |
+| `S3_FIXITY_READER_ACCESS_KEY_FILE`, `…_SECRET_KEY_FILE` | **worker-default** (exigées si une réplique est nommée) | Compte `svc-fixity-reader`, lecture seule de la réplique ; `svc-private` n'y a aucun accès (ADR 0092) |
 | `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` (adresse interne), `OIDC_JWKS_CACHE_SECONDS`, `OIDC_MFA_ACR_VALUES` (JSON, H-26) | api | Validation des jetons, second facteur (SEC-01) |
 | `KEYCLOAK_ADMIN_URL` (adresse interne), `KEYCLOAK_ADMIN_REALM`, `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_SECRET_FILE` | api | Création de comptes, e-mail d'activation, groupe `mfa-required` (droits limités, E1.5c) |
 | `KEY_PROVIDER` (`openbao` \| `local`), `OPENBAO_ADDR`, `OPENBAO_TOKEN_FILE` / `LOCAL_MASTER_KEY_FILE` | api, workers | Fournisseur de clés (SEC-05) |
@@ -347,6 +350,7 @@ Fonctions assurées :
 | `archive` | **oui** | oui (requis) | **GOVERNANCE**, posée sur chaque objet à l'écriture, échéance à 100 ans 🔷 DEP-11 | `svc-private` (lecture, écriture **sans** `s3:BypassGovernanceRetention` ni `s3:DeleteObject`) ; `svc-orphan-sweeper` (suppression avec contournement, utilisée seulement par `storage.orphan_sweep`) |
 | `derivatives` | non | non | — | `svc-private` |
 | `public` | non | non | — | `svc-public-writer` (écriture, suppression) ; `svc-public-reader` (lecture) |
+| réplique d'`archive` (`KIMOKO_STORAGE_BUCKET_ARCHIVE_REPLICA`, E13.3) | oui | oui | identique à `archive` | `svc-fixity-reader` (lecture seule, `storage.fixity_sweep`, ADR 0092) ; ni `svc-private` ni aucun autre compte applicatif. Compte créé par `infra/minio/init.sh` seulement si le bucket est nommé |
 
 Politiques dans `infra/minio/policies/*.json`, une par utilisateur de service ; aucune politique anonyme (les objets publics sont servis par URL présignée courte ou redirection depuis `public-api`) 🔷 DEP-12.
 
@@ -354,7 +358,7 @@ Politiques dans `infra/minio/policies/*.json`, une par utilisateur de service ; 
 
 - **Réplication de site** MinIO vers le site secondaire (réplique avec Object Lock identique) ; retard surveillé (`storage.replication_monitor`).
 - **restic** hebdomadaire du contenu `archive` (et du dépôt pgBackRest) vers le stockage hors site, chiffré, avec vérification `restic check --read-data-subset` mensuelle.
-- **Fixité** : `storage.fixity_sweep` vérifie chaque copie (principale, réplique, hors site par échantillonnage) ; 100 % des objets `archive` en 30 jours.
+- **Fixité** : `storage.fixity_sweep` vérifie chaque copie (principale, réplique, hors site par échantillonnage) ; 100 % des objets `archive` en 30 jours. Réalisation E13.2a (ADR 0092) : principale et réplique (si configurée), `ceil(N/30)` pages par jour et par copie, les moins récemment vérifiées d'abord ; la copie hors site arrive avec E13.3. Un échec envoie une notification aux `org_admin` et `archivist` et écrit une ligne `error` `fixity_alert` (identifiants seulement) pour l'alerte de supervision. Vérification ciblée : `kimoko storage fixity-sweep --org <slug> [--copy primary|replica] [--page <id> | --all]` (code 1 si une page n'est pas intacte).
 
 ### 11.3 Capacité
 
@@ -559,7 +563,7 @@ Planifiées par Procrastinate (tâches périodiques) dans les workers, en heure 
 |---|---|---|
 | `core.dispatch_outbox` | Toutes les 2 s + `NOTIFY` | default (file `outbox`) |
 | `audit.verify_chain` | Quotidienne, 02:00 | default |
-| `storage.fixity_sweep` | Quotidienne, 03:00 (fraction ~1/30) | default (file `fixity`) |
+| `storage.fixity_sweep` | Quotidienne, 03:00 (`ceil(N/30)` pages par copie, verrou `storage.fixity_sweep`, `FIXITY_SWEEP_ENABLED`, ADR 0092) | default (file `fixity`) |
 | `storage.orphan_sweep` | Quotidienne, 04:00 | default (file `fixity`) |
 | `storage.working_purge` | Quotidienne, 04:30 | default (file `fixity`) |
 | `storage.replication_monitor` | Horaire | default (file `fixity`) |

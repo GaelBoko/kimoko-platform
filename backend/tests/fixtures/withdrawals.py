@@ -37,20 +37,33 @@ async def withdraw_page(
     assert row is not None, "the page is not visible in the current scope"
     organization = row[0]
     requester = requested_by or row[1]
+    # A request may already be open on the page (the seeded one): approve it instead of a second.
+    request = await conn.fetchval(
+        "SELECT id FROM app.page_withdrawal WHERE page_id = $1"
+        " AND executed_at IS NULL AND cancelled_at IS NULL",
+        page,
+    )
+    if request is None:
+        request = new_id()
+        await conn.execute(
+            "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code,"
+            " reason_text, public_notice, requested_by) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+            request, organization, page, reason_code, reason_text, public_notice, requester,
+        )  # fmt: skip
+    else:
+        requester = await conn.fetchval(
+            "SELECT requested_by FROM app.page_withdrawal WHERE id = $1", request
+        )
     admin = approved_by_admin or requester
     # Two distinct approvers (`ck_withdrawal_distinct_approvers`): the admin, then anyone else.
     archivist = approved_by_archivist or await conn.fetchval(
         "SELECT id FROM app.app_user WHERE id <> $1 ORDER BY id LIMIT 1", admin
     )
     assert archivist is not None, "a second member is needed to approve a withdrawal"
-    request = new_id()
     await conn.execute(
-        "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code, reason_text,"
-        " public_notice, requested_by, approved_by_admin, approved_by_admin_at,"
-        " approved_by_archivist, approved_by_archivist_at)"
-        " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), $9, now())",
-        request, organization, page, reason_code, reason_text, public_notice,
-        requester, admin, archivist,
+        "UPDATE app.page_withdrawal SET approved_by_admin = $2, approved_by_admin_at = now(),"
+        " approved_by_archivist = $3, approved_by_archivist_at = now() WHERE id = $1",
+        request, admin, archivist,
     )  # fmt: skip
     await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", page)
     await conn.execute("UPDATE app.page_withdrawal SET executed_at = now() WHERE id = $1", request)

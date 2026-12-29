@@ -218,6 +218,7 @@ Un utilisateur peut cumuler des rôles ; ses permissions sont l'union de celles 
 | `search.private` | — | inv | own + archivé de l'org | ✔ | ✔ | — | — |
 | `audit.read` | — | — | own (ses documents) | ✔ | ✔ | agg | technique (chaîne `platform`) |
 | `audit.verify` | — | — | — | — | ✔ | — | ✔ (`platform`) |
+| `fixity.read` (E13.2b) | — | — | — | ✔ | ✔ | — | — |
 | `org.members.manage` | — | — | — | — | ✔ | — | — |
 | `org.settings.manage` | — | — | — | — | ✔ | — | — |
 | `policy.manage` | — | — | — | — | paramètres org (API-12) | ✔ règles globales | — |
@@ -387,7 +388,7 @@ SHA-256 calculé **sur le clair** (c'est ce qui fait foi et ce qui est exporté)
 | Object Lock (mode governance, rétention illimitée) sur `archive` | Aucun écrasement ni suppression d'objet scellé ; l'API n'a pas `s3:BypassGovernanceRetention` |
 | Adressage par contenu | Une clé d'objet = une empreinte ; jamais d'écrasement |
 | Manifeste canonique (RFC 8785) + `sealed_hash` | Preuve de ce qui a été scellé, vérifiable hors plateforme |
-| Vérification d'intégrité (`storage.fixity_sweep`) | 100 % des objets `archive`, sur chaque copie, au moins tous les 30 jours ; échec → alerte, journal, restauration |
+| Vérification d'intégrité (`storage.fixity_sweep`) | 100 % des objets `archive`, sur chaque copie, au moins tous les 30 jours ; échec → alerte, journal, restauration. E13.2a (ADR 0092) : copie principale et réplique ; la réplique est lue par `svc-fixity-reader` (`s3:GetObject` seul), jamais par `svc-private` ; l'alerte (notification `fixity_failed` aux `org_admin` et `archivist`, ligne `error` du journal technique) ne porte que des identifiants et le nom de la copie |
 | Journal chaîné | Toute altération d'une entrée casse la chaîne (§11) |
 | Ancrage (phase 2, H-17) | Empreinte quotidienne de la dernière entrée horodatée par une autorité RFC 3161 |
 | Export autonome | BagIt + manifestes + `verify_export.py` sans dépendance à la plateforme |
@@ -407,7 +408,7 @@ Seul mode de destruction : l'effacement cryptographique (§9.3). Seule suppressi
 | Intégrité | Chaîne par organisation + chaîne `platform` ; `seq` sans trou ; verrou consultatif ; `prev_hash` / `entry_hash` |
 | Ajout seul | `REVOKE UPDATE, DELETE, TRUNCATE` + trigger |
 | Vérification | Quotidienne (`audit.verify_chain`) + à la demande (`/audit:verify`) ; rupture → alerte de sévérité critique et incident (§19) |
-| Accès | Voir matrice (`audit.read`) ; la supervision centrale ne voit que des agrégats |
+| Accès | Voir matrice (`audit.read`) ; la supervision centrale ne voit que des agrégats : `GET /platform/anomalies` (grant `aggregate`, `central_supervisor`) et `GET /platform/metrics` (`platform.metrics.read`, deux rôles de plateforme), des nombres par organisation calculés par les fonctions `SECURITY DEFINER` de DB-25, chacune sous la RLS de l'organisation comptée, jamais un contenu ni un identifiant de contenu (E13.5b, ADR 0094) |
 | Fin de vie d'une publication | `PUBLICATION_WITHDRAWN` et `PUBLICATION_EXPIRED` (catalogue `DOMAIN_MODEL.md` §12) : `request_id`, `document_id`, `from_state`, `to_state`, puis `reason_length` (retrait) ou `expires_at` (expiration, acteur système `system:publication-expiry`). Le motif d'un retrait est dans `publication_history.details.reason` (base privée), jamais dans le journal (E12.1a, ADR 0083) ; `GET /publications/{id}/history` ne le rend qu'aux personnes qui ont `publication.authorize` sur le document, les autres lecteurs voient l'évènement sans motif (E12.1c1, ADR 0085). `PUBLICATION_SUSPENDED` (`request_id`, `document_id`, `from_state`, `to_state`, `reason_length`, jamais le texte) et `PUBLICATION_RESUMED` (mêmes champs sans motif, DOM-11) ; `publication.suspend` : `org_admin` seul en E12.1b, `platform_operator` en E13 (E12.1b, ADR 0084). `PUBLICATION_PAGE_REMOVED` (acteur système `system:consent-revocation`) : `request_id`, `state`, `files`, `page_id`, `number`, `cause`, `consent_id` ; ni motif ni personne (E12.3, ADR 0087). Après un retrait exceptionnel (acteur `system:page-withdrawal`) : `cause` = `page_withdrawn` et `withdrawal_id` à la place de `consent_id`, jamais la mention ni le motif (E12.4b2, ADR 0090) |
 | Modification d'une publication | `PUBLICATION_UPDATED` (catalogue `DOMAIN_MODEL.md` §12) : `request_id`, `document_id`, `state`, `fields` (noms triés des champs modifiés parmi `expires_at`, `download_terms`, `include_future_pages`) et, si l'échéance a changé, `expires_at` (nouvelle date ISO ou `null`), jamais les autres valeurs ni de contenu documentaire ; rien n'est écrit si aucune valeur ne change ; `publication.authorize` sur le document, sinon `404` (E12.1c2, ADR 0085) |
 | Signalement d'un visiteur | `PUBLICATION_REPORTED` (acteur système `system:publication-reports`, objet `publication_report`) : `publication_id`, `report_id`, `reason`, `public_page_number`, `has_message`, `has_contact` ; ni le message ni le contact, qui ne figurent pas non plus dans l'historique ni dans la notification `publication_reported` des `org_admin` (E12.2a, ADR 0086) |
@@ -536,7 +537,7 @@ Jamais dans le dépôt, les images, les journaux ou les messages d'erreur. Fichi
 - **Consentement réglé avant l'archivage** ✅ : une page archivée est définitive et peut devenir publique.
 - **Principes CARE** pour les savoirs communautaires (bénéfice collectif, autorité de contrôle, responsabilité, éthique) : preuve obligatoire (`community_fpic`), étiquettes Local Contexts possibles, sacré jamais publié.
 - **Fiches de personnes vivantes privées par défaut** ✅ (phase 2).
-- **Registre des traitements** par organisation (`processing_register`), exportable.
+- **Registre des traitements** par organisation (`processing_register`), exportable (JSON de `GET /admin/processing-register`). Lecture et remplacement réservés à `org_admin` avec second facteur (`processing_register.manage`) ; le journal `PROCESSING_REGISTER_UPDATED` ne contient que des nombres (E13.5a, ADR 0096).
 - **E-mails sortants** (E2.6b, DEP-06) : envoyés seulement par `worker-default` via le relais SMTP, en texte brut, sans pièce jointe ni contenu documentaire : le titre d'un type de notification dans la langue du membre et un lien vers l'application, qui relit l'objet avec les droits du lecteur (INV-4, INV-9). L'adresse n'apparaît dans aucun journal (SEC-06). Une organisation choisit par type de notification ce qui part par e-mail (🟡 H-31, ADR 0020).
 
 ### 14.2 Sensibilité et contrôles
