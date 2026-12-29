@@ -544,7 +544,7 @@ Précisions de la réalisation (E11.7c, pages futures bloquées, ADR 0081) :
 | GET | `/audit?object_type=&object_id=&operation=&actor_id=&from=&to=` | `audit.read` | 200 | Journal de l'organisation (curseur par `seq`) |
 | POST | `/audit:verify` | `org_admin` | 202 | Vérifie la chaîne de l'organisation ; rapport consultable |
 | GET | `/audit/verifications/{id}` | `org_admin` | 200 | Rapport d'une vérification de la chaîne de l'organisation (E2.2b) |
-| GET | `/admin/fixity-reports?from=&outcome=` | `archivist`, `org_admin` | 200 | Résultats d'intégrité (sans contenu) |
+| GET | `/admin/fixity-reports?from=&outcome=&limit=&cursor=` | `fixity.read` (`archivist`, `org_admin`) | 200 | Résultats d'intégrité (sans contenu) : `items` (`id`, `file_object_id`, `copy_location`, `checked_at`, `outcome`), du plus récent au plus ancien, curseur lié aux filtres (`400 INVALID_CURSOR` sinon) ; `coverage` : `window_days` (30), `archive_files`, et par copie `checked_files`, `failed_files`, `last_checked_at` ; la copie `primary` figure toujours. `outcome` : `ok`, `mismatch`, `missing`, `unreadable`, `error` (seul `ok` est un succès). Autre organisation : `404` (E13.2b, ADR 0092) |
 | GET | `/admin/processing-register` | `org_admin` | 200 | Registre des traitements |
 | PUT | `/admin/processing-register` | `org_admin` | 200 | Remplace tout le registre par différence : corps `{items}`, `If-Match` obligatoire (`428`, `412 VERSION_CONFLICT`), `422 VALIDATION_ERROR` ; `ETag` en réponse ; second facteur exigé (E13.5a, ADR 0096) |
 | GET | `/admin/publication-policies` | `policy.manage` (`org_admin`) | 200 | Règles qui s'appliquent à l'organisation (globales fusionnées avec la dernière version de l'organisation) |

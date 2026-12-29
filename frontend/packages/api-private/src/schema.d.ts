@@ -318,6 +318,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/fixity-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rapport d'intégrité des copies d'archive de l'organisation active
+         * @description Contrôles de `fixity_check`, du plus récent au plus ancien (curseur), et couverture à 30 jours par copie. Réservé à `archivist` et `org_admin`. Identifiants, copie, date et résultat seulement : aucun contenu. Seul `ok` est un succès (INV-11).
+         */
+        get: operations["get_fixity_reports_api_v1_admin_fixity_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/processing-register": {
         parameters: {
             query?: never;
@@ -2587,6 +2607,81 @@ export interface components {
             page_id: string;
             /** Number */
             number: number;
+        };
+        /**
+         * FixityCheckOut
+         * @description One integrity check of one file on one copy: identifiers, date and outcome, no content.
+         */
+        FixityCheckOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * File Object Id
+             * Format: uuid
+             */
+            file_object_id: string;
+            /**
+             * Copy Location
+             * @enum {string}
+             */
+            copy_location: "primary" | "replica" | "offsite";
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /**
+             * Outcome
+             * @description Seul `ok` est un succès : `error` n'est ni un succès ni un verdict (INV-11).
+             * @enum {string}
+             */
+            outcome: "ok" | "mismatch" | "missing" | "unreadable" | "error";
+        };
+        /** FixityCopyCoverageOut */
+        FixityCopyCoverageOut: {
+            /**
+             * Copy Location
+             * @enum {string}
+             */
+            copy_location: "primary" | "replica" | "offsite";
+            /**
+             * Checked Files
+             * @description Fichiers d'archive vérifiés sur cette copie.
+             */
+            checked_files: number;
+            /**
+             * Failed Files
+             * @description Fichiers dont une vérification n'a pas réussi.
+             */
+            failed_files: number;
+            /** Last Checked At */
+            last_checked_at: string | null;
+        };
+        /** FixityCoverageOut */
+        FixityCoverageOut: {
+            /**
+             * Window Days
+             * @description Fenêtre de couverture, en jours (30).
+             */
+            window_days: number;
+            /**
+             * Archive Files
+             * @description Fichiers du bucket `archive` de l'organisation.
+             */
+            archive_files: number;
+            /** Copies */
+            copies: components["schemas"]["FixityCopyCoverageOut"][];
+        };
+        /** FixityReportOut */
+        FixityReportOut: {
+            /** Items */
+            items: components["schemas"]["FixityCheckOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+            coverage: components["schemas"]["FixityCoverageOut"];
         };
         /**
          * GuestIn
@@ -5226,6 +5321,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformMetricsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_fixity_reports_api_v1_admin_fixity_reports_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                outcome?: ("ok" | "mismatch" | "missing" | "unreadable" | "error") | null;
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixityReportOut"];
                 };
             };
             /** @description Validation Error */

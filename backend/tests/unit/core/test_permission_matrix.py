@@ -64,8 +64,8 @@ def test_columns_are_the_phase_1_roles():
 def test_every_documented_permission_is_in_code_and_back():
     _, rows = _documented_matrix()
     assert set(rows) == {permission.value for permission in Permission}
-    # The ROADMAP announced 34 permissions; §5.3 lists 33 and prevails (CLAUDE.md §2.2).
-    assert len(rows) == len(Permission) == 33
+    # The ROADMAP announced 34 permissions; §5.3 lists 34 since E13.2b (`fixity.read`).
+    assert len(rows) == len(Permission) == 34
 
 
 def test_every_cell_matches_the_security_model():

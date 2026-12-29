@@ -102,3 +102,32 @@ class OrganizationMetricsOut(_OrganizationCounts):
 
 class PlatformMetricsOut(BaseModel):
     items: list[OrganizationMetricsOut]
+class FixityCheckOut(BaseModel):
+    """One integrity check of one file on one copy: identifiers, date and outcome, no content."""
+
+    id: UUID
+    file_object_id: UUID
+    copy_location: Literal["primary", "replica", "offsite"]
+    checked_at: datetime
+    outcome: Literal["ok", "mismatch", "missing", "unreadable", "error"] = Field(
+        description="Seul `ok` est un succès : `error` n'est ni un succès ni un verdict (INV-11)."
+    )
+
+
+class FixityCopyCoverageOut(BaseModel):
+    copy_location: Literal["primary", "replica", "offsite"]
+    checked_files: int = Field(description="Fichiers d'archive vérifiés sur cette copie.")
+    failed_files: int = Field(description="Fichiers dont une vérification n'a pas réussi.")
+    last_checked_at: datetime | None
+
+
+class FixityCoverageOut(BaseModel):
+    window_days: int = Field(description="Fenêtre de couverture, en jours (30).")
+    archive_files: int = Field(description="Fichiers du bucket `archive` de l'organisation.")
+    copies: list[FixityCopyCoverageOut]
+
+
+class FixityReportOut(BaseModel):
+    items: list[FixityCheckOut]
+    next_cursor: str | None = None
+    coverage: FixityCoverageOut
