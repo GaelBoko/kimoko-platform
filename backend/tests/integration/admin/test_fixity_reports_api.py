@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator
 from datetime import timedelta
 from uuid import UUID
 
+import asyncpg
 import httpx
 import pytest
 from pydantic import SecretStr
@@ -72,33 +73,41 @@ async def _checks(pg: KimokoPostgres, org: UUID, rows: list[tuple[str, str, int]
     """One archive file, then `(copy, outcome, age in days)` checks of it; returns check ids."""
     conn = await owner_connection(pg)
     try:
-        file_id = ids.new_id()
-        await conn.execute(
-            "INSERT INTO app.file_object (id, organization_id, bucket, object_key, role,"
-            " media_type, size_bytes, sha256, encryption) VALUES ($1, $2, 'archive', $3,"
-            " 'archival_rendition', 'application/pdf', 3, repeat('d', 64), 'page_dek')",
-            file_id,
-            org,
-            f"{org}/{CANARY}/{file_id}",
-        )
-        created = []
-        for copy, outcome, age in rows:
-            check_id = ids.new_id()
-            await conn.execute(
-                "INSERT INTO app.fixity_check (id, organization_id, file_object_id,"
-                " copy_location, checked_at, outcome, observed_sha256)"
-                " VALUES ($1, $2, $3, $4, $5, $6, NULL)",
-                check_id,
-                org,
-                file_id,
-                copy,
-                clock.now() - timedelta(days=age),
-                outcome,
-            )
-            created.append(check_id)
-        return created
+        async with conn.transaction():
+            return await _insert_checks(conn, org, rows)
     finally:
         await conn.close()
+
+
+async def _insert_checks(
+    conn: asyncpg.Connection, org: UUID, rows: list[tuple[str, str, int]]
+) -> list[UUID]:
+    await conn.execute("SELECT set_config('app.current_org_id', $1, true)", str(org))
+    file_id = ids.new_id()
+    await conn.execute(
+        "INSERT INTO app.file_object (id, organization_id, bucket, object_key, role,"
+        " media_type, size_bytes, sha256, encryption) VALUES ($1, $2, 'archive', $3,"
+        " 'archival_rendition', 'application/pdf', 3, repeat('d', 64), 'page_dek')",
+        file_id,
+        org,
+        f"{org}/{CANARY}/{file_id}",
+    )
+    created = []
+    for copy, outcome, age in rows:
+        check_id = ids.new_id()
+        await conn.execute(
+            "INSERT INTO app.fixity_check (id, organization_id, file_object_id,"
+            " copy_location, checked_at, outcome, observed_sha256)"
+            " VALUES ($1, $2, $3, $4, $5, $6, NULL)",
+            check_id,
+            org,
+            file_id,
+            copy,
+            clock.now() - timedelta(days=age),
+            outcome,
+        )
+        created.append(check_id)
+    return created
 
 
 async def _archivist(
@@ -117,7 +126,7 @@ async def test_archivist_and_administrator_read_the_report_without_content(
     await _archivist(pg, sessions, ORG_B)
     await _checks(pg, ORG_B, [("primary", "ok", 1), ("replica", "mismatch", 2)])
 
-    for who in ("sub-ada+mfa", "sub-ari"):
+    for who in ("sub-ada+mfa", "sub-ari+mfa"):
         response = await client.get(URL, headers=_headers(who, ORG_B))
         assert response.status_code == 200, who
         body = response.json()
