@@ -6,7 +6,9 @@
 - envelope encryption (E3.2): `encrypt_stream`/`decrypt_stream` (container of
   `docs/storage-format.md`), `KeyProvider` and `key_provider(settings)` (OpenBao or local);
 - `FileDownloads` (E3.5): signed 60 s download links for private files, decrypted as a stream;
-- `FixityService` (E3.6): targeted integrity check of one object, `fixity_check` + journal;
+- `FixityService` (E3.6): targeted integrity check of one object, `fixity_check` + journal; per
+  copy since E13.2a (`PRIMARY`, `REPLICA`), the replica read by `replica_store(settings)` with the
+  read-only account `svc-fixity-reader` (ADR 0092); `FixityFailed` for the alert;
 - `OrphanSweep` and `archive_sweeper(settings)` (E5.7a): the purge of the unreferenced objects
   of the archive, the only code holding the account that may delete there;
 - `WorkingPurge` (E5.7b): removes the files of `working` that nothing needs, through the port
@@ -52,6 +54,7 @@ from kimoko.modules.storage.domain.object_store import (
     UploadedPart,
 )
 from kimoko.modules.storage.domain.orphans import TooManyOrphansError
+from kimoko.modules.storage.events import FixityFailed
 from kimoko.modules.storage.providers.local_keys import LocalKeyProvider
 from kimoko.modules.storage.providers.openbao_keys import OpenBaoKeyProvider
 from kimoko.modules.storage.providers.s3 import S3ObjectStore
@@ -60,6 +63,8 @@ from kimoko.modules.storage.repositories.files import FileRecord
 from kimoko.modules.storage.services.downloads import DownloadLink, FileDownloads, OpenedFile
 from kimoko.modules.storage.services.files import FileService, file_records, hold_file
 from kimoko.modules.storage.services.fixity import (
+    PRIMARY,
+    REPLICA,
     FixityOutcome,
     FixityService,
     UnsupportedEncryptionError,
@@ -71,6 +76,8 @@ from kimoko.modules.storage.services.working_purge import FileUse, WorkingPurge
 
 __all__ = [
     "DEK_BYTES",
+    "PRIMARY",
+    "REPLICA",
     "Bucket",
     "DataKey",
     "DownloadLink",
@@ -80,6 +87,7 @@ __all__ = [
     "FileRole",
     "FileService",
     "FileUse",
+    "FixityFailed",
     "FixityOutcome",
     "FixityService",
     "KeyProvider",
@@ -118,6 +126,7 @@ __all__ = [
     "object_store",
     "organization_keys",
     "plaintext_size",
+    "replica_store",
 ]
 
 
@@ -180,6 +189,26 @@ def archive_sweeper(settings: WorkerSettings) -> S3ArchiveSweeper:
         bucket=settings.kimoko_storage_bucket_archive,
         access_key=settings.s3_orphan_sweeper_access_key_file.get_secret_value().strip(),
         secret_key=settings.s3_orphan_sweeper_secret_key_file.get_secret_value().strip(),
+    )
+
+
+def replica_store(settings: WorkerSettings) -> S3ObjectStore | None:
+    """The replica of the archive seen by `svc-fixity-reader` (read only, ADR 0092); `None` when
+    no replica is configured (`KIMOKO_STORAGE_BUCKET_ARCHIVE_REPLICA` empty). Same object keys as
+    the primary: replication keeps them."""
+    bucket = settings.kimoko_storage_bucket_archive_replica
+    if bucket is None:
+        return None
+    settings.require("s3_fixity_reader_access_key_file", "s3_fixity_reader_secret_key_file")
+    assert settings.s3_fixity_reader_access_key_file is not None
+    assert settings.s3_fixity_reader_secret_key_file is not None
+    endpoint = str(settings.s3_replica_endpoint or settings.s3_endpoint).rstrip("/")
+    return S3ObjectStore(
+        endpoint=endpoint,
+        presign_endpoint=endpoint,  # never signs: nothing of the replica is handed out
+        buckets={Bucket.ARCHIVE: bucket},
+        access_key=settings.s3_fixity_reader_access_key_file.get_secret_value().strip(),
+        secret_key=settings.s3_fixity_reader_secret_key_file.get_secret_value().strip(),
     )
 
 

@@ -387,7 +387,7 @@ SHA-256 calculé **sur le clair** (c'est ce qui fait foi et ce qui est exporté)
 | Object Lock (mode governance, rétention illimitée) sur `archive` | Aucun écrasement ni suppression d'objet scellé ; l'API n'a pas `s3:BypassGovernanceRetention` |
 | Adressage par contenu | Une clé d'objet = une empreinte ; jamais d'écrasement |
 | Manifeste canonique (RFC 8785) + `sealed_hash` | Preuve de ce qui a été scellé, vérifiable hors plateforme |
-| Vérification d'intégrité (`storage.fixity_sweep`) | 100 % des objets `archive`, sur chaque copie, au moins tous les 30 jours ; échec → alerte, journal, restauration |
+| Vérification d'intégrité (`storage.fixity_sweep`) | 100 % des objets `archive`, sur chaque copie, au moins tous les 30 jours ; échec → alerte, journal, restauration. E13.2a (ADR 0092) : copie principale et réplique ; la réplique est lue par `svc-fixity-reader` (`s3:GetObject` seul), jamais par `svc-private` ; l'alerte (notification `fixity_failed` aux `org_admin` et `archivist`, ligne `error` du journal technique) ne porte que des identifiants et le nom de la copie |
 | Journal chaîné | Toute altération d'une entrée casse la chaîne (§11) |
 | Ancrage (phase 2, H-17) | Empreinte quotidienne de la dernière entrée horodatée par une autorité RFC 3161 |
 | Export autonome | BagIt + manifestes + `verify_export.py` sans dépendance à la plateforme |

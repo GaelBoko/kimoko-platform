@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from kimoko.core import clock
 from kimoko.core.ids import new_id
 
-__all__ = ["FixityRecord", "insert", "last_for"]
+__all__ = ["FixityRecord", "insert", "last_checked", "last_for"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,7 +33,12 @@ _INSERT = text(
 _LAST = text(
     "SELECT id, file_object_id, copy_location, checked_at, outcome, observed_sha256"
     " FROM app.fixity_check WHERE organization_id = :org AND file_object_id = :file"
-    " ORDER BY checked_at DESC LIMIT 1"
+    " AND copy_location = :copy ORDER BY checked_at DESC LIMIT 1"
+)
+_LAST_CHECKED = text(
+    "SELECT file_object_id, max(checked_at) AS checked_at FROM app.fixity_check"
+    " WHERE organization_id = :org AND copy_location = :copy"
+    " AND file_object_id = ANY(:files) GROUP BY file_object_id"
 )
 
 
@@ -63,9 +68,10 @@ async def insert(
 
 
 async def last_for(
-    session: AsyncSession, organization_id: UUID, file_id: UUID
+    session: AsyncSession, organization_id: UUID, file_id: UUID, copy_location: str
 ) -> FixityRecord | None:
-    row = (await session.execute(_LAST, {"org": organization_id, "file": file_id})).first()
+    params = {"org": organization_id, "file": file_id, "copy": copy_location}
+    row = (await session.execute(_LAST, params)).first()
     if row is None:
         return None
     return FixityRecord(
@@ -76,3 +82,12 @@ async def last_for(
         row.outcome,
         row.observed_sha256,
     )
+
+
+async def last_checked(
+    session: AsyncSession, organization_id: UUID, file_ids: list[UUID], copy_location: str
+) -> dict[UUID, datetime]:
+    """When each file was last checked on this copy (whatever the outcome); absent if never."""
+    params = {"org": organization_id, "copy": copy_location, "files": file_ids}
+    rows = (await session.execute(_LAST_CHECKED, params)).all()
+    return {row.file_object_id: row.checked_at for row in rows}

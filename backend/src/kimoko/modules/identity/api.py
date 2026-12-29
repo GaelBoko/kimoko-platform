@@ -236,6 +236,14 @@ async def organization_administrators(uow: UnitOfWork, organization_id: UUID) ->
     return await memberships.administrators(uow.session, organization_id)
 
 
+async def members_with_roles(
+    uow: UnitOfWork, organization_id: UUID, roles: frozenset[str]
+) -> frozenset[UUID]:
+    """The active members of the organisation of the transaction holding one of `roles` (E13.2a:
+    who is told of an integrity failure)."""
+    return await memberships.administrators(uow.session, organization_id, roles)
+
+
 async def organization_brief(uow: UnitOfWork, organization_id: UUID) -> OrganizationBrief | None:
     """Slug, name and portal presentation of an organisation, for the publisher (E11.3b1). No
     rights check: `organization` is a global table without RLS (DATABASE_DESIGN.md §6) and holds
@@ -279,6 +287,7 @@ __all__ = (
     "find_active_member",
     "identity_provider",
     "member_policy",
+    "members_with_roles",
     "organization_administrators",
     "organization_brief",
     "organization_context",
