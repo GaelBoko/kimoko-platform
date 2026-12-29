@@ -15,6 +15,7 @@ import {
 
 import { ApiError, createApiClient } from "../../api/client";
 import { useAuth } from "../../auth/AuthProvider";
+import { rememberPerson } from "../../offline/localData";
 import {
   chooseActiveOrganization,
   type Me,
@@ -76,6 +77,12 @@ export function SessionProvider({ baseUrl, children }: SessionProviderProps) {
       chooseActiveOrganization(profile, current ?? readRememberedOrganization(profile.id)),
     );
   }, [profile]);
+
+  const userId = profile?.id;
+  useEffect(() => {
+    if (userId === undefined || activeOrganizationId === null) return;
+    void rememberPerson({ userId, organizationId: activeOrganizationId });
+  }, [userId, activeOrganizationId]);
 
   const selectOrganization = useCallback(
     (organizationId: string) => {

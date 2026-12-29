@@ -924,6 +924,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pages/{page_id}/withdrawal-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demander le retrait exceptionnel d'une page archivée (H-02)
+         * @description `Idempotency-Key` acceptée. L'auteur de la page, l'archiviste ou l'administrateur ; sinon `404`. `409 PAGE_NOT_ARCHIVED`, `409 WITHDRAWAL_ALREADY_OPEN`, `422 VALIDATION_ERROR` (textes de 10 à 2000 et 10 à 500 caractères ; `crypto_shred` seulement pour `legal_obligation` et `personal_data`). La page n'est pas touchée.
+         */
+        post: operations["request_withdrawal_api_v1_pages__page_id__withdrawal_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/withdrawal-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demandes de retrait
+         * @description Toutes les demandes de l'organisation pour l'archiviste et l'administrateur, les siennes pour un autre membre ; les plus récentes d'abord. `state=open` : en attente d'approbation ou approuvées, pas encore exécutées.
+         */
+        get: operations["list_withdrawals_api_v1_withdrawal_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/withdrawal-requests/{withdrawal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Détail d'une demande de retrait
+         * @description Pour l'archiviste, l'administrateur et le demandeur ; sinon `404`. Jamais le contenu de la page.
+         */
+        get: operations["read_withdrawal_api_v1_withdrawal_requests__withdrawal_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/withdrawal-requests/{withdrawal_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approuver une demande de retrait (double validation)
+         * @description `Idempotency-Key` obligatoire. Un siège par approbateur : administrateur puis archiviste ; deux personnes différentes. Le demandeur n'approuve que si personne d'autre n'a le rôle du siège. `403 WITHDRAWAL_APPROVAL_INVALID`, `409 WITHDRAWAL_ALREADY_EXECUTED`. La seconde approbation n'exécute pas le retrait : la demande passe à `approved` (exécution : E12.4b).
+         */
+        post: operations["approve_withdrawal_api_v1_withdrawal_requests__withdrawal_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/withdrawal-requests/{withdrawal_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Annuler une demande de retrait
+         * @description `Idempotency-Key` acceptée. Le demandeur ou l'administrateur, tant que le retrait n'est pas exécuté (`409 WITHDRAWAL_ALREADY_EXECUTED`). Une demande déjà annulée est renvoyée telle quelle.
+         */
+        post: operations["cancel_withdrawal_api_v1_withdrawal_requests__withdrawal_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources": {
         parameters: {
             query?: never;
@@ -4217,6 +4317,106 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** WithdrawalApprovalOut */
+        WithdrawalApprovalOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /** WithdrawalApprovalsOut */
+        WithdrawalApprovalsOut: {
+            org_admin?: components["schemas"]["WithdrawalApprovalOut"] | null;
+            archivist?: components["schemas"]["WithdrawalApprovalOut"] | null;
+        };
+        /** WithdrawalCanOut */
+        WithdrawalCanOut: {
+            /**
+             * Approve
+             * @default false
+             */
+            approve: boolean;
+            /**
+             * Cancel
+             * @default false
+             */
+            cancel: boolean;
+        };
+        /** WithdrawalListOut */
+        WithdrawalListOut: {
+            /** Items */
+            items: components["schemas"]["WithdrawalOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * WithdrawalOut
+         * @description A withdrawal request: never the content of the page (SEC, canary).
+         */
+        WithdrawalOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "awaiting_approvals" | "approved" | "executed" | "cancelled";
+            /**
+             * Reason Code
+             * @enum {string}
+             */
+            reason_code: "legal_obligation" | "personal_data" | "sacred_knowledge";
+            /** Reason Text */
+            reason_text?: string | null;
+            /** Public Notice */
+            public_notice?: string | null;
+            /**
+             * Crypto Shred
+             * @default false
+             */
+            crypto_shred: boolean;
+            /** Requested By */
+            requested_by?: string | null;
+            /** Requested At */
+            requested_at?: string | null;
+            approvals: components["schemas"]["WithdrawalApprovalsOut"];
+            /** Executed At */
+            executed_at?: string | null;
+            /** Cancelled At */
+            cancelled_at?: string | null;
+            can?: components["schemas"]["WithdrawalCanOut"] | null;
+        };
+        /** WithdrawalRequestIn */
+        WithdrawalRequestIn: {
+            /**
+             * Reason Code
+             * @enum {string}
+             */
+            reason_code: "legal_obligation" | "personal_data" | "sacred_knowledge";
+            /** Reason Text */
+            reason_text: string;
+            /** Public Notice */
+            public_notice: string;
+            /**
+             * Crypto Shred
+             * @default false
+             */
+            crypto_shred: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -6095,6 +6295,183 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentSealOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_withdrawal_api_v1_pages__page_id__withdrawal_requests_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawalRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_withdrawals_api_v1_withdrawal_requests_get: {
+        parameters: {
+            query?: {
+                state?: ("open" | "awaiting_approvals" | "approved" | "executed" | "cancelled") | null;
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawalListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_withdrawal_api_v1_withdrawal_requests__withdrawal_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path: {
+                withdrawal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_withdrawal_api_v1_withdrawal_requests__withdrawal_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                withdrawal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_withdrawal_api_v1_withdrawal_requests__withdrawal_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+                /** @description Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                withdrawal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawalOut"];
                 };
             };
             /** @description Validation Error */

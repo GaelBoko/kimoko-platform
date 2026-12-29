@@ -35,6 +35,17 @@
     "comeBack": "You will come back to the screen you asked for after signing in.",
     "logoutOffline": "You are offline: reconnect to the network to sign out."
   },
+  "signOut": {
+    "title": "Some collected documents have not been sent",
+    "text_one": "This device keeps {{count}} collected document that has not been sent to {{name}}. If you sign out, it is permanently erased: there is no other copy.",
+    "text_other": "This device keeps {{count}} collected documents that have not been sent to {{name}}. If you sign out, they are permanently erased: there is no other copy.",
+    "others_one": "It was entered by another person on this device.",
+    "others_other": "Some were entered by another person on this device: they will be erased too.",
+    "unknown": "{{name}} could not check whether this device keeps collected documents that have not been sent. If you sign out, they are permanently erased.",
+    "back": "Go back",
+    "confirm": "Erase and sign out",
+    "eraseFailed": "The data on this device could not be erased. Choose “Sign out” again to sign out anyway."
+  },
   "mfa": {
     "required": "This action requires a second authentication factor (security key or one-time code).",
     "reconnect": "Sign in again with a second factor",
@@ -1151,6 +1162,94 @@
     },
     "restricted": {
       "byRole": "Reserved for the author or an administrator."
+    },
+    "live": {
+      "title": "On the portal",
+      "published": "Published on",
+      "suspended": "Suspended on",
+      "withdrawn": "Withdrawn on",
+      "expired": "Expired on",
+      "reason": "Reason",
+      "pages": "Published pages",
+      "pagesNone": "No page",
+      "pagesList_one": "{{count}} page: {{numbers}}.",
+      "pagesList_other": "{{count}} pages: {{numbers}}.",
+      "pagesRun": "{{from}} to {{to}}",
+      "pagesPartial_one": "Page {{numbers}}: in part.",
+      "pagesPartial_other": "Pages {{numbers}}: in part.",
+      "future": "Pages archived later",
+      "futureIn": "Included, after checks",
+      "futureOut": "Not included",
+      "open": "View on the portal",
+      "newTab": "(new tab)",
+      "see": "View the publication",
+      "offline": "You are offline. You are reading the last loaded version of this publication.",
+      "offlineUnread": "You are offline. The publication will show when the network is back.",
+      "suspendedNote": "The public copy is removed from the portal during the suspension.",
+      "suspendedHelp": "The removal may take a little time. Then the public sees a page not found, with no mention of the suspension.",
+      "suspendedByAdmin": "Only an administrator can resume it.",
+      "endedNote": "The archived pages have not changed.",
+      "endedHelp": "To publish again, prepare a new request.",
+      "authorOnly": "Only the author of the document can prepare its publication.",
+      "error": "The publication could not be loaded. Check your connection, then try again.",
+      "reasonError": "The date and the reason could not be loaded. Check your connection, then try again.",
+      "reasonUnavailable": "The details of this change of state are not available.",
+      "reasonLength": "The reason must be 10 to 1,000 characters long.",
+      "changed": "This publication changed state in the meantime. Your action was not done.",
+      "changedNow": "Here is its current state.",
+      "forbidden": "You are not allowed to do this to this publication.",
+      "changedUnread": "Its current state could not be read again.",
+      "options": {
+        "action": "Change the options",
+        "form": "Options of the publication",
+        "futureHelp": "Each new page is checked before it is published. Pages already published stay so if you turn this option off.",
+        "note": "The public title, the licence and the chosen pages cannot be changed here. To change them, withdraw this publication, then prepare a new request.",
+        "save": "Save the options",
+        "cancel": "Cancel",
+        "conflict": "This publication was changed elsewhere since you opened it. Your choices were not saved. Reload it, then make your choices again.",
+        "reload": "Reload the publication",
+        "offline": "You are offline. The options cannot be saved without the network.",
+        "done": "Options saved. The portal will be updated in a moment.",
+        "doneSuspended": "Options saved. They will apply on the portal when the publication is resumed."
+      },
+      "suspend": {
+        "action": "Suspend the publication",
+        "title": "Suspend the publication?",
+        "effects": {
+          "copy": "The public copy will be removed from the portal. This may take a little time.",
+          "hidden": "The public will see a page not found, with no mention of the suspension.",
+          "later": "An administrator will be able to resume the publication later."
+        },
+        "help": "From 10 to 1,000 characters. The author of the document will be able to read this reason, the public never. Do not copy the content of the document into it.",
+        "offline": "You are offline. The publication cannot be suspended without the network.",
+        "done": "Publication suspended. The public copy is being removed: it may stay visible for a little time."
+      },
+      "resume": {
+        "action": "Resume the publication",
+        "title": "Resume the publication?",
+        "effects": {
+          "copy": "The same public copy will be put back on the portal, with the current options. This may take a little time.",
+          "checks": "The checks are not run again on the pages already published.",
+          "future": "If pages archived later are included, those of the suspension period will be checked before they are added."
+        },
+        "offline": "You are offline. The publication cannot be resumed without the network.",
+        "error": "The action did not succeed. Check your connection, then try again.",
+        "done": "Publication resumed. The public copy is being put back on the portal: this may take a little time."
+      },
+      "withdraw": {
+        "action": "Withdraw the publication",
+        "title": "Withdraw the publication?",
+        "effects": {
+          "copy": "The public copy will be removed from the portal and from public search. This may take a little time.",
+          "final": "The withdrawal is final. To publish again, a new request will be needed.",
+          "pages": "The archived pages do not change.",
+          "seen": "Content already read or copied cannot be taken back."
+        },
+        "help": "From 10 to 1,000 characters. Read only by the people who can authorize this publication. Do not copy the content of the document into it.",
+        "offline": "You are offline. The publication cannot be withdrawn without the network.",
+        "done": "Publication withdrawn. The public copy is being removed: it may stay visible for a little time."
+      },
+      "notFound": "This publication cannot be found. It does not exist, or you do not have access to it."
     },
     "empty": {
       "noArchivedPage": "This document has no archived page yet.",

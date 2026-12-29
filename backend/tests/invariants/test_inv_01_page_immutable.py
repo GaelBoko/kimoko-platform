@@ -164,3 +164,38 @@ async def test_a_revoked_consent_takes_the_page_out_of_its_publication_never_out
     assert await world.sql(blocks_sql, page) == blocks
     with pytest.raises(asyncpg.PostgresError, match="page_sealed"):
         await world.sql("UPDATE app.page SET title = 'autre' WHERE id = $1", page)
+
+
+async def test_a_withdrawal_request_approved_twice_leaves_the_page_and_its_blocks_as_they_were(
+    archive_env: ArchiveEnv, people: dict[str, UUID]
+):
+    """E12.4a (H-02): asking and approving a withdrawal writes beside the page, never on it;
+    only the execution (E12.4b) will move it to `withdrawn`."""
+    env = archive_env
+    _, page = await env.seal_one()
+    columns = "title, number, state::text, sealed_hash, archived_at, archival_file_id"
+    page_sql = f"SELECT {columns} FROM app.page WHERE id = $1"  # noqa: S608
+    blocks_sql = "SELECT row_to_json(b)::text FROM app.block b WHERE page_id = $1 ORDER BY id"
+    before = (await env.rows(page_sql, UUID(page)), await env.rows(blocks_sql, UUID(page)))
+
+    asked = await env.client.post(
+        f"{PREFIX}/pages/{page}/withdrawal-requests",
+        json={
+            "reason_code": "personal_data",
+            "reason_text": "Une personne demande l'effacement de ses données.",
+            "public_notice": "Page retirée à la demande d'une personne citée.",
+        },
+        headers=_headers("sub-ben", ORG_B) | {"Idempotency-Key": str(new_id())},
+    )
+    assert asked.status_code == 201, asked.text
+    for subject in ("sub-dan+mfa", "sub-cleo+mfa"):
+        approved = await env.client.post(
+            f"{PREFIX}/withdrawal-requests/{asked.json()['id']}/approve",
+            headers=_headers(subject, ORG_B) | {"Idempotency-Key": str(new_id())},
+        )
+        assert approved.status_code == 200, approved.text
+    assert approved.json()["state"] == "approved"
+
+    after = (await env.rows(page_sql, UUID(page)), await env.rows(blocks_sql, UUID(page)))
+    assert after == before
+    assert after[0][0]["state"] == "archived"
