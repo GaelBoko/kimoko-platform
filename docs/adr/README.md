@@ -105,6 +105,10 @@
 | 0089 | Exécution du retrait d'une page archivée | accepté | E12.4b | [0089-execution-du-retrait-d-une-page.md](0089-execution-du-retrait-d-une-page.md) |
 | 0090 | Mention publique d'une page retirée et sources retirées | accepté | E12.4b2, E12.4b3 | [0090-mention-publique-d-une-page-retiree.md](0090-mention-publique-d-une-page-retiree.md) |
 | 0091 | Effacement cryptographique d'une page retirée : clé de page, texte reconnu et dérivés supprimés, quarantaine fermée | accepté | E12.4c | [0091-effacement-cryptographique-d-une-page-retiree.md](0091-effacement-cryptographique-d-une-page-retiree.md) |
+| 0092 | Contrôle d'intégrité quotidien de chaque copie et alerte | accepté | E13.2a | [0092-controle-d-integrite-de-chaque-copie.md](0092-controle-d-integrite-de-chaque-copie.md) |
+| 0094 | Supervision de plateforme sans contenu : deux fonctions `SECURITY DEFINER` | proposé | E13.5b | [0094-supervision-de-plateforme-sans-contenu.md](0094-supervision-de-plateforme-sans-contenu.md) |
+| 0096 | Registre des traitements : remplacement complet par différence | accepté | E13.5a | [0096-registre-des-traitements.md](0096-registre-des-traitements.md) |
+| 0097 | Collectes sans réseau : l'appareil retient la dernière personne connectée | proposé | E14.2a | [0097-collectes-sans-reseau-personne-memorisee.md](0097-collectes-sans-reseau-personne-memorisee.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

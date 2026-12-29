@@ -72,7 +72,7 @@ describe("the sign-in screen", () => {
     setNetwork(true);
     expect(status.isConnected && status.textContent).toBe("Le réseau est revenu.");
     await title("Kimoko");
-    expect(document.title).toBe("Kimoko");
+    await waitFor(() => expect(document.title).toBe("Kimoko"));
     expect(document.activeElement).toBe(button("Se connecter"));
     await expectAccessible();
     fireEvent.click(button("Se connecter"));

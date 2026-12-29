@@ -43,6 +43,7 @@ class Permission(StrEnum):
     SEARCH_PRIVATE = "search.private"
     AUDIT_READ = "audit.read"
     AUDIT_VERIFY = "audit.verify"
+    FIXITY_READ = "fixity.read"
     ORG_MEMBERS_MANAGE = "org.members.manage"
     ORG_SETTINGS_MANAGE = "org.settings.manage"
     POLICY_MANAGE = "policy.manage"
@@ -138,6 +139,7 @@ _ROWS: Final[dict[Permission, tuple[Grant | None, ...]]] = {
     _P.SEARCH_PRIVATE: (_N, _INV, _OOA, _A, _A, _N, _N),
     _P.AUDIT_READ: (_N, _N, _OWN, _A, _A, _AGG, _PCH),
     _P.AUDIT_VERIFY: (_N, _N, _N, _N, _A, _N, _PCH),
+    _P.FIXITY_READ: (_N, _N, _N, _A, _A, _N, _N),
     _P.ORG_MEMBERS_MANAGE: (_N, _N, _N, _N, _A, _N, _N),
     _P.ORG_SETTINGS_MANAGE: (_N, _N, _N, _N, _A, _N, _N),
     _P.POLICY_MANAGE: (_N, _N, _N, _N, _A, _A, _N),

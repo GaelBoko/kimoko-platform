@@ -8,6 +8,7 @@ import { AuthProvider, createAuthClient } from "./auth/AuthProvider";
 import { oidcConfig } from "./auth/config";
 import { warmDateFormat } from "./dateFormat";
 import i18next from "./i18n";
+import { purgeSynced } from "./offline/localData";
 import { updates } from "./offline/serviceWorker";
 import "./styles.css";
 
@@ -41,4 +42,6 @@ createRoot(container).render(
   </StrictMode>,
 );
 
+// SEC-17. After the first display, which must not wait for the local database.
+window.addEventListener("load", () => void purgeSynced(), { once: true });
 if (import.meta.env.PROD) void updates.start();

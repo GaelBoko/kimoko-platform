@@ -278,6 +278,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Anomalies de chaque organisation, sans contenu
+         * @description Réservé à `central_supervisor`. Des nombres par organisation seulement : contrôles `failed` et `uncertain` et échecs d'intégrité depuis `since`, signalements ouverts. `since` : 30 jours par défaut, au plus un an, avec fuseau, sinon `422`. Contexte de plateforme : sans `X-Organization-Id` ; second facteur exigé.
+         */
+        get: operations["get_platform_anomalies_api_v1_platform_anomalies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Critères du pilote de chaque organisation, sans contenu
+         * @description `central_supervisor` et `platform_operator`. Pages archivées et membres actifs (adhésions non révoquées de comptes non désactivés) par organisation. Contexte de plateforme : sans `X-Organization-Id` ; second facteur exigé.
+         */
+        get: operations["get_platform_metrics_api_v1_platform_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/fixity-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rapport d'intégrité des copies d'archive de l'organisation active
+         * @description Contrôles de `fixity_check`, du plus récent au plus ancien (curseur), et couverture à 30 jours par copie. Réservé à `archivist` et `org_admin`. Identifiants, copie, date et résultat seulement : aucun contenu. Seul `ok` est un succès (INV-11).
+         */
+        get: operations["get_fixity_reports_api_v1_admin_fixity_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/processing-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Registre des traitements de l'organisation active
+         * @description Réservé à `org_admin` avec second facteur. En-tête `ETag` : version du registre.
+         */
+        get: operations["get_processing_register_api_v1_admin_processing_register_get"];
+        /**
+         * Remplacer le registre des traitements (If-Match obligatoire)
+         * @description Remplace tout le registre : lignes ajoutées, modifiées ou supprimées en une transaction. `428` sans `If-Match`, `412 VERSION_CONFLICT` si le registre a changé, `422 VALIDATION_ERROR` (texte vide, aucune catégorie, nom en double). Le journal ne contient que des nombres.
+         */
+        put: operations["replace_processing_register_api_v1_admin_processing_register_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/uploads": {
         parameters: {
             query?: never;
@@ -2525,6 +2609,81 @@ export interface components {
             number: number;
         };
         /**
+         * FixityCheckOut
+         * @description One integrity check of one file on one copy: identifiers, date and outcome, no content.
+         */
+        FixityCheckOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * File Object Id
+             * Format: uuid
+             */
+            file_object_id: string;
+            /**
+             * Copy Location
+             * @enum {string}
+             */
+            copy_location: "primary" | "replica" | "offsite";
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /**
+             * Outcome
+             * @description Seul `ok` est un succès : `error` n'est ni un succès ni un verdict (INV-11).
+             * @enum {string}
+             */
+            outcome: "ok" | "mismatch" | "missing" | "unreadable" | "error";
+        };
+        /** FixityCopyCoverageOut */
+        FixityCopyCoverageOut: {
+            /**
+             * Copy Location
+             * @enum {string}
+             */
+            copy_location: "primary" | "replica" | "offsite";
+            /**
+             * Checked Files
+             * @description Fichiers d'archive vérifiés sur cette copie.
+             */
+            checked_files: number;
+            /**
+             * Failed Files
+             * @description Fichiers dont une vérification n'a pas réussi.
+             */
+            failed_files: number;
+            /** Last Checked At */
+            last_checked_at: string | null;
+        };
+        /** FixityCoverageOut */
+        FixityCoverageOut: {
+            /**
+             * Window Days
+             * @description Fenêtre de couverture, en jours (30).
+             */
+            window_days: number;
+            /**
+             * Archive Files
+             * @description Fichiers du bucket `archive` de l'organisation.
+             */
+            archive_files: number;
+            /** Copies */
+            copies: components["schemas"]["FixityCopyCoverageOut"][];
+        };
+        /** FixityReportOut */
+        FixityReportOut: {
+            /** Items */
+            items: components["schemas"]["FixityCheckOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+            coverage: components["schemas"]["FixityCoverageOut"];
+        };
+        /**
          * GuestIn
          * @description Un membre actif de l'organisation : `user_id` ou `email`, l'un ou l'autre.
          */
@@ -2926,12 +3085,82 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * OrganizationAnomaliesOut
+         * @description Counts of one organisation over the window (E13.5b): integers only, never a content.
+         */
+        OrganizationAnomaliesOut: {
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /**
+             * Is Canary
+             * @description Organisation canari (ADR 0082) : comptée comme les autres, à écarter des critères du pilote.
+             */
+            is_canary: boolean;
+            /**
+             * Checks Failed
+             * @description Résultats de contrôle `failed` dans la fenêtre.
+             */
+            checks_failed: number;
+            /**
+             * Checks Uncertain
+             * @description Résultats de contrôle `uncertain` (INV-11).
+             */
+            checks_uncertain: number;
+            /**
+             * Reports Open
+             * @description Signalements publics non traités (toutes dates).
+             */
+            reports_open: number;
+            /**
+             * Fixity Failures
+             * @description Contrôles d'intégrité en échec dans la fenêtre.
+             */
+            fixity_failures: number;
+        };
         /** OrganizationCan */
         OrganizationCan: {
             /** Manage Members */
             manage_members: boolean;
             /** Manage Settings */
             manage_settings: boolean;
+        };
+        /**
+         * OrganizationMetricsOut
+         * @description Pilot criteria of one organisation (E13.5b): integers only.
+         */
+        OrganizationMetricsOut: {
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /**
+             * Is Canary
+             * @description Organisation canari (ADR 0082) : comptée comme les autres, à écarter des critères du pilote.
+             */
+            is_canary: boolean;
+            /**
+             * Archived Pages
+             * @description Pages archivées.
+             */
+            archived_pages: number;
+            /**
+             * Active Members
+             * @description Adhésions non révoquées de comptes non désactivés.
+             */
+            active_members: number;
         };
         /** OrganizationOut */
         OrganizationOut: {
@@ -3254,6 +3483,22 @@ export interface components {
              */
             expires_at: string;
         };
+        /** PlatformAnomaliesOut */
+        PlatformAnomaliesOut: {
+            /**
+             * Since
+             * Format: date-time
+             * @description Début de la fenêtre (défaut : 30 jours).
+             */
+            since: string;
+            /** Items */
+            items: components["schemas"]["OrganizationAnomaliesOut"][];
+        };
+        /** PlatformMetricsOut */
+        PlatformMetricsOut: {
+            /** Items */
+            items: components["schemas"]["OrganizationMetricsOut"][];
+        };
         /** PreviewFileOut */
         PreviewFileOut: {
             /** Pdf Url */
@@ -3267,6 +3512,90 @@ export interface components {
             sha256: string;
             /** Page Count */
             page_count: number;
+        };
+        /**
+         * ProcessingActivityIn
+         * @description Un traitement de données personnelles de l'organisation (une ligne par `name`).
+         */
+        ProcessingActivityIn: {
+            /**
+             * Name
+             * @description Nom du traitement, unique dans le registre.
+             */
+            name: string;
+            /**
+             * Purpose
+             * @description Finalité.
+             */
+            purpose: string;
+            /**
+             * Legal Basis
+             * @description Base légale.
+             */
+            legal_basis: string;
+            /**
+             * Data Categories
+             * @description Catégories de données traitées.
+             */
+            data_categories: string[];
+            /**
+             * Retention
+             * @description Durée de conservation.
+             */
+            retention: string;
+        };
+        /** ProcessingActivityOut */
+        ProcessingActivityOut: {
+            /**
+             * Name
+             * @description Nom du traitement, unique dans le registre.
+             */
+            name: string;
+            /**
+             * Purpose
+             * @description Finalité.
+             */
+            purpose: string;
+            /**
+             * Legal Basis
+             * @description Base légale.
+             */
+            legal_basis: string;
+            /**
+             * Data Categories
+             * @description Catégories de données traitées.
+             */
+            data_categories: string[];
+            /**
+             * Retention
+             * @description Durée de conservation.
+             */
+            retention: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string | null;
+        };
+        /**
+         * ProcessingRegisterIn
+         * @description Le registre complet : il remplace l'existant (ajout, modification, suppression).
+         */
+        ProcessingRegisterIn: {
+            /** Items */
+            items: components["schemas"]["ProcessingActivityIn"][];
+        };
+        /** ProcessingRegisterOut */
+        ProcessingRegisterOut: {
+            /** Items */
+            items: components["schemas"]["ProcessingActivityOut"][];
         };
         /** PublicationAuthorizeIn */
         PublicationAuthorizeIn: {
@@ -4961,6 +5290,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditVerificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_platform_anomalies_api_v1_platform_anomalies_get: {
+        parameters: {
+            query?: {
+                /** @description Début de la fenêtre (ISO 8601). */
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAnomaliesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_platform_metrics_api_v1_platform_metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformMetricsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_fixity_reports_api_v1_admin_fixity_reports_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                outcome?: ("ok" | "mismatch" | "missing" | "unreadable" | "error") | null;
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixityReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_processing_register_api_v1_admin_processing_register_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingRegisterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_processing_register_api_v1_admin_processing_register_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessingRegisterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingRegisterOut"];
                 };
             };
             /** @description Validation Error */

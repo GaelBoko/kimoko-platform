@@ -135,7 +135,7 @@ Par défaut **aucun** droit ; chaque migration qui crée une table accorde expli
 | `processed_event` | ✔ | ✔ | — | ✔ (purge > 90 j) | |
 | `idempotency_key` | ✔ | ✔ | — | ✔ (purge > 7 j) | |
 | `fixity_check` | ✔ | ✔ | — | — | Ajout seul |
-| `processing_register` | ✔ | ✔ | ✔ | — | |
+| `processing_register` | ✔ | ✔ | ✔ | ✔ | `DELETE` depuis E13.5a (remplacement par différence, ADR 0096) |
 | `invitation` | ✔ | ✔ | ✔ | ✔ (purge des expirées) | `trg_invitation_purge_only` refuse de supprimer une invitation acceptée ou encore valide (E2.4b, `identity.cleanup_invitations`) |
 | `notification` | ✔ | ✔ | colonne `read_at` | ✔ (purge) | `trg_notification_read_once` (lue une fois), `trg_notification_purge_only` (lues depuis plus de 180 jours seulement) ; politiques restrictives « destinataire seul » (E2.6) |
 
@@ -373,6 +373,9 @@ CREATE TABLE app.processing_register (       -- registre des traitements
   updated_by         uuid REFERENCES app.app_user(id)
 );
 CREATE INDEX ix_processing_register_organization_id ON app.processing_register (organization_id);
+-- E13.5a (migration 20261228_E13_5a_processing_register, ADR 0096) : ck_processing_register_{name,purpose,
+-- legal_basis,retention}_not_blank (btrim(col) <> ''), ck_processing_register_data_categories_not_empty
+-- (cardinality > 0), uq_processing_register_org_name UNIQUE (organization_id, name) ; app_rw reçoit DELETE.
 
 CREATE TABLE app.invitation (                -- E1.5e, H-28, ADR 0016
   id                 uuid PRIMARY KEY,
@@ -1297,6 +1300,8 @@ Fonctions `SECURITY DEFINER` appartenant à `app_owner`, avec `search_path` fig�
 
 `EXECUTE` accordé à `app_rw` ; le service n'appelle ces fonctions que dans le contexte de plateforme (DB-04). Ce sont les **seuls** objets `SECURITY DEFINER` autorisés 🔷 DB-25.
 
+Réalisation (E13.5b, migration `e13_5b_private_platform_superv`, ADR 0094) : plpgsql, propriétaire `app_owner`, `SET search_path = pg_catalog, pg_temp`, `REVOKE ALL … FROM PUBLIC`, `EXECUTE` à `app_rw` seul. Refus `42501 PLATFORM_SCOPE_REQUIRED` hors `app.platform_scope = 'on'`. Pour chaque organisation, la fonction quitte la portée de plateforme, fixe `app.current_org_id` et compte sous les politiques `tenant_isolation` existantes (aucune nouvelle politique, aucun `BYPASSRLS`), puis rend `platform_scope = 'on'` et `current_org_id = ''` avant de rendre la main. Colonnes : `organization_id` et des `bigint` seulement — `platform_anomalies` : `checks_failed`, `checks_uncertain` (résultats des exécutions de contrôle commencées depuis `since`), `reports_open` (signalements non traités), `fixity_failures` (contrôles d'intégrité en échec depuis `since`) ; `platform_pilot_metrics` : `archived_pages`, `active_members` (adhésions non révoquées de comptes non désactivés). Le test DB-25 (`test_migrations.py`) vérifie la liste exacte de ces deux fonctions, leur propriétaire, leur `search_path` et leurs droits.
+
 ---
 
 ## 16. Base publique `kimoko_public`
@@ -1620,6 +1625,6 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | DB-22 | L'archivage vérifie la cohérence du numéro avec le compteur du document | Double garantie d'INV-2 |
 | DB-23 | Un document scellé ne change plus, sauf sa visibilité interne | Pouvoir restreindre un fonds sensible après coup |
 | DB-24 | Préfixes d'ordre des triggers (`trg_a_…`, `trg_z_…`) | PostgreSQL ordonne les triggers alphabétiquement |
-| DB-25 | Seules les fonctions de supervision sont `SECURITY DEFINER` | Éviter tout contournement de la RLS |
+| DB-25 | Seules les fonctions de supervision sont `SECURITY DEFINER` (liste exacte vérifiée par test, E13.5b, ADR 0094) ; elles comptent chaque organisation sous sa propre RLS | Éviter tout contournement de la RLS |
 | DB-26 | Table `pub.oai_record` | OAI-PMH doit exposer les suppressions |
 | DB-27 | Règle d'avertissement non disponible en phase 1 active mais renvoyant `skipped` ; règle bloquante sans objet en phase 1 (`consent.living_person_sheet`) inactive jusqu'à la phase 2 | Un `skipped` n'est jamais un succès (INV-11) : l'utilisateur voit ce qui n'a pas été vérifié, sans bloquer toute publication par une règle sans objet |
