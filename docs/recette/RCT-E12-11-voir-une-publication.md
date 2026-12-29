@@ -19,6 +19,20 @@ publication.
 Aucun bouton pour retirer, suspendre, reprendre ou modifier une publication (E12.5b à E12.5d). La
 suspension, la reprise et le retrait se font ici par l'API.
 
+À partir d'E12.5d, « Modifier les options » apparaît aux personnes qui peuvent autoriser la
+publication : ne pas noter KO sa présence, y compris à l'étape 2 (voir
+[RCT-E12-17](RCT-E12-17-modifier-les-options-a-l-ecran.md)).
+
+Le retrait à l'écran (E12.5b) est vérifié par
+[RCT-E12-14](RCT-E12-14-retirer-une-publication-a-l-ecran.md). À partir de cette version,
+« Retirer la publication » apparaît aux personnes qui peuvent retirer : ne pas noter KO son
+apparition aux étapes 2, 6, 7 et 11.
+
+La suspension et la reprise à l'écran (E12.5c) sont vérifiées par
+[RCT-E12-15](RCT-E12-15-suspendre-et-reprendre-a-l-ecran.md). À partir de cette version,
+l'administrateur voit aussi « Suspendre la publication » (étape 7) et « Reprendre la publication »
+(étape 11) : ne pas les noter KO.
+
 ## Prérequis
 
 - [RCT-00](RCT-00-preparer-le-poste.md) et [RCT-E1-02](RCT-E1-02-amorcer-installation.md) jouées ;
@@ -103,7 +117,7 @@ même écran.
 | N° | Action | Résultat attendu | OK/KO | Observé |
 |---|---|---|---|---|
 | 1 | Auteur : ouvrir le document A | Lien « Voir la publication ». | | |
-| 2 | Cliquer « Voir la publication » | En tête de l'écran Publication, section « Sur le portail », état « Publiée » : « Titre public », « Publiée le » (date en français), « Pages publiées » (« 2 pages : 1 et 2. Page 2 : en partie. »), « Licence » (« CC BY-NC 4.0 : réutilisation non commerciale en citant l'auteur »), « Téléchargement » (Consultation seule), « Fin de la publication » (31 décembre 2027), « Pages archivées plus tard » (Incluses, après contrôle). **Aucun** bouton « Modifier les options », « Suspendre la publication » ou « Retirer la publication ». | | |
+| 2 | Cliquer « Voir la publication » | En tête de l'écran Publication, section « Sur le portail », état « Publiée » : « Titre public », « Publiée le » (date en français), « Pages publiées » (« 2 pages : 1 et 2. Page 2 : en partie. »), « Licence » (« CC BY-NC 4.0 : réutilisation non commerciale en citant l'auteur »), « Téléchargement » (Consultation seule), « Fin de la publication » (31 décembre 2027), « Pages archivées plus tard » (Incluses, après contrôle). **Aucun** bouton « Modifier les options », « Suspendre la publication » ou « Retirer la publication » (boutons des versions suivantes : voir « Ce que cette version ne couvre pas »). | | |
 | 3 | Cliquer « Voir sur le portail » | Nouvel onglet sur la publication du portail, titre public identique ; l'application reste ouverte dans son onglet. | | |
 | 4 | Auteur : document C, « Voir la publication » | Une seule page publiée ; la ligne « Pages archivées plus tard » est **absente** (publication d'une sélection). | | |
 | 5 | Auteur : document B, puis son écran Publication | Pas de lien « Voir la publication » ; pas de section « Sur le portail » ; la préparation d'une publication reste proposée comme avant. | | |

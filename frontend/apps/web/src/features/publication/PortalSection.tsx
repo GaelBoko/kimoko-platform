@@ -1,15 +1,24 @@
 // "Sur le portail" (E12.5a): what the public has of the document now, read only. Every state
 // comes from the API; the reason of a suspension or a withdrawal is there only if it gives it.
-import { buttonVariants } from "@kimoko/ui";
+import { Button, buttonVariants } from "@kimoko/ui";
 import { type ReactNode, type RefObject, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, shouldRetry } from "../../api/client";
 import { dateFormat } from "../../dateFormat";
 import { LoadError } from "../session/LoadError";
-import { KeepFocus } from "./KeepFocus";
+import { KeepFocus, useSecondFactorFocus } from "./KeepFocus";
+import { useLifecycle } from "./lifecycle";
 import { useLicenseLabel } from "./OptionsSection";
-import { isActive, pageRuns, type usePortal } from "./portal";
+import {
+  afterRefusal,
+  isActive,
+  isNotFound,
+  type Outcome,
+  pageRuns,
+  type usePortal,
+} from "./portal";
+import { usePublicationOptions } from "./PublicationOptions";
 import type { Publication } from "./queries";
 import { fromRequest } from "./scope";
 import { StateBadge } from "./StateBadge";
@@ -66,15 +75,22 @@ function Failure({
 }
 
 export function PortalSection({
+  documentId,
   portal,
+  announced,
   mayPrepare,
   titleRef,
   online,
   primary,
   badgeRef,
   next,
+  outcome,
+  onOutcome,
 }: {
+  documentId: string;
   portal: ReturnType<typeof usePortal>;
+  /** The publication came while the screen was read: its state is announced. */
+  announced: boolean;
   /** The caller may prepare a new request, and has none under way. */
   mayPrepare: boolean;
   /** The title of the screen: takes the focus of the section, if it goes with it. */
@@ -86,18 +102,66 @@ export function PortalSection({
   badgeRef: RefObject<HTMLParagraphElement> | undefined;
   /** The way to the request to come, when the screen does not already show it. */
   next: ReactNode;
+  /** What became of the last action. */
+  outcome: Outcome | null;
+  onOutcome: (outcome: Outcome | null) => void;
 }) {
   const { t, i18n } = useTranslation();
   const licenseLabel = useLicenseLabel();
   const { detail, list, event } = portal;
-  const record = detail.data?.record;
+  const refusal = afterRefusal(outcome, portal);
+  // What was read before a refusal, or of a publication not found any more, is not shown.
+  const record = refusal.stale || isNotFound(detail.error) ? undefined : detail.data?.record;
   const date = (iso: string) =>
     dateFormat(i18n.language, { dateStyle: "long" }).format(new Date(iso));
-  const failed = detail.isError ? detail : list.isError && list.data === undefined ? list : null;
+  const failed = refusal.stale
+    ? null
+    : detail.isError
+      ? detail
+      : list.isError && list.data === undefined
+        ? list
+        : null;
   const mfa = failed !== null && isMfa(failed.error);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const refusedRef = useRef<HTMLDivElement>(null);
+  const stillMfa = isMfa(refusal.failed?.error);
+  useSecondFactorFocus(
+    mfa || stillMfa || (event.isError && isMfa(event.error)),
+    headingRef,
+    titleRef,
+    refusedRef,
+  );
+  const offlineId = "pub-portal-offline";
+  const lifecycle = useLifecycle({
+    documentId,
+    record,
+    online,
+    primary,
+    offlineId,
+    headingRef,
+    refusedRef,
+    onOutcome,
+  });
+  const options = usePublicationOptions({
+    documentId,
+    record,
+    portal,
+    online,
+    offlineId,
+    headingRef,
+    refusedRef,
+    onOutcome,
+  });
+  // The form takes the place of the facts and of the other actions.
+  const reading = options.form === null;
+  const { resume, suspend, withdraw } = lifecycle.buttons;
 
   const state = record?.state;
+  // Said as long as it is true: the state may change again, elsewhere.
+  const done =
+    outcome?.what === "done" && outcome.id === record?.id && outcome.state === state
+      ? outcome.action
+      : null;
   const active = record !== undefined && isActive(record);
   const url = record?.public_url ?? "";
   const linked = state === "published" && /^https?:\/\//.test(url);
@@ -115,7 +179,9 @@ export function PortalSection({
           [t("publication.live.published"), date(record.published_at)],
         ];
   if (endedAt !== null) facts.push([t(`publication.live.${state}`), date(endedAt)]);
-  if (event.data?.reason != null) facts.push([t("publication.live.reason"), event.data.reason]);
+  if (record !== undefined && event.data?.reason != null) {
+    facts.push([t("publication.live.reason"), event.data.reason]);
+  }
   if (state === "published") {
     facts.push([t("publication.live.pages"), <PublishedPages pages={record?.pages ?? []} />]);
   }
@@ -152,7 +218,7 @@ export function PortalSection({
   const linkClass = buttonVariants({ variant: primary ? "primary" : "outline" });
 
   // The second-factor banner says what to do; nothing to add.
-  if (record === undefined && mfa) return null;
+  if (record === undefined && mfa && !refusal.refused) return null;
   return (
     <KeepFocus to={titleRef}>
       <section className="pub-portal" aria-labelledby="pub-portal-title">
@@ -164,12 +230,54 @@ export function PortalSection({
             <StateBadge state={record.state} />
           </p>
         )}
-        {!online && (
-          <p id="pub-portal-offline" className="import-offline">
+        {/* Always there: a live region announces what comes into it. */}
+        <div role="status">
+          {done !== null && (
+            <p className="register-ok">
+              {t(
+                `publication.live.${done}.${done === "options" && state === "suspended" ? "doneSuspended" : "done"}`,
+              )}
+            </p>
+          )}
+          {done === null && announced && state === "published" && (
+            <span className="sr-only">{`${t("publication.live.title")} : ${t("publication.states.published")}`}</span>
+          )}
+        </div>
+        {refusal.refused && (
+          <div role="alert" tabIndex={-1} ref={refusedRef} className="pub-alert">
+            <p>
+              {refusal.gone
+                ? t("publication.live.notFound")
+                : outcome?.what === "forbidden"
+                  ? t("publication.live.forbidden")
+                  : [
+                      t("publication.live.changed"),
+                      !refusal.stale && t("publication.live.changedNow"),
+                      refusal.failed !== undefined && t("publication.live.changedUnread"),
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+            </p>
+            {refusal.failed !== undefined && shouldRetry(0, refusal.failed.error) && (
+              <KeepFocus to={refusedRef}>
+                <Button
+                  onClick={() => {
+                    void list.refetch();
+                    void detail.refetch();
+                  }}
+                >
+                  {t("session.retry")}
+                </Button>
+              </KeepFocus>
+            )}
+          </div>
+        )}
+        {!online && !refusal.gone && reading && (
+          <p id={offlineId} className="import-offline">
             {t(`publication.live.${record === undefined ? "offlineUnread" : "offline"}`)}
           </p>
         )}
-        {record === undefined && failed === null && online && (
+        {record === undefined && failed === null && online && !refusal.gone && !refusal.failed && (
           <p role="status">{t("publication.loading")}</p>
         )}
         {failed !== null && !mfa && (
@@ -185,11 +293,15 @@ export function PortalSection({
             <p>
               <b>{t("publication.live.suspendedNote")}</b>
               {t("publication.live.suspendedHelp")}
-              {record?.can.resume === false && ` ${t("publication.live.suspendedByAdmin")}`}
+              {/* Whoever has just suspended it may resume it, before the API says so again. */}
+              {record?.can.resume === false &&
+                done !== "suspend" &&
+                ` ${t("publication.live.suspendedByAdmin")}`}
             </p>
           </div>
         )}
-        {facts.length > 0 && (
+        {options.form}
+        {reading && facts.length > 0 && (
           <dl className="archive-facts">
             {facts.map(([label, value]) => (
               <div key={label}>
@@ -199,7 +311,7 @@ export function PortalSection({
             ))}
           </dl>
         )}
-        {event.isError && !isMfa(event.error) && (
+        {reading && record !== undefined && event.isError && !isMfa(event.error) && (
           <Failure
             query={event}
             messageKey="publication.live.reasonError"
@@ -215,28 +327,37 @@ export function PortalSection({
             </p>
           </div>
         )}
-        {linked && (
-          <p className="pub-actions">
-            {online ? (
-              <a href={url} target="_blank" rel="noreferrer noopener" className={linkClass}>
-                {t("publication.live.open")}
-                <span className="sr-only"> {t("publication.live.newTab")}</span>
-              </a>
-            ) : (
-              // Not an anchor: nothing to open without the network.
-              <span
-                role="link"
-                tabIndex={0}
-                aria-disabled="true"
-                aria-describedby="pub-portal-offline"
-                className={linkClass}
-              >
-                {t("publication.live.open")}
-              </span>
+        {reading && (linked || resume || options.button || suspend || withdraw) && (
+          <div className="pub-actions">
+            {linked && (
+              <KeepFocus to={headingRef}>
+                {online ? (
+                  <a href={url} target="_blank" rel="noreferrer noopener" className={linkClass}>
+                    {t("publication.live.open")}
+                    <span className="sr-only"> {t("publication.live.newTab")}</span>
+                  </a>
+                ) : (
+                  // Not an anchor: nothing to open without the network.
+                  <span
+                    role="link"
+                    tabIndex={0}
+                    aria-disabled="true"
+                    aria-describedby={offlineId}
+                    className={linkClass}
+                  >
+                    {t("publication.live.open")}
+                  </span>
+                )}
+              </KeepFocus>
             )}
-          </p>
+            {resume}
+            {options.button}
+            {suspend}
+            {withdraw}
+          </div>
         )}
-        {next}
+        {lifecycle.dialog}
+        {!refusal.stale && next}
       </section>
     </KeepFocus>
   );

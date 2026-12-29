@@ -3,6 +3,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
+import { ApiError } from "../../api/client";
+
 import { FINISHED } from "./constants";
 import {
   type Publication,
@@ -79,6 +81,38 @@ export function usePortal(documentId: string, isAuthor: boolean) {
     /** Nothing left to wait for, or no network to wait on: the section is drawn once. */
     ready: waits.every((query) => query.fetchStatus === "paused"),
   };
+}
+
+export type Action = "resume" | "suspend" | "withdraw";
+
+/** What became of an action on a publication, and when: said by the section until the next one. */
+export type Outcome = { id: string; at: number } & (
+  | { what: "done"; action: Action | "options"; state: string }
+  /** Refused, its state having changed (409); not found any more (404); or the right to it lost. */
+  | { what: "changed" | "gone" | "forbidden" }
+);
+
+export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
+
+/**
+ * After a refusal, what was read before is stale: nothing of it is shown, nor offered, until the
+ * list and the publication have been read again. `failed`: they could not be.
+ */
+export function afterRefusal(outcome: Outcome | null, portal: ReturnType<typeof usePortal>) {
+  const { list, detail, summary } = portal;
+  if (outcome === null || outcome.what === "done") {
+    return { refused: false, gone: false, stale: false, failed: undefined };
+  }
+  // Said on what has just been read.
+  if (outcome.what === "forbidden") {
+    return { refused: true, gone: false, stale: false, failed: undefined };
+  }
+  const listRead = list.dataUpdatedAt >= outcome.at;
+  const gone =
+    outcome.what === "gone" || (listRead && summary === null) || isNotFound(detail.error);
+  const stale = gone || !listRead || detail.dataUpdatedAt < outcome.at;
+  const failed = stale && !gone ? [list, detail].find((query) => query.isError) : undefined;
+  return { refused: true, gone, stale, failed };
 }
 
 /** A request that reaches (or leaves) the portal while shown: its publication is read again. */

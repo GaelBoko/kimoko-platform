@@ -23,7 +23,6 @@ import { ApiError, shouldRetry } from "../../api/client";
 import { ConfirmDialog, type Confirmation } from "../documents/ConfirmDialog";
 import { useOnline } from "../imports/useOnline";
 import { LoadError } from "../session/LoadError";
-import { SECOND_FACTOR_BANNER_ID } from "../session/Workspace";
 import { ScreenTitle } from "../session/ScreenTitle";
 import { useSession } from "../session/SessionProvider";
 import { AuthorizeDialog } from "./AuthorizeDialog";
@@ -37,10 +36,18 @@ import {
   publicationErrorKey,
   recheckErrorKey,
 } from "./errors";
+import { secondFactorButton } from "./KeepFocus";
 import { OverrideDialog } from "./OverrideDialog";
 import { blankForm, formOf, type RequestForm, usePublicationActions } from "./mutations";
 import { OptionsSection, useLicenseLabel } from "./OptionsSection";
-import { isActive, requestUnderWay, useFollowRequest, usePortal } from "./portal";
+import {
+  afterRefusal,
+  isActive,
+  type Outcome,
+  requestUnderWay,
+  useFollowRequest,
+  usePortal,
+} from "./portal";
 import { PortalSection } from "./PortalSection";
 import {
   type ArchivedPage,
@@ -53,11 +60,6 @@ import {
 import { RequestHeader } from "./RequestHeader";
 import { pageNumbers, type ScopeUpdate } from "./scope";
 import { ScopeSection } from "./ScopeSection";
-
-/** The button of the second-factor banner, which says what to do after `403 MFA_REQUIRED`. */
-const secondFactorButton = () =>
-  window.document.getElementById(SECOND_FACTOR_BANNER_ID)?.querySelector<HTMLElement>("button") ??
-  null;
 
 const notFound = (error: unknown) =>
   error instanceof ApiError && (error.status === 404 || error.status === 422);
@@ -89,11 +91,17 @@ export function PublicationScreen({
   const createdHere = useRef<string | undefined>(undefined);
   const [seen, setSeen] = useState(requestId);
   const [panel, setPanel] = useState({ key: 0, id: requestId });
+  // What the section says of the last action; another address is another matter.
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // The request of a publication seen in force, with none in the address.
+  const [followed, setFollowed] = useState<string | undefined>(undefined);
   if (requestId !== seen) {
     setSeen(requestId);
     // No request in the address is always a new form ("Préparer une publication").
     if (requestId === undefined || requestId !== createdHere.current) {
       createdHere.current = undefined;
+      setOutcome(null);
+      setFollowed(undefined);
       setPanel({ key: panel.key + 1, id: requestId });
     }
   }
@@ -105,7 +113,20 @@ export function PublicationScreen({
   // A reader given the address of the request: the section says it all, the request is a 404.
   const readable = isAuthor || summary?.request_id !== panel.id || portal.requestId !== undefined;
   const requested = readable ? panel.id : undefined;
-  const shownId = requested ?? portal.requestId;
+  if (requested === undefined && portal.requestId !== undefined && portal.requestId !== followed) {
+    setFollowed(portal.requestId);
+  }
+  // It ended while shown, by whoever's hand: its author stays on it instead of a blank form, and
+  // prepares a new request when asked.
+  const endedHere =
+    requested === undefined &&
+    isAuthor &&
+    summary !== null &&
+    !isActive(summary) &&
+    summary.request_id === followed
+      ? followed
+      : undefined;
+  const shownId = requested ?? portal.requestId ?? endedHere;
   const request = useRequest(shownId, online);
   useFollowRequest(documentId, request.data?.record, summary);
   // Once the publication is over, its author prepares another request, or goes on with the one
@@ -125,11 +146,13 @@ export function PublicationScreen({
   // No blank form over an unknown: the publication may exist.
   const known = portal.list.data !== undefined;
   const hasPanel = shownId !== undefined || (isAuthor && known);
-  const hasSection = summary !== null || !known;
-  // The section says that the network is gone: no loading without end below it.
+  const { refused, gone } = afterRefusal(outcome, portal);
+  const hasSection = summary !== null || !known || refused;
+  // No loading without end: the section says that the network is gone, or this does.
   const waitsForNetwork =
-    hasSection && !online && (pages.isPending || (shownId !== undefined && request.isPending));
+    !online && (pages.isPending || (shownId !== undefined && request.isPending));
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const [announced, setAnnounced] = useState(false);
   const created = (id: string) => {
     if (id === createdHere.current) return;
     createdHere.current = id;
@@ -142,6 +165,21 @@ export function PublicationScreen({
     });
   };
 
+  // The address that says it, so that "Préparer une publication" leads elsewhere.
+  const createdRef = useRef(created);
+  createdRef.current = created;
+  useEffect(() => {
+    if (endedHere !== undefined) createdRef.current(endedHere);
+  }, [endedHere]);
+  // Another request shown: the link that led to it is gone with the focus it had.
+  useEffect(() => {
+    const active = window.document.activeElement;
+    if (panel.key > 0 && (active === null || active === window.document.body)) {
+      titleRef.current?.focus();
+    }
+  }, [panel.key]);
+  const offlineScreen = <p className="import-offline">{t("update.screenOffline")}</p>;
+
   return (
     <div className="register-screen pub-screen">
       <Link to="/documents/$documentId" params={{ documentId }}>
@@ -150,7 +188,12 @@ export function PublicationScreen({
         </span>
         {t("publication.back")}
       </Link>
-      {document.isPending && <p role="status">{t("publication.loading")}</p>}
+      {document.isPending &&
+        (document.fetchStatus === "paused" ? (
+          offlineScreen
+        ) : (
+          <p role="status">{t("publication.loading")}</p>
+        ))}
       {document.isError && (
         <>
           {record === undefined && <ScreenTitle title={t("documents.fallbackTitle")} />}
@@ -182,7 +225,9 @@ export function PublicationScreen({
             <>
               {hasSection && (
                 <PortalSection
+                  documentId={documentId}
                   portal={portal}
+                  announced={announced}
                   mayPrepare={mayPrepare}
                   titleRef={titleRef}
                   online={online}
@@ -194,9 +239,11 @@ export function PublicationScreen({
                       <RequestLink documentId={documentId} request={underWay?.id} />
                     )
                   }
+                  outcome={outcome}
+                  onOutcome={setOutcome}
                 />
               )}
-              {!hasPanel ? (
+              {gone ? null : !hasPanel ? (
                 known &&
                 summary === null && (
                   <div className="register-empty">
@@ -204,7 +251,9 @@ export function PublicationScreen({
                     <p className="muted">{t("publication.live.authorOnly")}</p>
                   </div>
                 )
-              ) : waitsForNetwork ? null : pages.isError && pages.data === undefined ? (
+              ) : waitsForNetwork ? (
+                !hasSection && offlineScreen
+              ) : pages.isError && pages.data === undefined ? (
                 <LoadError
                   error={pages.error}
                   messageKey="publication.error.load"
@@ -225,6 +274,7 @@ export function PublicationScreen({
                   covered={covered}
                   headRef={headRef}
                   onCreated={created}
+                  onPublished={setAnnounced}
                 />
               )}
             </>
@@ -268,6 +318,7 @@ function RequestPanel({
   covered,
   headRef,
   onCreated,
+  onPublished,
 }: {
   documentId: string;
   documentTitle: string;
@@ -280,6 +331,8 @@ function RequestPanel({
   /** The state of the request, here or in that section: takes the focus of what is gone. */
   headRef: RefObject<HTMLParagraphElement>;
   onCreated: (id: string) => void;
+  /** Published while shown, the focus being elsewhere: the section is to announce it. */
+  onPublished: (announce: boolean) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -383,15 +436,17 @@ function RequestPanel({
       headRef.current?.focus();
     }
   }, [done, headRef]);
-  // Published while shown: the section replaces the header, and the focus it may have had.
+  // Published while shown: the section replaces the header, and the focus it may have had; with
+  // the focus elsewhere, the section announces itself.
   const headed = useRef(false);
   useEffect(() => {
     const active = window.document.activeElement;
-    if (covered && headed.current && (active === null || active === window.document.body)) {
-      headRef.current?.focus();
+    if (covered && headed.current) {
+      if (active === null || active === window.document.body) headRef.current?.focus();
+      else onPublished(true);
     }
     headed.current = !covered;
-  }, [covered, headRef]);
+  }, [covered, headRef, onPublished]);
 
   /** Any edit: the form changes, and a failed action is no longer what the screen says. */
   const edit = (next: (form: RequestForm) => RequestForm) => {
@@ -839,7 +894,6 @@ function RequestPanel({
           override.reset();
         }}
         onConfirm={doOverride}
-        onRetry={() => doOverride()}
       />
       <ConfirmDialog
         request={cancelling}

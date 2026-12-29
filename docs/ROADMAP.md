@@ -521,7 +521,9 @@ Format de chaque epic : objectif, couverture métier, tâches (avec références
 | Tâche | Contenu | Références |
 |---|---|---|
 | E14.1 | Service worker (Workbox), cache de l'application, installation | `ARCHITECTURE.md` (PWA) |
-| E14.2 | Dexie : brouillons, fichiers capturés (photo, audio), file d'opérations ; purge locale à la déconnexion | SEC-17 |
+| E14.2a | Base locale (Dexie) : collectes rangées par personne et organisation, file d'opérations, purge à la déconnexion après avertissement s'il reste des collectes non envoyées, éléments synchronisés gardés 7 jours au plus | SEC-17 |
+| E14.2b | Écran de collecte : liste, nouveau document, pages et texte, ouvert sans réseau pour la dernière personne connectée ; nouveaux documents seulement | SEC-17 ; P11 |
+| E14.2c | Photos et sons par les applications du téléphone, légende, appareil plein | SEC-17 ; H-24 |
 | E14.3 | `/sync/drafts` (dont `create_document`), gestion des conflits (copie de brouillon), reprise des téléversements ; refus des actions irréversibles reçues hors connexion | API-16 ; DOM-15 ; API-09 |
 | E14.4 | Mode « connexion faible » : aperçus réduits d'abord, original toujours envoyé | H-24 |
 

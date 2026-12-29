@@ -6,8 +6,11 @@ append-only `fixity_check` row and one journal entry in the same transaction; a 
 or altered object also emits `FixityFailed`. An `error` (store or key service unreachable) is
 recorded but is neither a success nor an alarm about the object.
 
-Only the `primary` copy exists in E3; replicas arrive with E13.2. An archive object (`page_dek`) is
-readable only with the key of its page, which the caller provides (E5.8).
+E13.2a (ADR 0092): a service checks one copy, `primary` by default; `replica` is the same object
+read through another store (the replica bucket, account `svc-fixity-reader`). The key and the
+encryption context are those of the primary object: replication keeps the key of the object. An
+archive object (`page_dek`) is readable only with the key of its page, which the caller provides
+(E5.8).
 
 `examine` reads and writes nothing, `record` writes: a caller checking several files reads them all
 first, so that the lock of the journal chain is not held while objects are being read.
@@ -36,13 +39,23 @@ from kimoko.modules.storage.repositories.files import FileRecord
 from kimoko.modules.storage.services.files import FileService
 from kimoko.modules.storage.services.organization_keys import OrganizationKeys
 
-__all__ = ["DataKeySource", "FixityOutcome", "FixityService", "UnsupportedEncryptionError"]
+__all__ = [
+    "COPY_LOCATIONS",
+    "PRIMARY",
+    "REPLICA",
+    "DataKeySource",
+    "FixityOutcome",
+    "FixityService",
+    "UnsupportedEncryptionError",
+]
 
 # Called inside the read: a key service that fails gives `error`, not a crash.
 type DataKeySource = Callable[[], Awaitable[bytes]]
 
 _log = structlog.get_logger(__name__)
 PRIMARY = "primary"
+REPLICA = "replica"
+COPY_LOCATIONS = frozenset({PRIMARY, REPLICA, "offsite"})  # `fixity_check.copy_location`
 _FAILURES = frozenset({"mismatch", "missing", "unreadable"})
 
 
@@ -63,12 +76,21 @@ class FixityOutcome:
 
 
 class FixityService:
-    def __init__(self, store: ObjectStore, keys: OrganizationKeys) -> None:
+    def __init__(
+        self, store: ObjectStore, keys: OrganizationKeys, *, copy_location: str = PRIMARY
+    ) -> None:
+        if copy_location not in COPY_LOCATIONS:
+            raise ValueError(f"unknown copy: {copy_location}")
+        self._copy = copy_location
         self._store = store
         self._keys = keys
         self._files = FileService(store)
         self._audit = AuditLog()
         self._outbox = Outbox()
+
+    @property
+    def copy_location(self) -> str:
+        return self._copy
 
     async def check(
         self, uow: UnitOfWork, actor: AuditActor, organization_id: UUID, file_id: UUID
@@ -106,7 +128,7 @@ class FixityService:
             uow.session,
             organization_id,
             result.file_id,
-            copy_location=PRIMARY,
+            copy_location=self._copy,
             outcome=result.outcome,
             observed_sha256=result.observed_sha256,
         )
@@ -116,20 +138,31 @@ class FixityService:
             AuditOperation.FIXITY_CHECKED if result.ok else AuditOperation.FIXITY_FAILED,
             "file_object",
             result.file_id,
-            {"outcome": result.outcome, "copy_location": PRIMARY},
+            {"outcome": result.outcome, "copy_location": self._copy},
         )
         if result.outcome in _FAILURES:
             await self._outbox.add(
-                uow, actor, FixityFailed(file_object_id=result.file_id, copy_location=PRIMARY)
+                uow, actor, FixityFailed(file_object_id=result.file_id, copy_location=self._copy)
             )
-            _log.error("fixity_failed", file_id=str(result.file_id), outcome=result.outcome)
+            _log.error(
+                "fixity_failed",
+                file_id=str(result.file_id),
+                outcome=result.outcome,
+                copy_location=self._copy,
+            )
 
     async def last(
         self, uow: UnitOfWork, organization_id: UUID, file_id: UUID
     ) -> tuple[str, datetime] | None:
-        """(outcome, instant) of the latest check of the file, `None` if never checked."""
-        found = await fixity.last_for(uow.session, organization_id, file_id)
+        """(outcome, instant) of the latest check of the file on this copy, `None` if never."""
+        found = await fixity.last_for(uow.session, organization_id, file_id, self._copy)
         return None if found is None else (found.outcome, found.checked_at)
+
+    async def last_checked(
+        self, uow: UnitOfWork, organization_id: UUID, file_ids: list[UUID]
+    ) -> dict[UUID, datetime]:
+        """When each file was last checked on this copy; a file never checked is absent."""
+        return await fixity.last_checked(uow.session, organization_id, file_ids, self._copy)
 
     async def _read(
         self,
@@ -164,7 +197,7 @@ class FixityService:
         except EnvelopeError:
             return "unreadable", None, None  # the container no longer authenticates
         except Exception:
-            _log.warning("fixity_error", file_id=str(file.id))
+            _log.warning("fixity_error", file_id=str(file.id), copy_location=self._copy)
             return "error", None, None
         observed = digest.hexdigest()
         if observed != expected:

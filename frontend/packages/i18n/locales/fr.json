@@ -35,6 +35,17 @@
     "comeBack": "Vous reviendrez à l'écran demandé après la connexion.",
     "logoutOffline": "Vous êtes hors connexion : reconnectez-vous au réseau pour vous déconnecter."
   },
+  "signOut": {
+    "title": "Des collectes ne sont pas envoyées",
+    "text_one": "Cet appareil garde {{count}} document collecté qui n'est pas envoyé à {{name}}. Si vous vous déconnectez, il est effacé définitivement : il n'en existe pas d'autre copie.",
+    "text_other": "Cet appareil garde {{count}} documents collectés qui ne sont pas envoyés à {{name}}. Si vous vous déconnectez, ils sont effacés définitivement : il n'en existe pas d'autre copie.",
+    "others_one": "Il a été saisi par une autre personne sur cet appareil.",
+    "others_other": "Certaines ont été saisies par une autre personne sur cet appareil : elles seront effacées aussi.",
+    "unknown": "{{name}} n'a pas pu vérifier si cet appareil garde des collectes non envoyées. Si vous vous déconnectez, elles sont effacées définitivement.",
+    "back": "Revenir",
+    "confirm": "Effacer et se déconnecter",
+    "eraseFailed": "Les données de cet appareil n'ont pas pu être effacées. Choisissez à nouveau « Se déconnecter » pour vous déconnecter quand même."
+  },
   "mfa": {
     "required": "Cette action demande un second facteur d'authentification (clé de sécurité ou code à usage unique).",
     "reconnect": "Se reconnecter avec un second facteur",
@@ -1183,6 +1194,61 @@
       "error": "La publication n'a pas pu être chargée. Vérifiez votre connexion, puis réessayez.",
       "reasonError": "La date et le motif n'ont pas pu être chargés. Vérifiez votre connexion, puis réessayez.",
       "reasonUnavailable": "Le détail de ce changement d'état n'est pas disponible.",
+      "reasonLength": "Le motif doit compter de 10 à 1 000 caractères.",
+      "changed": "Cette publication a changé d'état entre-temps. Votre action n'a pas été faite.",
+      "changedNow": "Voici son état actuel.",
+      "forbidden": "Vous n'avez pas le droit de faire cette action sur cette publication.",
+      "changedUnread": "Son état actuel n'a pas pu être relu.",
+      "options": {
+        "action": "Modifier les options",
+        "form": "Options de la publication",
+        "futureHelp": "Chaque nouvelle page est contrôlée avant d'être publiée. Les pages déjà publiées le restent si vous désactivez cette option.",
+        "note": "Le titre public, la licence et les pages choisies ne se modifient pas ici. Pour les changer, retirez cette publication, puis préparez une nouvelle demande.",
+        "save": "Enregistrer les options",
+        "cancel": "Annuler",
+        "conflict": "Cette publication a été modifiée ailleurs depuis que vous l'avez ouverte. Vos choix n'ont pas été enregistrés. Rechargez-la, puis refaites vos choix.",
+        "reload": "Recharger la publication",
+        "offline": "Vous êtes hors connexion. Les options ne peuvent pas être enregistrées sans réseau.",
+        "done": "Options enregistrées. Le portail sera mis à jour dans un moment.",
+        "doneSuspended": "Options enregistrées. Elles s'appliqueront sur le portail à la reprise de la publication."
+      },
+      "suspend": {
+        "action": "Suspendre la publication",
+        "title": "Suspendre la publication ?",
+        "effects": {
+          "copy": "La copie publique sera supprimée du portail. Cela peut prendre un peu de temps.",
+          "hidden": "Le public verra une page introuvable, sans mention de la suspension.",
+          "later": "Un administrateur pourra reprendre la publication plus tard."
+        },
+        "help": "De 10 à 1 000 caractères. L'auteur du document pourra lire ce motif, jamais le public. N'y recopiez pas le contenu du document.",
+        "offline": "Vous êtes hors connexion. La publication ne peut pas être suspendue sans réseau.",
+        "done": "Publication suspendue. La copie publique est en cours de suppression : elle peut rester visible un peu de temps."
+      },
+      "resume": {
+        "action": "Reprendre la publication",
+        "title": "Reprendre la publication ?",
+        "effects": {
+          "copy": "La même copie publique sera remise sur le portail, avec les options actuelles. Cela peut prendre un peu de temps.",
+          "checks": "Les contrôles ne sont pas relancés sur les pages déjà publiées.",
+          "future": "Si les pages archivées plus tard sont incluses, celles de la période de suspension seront contrôlées avant d'être ajoutées."
+        },
+        "offline": "Vous êtes hors connexion. La publication ne peut pas être reprise sans réseau.",
+        "error": "L'action n'a pas abouti. Vérifiez votre connexion, puis réessayez.",
+        "done": "Publication reprise. La copie publique est en cours de remise sur le portail : cela peut prendre un peu de temps."
+      },
+      "withdraw": {
+        "action": "Retirer la publication",
+        "title": "Retirer la publication ?",
+        "effects": {
+          "copy": "La copie publique sera supprimée du portail et de la recherche publique. Cela peut prendre un peu de temps.",
+          "final": "Le retrait est définitif. Pour publier de nouveau, il faudra une nouvelle demande.",
+          "pages": "Les pages archivées ne changent pas.",
+          "seen": "Un contenu déjà consulté ou copié ne peut pas être repris."
+        },
+        "help": "De 10 à 1 000 caractères. Lu seulement par les personnes qui peuvent autoriser cette publication. N'y recopiez pas le contenu du document.",
+        "offline": "Vous êtes hors connexion. La publication ne peut pas être retirée sans réseau.",
+        "done": "Publication retirée. La copie publique est en cours de suppression : elle peut rester visible un peu de temps."
+      },
       "notFound": "Cette publication est introuvable. Elle n'existe pas, ou vous n'y avez pas accès."
     },
     "empty": {

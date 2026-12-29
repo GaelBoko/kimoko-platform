@@ -6,9 +6,11 @@ import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../../auth/AuthProvider";
 import { UpdateBanner } from "../../offline/UpdateBanner";
+import { ConfirmDialog } from "../documents/ConfirmDialog";
 import type { Me } from "./activeOrganization";
 import { useSession } from "./SessionProvider";
 import { useLeave } from "./useLeave";
+import { useSignOut } from "./useSignOut";
 
 export function Workspace() {
   const { t } = useTranslation();
@@ -55,8 +57,8 @@ function useScreenFocus() {
 
 function Header({ me }: { me: Me }) {
   const { t } = useTranslation();
-  const auth = useAuth();
-  const { online, disabled, failed, leave } = useLeave(auth.logout);
+  const signOut = useSignOut(me.id);
+  const { online, disabled, failed, leave } = signOut;
   const offlineId = useId();
   const navigate = useNavigate();
   const { activeOrganizationId, selectOrganization } = useSession();
@@ -106,7 +108,35 @@ function Header({ me }: { me: Me }) {
         </p>
       )}
       {failed && <p role="alert">{t("auth.unreachableAgain")}</p>}
+      {signOut.eraseFailed && <p role="alert">{t("signOut.eraseFailed")}</p>}
+      <SignOutWarning {...signOut} />
     </header>
+  );
+}
+
+function SignOutWarning({ warning, closeWarning, leave, online }: ReturnType<typeof useSignOut>) {
+  const { t } = useTranslation();
+  const name = t("app.name");
+  const text = () => {
+    if (!warning?.unsent) return t("signOut.unknown", { name });
+    const { total: count, others } = warning.unsent;
+    const kept = t("signOut.text", { count, name });
+    return others > 0 ? `${kept} ${t("signOut.others", { count })}` : kept;
+  };
+  return (
+    <ConfirmDialog
+      request={
+        warning && {
+          title: t("signOut.title"),
+          text: text(),
+          cancel: t("signOut.back"),
+          action: t("signOut.confirm"),
+          onConfirm: () => void leave(true),
+        }
+      }
+      onClose={closeWarning}
+      confirmDisabledReason={online ? undefined : t("auth.logoutOffline")}
+    />
   );
 }
 

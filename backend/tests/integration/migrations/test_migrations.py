@@ -21,6 +21,11 @@ pytestmark = pytest.mark.docker
 EXTENSIONS = {"pgcrypto", "unaccent", "pg_trgm", "btree_gist"}
 ORG = UUID("0193a1b2-0000-7000-8000-00000000000a")
 USER = UUID("0193a1b2-0000-7000-8000-000000000001")
+# DB-25: the only SECURITY DEFINER functions (DATABASE_DESIGN.md §15.3, ADR 0094).
+SUPERVISION_FUNCTIONS = [
+    "app.platform_anomalies(timestamp with time zone)",
+    "app.platform_pilot_metrics()",
+]
 
 
 @pytest.fixture(scope="module")
@@ -222,11 +227,28 @@ async def test_private_rights(private_owner: asyncpg.Connection):
         " WHERE p.pronamespace = 'app'::regnamespace AND a.grantee = 0"
     )
     assert public_acl == []
-    # DB-25: no SECURITY DEFINER function before the supervision functions (E13).
-    definers = await private_owner.fetchval(
-        "SELECT count(*) FROM pg_proc WHERE pronamespace = 'app'::regnamespace AND prosecdef"
+    # DB-25 (E13.5b, ADR 0094): the supervision functions are the only SECURITY DEFINER objects
+    # of the database, in any schema; each owned by app_owner, with a fixed search_path, nothing
+    # for PUBLIC and EXECUTE for app_rw only.
+    definers = await private_owner.fetch(
+        "SELECT p.oid::regprocedure::text AS signature, p.proowner::regrole::text AS owner,"
+        " p.proconfig,"
+        " ARRAY(SELECT a.grantee::regrole::text FROM aclexplode(p.proacl) a"
+        "       WHERE a.privilege_type = 'EXECUTE' AND a.grantee <> 0"
+        "         AND a.grantee <> p.proowner ORDER BY 1) AS executors,"
+        " EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 0) AS public_acl,"
+        " p.proacl IS NULL AS default_acl"
+        " FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
+        " WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema')"
+        " ORDER BY 1"
     )
-    assert definers == 0
+    assert [r["signature"] for r in definers] == SUPERVISION_FUNCTIONS
+    for row in definers:
+        assert row["owner"] == "app_owner", row["signature"]
+        assert row["proconfig"] == ["search_path=pg_catalog, pg_temp"], row["signature"]
+        assert row["default_acl"] is False, row["signature"]  # NULL ACL = EXECUTE for PUBLIC
+        assert row["public_acl"] is False, row["signature"]
+        assert row["executors"] == ["app_rw"], row["signature"]
 
 
 async def test_public_default_rights(at_head: KimokoPostgres):
