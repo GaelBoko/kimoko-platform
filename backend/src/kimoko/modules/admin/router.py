@@ -6,16 +6,26 @@ from __future__ import annotations
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core import idempotency
 from kimoko.core.idempotency import IdempotentRequest, IdempotentResponse, StoredResponse
 from kimoko.core.security.access import AccessPolicy
+from kimoko.modules.admin.domain.processing_register import Activity
 from kimoko.modules.admin.repositories.verifications import VerificationRecord
-from kimoko.modules.admin.schemas import AuditVerificationOut
+from kimoko.modules.admin.schemas import (
+    AuditVerificationOut,
+    ProcessingActivityOut,
+    ProcessingRegisterIn,
+    ProcessingRegisterOut,
+)
 from kimoko.modules.admin.services.audit_verification import AuditVerificationService
+from kimoko.modules.admin.services.processing_register import (
+    ProcessingRegisterService,
+    RegisterView,
+)
 from kimoko.modules.identity.api import (
     access_policy,
     database_sessions,
@@ -29,6 +39,8 @@ Sessions = Annotated[async_sessionmaker[AsyncSession], Depends(database_sessions
 OrganizationPolicy = Annotated[AccessPolicy, Depends(access_policy)]
 PlatformPolicy = Annotated[AccessPolicy, Depends(platform_access_policy)]
 IdempotencyKey = Annotated[IdempotentRequest | None, Depends(idempotency_key)]
+
+IfMatch = Annotated[str | None, Header(alias="If-Match")]
 
 _ACCEPTED = "Vérification acceptée ; le rapport (`pending`) est à suivre à l'adresse `Location`."
 
@@ -81,6 +93,61 @@ async def get_platform_audit_verification(
     verification_id: UUID, policy: PlatformPolicy, sessions: Sessions
 ) -> AuditVerificationOut:
     return _out(await AuditVerificationService(sessions).get(policy, verification_id))
+
+
+@router.get(
+    "/admin/processing-register",
+    summary="Registre des traitements de l'organisation active",
+    description="Réservé à `org_admin` avec second facteur. En-tête `ETag` : version du registre.",
+)
+async def get_processing_register(
+    response: Response, policy: OrganizationPolicy, sessions: Sessions
+) -> ProcessingRegisterOut:
+    view = await ProcessingRegisterService(sessions).get(policy)
+    response.headers["ETag"] = view.etag
+    return _register_out(view)
+
+
+@router.put(
+    "/admin/processing-register",
+    summary="Remplacer le registre des traitements (If-Match obligatoire)",
+    description="Remplace tout le registre : lignes ajoutées, modifiées ou supprimées en une "
+    "transaction. `428` sans `If-Match`, `412 VERSION_CONFLICT` si le registre a changé, "
+    "`422 VALIDATION_ERROR` (texte vide, aucune catégorie, nom en double). Le journal ne "
+    "contient que des nombres.",
+)
+async def replace_processing_register(
+    body: ProcessingRegisterIn,
+    response: Response,
+    policy: OrganizationPolicy,
+    sessions: Sessions,
+    if_match: IfMatch = None,
+) -> ProcessingRegisterOut:
+    activities = [
+        Activity(i.name, i.purpose, i.legal_basis, tuple(i.data_categories), i.retention)
+        for i in body.items
+    ]
+    view = await ProcessingRegisterService(sessions).replace(policy, activities, if_match=if_match)
+    response.headers["ETag"] = view.etag
+    return _register_out(view)
+
+
+def _register_out(view: RegisterView) -> ProcessingRegisterOut:
+    return ProcessingRegisterOut(
+        items=[
+            ProcessingActivityOut(
+                id=row.id,
+                name=row.activity.name,
+                purpose=row.activity.purpose,
+                legal_basis=row.activity.legal_basis,
+                data_categories=list(row.activity.data_categories),
+                retention=row.activity.retention,
+                updated_at=row.updated_at,
+                updated_by=row.updated_by,
+            )
+            for row in view.items
+        ]
+    )
 
 
 def _accepted(
