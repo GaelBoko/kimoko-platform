@@ -944,6 +944,129 @@
         }
       }
     },
+    "/api/v1/admin/fixity-reports": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Rapport d'intégrité des copies d'archive de l'organisation active",
+        "description": "Contrôles de `fixity_check`, du plus récent au plus ancien (curseur), et couverture à 30 jours par copie. Réservé à `archivist` et `org_admin`. Identifiants, copie, date et résultat seulement : aucun contenu. Seul `ok` est un succès (INV-11).",
+        "operationId": "get_fixity_reports_api_v1_admin_fixity_reports_get",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ok",
+                    "mismatch",
+                    "missing",
+                    "unreadable",
+                    "error"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixityReportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/processing-register": {
       "get": {
         "tags": [
@@ -9916,6 +10039,158 @@
           "number"
         ],
         "title": "ErratumRefOut"
+      },
+      "FixityCheckOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "file_object_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "File Object Id"
+          },
+          "copy_location": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "replica",
+              "offsite"
+            ],
+            "title": "Copy Location"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "mismatch",
+              "missing",
+              "unreadable",
+              "error"
+            ],
+            "title": "Outcome",
+            "description": "Seul `ok` est un succès : `error` n'est ni un succès ni un verdict (INV-11)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "file_object_id",
+          "copy_location",
+          "checked_at",
+          "outcome"
+        ],
+        "title": "FixityCheckOut",
+        "description": "One integrity check of one file on one copy: identifiers, date and outcome, no content."
+      },
+      "FixityCopyCoverageOut": {
+        "properties": {
+          "copy_location": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "replica",
+              "offsite"
+            ],
+            "title": "Copy Location"
+          },
+          "checked_files": {
+            "type": "integer",
+            "title": "Checked Files",
+            "description": "Fichiers d'archive vérifiés sur cette copie."
+          },
+          "failed_files": {
+            "type": "integer",
+            "title": "Failed Files",
+            "description": "Fichiers dont une vérification n'a pas réussi."
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "copy_location",
+          "checked_files",
+          "failed_files",
+          "last_checked_at"
+        ],
+        "title": "FixityCopyCoverageOut"
+      },
+      "FixityCoverageOut": {
+        "properties": {
+          "window_days": {
+            "type": "integer",
+            "title": "Window Days",
+            "description": "Fenêtre de couverture, en jours (30)."
+          },
+          "archive_files": {
+            "type": "integer",
+            "title": "Archive Files",
+            "description": "Fichiers du bucket `archive` de l'organisation."
+          },
+          "copies": {
+            "items": {
+              "$ref": "#/components/schemas/FixityCopyCoverageOut"
+            },
+            "type": "array",
+            "title": "Copies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "window_days",
+          "archive_files",
+          "copies"
+        ],
+        "title": "FixityCoverageOut"
+      },
+      "FixityReportOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FixityCheckOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/FixityCoverageOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "coverage"
+        ],
+        "title": "FixityReportOut"
       },
       "GuestIn": {
         "properties": {

@@ -218,6 +218,7 @@ Un utilisateur peut cumuler des rôles ; ses permissions sont l'union de celles 
 | `search.private` | — | inv | own + archivé de l'org | ✔ | ✔ | — | — |
 | `audit.read` | — | — | own (ses documents) | ✔ | ✔ | agg | technique (chaîne `platform`) |
 | `audit.verify` | — | — | — | — | ✔ | — | ✔ (`platform`) |
+| `fixity.read` (E13.2b) | — | — | — | ✔ | ✔ | — | — |
 | `org.members.manage` | — | — | — | — | ✔ | — | — |
 | `org.settings.manage` | — | — | — | — | ✔ | — | — |
 | `policy.manage` | — | — | — | — | paramètres org (API-12) | ✔ règles globales | — |
