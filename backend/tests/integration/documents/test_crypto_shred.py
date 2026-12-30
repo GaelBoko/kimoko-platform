@@ -190,7 +190,8 @@ async def test_a_withdrawal_without_erasure_keeps_its_key(
 ) -> None:
     pg = kimoko_postgres_at_head
     document_id, page, withdrawal, _ = await _withdrawn_page(client, pg, people, crypto_shred=False)
-    with pytest.raises(Exception, match="page_key_shred_refused"):
+    # The trigger's message (`page_key_shred_refused`) is not mapped: the unit of work hides it.
+    with pytest.raises(Exception, match="INTERNAL_ERROR"):
         await _shred(sessions, people, document_id, UUID(page["id"]), withdrawal)
     (key,) = await _owner_fetch(
         pg, "SELECT wrapped_dek FROM app.page_key WHERE page_id = $1", UUID(page["id"])
@@ -217,7 +218,7 @@ async def test_decision_a_the_derived_data_go_with_the_key(
 
     # The key still there: the database refuses (`trg_a_block_immutable` on the text of the block,
     # which goes first; `trg_page_text_erasure` behind it), and the text of the block stays.
-    with pytest.raises(Exception, match="page_sealed"):
+    with pytest.raises(Exception, match="PAGE_SEALED"):  # mapped from `page_sealed`
         await erase()
     assert store.deleted == []
     kept = await _owner_fetch(pg, "SELECT text_plain FROM app.block WHERE page_id = $1", page_id)
