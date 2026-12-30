@@ -1553,6 +1553,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trouver une publication en vigueur à modérer (API-11)
+         * @description Par le slug de l'organisation et le slug public de la publication, ceux de l'adresse du portail. Réservé à `platform_operator`, en contexte de plateforme : sans `X-Organization-Id` (`422`), second facteur exigé (`403 MFA_REQUIRED`) ; tout autre rôle : `403`. Publication inconnue ou ni `published` ni `suspended` : `404`. Réponse sans document ni titre.
+         */
+        get: operations["find_platform_publication_api_v1_platform_publications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/publications/{publication_id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspendre une publication par l'exploitant (modération, H-12, API-11)
+         * @description `Idempotency-Key` obligatoire (`428`). Corps `{ reason }`, 10 à 1000 caractères (`422 VALIDATION_ERROR`). `409 PUBLICATION_INVALID_TRANSITION` hors `published`. Mêmes effets que la suspension par l'administrateur ; journal de l'organisation avec `via: platform`. Réservé à `platform_operator`, en contexte de plateforme : sans `X-Organization-Id` (`422`), second facteur exigé (`403 MFA_REQUIRED`) ; tout autre rôle : `403`. Publication inconnue ou ni `published` ni `suspended` : `404`. Réponse sans document ni titre.
+         */
+        post: operations["suspend_platform_publication_api_v1_platform_publications__publication_id__suspend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/publications/{publication_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reprendre une publication suspendue, par l'exploitant (API-11)
+         * @description `Idempotency-Key` obligatoire (`428`). Sans corps. `409 PUBLICATION_INVALID_TRANSITION` hors `suspended`. Mêmes effets que la reprise par l'administrateur ; journal de l'organisation avec `via: platform`. Réservé à `platform_operator`, en contexte de plateforme : sans `X-Organization-Id` (`422`), second facteur exigé (`403 MFA_REQUIRED`) ; tout autre rôle : `403`. Publication inconnue ou ni `published` ni `suspended` : `404`. Réponse sans document ni titre.
+         */
+        post: operations["resume_platform_publication_api_v1_platform_publications__publication_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/publication-check-results/{result_id}/override": {
         parameters: {
             query?: never;
@@ -3492,6 +3552,32 @@ export interface components {
         PlatformMetricsOut: {
             /** Items */
             items: components["schemas"]["OrganizationMetricsOut"][];
+        };
+        /**
+         * PlatformPublicationOut
+         * @description A publication in force found by the operator (E13.5c, API-11): no document, no title.
+         */
+        PlatformPublicationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Org
+             * @description Slug de l'organisation.
+             */
+            org: string;
+            /**
+             * Slug
+             * @description Slug public de la publication.
+             */
+            slug: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "published" | "suspended";
         };
         /** PreviewFileOut */
         PreviewFileOut: {
@@ -7949,6 +8035,110 @@ export interface operations {
             query?: never;
             header?: {
                 "X-Organization-Id"?: string | null;
+                /** @description Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_platform_publication_api_v1_platform_publications_get: {
+        parameters: {
+            query: {
+                org: string;
+                slug: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformPublicationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suspend_platform_publication_api_v1_platform_publications__publication_id__suspend_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicationSuspendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_platform_publication_api_v1_platform_publications__publication_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
                 /** @description Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours. */
                 "Idempotency-Key"?: string | null;
             };
