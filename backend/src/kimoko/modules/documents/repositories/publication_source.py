@@ -3,6 +3,7 @@
 Plain reads, no rights in the statements: the publisher runs as the system actor, after a campaign
 let the request through (INV-11); RLS isolates the organisations (INV-5)."""
 
+# ruff: noqa: S608 - constant SQL, every value is a bound parameter
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -18,6 +19,7 @@ __all__ = [
     "SourceBlock",
     "SourceDocument",
     "SourcePage",
+    "blocks_left_unsourced",
     "source_blocks",
     "source_document",
     "source_pages",
@@ -81,10 +83,27 @@ _PAGES = text(
     " archival_file_id FROM app.page"
     " WHERE organization_id = :org AND document_id = :document AND id = ANY(:ids)"
 )
+# Decision C of E12.4 (ADR 0089): a source that is a withdrawn page no longer counts, so a block
+# left with no other source shows « Non sourcé » (INV-8); nothing private is written.
+_LIVE_SOURCES = (
+    "SELECT count(*) FROM app.block_source s JOIN app.source src ON src.id = s.source_id"
+    " AND src.organization_id = s.organization_id"
+    " LEFT JOIN app.page sp ON sp.id = src.archived_page_id"
+    " AND sp.organization_id = src.organization_id"
+    " WHERE s.block_id = b.id AND (sp.id IS NULL OR sp.state <> 'withdrawn')"
+)
+_LEFT_UNSOURCED = text(
+    "SELECT DISTINCT b.page_id, b.position FROM app.block b"
+    " JOIN app.page p ON p.id = b.page_id AND p.organization_id = b.organization_id"
+    " JOIN app.block_source bs ON bs.block_id = b.id AND bs.organization_id = b.organization_id"
+    " JOIN app.source src ON src.id = bs.source_id AND src.organization_id = b.organization_id"
+    " WHERE b.organization_id = :org AND p.state = 'archived' AND src.archived_page_id = :page"
+    f" AND ({_LIVE_SOURCES}) = 0"
+)
 _BLOCKS = text(
     "SELECT b.id, b.page_id, b.position, b.type::text AS type, b.language, b.caption,"
     " b.sensitivity::text AS sensitivity,"
-    " (SELECT count(*) FROM app.block_source s WHERE s.block_id = b.id) AS source_count,"
+    f" ({_LIVE_SOURCES}) AS source_count,"
     " b.status::text AS status, b.origin::text AS origin,"
     " b.validation_level::text AS validation_level, b.validated_by,"
     " b.validated_at, b.text_content, b.file_id"
@@ -148,3 +167,14 @@ async def source_blocks(
 
 def _content(value: object) -> Mapping[str, Any] | None:
     return dict(value) if isinstance(value, Mapping) else None
+
+
+async def blocks_left_unsourced(
+    session: AsyncSession, organization_id: UUID, withdrawn_page_id: UUID
+) -> list[tuple[UUID, int]]:
+    """`(page_id, position)` of the archived blocks that cited the withdrawn page and have no
+    other live source left (decision C of E12.4)."""
+    rows = await session.execute(
+        _LEFT_UNSOURCED, {"org": organization_id, "page": withdrawn_page_id}
+    )
+    return [(row[0], row[1]) for row in rows]

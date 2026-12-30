@@ -26,6 +26,10 @@ zone on the public row of a publication online (`PublicationUpdated`); the publi
 `publication.collect_incoming_reports` (E12.2a, ADR 0086) is periodic: every 5 minutes it files
 the visitors' reports of `pub.incoming_report` for their organisation (`publisher/reports.py`).
 
+`publication.on_page_withdrawn` (E12.4b2, ADR 0090) shows the notice of a withdrawn page at its
+number in every publication online (`PageWithdrawn`, H-02) and marks « Non sourcé » the public
+blocks whose only source it was (decision C); the public zone only.
+
 `publication.on_consent_revoked` (E12.3, ADR 0087) takes the page a revoked consent covered out of
 every publication that shows it (`ConsentRevoked`, H-11, INV-12): the whole page, even for a
 consent on one block; it needs the public zone only.
@@ -45,7 +49,7 @@ from kimoko.core.config import PublisherSettings
 from kimoko.core.db import UnitOfWork
 from kimoko.core.handlers import ReceivedEvent, event_handler
 from kimoko.core.jobs import resources
-from kimoko.modules.archiving.api import SealVerification
+from kimoko.modules.archiving.api import PageWithdrawn, SealVerification
 from kimoko.modules.ingestion.api import read_word_positions
 from kimoko.modules.provenance.api import ConsentRevoked
 from kimoko.modules.publication.events import (
@@ -69,6 +73,7 @@ from kimoko.modules.publication.publisher.service import (
     WordPositionsReader,
     publish_ready_request,
 )
+from kimoko.modules.publication.publisher.withdrawn_page import show_page_withdrawn
 from kimoko.modules.publication.publisher.zone import PublicZone
 from kimoko.modules.storage.api import (
     KeyProvider,
@@ -84,6 +89,7 @@ __all__ = [
     "collect_reports",
     "generate_public_copy",
     "on_consent_revoked",
+    "on_page_withdrawn",
     "publish_tools",
     "republish",
     "unpublish",
@@ -95,6 +101,7 @@ __all__ = [
 blueprint = procrastinate.Blueprint()
 _log = structlog.get_logger(__name__)
 CONSENT_REVOCATION_ACTOR = AuditActor.system_actor("system:consent-revocation")
+PAGE_WITHDRAWAL_ACTOR = AuditActor.system_actor("system:page-withdrawal")
 
 
 def _positions_reader(store: ObjectStore, provider: KeyProvider) -> WordPositionsReader:
@@ -277,6 +284,30 @@ async def on_consent_revoked(uow: UnitOfWork, received: ReceivedEvent[ConsentRev
         page_id=str(event.page_id),
         publications=len(removed),
         withdrawn=sum(item.publication_withdrawn for item in removed),
+    )
+
+
+@event_handler(blueprint, PageWithdrawn, name="publication.on_page_withdrawn", queue="publication")
+async def on_page_withdrawn(uow: UnitOfWork, received: ReceivedEvent[PageWithdrawn]) -> None:
+    assert received.organization_id is not None  # a page belongs to an organisation
+    zone = received.resources.public_zone
+    if not isinstance(zone, PublicZone):
+        raise RuntimeError("publication.on_page_withdrawn runs in worker-publisher only")
+    event = received.event
+    shown = await show_page_withdrawn(
+        uow,
+        zone,
+        PAGE_WITHDRAWAL_ACTOR,
+        organization_id=received.organization_id,
+        page_id=event.page_id,
+        withdrawal_id=event.withdrawal_id,
+    )
+    _log.info(
+        "publication_page_withdrawn",
+        page_id=str(event.page_id),
+        publications=len(shown.removed),
+        withdrawn=sum(item.publication_withdrawn for item in shown.removed),
+        unsourced_blocks=shown.unsourced_blocks,
     )
 
 

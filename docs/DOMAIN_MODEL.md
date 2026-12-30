@@ -873,7 +873,7 @@ Réalisation (E12.2a, ADR 0086) : le portail obtient un jeton anti-robot (`GET /
 
 - **Demande** : `page.withdraw.request` (auteur sur ses documents, archiviste, org_admin) avec motif, justification et mention publique.
 - **Approbation** : `page.withdraw.approve` — **deux** approbations distinctes, une par un `org_admin`, une par un `archivist`, différentes du demandeur quand c'est possible.
-- **Exécution** (après la seconde approbation) : page `withdrawn` ; quarantaine ; mention publique à la place de la page ; retrait de toute publication de la page (remplacée par la mention) ; retrait de l'index ; si demandé et justifié par une obligation légale, **effacement cryptographique**.
+- **Exécution** (après la seconde approbation) : page `withdrawn` ; quarantaine ; mention publique à la place de la page ; retrait de toute publication de la page (remplacée par la mention) ; retrait de l'index ; si demandé et justifié par une obligation légale, **effacement cryptographique**. Réalisation (E12.4b2, ADR 0090) : `publication.on_page_withdrawn` remplace la page publique par la mention au même numéro (sans titre, bloc, fichier ni entrée de recherche ; la mention n'est comptée ni dans `public_page_count` ni dans les renvois d'erratum) ; une publication suspendue la reçoit à sa reprise ; une publication vidée est retirée par le système (`system:page-withdrawal`). Décision C : une source qui désigne une page retirée ne compte plus, et un bloc qui n'a plus d'autre source s'affiche « Non sourcé » (INV-8), sans écriture privée.
 - **Journal** : `PAGE_WITHDRAWAL_REQUESTED`, `PAGE_WITHDRAWAL_APPROVED` (×2), `PAGE_WITHDRAWN`, `PAGE_CRYPTO_SHREDDED`. **Événement** : `PageWithdrawn`.
 
 ### 9.18 Gérer sources et consentements

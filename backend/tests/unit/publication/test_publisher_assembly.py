@@ -40,6 +40,7 @@ from kimoko.modules.publication.publisher.assembly import (
     PublicationIds,
     PublicIds,
     assemble,
+    assemble_notice,
     resolve_ids,
 )
 from kimoko.modules.publication.publisher.keys import public_object_key
@@ -429,6 +430,29 @@ def test_a_corrected_page_whose_erratum_is_not_published_names_no_number():
     corrected = text_page(2)
     (page,) = run(corrected).content.pages
     assert page.errata_page_number is None
+
+
+# --- the notice of a withdrawn page (H-02, E12.4b2) --------------------------------------------
+
+
+def test_a_notice_keeps_the_citation_and_identifier_of_the_page_and_nothing_else():
+    page = replace(source_page(uid(1), 12), state="withdrawn")
+    notice = assemble_notice(page, uid(2), ORGANIZATION, DOC, OPTIONS, "Page retirée.")
+    assert notice.id == uid(2)
+    assert notice.number == 12
+    assert notice.archived_at == ARCHIVED
+    assert notice.citation == "Mouyondzi, mémoire du village, page 12, archivée le 23/11/2026"
+    assert notice.public_identifier == "fonds-test/mouyondzi/p/12"
+    assert notice.notice == "Page retirée."
+    assert CANARY not in repr(notice)  # neither the private title nor the page labels
+    assert "Page 12" not in repr(notice)
+
+
+def test_a_draft_has_no_notice():  # INV-3: never published
+    with pytest.raises(PublicCopyError, match="page_not_archived"):
+        assemble_notice(
+            source_page(uid(1), 3, archived=None), uid(2), ORGANIZATION, DOC, OPTIONS, "x"
+        )
 
 
 # --- citation, identifier, publication --------------------------------------------------------

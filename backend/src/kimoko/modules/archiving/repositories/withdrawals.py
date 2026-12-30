@@ -20,6 +20,7 @@ __all__ = [
     "approve",
     "cancel",
     "execute",
+    "executed_notices",
     "insert",
     "read",
     "read_many",
@@ -29,6 +30,10 @@ _COLUMNS: Final = (
     "id, page_id, reason_code::text, reason_text, public_notice, crypto_shred, requested_by,"
     " requested_at, approved_by_admin, approved_by_admin_at, approved_by_archivist,"
     " approved_by_archivist_at, executed_at, cancelled_at"
+)
+_NOTICES: Final = text(
+    "SELECT page_id, public_notice FROM app.page_withdrawal WHERE organization_id = :org"
+    " AND page_id = ANY(:pages) AND executed_at IS NOT NULL"
 )
 _OPEN: Final = "executed_at IS NULL AND cancelled_at IS NULL"
 _BOTH: Final = "approved_by_admin IS NOT NULL AND approved_by_archivist IS NOT NULL"
@@ -171,3 +176,14 @@ async def execute(
     session: AsyncSession, organization_id: UUID, withdrawal_id: UUID, *, at: datetime
 ) -> None:
     await session.execute(_EXECUTE, {"org": organization_id, "id": withdrawal_id, "at": at})
+
+
+async def executed_notices(
+    session: AsyncSession, organization_id: UUID, page_ids: list[UUID]
+) -> dict[UUID, str]:
+    """The public notice of each page among `page_ids` whose withdrawal is executed (a page is
+    withdrawn once: `withdrawn` is terminal)."""
+    if not page_ids:
+        return {}
+    rows = await session.execute(_NOTICES, {"org": organization_id, "pages": page_ids})
+    return {row[0]: row[1] for row in rows}

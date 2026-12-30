@@ -38,6 +38,7 @@ from kimoko.modules.archiving.api import to_html
 from kimoko.modules.documents.api import (
     SourceBlock,
     SourceDocument,
+    SourcePage,
     SourcePageWithBlocks,
     citation_text,
 )
@@ -54,6 +55,7 @@ from kimoko.modules.publication.publisher.keys import public_object_key
 from kimoko.modules.publication.publisher.rows import (
     PubBlock,
     PublicationContent,
+    PubNotice,
     PubOaiRecord,
     PubOrganization,
     PubPage,
@@ -69,6 +71,7 @@ __all__ = [
     "PublicationIds",
     "RepresentationRow",
     "assemble",
+    "assemble_notice",
     "assemble_page",
     "public_publication",
     "resolve_ids",
@@ -276,6 +279,30 @@ def public_publication(
         download_terms=options.download_terms,
         license=options.license,
         public_page_count=page_count,
+    )
+
+
+def assemble_notice(
+    page: SourcePage,
+    page_id: UUID,
+    organization: OrganizationBrief,
+    document: SourceDocument,
+    options: RequestOptions,
+    notice: str,
+) -> PubNotice:
+    """The notice of a withdrawn page (H-02, E12.4b2): the citation and the public identifier of
+    the page, as `assemble_page` makes them, and the public notice in place of its content."""
+    if page.number is None or page.archived_at is None:
+        raise PublicCopyError("page_not_archived")  # INV-3: a draft was never published
+    return PubNotice(
+        id=page_id,
+        number=page.number,
+        archived_at=page.archived_at,
+        citation=citation_text(
+            page.archived_at, title=options.public_title, number=page.number, locale=CITATION_LOCALE
+        ),
+        public_identifier=public_identifier(organization.slug, document.slug, page.number),
+        notice=notice,
     )
 
 

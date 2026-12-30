@@ -183,36 +183,6 @@ async def test_suspending_and_resuming_a_publication_leaves_its_archived_pages_a
         assert await world.sql(blocks_sql, page) == blocks
 
 
-async def test_a_revoked_consent_takes_the_page_out_of_its_publication_never_out_of_the_archive(
-    world: World,  # noqa: F811
-    zone: Zone,  # noqa: F811
-):
-    """E12.3 (H-11): the page leaves the publication; the archived page and its blocks stay."""
-    page, _ = await world.page(_text("une page publiée"))
-    await published(world)
-    columns = "title, number, state::text, sealed_hash, archived_at, archival_file_id"
-    before = await world.sql(f"SELECT {columns} FROM app.page WHERE id = $1", page)  # noqa: S608
-    blocks_sql = "SELECT row_to_json(b)::text FROM app.block b WHERE page_id = $1"
-    blocks = await world.sql(blocks_sql, page)
-
-    async with UnitOfWork(world.sessions, DbScope.for_organization(ORG_B)) as uow:
-        removed = await remove_page_from_publications(
-            uow,
-            zone.zone,
-            handlers.CONSENT_REVOCATION_ACTOR,
-            organization_id=ORG_B,
-            page_id=page,
-            cause="consent_revoked",
-            details={},
-        )
-
-    assert len(removed) == 1
-    assert await world.sql(f"SELECT {columns} FROM app.page WHERE id = $1", page) == before  # noqa: S608
-    assert await world.sql(blocks_sql, page) == blocks
-    with pytest.raises(asyncpg.PostgresError, match="page_sealed"):
-        await world.sql("UPDATE app.page SET title = 'autre' WHERE id = $1", page)
-
-
 async def test_a_withdrawal_approved_twice_only_moves_the_page_to_withdrawn(
     archive_env: ArchiveEnv, people: dict[str, UUID]
 ):
@@ -247,3 +217,33 @@ async def test_a_withdrawal_approved_twice_only_moves_the_page_to_withdrawn(
     assert after == before
     (state,) = await env.rows("SELECT state::text AS s FROM app.page WHERE id = $1", UUID(page))
     assert state["s"] == "withdrawn"
+
+
+async def test_a_revoked_consent_takes_the_page_out_of_its_publication_never_out_of_the_archive(
+    world: World,  # noqa: F811
+    zone: Zone,  # noqa: F811
+):
+    """E12.3 (H-11): the page leaves the publication; the archived page and its blocks stay."""
+    page, _ = await world.page(_text("une page publiée"))
+    await published(world)
+    columns = "title, number, state::text, sealed_hash, archived_at, archival_file_id"
+    before = await world.sql(f"SELECT {columns} FROM app.page WHERE id = $1", page)  # noqa: S608
+    blocks_sql = "SELECT row_to_json(b)::text FROM app.block b WHERE page_id = $1"
+    blocks = await world.sql(blocks_sql, page)
+
+    async with UnitOfWork(world.sessions, DbScope.for_organization(ORG_B)) as uow:
+        removed = await remove_page_from_publications(
+            uow,
+            zone.zone,
+            handlers.CONSENT_REVOCATION_ACTOR,
+            organization_id=ORG_B,
+            page_id=page,
+            cause="consent_revoked",
+            details={},
+        )
+
+    assert len(removed) == 1
+    assert await world.sql(f"SELECT {columns} FROM app.page WHERE id = $1", page) == before  # noqa: S608
+    assert await world.sql(blocks_sql, page) == blocks
+    with pytest.raises(asyncpg.PostgresError, match="page_sealed"):
+        await world.sql("UPDATE app.page SET title = 'autre' WHERE id = $1", page)

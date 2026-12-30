@@ -14,6 +14,7 @@ from uuid import UUID
 
 __all__ = [
     "PubBlock",
+    "PubNotice",
     "PubOaiRecord",
     "PubOrganization",
     "PubPage",
@@ -89,6 +90,19 @@ class PubPage:
     errata_page_number: int | None = None
     corrects_page_number: int | None = None
     blocks: Sequence[PubBlock] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PubNotice:
+    """A withdrawn page (H-02, E12.4b2): its number, date and citation stay, with the public
+    notice in place of its content (no title, block, file nor search entry)."""
+
+    id: UUID  # = publication_page.id
+    number: int
+    archived_at: datetime
+    citation: str
+    public_identifier: str
+    notice: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

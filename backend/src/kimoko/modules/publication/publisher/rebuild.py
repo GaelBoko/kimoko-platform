@@ -27,6 +27,7 @@ other handlers.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from uuid import UUID
 
 import structlog
@@ -36,13 +37,16 @@ from kimoko.core import clock
 from kimoko.core.audit import AuditLog, AuditOperation
 from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.core.errors import KimokoError
+from kimoko.modules.archiving.api import read_withdrawal_notices
 from kimoko.modules.documents.api import read_publication_source
-from kimoko.modules.identity.api import display_names, organization_brief
+from kimoko.modules.identity.api import OrganizationBrief, display_names, organization_brief
 from kimoko.modules.publication.domain.copy_files import PublicCopyError
+from kimoko.modules.publication.domain.options import RequestOptions
 from kimoko.modules.publication.publisher.assembly import (
     AssembledPublication,
     PublicationIds,
     assemble,
+    assemble_notice,
 )
 from kimoko.modules.publication.publisher.repositories import private_writes, public_zone, recorded
 from kimoko.modules.publication.publisher.repositories.recorded import (
@@ -50,6 +54,7 @@ from kimoko.modules.publication.publisher.repositories.recorded import (
     RecordedPage,
     RecordedPublication,
 )
+from kimoko.modules.publication.publisher.rows import PubNotice
 from kimoko.modules.publication.publisher.service import (
     PUBLISHER_ACTOR,
     PublishError,
@@ -228,8 +233,47 @@ async def _rebuild_one(
     )
     if not _same(assembled, publication, pages, files):
         raise _Refused(_MISMATCH)  # decision 1: the recorded copy can no longer be made again
+    notices = await _notices(uow, org, publication, request.options, organization)
     await write_public(zone, assembled)
+    if notices:
+        async with zone.transaction() as session:
+            for notice, at in notices:
+                await public_zone.write_notice(session, publication.id, notice, at=at)
     return True
+
+
+async def _notices(
+    uow: UnitOfWork,
+    org: UUID,
+    publication: recorded.RecordedPublication,
+    options: RequestOptions,
+    organization: OrganizationBrief,
+) -> list[tuple[PubNotice, datetime]]:
+    """The notices of the pages withdrawn from the publication (H-02, E12.4b2), dated when they
+    were removed: the same rows as `publication.on_page_withdrawn` wrote."""
+    removed = await recorded.recorded_notices(uow.session, org, publication.id)
+    if not removed:
+        return []
+    source_ids = [notice.source_page_id for notice in removed]
+    texts = await read_withdrawal_notices(uow, org, source_ids)
+    source = await read_publication_source(uow, org, publication.document_id, source_ids)
+    if source is None or len(source.pages) != len(removed) or set(texts) != set(source_ids):
+        raise _Refused("source_missing")
+    by_source = {page.page.id: page.page for page in source.pages}
+    return [
+        (
+            assemble_notice(
+                by_source[notice.source_page_id],
+                notice.id,
+                organization,
+                source.document,
+                options,
+                texts[notice.source_page_id],
+            ),
+            notice.removed_at,
+        )
+        for notice in removed
+    ]
 
 
 def _same(

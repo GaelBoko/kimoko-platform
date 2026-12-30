@@ -3,7 +3,8 @@
 
 Run as `app_rw` in a `UnitOfWork` of the organisation (RLS, INV-5). Only `published`
 publications are rebuilt: a `suspended`, `withdrawn` or `expired` one is absent from the public
-zone (ADR 0073, decision 2). Withdrawn pages and deleted files (H-23) are left out.
+zone (ADR 0073, decision 2). Withdrawn pages and deleted files (H-23) are left out; a page taken
+out by its withdrawal (H-02, E12.4b2) comes back as its notice (`recorded_notices`).
 """
 
 from __future__ import annotations
@@ -18,11 +19,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 __all__ = [
     "RecordedFile",
+    "RecordedNotice",
     "RecordedPage",
     "RecordedPublication",
     "lock_published",
     "published_ids",
     "recorded_files",
+    "recorded_notices",
     "recorded_object_keys",
     "recorded_pages",
 ]
@@ -56,6 +59,18 @@ _KEYS: Final = text(
     " AND p.withdrawn_at IS NULL"
 )
 
+# A page removed by its withdrawal: the history says so (`PAGE_REMOVED`, cause `page_withdrawn`),
+# unlike a page removed by a revoked consent, which leaves no notice (ADR 0087).
+_NOTICES: Final = text(
+    "SELECT p.id, p.source_page_id, p.public_number, p.withdrawn_at"
+    " FROM app.publication_page p WHERE p.organization_id = :org AND p.publication_id = :id"
+    " AND p.withdrawn_at IS NOT NULL AND EXISTS (SELECT 1 FROM app.publication_history h"
+    " WHERE h.organization_id = :org AND h.publication_id = :id AND h.event = 'PAGE_REMOVED'"
+    " AND h.details ->> 'cause' = 'page_withdrawn'"
+    " AND h.details ->> 'page_id' = p.source_page_id::text)"
+    " ORDER BY p.withdrawn_at, p.public_number"
+)
+
 
 @dataclass(frozen=True, slots=True)
 class RecordedPublication:
@@ -75,6 +90,14 @@ class RecordedPage:
     number: int
     included_block_ids: tuple[UUID, ...]  # empty = the whole page
     public_sha256: str
+
+
+@dataclass(frozen=True, slots=True)
+class RecordedNotice:
+    id: UUID  # = `pub.page.id`
+    source_page_id: UUID
+    number: int
+    removed_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,3 +144,11 @@ async def recorded_object_keys(session: AsyncSession, organization_id: UUID) -> 
     """The keys of every file of the `published` publications: what the bucket keeps."""
     rows = await session.execute(_KEYS, {"org": organization_id})
     return {row[0] for row in rows}
+
+
+async def recorded_notices(
+    session: AsyncSession, organization_id: UUID, publication_id: UUID
+) -> list[RecordedNotice]:
+    """The pages of the publication shown as the notice of their withdrawal, oldest first."""
+    rows = await session.execute(_NOTICES, {"org": organization_id, "id": publication_id})
+    return [RecordedNotice(row[0], row[1], row[2], row[3]) for row in rows]
