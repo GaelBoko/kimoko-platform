@@ -11,6 +11,12 @@ ADR 0084).
   (`publication.suspend`; anyone else: `404`) moves a `published` publication to `suspended`
   (reason: 10 to 1000 characters) and back. The publisher deletes the public copy on suspension
   and makes the recorded copy again on resumption; `ended_at` stays null.
+- `suspend_by_platform`, `resume_by_platform`, `find_by_platform` (E13.5c, API-11, ADR 0095):
+  `platform_operator`, in the platform context, finds a publication in force through the
+  `SECURITY DEFINER` functions (identifier, organisation, state), then moves it in a transaction
+  of that organisation which locks and writes the request and the publication only (the
+  document is never read). Same history, journal and event as the administrator, in the chain of
+  the organisation, with `via: "platform"` and the role `platform_operator`.
 - `withdraw_emptied` (E12.3, ADR 0087): the system withdraws a `published` or `suspended`
   publication left without any page (the last one removed after a revoked consent), in the
   caller's transaction; the history and the journal carry a cause code, never a person.
@@ -44,6 +50,7 @@ from kimoko.core.idempotency import CommitHook
 from kimoko.core.security.access import AccessPolicy
 from kimoko.core.security.permissions import Permission
 from kimoko.modules.documents.api import read_publishable_document
+from kimoko.modules.publication.domain.moderation import PlatformPublicationTarget
 from kimoko.modules.publication.domain.override import require_reason
 from kimoko.modules.publication.domain.publication_state import (
     ENDED_STATES,
@@ -58,7 +65,7 @@ from kimoko.modules.publication.events import (
     PublicationSuspended,
     PublicationWithdrawn,
 )
-from kimoko.modules.publication.repositories import publications, requests
+from kimoko.modules.publication.repositories import moderation, publications, requests
 from kimoko.modules.publication.repositories.publications import PublicationRecord
 from kimoko.modules.publication.repositories.requests import RequestRecord
 
@@ -72,6 +79,7 @@ __all__ = [
 ]
 
 EXPIRY_ACTOR: Final = AuditActor.system_actor("system:publication-expiry")
+PLATFORM_OPERATOR: Final = "platform_operator"
 _log = structlog.get_logger(__name__)
 
 _HISTORY: Final = {
@@ -175,6 +183,93 @@ class PublicationLifecycleService:
         async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
             moved = await move_by_member(
                 uow, policy, publication_id, permission, target, history=history, journal=journal
+            )
+            if on_commit is not None:
+                await on_commit(uow, moved)
+        return moved
+
+    async def find_by_platform(
+        self, policy: AccessPolicy, org_slug: str, slug: str
+    ) -> PlatformPublicationTarget:
+        """The publication in force `slug` of organisation `org_slug` (`404` otherwise)."""
+        policy.require(Permission.PUBLICATION_SUSPEND)  # 403, or MFA_REQUIRED (SEC-01)
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            target = await moderation.find(uow.session, org_slug, slug)
+        if target is None:
+            raise NotFoundError()
+        policy.require(Permission.PUBLICATION_SUSPEND, target)
+        return target
+
+    async def suspend_by_platform(
+        self,
+        policy: AccessPolicy,
+        publication_id: UUID,
+        reason: str,
+        *,
+        on_commit: CommitHook[PublicationMove] | None = None,
+    ) -> PublicationMove:
+        text = require_reason(reason)
+        return await self.move_by_platform(
+            policy,
+            publication_id,
+            PublicationState.SUSPENDED,
+            history={"reason": text},
+            journal={"reason_length": len(text)},
+            on_commit=on_commit,
+        )
+
+    async def resume_by_platform(
+        self,
+        policy: AccessPolicy,
+        publication_id: UUID,
+        *,
+        on_commit: CommitHook[PublicationMove] | None = None,
+    ) -> PublicationMove:
+        return await self.move_by_platform(
+            policy,
+            publication_id,
+            PublicationState.PUBLISHED,
+            history={},
+            journal={},
+            on_commit=on_commit,
+        )
+
+    async def move_by_platform(
+        self,
+        policy: AccessPolicy,
+        publication_id: UUID,
+        target: PublicationState,
+        *,
+        history: Mapping[str, JsonValue],
+        journal: Mapping[str, str | int],
+        on_commit: CommitHook[PublicationMove] | None,
+    ) -> PublicationMove:
+        """Platform context only: located in the platform scope, then moved in the scope of its
+        organisation, which sees the request and the publication only; never `documents.api`."""
+        policy.require(Permission.PUBLICATION_SUSPEND)  # 403, or MFA_REQUIRED (SEC-01)
+        operator = policy.context.user_id
+        if operator is None:
+            raise NotFoundError()
+        async with UnitOfWork(self._sessions, policy.context.db_scope()) as uow:
+            located = await moderation.locate(uow.session, publication_id)
+        if located is None:
+            raise NotFoundError()  # unknown, or neither published nor suspended
+        policy.require(Permission.PUBLICATION_SUSPEND, located)
+        org = located.organization_id
+        async with UnitOfWork(self._sessions, DbScope.for_organization(org, operator)) as uow:
+            found = await publications.read_publication(uow.session, org, publication_id)
+            if found is None:
+                raise NotFoundError()
+            request, publication = await _locked(uow, org, found)
+            moved = await _move(
+                uow,
+                AuditActor.user(operator, [PLATFORM_OPERATOR]),
+                request,
+                publication,
+                target,
+                actor_id=operator,
+                history=history,
+                journal={**journal, "via": "platform"},
             )
             if on_commit is not None:
                 await on_commit(uow, moved)

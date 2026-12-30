@@ -22,7 +22,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "e12_4b_private_withdrawn_guard"
-down_revision: str | Sequence[str] | None = "e13_5b_private_platform_superv"
+down_revision: str | Sequence[str] | None = "e13_5c_private_platform_moder"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
