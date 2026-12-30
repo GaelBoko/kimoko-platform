@@ -23,6 +23,7 @@ from kimoko.modules.identity.api import (
     access_policy,
     database_sessions,
     idempotency_key,
+    platform_access_policy,
     required_idempotency_key,
 )
 from kimoko.modules.publication.domain.checks import CheckOutcome, Severity
@@ -35,6 +36,7 @@ from kimoko.modules.publication.domain.scope import ScopeItem, ScopeItemType
 from kimoko.modules.publication.repositories.checks import LastRun, ResultRecord
 from kimoko.modules.publication.repositories.policies import PolicyRecord
 from kimoko.modules.publication.schemas import (
+    PlatformPublicationOut,
     PublicationAuthorizedOut,
     PublicationAuthorizeIn,
     PublicationCan,
@@ -101,6 +103,7 @@ router = APIRouter(tags=["publication"])
 
 Sessions = Annotated[async_sessionmaker[AsyncSession], Depends(database_sessions)]
 Policy = Annotated[AccessPolicy, Depends(access_policy)]
+PlatformPolicy = Annotated[AccessPolicy, Depends(platform_access_policy)]
 Cursors = Annotated[CursorCodec, Depends(cursor_codec)]
 OptionalKey = Annotated[IdempotentRequest | None, Depends(idempotency_key)]
 IfMatch = Annotated[str | None, Header(alias="If-Match")]
@@ -636,6 +639,78 @@ async def resume_publication(
 ) -> JSONResponse:
     respond = IdempotentResponse(key, _ended)
     moved = await PublicationLifecycleService(sessions).resume(
+        policy, publication_id, on_commit=respond
+    )
+    return respond.response(moved)
+
+
+_PLATFORM = (
+    " Réservé à `platform_operator`, en contexte de plateforme : sans `X-Organization-Id` "
+    "(`422`), second facteur exigé (`403 MFA_REQUIRED`) ; tout autre rôle : `403`. Publication "
+    "inconnue ou ni `published` ni `suspended` : `404`. Réponse sans document ni titre."
+)
+
+
+@router.get(
+    "/platform/publications",
+    response_model=PlatformPublicationOut,
+    summary="Trouver une publication en vigueur à modérer (API-11)",
+    description="Par le slug de l'organisation et le slug public de la publication, ceux de "
+    "l'adresse du portail." + _PLATFORM,
+)
+async def find_platform_publication(
+    policy: PlatformPolicy,
+    sessions: Sessions,
+    org: Annotated[str, Query(min_length=2, max_length=64, pattern=r"^[a-z0-9-]+$")],
+    slug: Annotated[str, Query(min_length=1, max_length=200)],
+) -> PlatformPublicationOut:
+    target = await PublicationLifecycleService(sessions).find_by_platform(policy, org, slug)
+    return PlatformPublicationOut(
+        id=target.publication_id, org=org, slug=slug, state=target.state.value
+    )
+
+
+@router.post(
+    "/platform/publications/{publication_id}/suspend",
+    status_code=202,
+    response_model=PublicationStateOut,
+    summary="Suspendre une publication par l'exploitant (modération, H-12, API-11)",
+    description="`Idempotency-Key` obligatoire (`428`). Corps `{ reason }`, 10 à 1000 caractères "
+    "(`422 VALIDATION_ERROR`). `409 PUBLICATION_INVALID_TRANSITION` hors `published`. Mêmes "
+    "effets que la suspension par l'administrateur ; journal de l'organisation avec "
+    "`via: platform`." + _PLATFORM,
+)
+async def suspend_platform_publication(
+    publication_id: UUID,
+    body: PublicationSuspendIn,
+    policy: PlatformPolicy,
+    sessions: Sessions,
+    key: RequiredKey,
+) -> JSONResponse:
+    respond = IdempotentResponse(key, _ended)
+    moved = await PublicationLifecycleService(sessions).suspend_by_platform(
+        policy, publication_id, body.reason, on_commit=respond
+    )
+    return respond.response(moved)
+
+
+@router.post(
+    "/platform/publications/{publication_id}/resume",
+    status_code=202,
+    response_model=PublicationStateOut,
+    summary="Reprendre une publication suspendue, par l'exploitant (API-11)",
+    description="`Idempotency-Key` obligatoire (`428`). Sans corps. `409 "
+    "PUBLICATION_INVALID_TRANSITION` hors `suspended`. Mêmes effets que la reprise par "
+    "l'administrateur ; journal de l'organisation avec `via: platform`." + _PLATFORM,
+)
+async def resume_platform_publication(
+    publication_id: UUID,
+    policy: PlatformPolicy,
+    sessions: Sessions,
+    key: RequiredKey,
+) -> JSONResponse:
+    respond = IdempotentResponse(key, _ended)
+    moved = await PublicationLifecycleService(sessions).resume_by_platform(
         policy, publication_id, on_commit=respond
     )
     return respond.response(moved)

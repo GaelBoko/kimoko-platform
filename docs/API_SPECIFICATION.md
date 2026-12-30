@@ -496,7 +496,7 @@ Précisions de la réalisation (E11.7c, pages futures bloquées, ADR 0081) :
   - **Effets, dans une transaction** : publication et demande passent à `withdrawn` avec `ended_at` ; `publication_history` `WITHDRAWN` avec le membre et `details.reason` ; journal `PUBLICATION_WITHDRAWN` ; évènement `PublicationWithdrawn`. Ensuite le publisher supprime la copie publique (portail, recherche, objets du bucket `public`, cache) et l'enregistrement OAI-PMH passe à `deleted`. La page archivée n'est pas touchée (INV-1).
   - **Journal** : `request_id`, `document_id`, `from_state`, `to_state`, `reason_length`. Jamais le texte du motif.
 - **Expiration.** Pas d'endpoint : la tâche quotidienne `publication.expire_due` (00:15 UTC) fait passer à `expired` toute publication `published` dont `expires_at` est dépassé ; `public-api` la masque déjà dès `expires_at` (API-17). Journal `PUBLICATION_EXPIRED` (acteur `system:publication-expiry`, `expires_at`), historique `EXPIRED` sans acteur.
-- **Route plateforme** : `/platform/publications/{id}/suspend|resume` (API-11) vient en E13.
+- **Route plateforme** : `/platform/publications/{id}/suspend|resume` (API-11) livrée en E13.5c (ADR 0095), voir §8.12.
 
 **Précisions de la réalisation (E12.1b, ADR 0084).**
 
@@ -529,7 +529,7 @@ Précisions de la réalisation (E11.7c, pages futures bloquées, ADR 0081) :
 - **`GET /publication-reports?state=open|handled&cursor=&limit=`.** `state` vaut `open` par défaut ; autre valeur : `422 VALIDATION_ERROR`. `{ items, next_cursor }`, les plus anciens d'abord (`created_at`, `id`), paginés par curseur. Chaque élément : `id`, `publication_id`, `page_number`, `reason`, `message` (tel que le visiteur l'a écrit, DB-13), `created_at`, `handled_at`, `handled_by`, `resolution`. **Le contact n'est jamais rendu.** Le droit est dans la requête (INV-4) : tout autre membre, ou une autre organisation, obtient une liste vide.
 - **`POST /publication-reports/{id}/resolve`.** `Idempotency-Key` obligatoire (`428`). Corps `{ resolution, action }` : `resolution` de 10 à 1000 caractères après `strip` (`422 VALIDATION_ERROR`, champ `resolution`), `action` parmi `none`, `suspend`, `withdraw`. Tout autre appelant, ou un signalement inconnu : `404`. Déjà traité : `409 REPORT_ALREADY_HANDLED`. Dans une transaction : signalement traité (`handled_by`, `handled_at`, `resolution`), **contact effacé** (SEC-16), journal `PUBLICATION_REPORT_HANDLED` (`publication_id`, `reason`, `action`, `resolution_length` ; jamais le message, le contact ni la résolution) ; pour `suspend` ou `withdraw`, la publication change d'état comme par `POST /publications/{id}/suspend|withdraw`, la résolution servant de motif. Transition impossible : `409 PUBLICATION_INVALID_TRANSITION`, rien n'est écrit, le signalement reste ouvert. Réponse `200 { id, publication_id, action, handled_at, handled_by, publication_state }` (`publication_state` : `null` pour `none`).
 
-`suspend` et `resume` sont aussi accessibles au `platform_operator` via `/platform/publications/{id}/suspend|resume` (contexte de plateforme, sans contenu privé) 🔷 API-11.
+`suspend` et `resume` sont aussi accessibles au `platform_operator` via `/platform/publications/{id}/suspend|resume` (contexte de plateforme, sans contenu privé) 🔷 API-11 ; précisions de la réalisation en §8.12 (E13.5c, ADR 0095).
 
 ### 8.10 Synchronisation hors connexion (P11)
 
@@ -566,9 +566,17 @@ Contexte de plateforme : pas d'`X-Organization-Id` ; rôles `central_supervisor`
 | GET | `/platform/metrics` | `central_supervisor`, `platform_operator` | 200 | Critères du pilote (pages archivées, utilisateurs actifs) |
 | GET | `/platform/organizations` | `platform_operator` | 200 | Annuaire (nom, slug, pays) |
 | POST | `/platform/organizations` | `platform_operator` | 201 | Crée une organisation et son premier `org_admin` (invitation) |
+| GET | `/platform/publications?org=&slug=` | `platform_operator` | 200 | Trouve une publication en vigueur par les slugs de son adresse publique : `{ id, org, slug, state }` (E13.5c) |
 | POST | `/platform/publications/{id}/suspend` · `/resume` | `platform_operator` | 202 | Modération ; la réponse ne contient que des métadonnées publiques |
 | POST | `/platform/audit:verify` | `platform_operator` | 202 | Vérification de la chaîne `platform` |
 | GET | `/platform/audit/verifications/{id}` | `platform_operator` | 200 | Rapport d'une vérification de la chaîne `platform` (E2.2b) |
+
+Précisions de la réalisation (E13.5c, ADR 0095) — modération par l'exploitant :
+
+- **Droit** : `publication.suspend`, `platform_operator` seul, second facteur exigé (`403 MFA_REQUIRED`) ; tout autre rôle, `org_admin` et `central_supervisor` compris : `403` ; `X-Organization-Id` : `422`.
+- **`GET /platform/publications?org=&slug=`.** `org` : slug de l'organisation, `slug` : slug public de la publication (ceux de l'adresse du portail). Réponse `200 { id, org, slug, state }`, `state` ∈ {`published`, `suspended`}. Inconnue, ou publication ni `published` ni `suspended` : `404`.
+- **`POST /platform/publications/{id}/suspend`** (corps `{ reason }`, 10 à 1000 caractères après `strip`, `422 VALIDATION_ERROR` sinon) **et `/resume`** (sans corps). `Idempotency-Key` obligatoire (`428`). Réponse `202 { id, request_id, state, ended_at: null }`, sans `document_id` ni titre. Inconnue ou ni `published` ni `suspended` : `404` ; suspension hors `published` ou reprise hors `suspended` : `409 PUBLICATION_INVALID_TRANSITION`.
+- **Effets** : ceux de `POST /publications/{id}/suspend|resume` (historique `SUSPENDED` avec `details.reason` ou `RESUMED`, l'exploitant comme acteur ; évènement `PublicationSuspended` ou `PublicationResumed` ; le publisher purge puis refait la copie), dans une transaction de l'organisation qui ne touche que la demande et la publication. Journal `PUBLICATION_SUSPENDED` ou `PUBLICATION_RESUMED` dans la chaîne de l'organisation, rôle `platform_operator`, `details.via = "platform"`, `reason_length` (jamais le motif).
 
 Précisions (E2.2b, décision du 04/12/2026 : rapport consultable = ressource dédiée `audit_verification`, `DATABASE_DESIGN.md` §13.1) :
 

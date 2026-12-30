@@ -21,10 +21,12 @@ pytestmark = pytest.mark.docker
 EXTENSIONS = {"pgcrypto", "unaccent", "pg_trgm", "btree_gist"}
 ORG = UUID("0193a1b2-0000-7000-8000-00000000000a")
 USER = UUID("0193a1b2-0000-7000-8000-000000000001")
-# DB-25: the only SECURITY DEFINER functions (DATABASE_DESIGN.md §15.3, ADR 0094).
-SUPERVISION_FUNCTIONS = [
+# DB-25: the only SECURITY DEFINER functions (DATABASE_DESIGN.md §15.3, ADR 0094, ADR 0095).
+DEFINER_FUNCTIONS = [
     "app.platform_anomalies(timestamp with time zone)",
     "app.platform_pilot_metrics()",
+    "app.platform_publication_find(text,text)",
+    "app.platform_publication_locate(uuid)",
 ]
 
 
@@ -75,7 +77,7 @@ async def test_up_down_up_on_both_trees(kimoko_postgres: KimokoPostgres):
         "private": (
             "kimoko_private",
             {"app", "procrastinate"},
-            "e13_5b_private_platform_superv",
+            "e13_5c_private_platform_moder",
         ),
         "public": ("kimoko_public", {"pub"}, "e12_2a_public_incoming_report"),
     }
@@ -227,9 +229,9 @@ async def test_private_rights(private_owner: asyncpg.Connection):
         " WHERE p.pronamespace = 'app'::regnamespace AND a.grantee = 0"
     )
     assert public_acl == []
-    # DB-25 (E13.5b, ADR 0094): the supervision functions are the only SECURITY DEFINER objects
-    # of the database, in any schema; each owned by app_owner, with a fixed search_path, nothing
-    # for PUBLIC and EXECUTE for app_rw only.
+    # DB-25 (E13.5b, E13.5c; ADR 0094, 0095): the supervision and moderation functions are the
+    # only SECURITY DEFINER objects of the database, in any schema; each owned by app_owner, with
+    # a fixed search_path, nothing for PUBLIC and EXECUTE for app_rw only.
     definers = await private_owner.fetch(
         "SELECT p.oid::regprocedure::text AS signature, p.proowner::regrole::text AS owner,"
         " p.proconfig,"
@@ -242,7 +244,7 @@ async def test_private_rights(private_owner: asyncpg.Connection):
         " WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema')"
         " ORDER BY 1"
     )
-    assert [r["signature"] for r in definers] == SUPERVISION_FUNCTIONS
+    assert [r["signature"] for r in definers] == DEFINER_FUNCTIONS
     for row in definers:
         assert row["owner"] == "app_owner", row["signature"]
         assert row["proconfig"] == ["search_path=pg_catalog, pg_temp"], row["signature"]
