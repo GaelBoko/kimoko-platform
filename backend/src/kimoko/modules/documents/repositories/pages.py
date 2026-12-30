@@ -512,3 +512,21 @@ async def mark_archived(
         },
     )
     return bool(done.rowcount == 1)  # type: ignore[attr-defined]  # CursorResult
+
+
+async def mark_withdrawn(
+    session: AsyncSession, organization_id: UUID, page_id: UUID
+) -> UUID | None:
+    """`archived -> withdrawn` (H-02): nothing else changes, the number stays reserved (INV-2;
+    `trg_a_page_immutable`), and a request approved twice must exist (`trg_page_withdrawn_approved`;
+    `executed_at` is written after). The document of the page, None if the page is not archived."""
+    row = await session.execute(
+        text(
+            "UPDATE app.page SET state = 'withdrawn'"
+            " WHERE organization_id = :org AND id = :id AND state = 'archived'"
+            " RETURNING document_id"
+        ),
+        {"org": organization_id, "id": page_id},
+    )
+    document_id: UUID | None = row.scalar_one_or_none()
+    return document_id

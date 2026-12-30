@@ -18,6 +18,7 @@ from kimoko.main_api import PREFIX
 from tests.fixtures.archive_api import ArchiveEnv
 from tests.fixtures.postgres import KimokoPostgres
 from tests.fixtures.tenants import row_id
+from tests.fixtures.withdrawals import withdraw_page
 from tests.integration.identity.test_me_api import ORG_B, _headers
 from tests.invariants._archived import (
     DOCUMENT_A,
@@ -63,7 +64,8 @@ async def test_a_document_without_an_archived_page_is_not_sealed(conn: asyncpg.C
 
 async def test_a_withdrawn_page_counts_as_archived(conn: asyncpg.Connection):
     await archive(conn, row_id("page", ORG_A))
-    await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE document_id = $1", DOCUMENT_A)
+    for page in await conn.fetch("SELECT id FROM app.page WHERE document_id = $1", DOCUMENT_A):
+        await withdraw_page(conn, page[0])
     await conn.execute(SEAL, DOCUMENT_A, USER_A)  # R8: a withdrawn page was archived
 
 

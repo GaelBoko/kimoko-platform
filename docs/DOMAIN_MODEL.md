@@ -435,7 +435,7 @@ Attributs : page, motif (`legal_obligation`, `personal_data`, `sacred_knowledge`
 
 Règles : deux approbateurs **distincts** (`org_admin` et `archivist`), différents du demandeur quand c'est possible ; le numéro reste réservé ; la mention « Page retirée le JJ/MM/AAAA — motif : … » reste visible à sa place ; l'empreinte et le journal sont conservés ; le contenu est mis en **quarantaine** (lisible par les seuls approbateurs) ; toute publication de la page est retirée ; la destruction, si elle est imposée, se fait uniquement par effacement cryptographique.
 
-Cycle d'une demande (E12.4a, ADR 0088) : `awaiting_approvals` → `approved` (les deux sièges remplis) → `executed` (E12.4b) ; `cancelled` à tout moment avant l'exécution, par le demandeur ou l'administrateur. L'état se déduit des dates. Pas de DPO en phase 1 : les deux sièges sont `org_admin` et `archivist` (écart à H-02, qui citait « archiviste ou DPO »). « Quand c'est possible » (décision B) : le demandeur ne remplit un siège que si aucun autre membre actif de l'organisation n'a le rôle de ce siège ; l'approbation est alors journalisée avec `requester_approved: true`. Annuler une demande est journalisé (`PAGE_WITHDRAWAL_CANCELLED`).
+Cycle d'une demande (E12.4a, ADR 0088) : `awaiting_approvals` → `approved` (les deux sièges remplis) → `executed` ; depuis E12.4b (ADR 0089), la seconde approbation exécute dans sa transaction, l'état `approved` ne dure donc pas ; `cancelled` à tout moment avant l'exécution, par le demandeur ou l'administrateur. L'état se déduit des dates. Pas de DPO en phase 1 : les deux sièges sont `org_admin` et `archivist` (écart à H-02, qui citait « archiviste ou DPO »). « Quand c'est possible » (décision B) : le demandeur ne remplit un siège que si aucun autre membre actif de l'organisation n'a le rôle de ce siège ; l'approbation est alors journalisée avec `requester_approved: true`. Annuler une demande est journalisé (`PAGE_WITHDRAWAL_CANCELLED`).
 
 ### 5.11 Demande de publication et publication
 
@@ -946,7 +946,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `PageTextUpdated` | Une nouvelle version courante du texte reconnu existe | `page_id`, `block_id`, `engine`, `engine_version` | Recherche |
 | `PageRecognitionRequested` | Une commande demande de refaire le texte reconnu d'une page archivée (E6.4) | `page_id` | Traitements (`ingestion.rerun_ocr`) |
 | `DocumentSealed` | Un document est scellé | `document_id` | Publication |
-| `PageWithdrawn` | Un retrait exceptionnel est exécuté | `page_id`, `document_id`, `reason_code`, `crypto_shred` | Publication, Stockage, Recherche |
+| `PageWithdrawn` | Un retrait exceptionnel est exécuté (E12.4b, ADR 0089) | `page_id`, `document_id`, `withdrawal_id`, `reason_code`, `crypto_shred` | Publication, Stockage (la recherche privée ne lit que les pages `archived`) |
 | `ConsentRevoked` | Un consentement est révoqué | `consent_id`, `page_id?`, `block_id?` | Publication |
 | `PublicationRequestSubmitted` | Une demande est envoyée à l'autorisation (E10.2a) | `request_id`, `document_id` | — |
 | `PublicationRequestCancelled` | Une demande est abandonnée avant autorisation (E10.2a) | `request_id`, `document_id` | — |

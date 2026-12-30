@@ -1,11 +1,13 @@
-"""Withdrawal requests of an archived page, double validation without execution (E12.4a, H-02,
-ADR 0088; API_SPECIFICATION.md §8.4, §9.13; INV-1, INV-5, INV-6).
+"""Withdrawal requests of an archived page, double validation (E12.4a, ADR 0088) and execution at
+the second approval (E12.4b, ADR 0089); H-02; API_SPECIFICATION.md §8.4, §9.13; INV-1, INV-2,
+INV-5, INV-6.
 
 People (`people`): in B, Ben and Ada authors, Cleo archivist, Dan administrator, Eve plain member;
 in C, Fay. Approvers carry the second factor (`+mfa`).
 
 Canary: the title and the text of the page never appear in a request, its list or the journal;
-the journal holds identifiers and codes, never the texts of the request.
+the journal holds identifiers and codes, never the texts of the request. Once withdrawn, the text
+of the page is read by no one through the page (quarantine).
 """
 
 # ruff: noqa: F811 - the imported fixtures are the parameters of the tests
@@ -162,7 +164,7 @@ async def test_a_draft_is_not_withdrawn_and_the_fields_are_checked(
     assert await env.rows("SELECT id FROM app.page_withdrawal") == []
 
 
-async def test_two_distinct_approvers_leave_the_request_approved_and_not_executed(
+async def test_two_distinct_approvers_execute_the_withdrawal_at_the_second_approval(
     archive_env: ArchiveEnv, people: dict[str, UUID]
 ):
     env = archive_env
@@ -179,6 +181,7 @@ async def test_two_distinct_approvers_leave_the_request_approved_and_not_execute
     assert first.status_code == 200, first.text
     assert first.json()["state"] == "awaiting_approvals"
     assert first.json()["approvals"]["org_admin"]["id"] == str(people["sub-dan"])
+    assert await _page_row(env, page) == before  # one approval writes nothing on the page
     twice = await _act(env, withdrawal, "approve", ADMIN)
     assert twice.status_code == 403
     assert twice.json()["code"] == "WITHDRAWAL_APPROVAL_INVALID"  # one person, one seat
@@ -186,18 +189,66 @@ async def test_two_distinct_approvers_leave_the_request_approved_and_not_execute
     second = await _act(env, withdrawal, "approve", ARCHIVIST)
     assert second.status_code == 200, second.text
     done = second.json()
-    assert done["state"] == "approved"  # executed by E12.4b
-    assert done["executed_at"] is None
+    assert done["state"] == "executed"  # E12.4b: the second approval executes
+    assert done["executed_at"] is not None
+    assert done["can"] == {"approve": False, "cancel": False}
     assert done["approvals"]["archivist"]["id"] == str(people["sub-cleo"])
     third = await _act(env, withdrawal, "approve", ADMIN)
-    assert third.json()["code"] == "WITHDRAWAL_APPROVAL_INVALID"
+    assert third.status_code == 409
+    assert third.json()["code"] == "WITHDRAWAL_ALREADY_EXECUTED"
+    late = await _act(env, withdrawal, "cancel", "sub-ben")
+    assert late.json()["code"] == "WITHDRAWAL_ALREADY_EXECUTED"
 
-    assert await _page_row(env, page) == before  # INV-1: still archived, unchanged
+    # INV-1, INV-2: only the state moved; number, hash and date stay.
+    assert await _page_row(env, page) == ("withdrawn", *before[1:])
     approvals = [d for op, d in await _journal(env, withdrawal) if op == "PAGE_WITHDRAWAL_APPROVED"]
     assert [(d["seat"], d["requester_approved"]) for d in approvals] == [
         ("org_admin", False),
         ("archivist", False),
     ]
+    (executed,) = await env.rows(
+        "SELECT details::text AS d FROM app.audit_log"
+        " WHERE operation = 'PAGE_WITHDRAWN' AND object_type = 'page' AND object_id = $1",
+        UUID(page),
+    )
+    entry = json.loads(executed["d"])
+    assert entry == {
+        "withdrawal_id": withdrawal,
+        "document_id": entry["document_id"],
+        "reason_code": "legal_obligation",
+        "crypto_shred": False,
+    }
+    (event,) = await env.rows(
+        "SELECT payload::text AS p FROM app.outbox_event WHERE event_type = 'PageWithdrawn'"
+    )
+    payload = json.loads(event["p"])
+    assert payload["page_id"] == page
+    assert payload["withdrawal_id"] == withdrawal
+    assert payload["crypto_shred"] is False
+    for text in (TITLE_CANARY, TEXT_CANARY, REASON, NOTICE):
+        assert text not in executed["d"]
+        assert text not in event["p"]
+
+
+async def test_a_withdrawn_page_keeps_its_number_and_its_content_stays_in_quarantine(
+    archive_env: ArchiveEnv, people: dict[str, UUID]
+):
+    env = archive_env
+    page = await _sealed(env)
+    withdrawal = (await _ask(env, page)).json()["id"]
+    for subject in (ADMIN, ARCHIVIST):
+        assert (await _act(env, withdrawal, "approve", subject)).status_code == 200
+
+    for subject in ("sub-ben", ADMIN, ARCHIVIST):
+        shown = await _get(env, f"/pages/{page}", subject)
+        assert shown.status_code == 200, (subject, shown.text)
+        assert shown.json()["state"] == "withdrawn"
+        assert shown.json()["blocks"] == []
+        assert TEXT_CANARY not in shown.text  # canary: the content is never served (H-02)
+    assert (await _get(env, f"/pages/{page}", "sub-fay", ORG_C)).status_code == 404
+    again = await _ask(env, page)
+    assert again.status_code == 409
+    assert again.json()["code"] == "PAGE_NOT_ARCHIVED"  # withdrawn is final
 
 
 async def test_decision_b_the_requester_approves_only_when_alone_in_the_role(
@@ -209,7 +260,7 @@ async def test_decision_b_the_requester_approves_only_when_alone_in_the_role(
     assert (await _act(env, alone, "approve", ADMIN)).status_code == 200
     own = await _act(env, alone, "approve", ARCHIVIST)
     assert own.status_code == 200, own.text
-    assert own.json()["state"] == "approved"
+    assert own.json()["state"] == "executed"
     last = (await _journal(env, alone))[-1]
     assert last[0] == "PAGE_WITHDRAWAL_APPROVED"
     assert last[1]["requester_approved"] is True
@@ -251,7 +302,7 @@ async def test_the_requester_and_the_approvers_read_the_request_and_no_one_else(
         assert TEXT_CANARY not in listed.text
     assert (await _get(env, "/withdrawal-requests", "sub-fay", ORG_C)).json()["items"] == []
     approved = await _get(env, "/withdrawal-requests?state=approved", ADMIN)
-    assert approved.json()["items"] == []
+    assert approved.json()["items"] == []  # executed at once since E12.4b
     open_ = await _get(env, "/withdrawal-requests?state=open", ADMIN)
     assert [i["id"] for i in open_.json()["items"]] == [withdrawal]
 

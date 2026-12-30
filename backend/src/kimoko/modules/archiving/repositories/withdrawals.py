@@ -19,6 +19,7 @@ __all__ = [
     "WithdrawalRow",
     "approve",
     "cancel",
+    "execute",
     "insert",
     "read",
     "read_many",
@@ -57,6 +58,9 @@ _APPROVE: Final = {
         " approved_by_archivist_at = :at WHERE organization_id = :org AND id = :id"
     ),
 }
+_EXECUTE: Final = text(
+    "UPDATE app.page_withdrawal SET executed_at = :at WHERE organization_id = :org AND id = :id"
+)
 _CANCEL: Final = text(
     "UPDATE app.page_withdrawal SET cancelled_at = :at WHERE organization_id = :org AND id = :id"
 )
@@ -161,3 +165,9 @@ async def cancel(
     session: AsyncSession, organization_id: UUID, withdrawal_id: UUID, *, at: datetime
 ) -> None:
     await session.execute(_CANCEL, {"org": organization_id, "id": withdrawal_id, "at": at})
+
+
+async def execute(
+    session: AsyncSession, organization_id: UUID, withdrawal_id: UUID, *, at: datetime
+) -> None:
+    await session.execute(_EXECUTE, {"org": organization_id, "id": withdrawal_id, "at": at})

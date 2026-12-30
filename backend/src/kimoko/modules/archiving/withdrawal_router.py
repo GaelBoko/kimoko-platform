@@ -1,6 +1,6 @@
 """Endpoints of the exceptional withdrawal of a page (H-02; API_SPECIFICATION.md §8.4, §9.13;
 E12.4a). No rule and no rights check here: `PageWithdrawalService` decides.
-The second approval does not execute the withdrawal (E12.4b): the request is then `approved`."""
+The second approval executes the withdrawal (E12.4b, ADR 0089): the request is then `executed`."""
 
 from __future__ import annotations
 
@@ -135,8 +135,9 @@ async def read_withdrawal(withdrawal_id: UUID, policy: Policy, sessions: Session
     description="`Idempotency-Key` obligatoire. Un siège par approbateur : administrateur "
     "puis archiviste ; deux personnes différentes. Le demandeur n'approuve que si personne "
     "d'autre n'a le rôle du siège. `403 WITHDRAWAL_APPROVAL_INVALID`, `409 "
-    "WITHDRAWAL_ALREADY_EXECUTED`. La seconde approbation n'exécute pas le retrait : la "
-    "demande passe à `approved` (exécution : E12.4b).",
+    "WITHDRAWAL_ALREADY_EXECUTED`. La seconde approbation exécute le retrait dans la même "
+    "transaction : la page passe à `withdrawn` (numéro conservé, contenu en quarantaine), la "
+    "demande à `executed`.",
 )
 async def approve_withdrawal(
     withdrawal_id: UUID, policy: Policy, sessions: Sessions, key: RequiredKey

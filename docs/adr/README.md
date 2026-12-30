@@ -102,6 +102,7 @@
 | 0086 | Signalement d'un contenu public : réception, relève et traitement | accepté | E12.2a1, E12.2a2, E12.2b | [0086-signalement-public.md](0086-signalement-public.md) |
 | 0087 | Retrait d'une page après la révocation d'un consentement | accepté | E12.3 | [0087-retrait-d-une-page-apres-revocation-d-un-consentement.md](0087-retrait-d-une-page-apres-revocation-d-un-consentement.md) |
 | 0088 | Demande de retrait d'une page archivée et double validation | accepté | E12.4a | [0088-demande-de-retrait-d-une-page-et-double-validation.md](0088-demande-de-retrait-d-une-page-et-double-validation.md) |
+| 0089 | Exécution du retrait d'une page archivée | accepté | E12.4b | [0089-execution-du-retrait-d-une-page.md](0089-execution-du-retrait-d-une-page.md) |
 | 0092 | Contrôle d'intégrité quotidien de chaque copie et alerte | accepté | E13.2a | [0092-controle-d-integrite-de-chaque-copie.md](0092-controle-d-integrite-de-chaque-copie.md) |
 | 0094 | Supervision de plateforme sans contenu : deux fonctions `SECURITY DEFINER` | proposé | E13.5b | [0094-supervision-de-plateforme-sans-contenu.md](0094-supervision-de-plateforme-sans-contenu.md) |
 | 0095 | Modération par l'exploitant : localisation `SECURITY DEFINER`, écriture en portée de l'organisation | proposé | E13.5c | [0095-moderation-par-l-exploitant.md](0095-moderation-par-l-exploitant.md) |

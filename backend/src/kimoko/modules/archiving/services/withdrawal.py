@@ -1,9 +1,11 @@
 """`PageWithdrawalService`: ask, approve and cancel the withdrawal of an archived page (H-02;
 DOMAIN_MODEL.md §5.10; API_SPECIFICATION.md §8.4, §9.13; E12.4a, ADR 0088).
 
-E12.4a stops at the second approval: the request is then `approved` and waits for its execution,
-which E12.4b adds (the page moves to `withdrawn`, its content goes into quarantine). Nothing here
-writes to `page` or `block` (INV-1).
+Execution (E12.4b, ADR 0089): the second approval executes the request in its own transaction.
+The page moves `archived -> withdrawn` (the only write ever made to an archived page, INV-1; its
+number stays reserved, INV-2; `trg_page_withdrawn_approved` refuses it without both approvals),
+`executed_at` is set, `PAGE_WITHDRAWN` is journaled and `PageWithdrawn` goes to the outbox. The
+response is `executed`. Nothing is written to `block`; the content stays, in quarantine.
 
 - Ask: the page is read with the caller's rights (`404`), `page.withdraw.request` is decided on
   its document (`404`), the page is `archived` (`409 PAGE_NOT_ARCHIVED`), one open request per page
@@ -15,7 +17,8 @@ writes to `page` or `block` (INV-1).
 - Cancel: the requester or the administrator, until the execution.
 
 Journal (identifiers, codes and flags only, never the texts): `PAGE_WITHDRAWAL_REQUESTED`,
-`PAGE_WITHDRAWAL_APPROVED` (seat, `requester_approved`), `PAGE_WITHDRAWAL_CANCELLED`.
+`PAGE_WITHDRAWAL_APPROVED` (seat, `requester_approved`), `PAGE_WITHDRAWN`,
+`PAGE_WITHDRAWAL_CANCELLED`.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from kimoko.core import clock, ids
 from kimoko.core.audit import AuditActor, AuditLog, AuditOperation
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError, NotFoundError
+from kimoko.core.events import Outbox
 from kimoko.core.idempotency import CommitHook
 from kimoko.core.pagination import CursorCodec, CursorPosition, query_scope
 from kimoko.core.security.access import AccessPolicy
@@ -44,10 +48,11 @@ from kimoko.modules.archiving.domain.withdrawal import (
     require_cancellable,
     validate_request,
 )
+from kimoko.modules.archiving.events import PageWithdrawn
 from kimoko.modules.archiving.policies import WithdrawalTarget
 from kimoko.modules.archiving.repositories import withdrawals
 from kimoko.modules.archiving.repositories.withdrawals import WithdrawalRow
-from kimoko.modules.documents.api import read_withdrawal_subject
+from kimoko.modules.documents.api import mark_page_withdrawn, read_withdrawal_subject
 from kimoko.modules.identity.api import role_holders
 
 __all__ = ["PageWithdrawalService", "WithdrawalPage", "WithdrawalView"]
@@ -146,10 +151,14 @@ async def _reread(uow: UnitOfWork, organization_id: UUID, withdrawal_id: UUID) -
 
 class PageWithdrawalService:
     def __init__(
-        self, sessions: async_sessionmaker[AsyncSession], cursors: CursorCodec | None = None
+        self,
+        sessions: async_sessionmaker[AsyncSession],
+        cursors: CursorCodec | None = None,
+        outbox: Outbox | None = None,
     ) -> None:
         self._sessions = sessions
         self._cursors = cursors
+        self._outbox = outbox or Outbox()
 
     async def request(
         self,
@@ -273,7 +282,7 @@ class PageWithdrawalService:
                 at=clock.now(),
             )
             row = await _reread(uow, organization_id, withdrawal_id)
-            view = _view(row, policy, user_id, approver)
+            state = _status(row).state
             await AuditLog().append(
                 uow,
                 AuditActor.of(policy.context),
@@ -284,9 +293,13 @@ class PageWithdrawalService:
                     "page_id": str(row.page_id),
                     "seat": choice.seat.value,
                     "requester_approved": choice.requester_approved,
-                    "state": view.state.value,
+                    "state": state.value,
                 },
             )
+            if state is WithdrawalState.APPROVED:  # the second approval executes (E12.4b)
+                await self._execute(uow, policy, organization_id, row)
+                row = await _reread(uow, organization_id, withdrawal_id)
+            view = _view(row, policy, user_id, approver)
             if on_commit is not None:
                 await on_commit(uow, view)
         return view
@@ -323,6 +336,39 @@ class PageWithdrawalService:
             if on_commit is not None:
                 await on_commit(uow, view)
         return view
+
+    async def _execute(
+        self, uow: UnitOfWork, policy: AccessPolicy, organization_id: UUID, row: WithdrawalRow
+    ) -> None:
+        """`archived -> withdrawn`, `executed_at`, `PAGE_WITHDRAWN`, `PageWithdrawn`: one
+        transaction, the one of the second approval (H-02, INV-6)."""
+        actor = AuditActor.of(policy.context)
+        document_id = await mark_page_withdrawn(uow, organization_id, row.page_id)
+        await withdrawals.execute(uow.session, organization_id, row.id, at=clock.now())
+        await AuditLog().append(
+            uow,
+            actor,
+            AuditOperation.PAGE_WITHDRAWN,
+            "page",
+            row.page_id,
+            {
+                "withdrawal_id": str(row.id),
+                "document_id": str(document_id),
+                "reason_code": row.reason_code,
+                "crypto_shred": row.crypto_shred,
+            },
+        )
+        await self._outbox.add(
+            uow,
+            actor,
+            PageWithdrawn(
+                page_id=row.page_id,
+                document_id=document_id,
+                withdrawal_id=row.id,
+                reason_code=row.reason_code,
+                crypto_shred=row.crypto_shred,
+            ),
+        )
 
     @staticmethod
     async def _visible(

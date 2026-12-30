@@ -1079,7 +1079,7 @@ export interface paths {
         put?: never;
         /**
          * Approuver une demande de retrait (double validation)
-         * @description `Idempotency-Key` obligatoire. Un siège par approbateur : administrateur puis archiviste ; deux personnes différentes. Le demandeur n'approuve que si personne d'autre n'a le rôle du siège. `403 WITHDRAWAL_APPROVAL_INVALID`, `409 WITHDRAWAL_ALREADY_EXECUTED`. La seconde approbation n'exécute pas le retrait : la demande passe à `approved` (exécution : E12.4b).
+         * @description `Idempotency-Key` obligatoire. Un siège par approbateur : administrateur puis archiviste ; deux personnes différentes. Le demandeur n'approuve que si personne d'autre n'a le rôle du siège. `403 WITHDRAWAL_APPROVAL_INVALID`, `409 WITHDRAWAL_ALREADY_EXECUTED`. La seconde approbation exécute le retrait dans la même transaction : la page passe à `withdrawn` (numéro conservé, contenu en quarantaine), la demande à `executed`.
          */
         post: operations["approve_withdrawal_api_v1_withdrawal_requests__withdrawal_id__approve_post"];
         delete?: never;

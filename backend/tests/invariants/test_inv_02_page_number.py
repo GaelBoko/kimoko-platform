@@ -15,6 +15,7 @@ import pytest
 
 from tests.fixtures.archive_api import ArchiveEnv
 from tests.fixtures.postgres import KimokoPostgres
+from tests.fixtures.withdrawals import withdraw_page
 from tests.invariants._archived import (
     ARCHIVE_A,
     SEALED_A,
@@ -54,7 +55,7 @@ async def test_a_number_ahead_of_or_behind_the_counter_is_refused(conn: asyncpg.
 
 
 async def test_a_number_is_never_reused_even_by_a_withdrawn_page(conn: asyncpg.Connection):
-    await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", SEALED_A)
+    await withdraw_page(conn, SEALED_A)
     page = await draft_page(conn)
     assert await archive(conn, page) == 2  # number 1 stays reserved
 

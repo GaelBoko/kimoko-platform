@@ -578,7 +578,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `PageTextUpdated` | `ingestion` | `search` | 1 |
 | `PageRecognitionRequested` | commande `kimoko ingestion rerun` | `ingestion` | 1 |
 | `DocumentSealed` | `archiving` | `publication` | 1 |
-| `PageWithdrawn` | `archiving` | `publication`, `storage`, `search` | 1 |
+| `PageWithdrawn` | `archiving` (seconde approbation, E12.4b, ADR 0089) | `publication`, `storage` ; `search` sans abonnement : la recherche privée ne lit que les pages `archived` | 1 |
 | `ConsentRevoked` | `provenance` | `publication` | 1 |
 | `PublicationRequestSubmitted`, `PublicationRequestCancelled` | `publication` (E10.2a) | aucun abonné en phase 1 | 1 |
 | `PublicationAuthorized` | `publication` (`POST …/authorize`, E10.3b) | `publication` (`publication.on_authorized` : remplit la campagne de contrôles et fait sortir la demande de `checking`) | 1 |
@@ -746,7 +746,7 @@ L'historique et les empreintes restent dans `publication_history`. **La page arc
 
 ### 12.9 Retrait exceptionnel d'une page archivée (H-02)
 
-Demande → deux approbations distinctes (`org_admin` + `archivist`) → `PageWithdrawalService` (une transaction) : `state='withdrawn'`, quarantaine, journal, outbox `PageWithdrawn` → `publication.on_page_withdrawn` remplace la page publique par la mention de retrait ; `search` retire la page de l'index ; si effacement cryptographique demandé, `storage.on_page_withdrawn` détruit la clé de page (journal `PAGE_CRYPTO_SHREDDED`). Le numéro reste réservé ; l'empreinte et le journal sont conservés ; aucun objet du bucket `archive` n'est supprimé.
+Demande → deux approbations distinctes (`org_admin` + `archivist`) → `PageWithdrawalService` (une transaction) : `state='withdrawn'`, quarantaine, journal, outbox `PageWithdrawn` → `publication.on_page_withdrawn` remplace la page publique par la mention de retrait ; `search` retire la page de l'index ; si effacement cryptographique demandé, `storage.on_page_withdrawn` détruit la clé de page (journal `PAGE_CRYPTO_SHREDDED`). Le numéro reste réservé ; l'empreinte et le journal sont conservés ; aucun objet du bucket `archive` n'est supprimé. Réalisation (E12.4b1, ADR 0089) : la seconde approbation exécute dans sa transaction (`documents.api.mark_page_withdrawn`, `executed_at`, `PAGE_WITHDRAWN`, `PageWithdrawn`) ; la mention publique et l'accès des approbateurs à la quarantaine arrivent en E12.4b2, l'effacement cryptographique en E12.4c.
 
 ### 12.10 Rechercher (P9, P10)
 

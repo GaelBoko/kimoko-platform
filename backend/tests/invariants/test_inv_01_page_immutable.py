@@ -13,6 +13,7 @@ from uuid import UUID
 import asyncpg
 import pytest
 
+from kimoko.core import clock
 from kimoko.core.db import DbScope, UnitOfWork
 from kimoko.core.ids import new_id
 from kimoko.main_api import PREFIX
@@ -20,6 +21,7 @@ from kimoko.modules.publication.publisher import handlers
 from kimoko.modules.publication.publisher.page_removal import remove_page_from_publications
 from tests.fixtures.archive_api import ArchiveEnv
 from tests.fixtures.postgres import KimokoPostgres
+from tests.fixtures.withdrawals import withdraw_page
 from tests.integration.documents.test_blocks_api import _call, _text
 from tests.integration.documents.test_pages_api import _delete, _page, _patch
 from tests.integration.identity.test_me_api import ORG_B, _headers
@@ -29,7 +31,7 @@ from tests.integration.publication.test_publication_requests_service import (  #
     world,
 )
 from tests.integration.publication.test_publisher_service import Zone, zone  # noqa: F401
-from tests.invariants._archived import SEALED_A, connection, fails
+from tests.invariants._archived import ORG_A, SEALED_A, USER_A, connection, fails
 
 pytestmark = pytest.mark.docker
 
@@ -54,11 +56,56 @@ async def test_an_archived_page_cannot_be_modified_replaced_or_deleted(conn: asy
 
 
 async def test_the_only_way_out_of_archived_is_withdrawn_and_it_is_final(conn: asyncpg.Connection):
-    await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", SEALED_A)
+    await fails(
+        conn,
+        "page_sealed",
+        "UPDATE app.page SET state = 'withdrawn', title = 'autre' WHERE id = $1",
+        SEALED_A,
+    )  # nothing else changes with the state (H-02)
+    await withdraw_page(conn, SEALED_A)
     await fails(
         conn, "page_sealed", "UPDATE app.page SET state = 'archived' WHERE id = $1", SEALED_A
     )
     await fails(conn, "page_sealed", "DELETE FROM app.page WHERE id = $1", SEALED_A)
+
+
+async def test_a_page_is_withdrawn_only_with_a_request_approved_twice(conn: asyncpg.Connection):
+    """H-02, ADR 0089: `trg_page_withdrawn_approved`, a second guarantee besides the service."""
+    withdraw = "UPDATE app.page SET state = 'withdrawn' WHERE id = $1"
+    insert = (
+        "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code, reason_text,"
+        " public_notice, requested_by, approved_by_admin, approved_by_admin_at,"
+        " approved_by_archivist, approved_by_archivist_at, cancelled_at)"
+        " VALUES ($1, $2, $3, 'legal_obligation', 'Motif fictif', 'Page retirée', $4, $4, now(),"
+        " $5::uuid, CASE WHEN $5::uuid IS NULL THEN NULL ELSE now() END, $6)"
+    )
+    # The fixture leaves one open request on the sealed page: cancel it (`uq_page_withdrawal_open`).
+    await conn.execute(
+        "UPDATE app.page_withdrawal SET cancelled_at = $2"
+        " WHERE page_id = $1 AND executed_at IS NULL AND cancelled_at IS NULL",
+        SEALED_A,
+        clock.now(),
+    )
+    other = await conn.fetchval(
+        "SELECT id FROM app.app_user WHERE id <> $1 ORDER BY id LIMIT 1", USER_A
+    )
+    await fails(conn, "withdrawal_not_approved", withdraw, SEALED_A)  # no request
+    cancelled = await conn.fetchval("SELECT now()")
+    await conn.execute(insert, new_id(), ORG_A, SEALED_A, USER_A, other, cancelled)
+    await fails(conn, "withdrawal_not_approved", withdraw, SEALED_A)  # approved twice, cancelled
+    request = new_id()
+    await conn.execute(insert, request, ORG_A, SEALED_A, USER_A, None, None)
+    await fails(conn, "withdrawal_not_approved", withdraw, SEALED_A)  # one approval only
+    await conn.execute(
+        "UPDATE app.page_withdrawal SET approved_by_archivist = $2,"
+        " approved_by_archivist_at = now() WHERE id = $1",
+        request, other,
+    )  # fmt: skip
+    await conn.execute(withdraw, SEALED_A)  # both approvals: the service then sets `executed_at`
+    assert (
+        await conn.fetchval("SELECT state::text FROM app.page WHERE id = $1", SEALED_A)
+        == "withdrawn"
+    )
 
 
 async def test_through_the_api_an_archived_page_and_its_blocks_no_longer_change(
@@ -166,14 +213,14 @@ async def test_a_revoked_consent_takes_the_page_out_of_its_publication_never_out
         await world.sql("UPDATE app.page SET title = 'autre' WHERE id = $1", page)
 
 
-async def test_a_withdrawal_request_approved_twice_leaves_the_page_and_its_blocks_as_they_were(
+async def test_a_withdrawal_approved_twice_only_moves_the_page_to_withdrawn(
     archive_env: ArchiveEnv, people: dict[str, UUID]
 ):
-    """E12.4a (H-02): asking and approving a withdrawal writes beside the page, never on it;
-    only the execution (E12.4b) will move it to `withdrawn`."""
+    """E12.4b (H-02): the second approval executes the request; the state is the only column of
+    the page that changes, the number stays reserved (INV-2), the blocks are untouched."""
     env = archive_env
     _, page = await env.seal_one()
-    columns = "title, number, state::text, sealed_hash, archived_at, archival_file_id"
+    columns = "title, number, sealed_hash, archived_at, archival_file_id"
     page_sql = f"SELECT {columns} FROM app.page WHERE id = $1"  # noqa: S608
     blocks_sql = "SELECT row_to_json(b)::text FROM app.block b WHERE page_id = $1 ORDER BY id"
     before = (await env.rows(page_sql, UUID(page)), await env.rows(blocks_sql, UUID(page)))
@@ -194,8 +241,9 @@ async def test_a_withdrawal_request_approved_twice_leaves_the_page_and_its_block
             headers=_headers(subject, ORG_B) | {"Idempotency-Key": str(new_id())},
         )
         assert approved.status_code == 200, approved.text
-    assert approved.json()["state"] == "approved"
+    assert approved.json()["state"] == "executed"
 
     after = (await env.rows(page_sql, UUID(page)), await env.rows(blocks_sql, UUID(page)))
     assert after == before
-    assert after[0][0]["state"] == "archived"
+    (state,) = await env.rows("SELECT state::text AS s FROM app.page WHERE id = $1", UUID(page))
+    assert state["s"] == "withdrawn"
