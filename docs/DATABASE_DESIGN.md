@@ -121,6 +121,7 @@ Par défaut **aucun** droit ; chaque migration qui crée une table accorde expli
 | `page_text` | ✔ | ✔ | colonne `is_current` | — | |
 | `block_derivative` | ✔ | ✔ | — | — | Ajout seul (E6.3a, ADR 0043) |
 | `page_withdrawal` | ✔ | ✔ | colonnes d'approbation, d'exécution et `cancelled_at` | — | |
+| `document_export` | ✔ | ✔ | colonnes d'état (`state`, `file_id`, `package_sha256`, `size_bytes`, `error_code`, `ready_at`, `expires_at`, `ended_at`) | — | E13.4a, ADR 0093 ; politiques restrictives « demandeur seul » |
 | `imported_file`, `import_page_preview` | ✔ | ✔ | ✔ | — | |
 | `publication_request`, `publication_scope_item`, `publication_authorization`, `publication_check_run` | ✔ | ✔ | `publication_request` : état et options ; `publication_check_run` : fin de campagne ; aucune sur les deux autres | `publication_scope_item` (périmètre d'un brouillon) | E10.1, E10.2a |
 | `publication` | ✔ | ✔ | colonnes `state`, `ended_at` | — | E11.2a, ADR 0067 |
@@ -264,7 +265,8 @@ CREATE TYPE app.consent_scope             AS ENUM ('archive_only', 'archive_and_
 CREATE TYPE app.file_role                 AS ENUM ('block_file', 'archival_rendition', 'import_original',
                                                    'import_rendition', 'manifest', 'ocr_hocr', 'ocr_alto',
                                                    'word_positions', 'transcript', 'thumbnail', 'light_copy',
-                                                   'consent_proof', 'check_evidence');  -- DB-06
+                                                   'consent_proof', 'check_evidence',
+                                                   'export_package');   -- DB-06 ; export_package : E13.4a
 CREATE TYPE app.storage_bucket            AS ENUM ('working', 'archive', 'derivatives');
 CREATE TYPE app.scan_state                AS ENUM ('pending', 'scanning', 'clean', 'infected',
                                                    'hash_mismatch', 'rejected_type');   -- DB-07
@@ -776,6 +778,9 @@ Implémentation (E6.2, migration `e6_2_private_page_text`) : `page_text` seuleme
 Implémentation (E6.3a, migration `e6_3a_private_block_derivative`, ADR 0043) : `block_derivative` **hors du DDL de référence**, qui ne reliait aucun dérivé à son bloc. Colonnes : `id`, `organization_id`, `page_id`, `block_id`, `kind` (`thumbnail` ou `light_copy`), `file_id` (fichier du bucket `derivatives`, de rôle égal à `kind`), `source_sha256` (empreinte du fichier scellé réduit), `engine` (`pillow`, `pypdfium2`), `engine_version`, `created_at` ; clés composites `(page_id, organization_id)` et `(block_id, organization_id)` ; `uq_block_derivative_run` sur `(block_id, kind, engine, engine_version)` ; trigger `trg_block_derivative_consistency` (page `archived`, bloc de la page, fichier de l'organisation, du bucket `derivatives`, du rôle du type). Droits `SELECT`, `INSERT` : aucun `UPDATE`, aucun `DELETE`. Un moteur plus récent ajoute une ligne, le lecteur prend la plus récente d'un type (`created_at`). E6.3b (ADR 0044) : la copie Opus d'un enregistrement est un `light_copy` de moteur `ffmpeg-libopus` (type de média `audio/ogg`), sans changement de schéma.
 
 Usage (E6.1c, ADR 0041) : `layout_file_id` désigne un `file_object` de rôle `word_positions`, dans le bucket `derivatives`, `encryption = 'org_dek'`, `scan_state = 'clean'`, clé `{org}/{page}/word_positions/{sha256}.json` ; `quality_score` y est la moyenne des confiances de l'OCR, `NULL` pour une couche texte (E6.1b) ; pour une transcription (E6.1d, ADR 0042), la probabilité moyenne des mots, et `layout_file_id` désigne le même type de fichier (`word_positions`, `unit: "second"`, mots `{i,t,s,e,p,o}`). Aucune migration.
+
+
+**Export autonome d'un document** (E13.4a, migration `e13_4a_private_document_export`, ADR 0093, API-06 ; hors du DDL de référence). Type `document_export_state` : `requested`, `building`, `ready`, `failed`, `expired`, `revoked`. Table `document_export` : `id`, `organization_id`, `document_id` (clé composite `(document_id, organization_id)` vers `document`), `requested_by`, `requested_at`, `state`, `file_id` (le ZIP chiffré, `file_object` de rôle `export_package` dans `working`), `package_sha256`, `size_bytes`, `error_code`, `ready_at`, `expires_at`, `ended_at`. Contraintes : `ck_document_export_sha256`, `ck_document_export_size`, `ck_document_export_ready` (un paquet prêt, expiré ou révoqué a son fichier, son empreinte, sa taille et ses dates), `ck_document_export_failed` (`error_code` si et seulement si `failed`), `ck_document_export_ended` (`ended_at` si et seulement si état terminal). `uq_document_export_in_progress` : un export `requested` ou `building` par document et par demandeur. Index `ix_document_export_requester`, `ix_document_export_document`, `ix_document_export_expires_at` (partiels sur `ready` pour les deux derniers). Trigger `trg_document_export_state` : seules transitions `requested → building | failed`, `building → ready | failed`, `ready → expired | revoked` (`export_transition_invalid`) ; la demande ne change jamais, un paquet prêt non plus, un état terminal est définitif (`export_immutable`). `trg_a_document_export_no_delete` (+ `_truncate`) : aucune suppression, propriétaire compris. RLS `tenant_isolation` et politiques restrictives `document_export_requester` (lecture) et `document_export_requester_update` (mise à jour) : le demandeur seul, ou une tâche sans utilisateur fixé. La descente reconstruit `file_role` sans `export_package` (PostgreSQL ne retire pas une valeur d'énumération) et échoue s'il reste un tel fichier.
 
 ---
 
@@ -1595,7 +1600,7 @@ Règles de phase 2 déjà fixées (à respecter dès la conception de la phase 1
 | E10 | `publication_request`, `publication_scope_item`, `publication_authorization`, `publication_policy` (+ règles globales), `publication_check_run`, `publication_check_result`, `v_publication_run_ready` |
 | E11 | Base publique §16 sauf `pub.incoming_report` (E11.1, faite : migration `e11_1_public_tables`, ADR 0066) ; `publication`, `publication_page`, `public_representation`, `publication_history` (E11.2a, faite : migration `e11_2a_private_publisher`, ADR 0067) |
 | E12 | `page_withdrawal`, `publication_report` et `pub.incoming_report` (E12.2a, faite : migrations `e12_2a_private_pub_report` et `e12_2a_public_incoming_report`, ADR 0086) |
-| E13 | Fonctions de supervision (§15.3), index d'intégrité |
+| E13 | Fonctions de supervision (§15.3), index d'intégrité ; `document_export` et la valeur `export_package` de `file_role` (E13.4a, faite : migration `e13_4a_private_document_export`, ADR 0093) |
 
 ---
 
