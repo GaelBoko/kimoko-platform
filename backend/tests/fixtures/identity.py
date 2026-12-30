@@ -75,7 +75,7 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute("TRUNCATE app.notification")
             # No DELETE on a file record (E3.1).
             await conn.execute(
-                "TRUNCATE app.page_withdrawal,"  # E12.4a
+                "TRUNCATE app.document_export, app.page_withdrawal,"  # E13.4a, E12.4a
                 " app.publication_report,"  # E12.2a
                 " app.publication_history, app.public_representation,"  # E11.2a
                 " app.publication_page, app.publication,"
