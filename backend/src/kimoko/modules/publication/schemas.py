@@ -175,6 +175,15 @@ class PublicationStateOut(BaseModel):
     ended_at: datetime | None
 
 
+class PlatformPublicationOut(BaseModel):
+    """A publication in force found by the operator (E13.5c, API-11): no document, no title."""
+
+    id: UUID
+    org: str = Field(description="Slug de l'organisation.")
+    slug: str = Field(description="Slug public de la publication.")
+    state: Literal["published", "suspended"]
+
+
 class PublicationSummaryOut(BaseModel):
     """A publication in a list (E12.1c1). The options are those of its request."""
 
