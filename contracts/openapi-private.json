@@ -7032,6 +7032,197 @@
         }
       }
     },
+    "/api/v1/platform/publications": {
+      "get": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Trouver une publication en vigueur à modérer (API-11)",
+        "description": "Par le slug de l'organisation et le slug public de la publication, ceux de l'adresse du portail. Réservé à `platform_operator`, en contexte de plateforme : sans `X-Organization-Id` (`422`), second facteur exigé (`403 MFA_REQUIRED`) ; tout autre rôle : `403`. Publication inconnue ou ni `published` ni `suspended` : `404`. Réponse sans document ni titre.",
+        "operationId": "find_platform_publication_api_v1_platform_publications_get",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Org"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformPublicationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/publications/{publication_id}/suspend": {
+      "post": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Suspendre une publication par l'exploitant (modération, H-12, API-11)",
+        "description": "`Idempotency-Key` obligatoire (`428`). Corps `{ reason }`, 10 à 1000 caractères (`422 VALIDATION_ERROR`). `409 PUBLICATION_INVALID_TRANSITION` hors `published`. Mêmes effets que la suspension par l'administrateur ; journal de l'organisation avec `via: platform`. Réservé à `platform_operator`, en contexte de plateforme : sans `X-Organization-Id` (`422`), second facteur exigé (`403 MFA_REQUIRED`) ; tout autre rôle : `403`. Publication inconnue ou ni `published` ni `suspended` : `404`. Réponse sans document ni titre.",
+        "operationId": "suspend_platform_publication_api_v1_platform_publications__publication_id__suspend_post",
+        "parameters": [
+          {
+            "name": "publication_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Publication Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationSuspendIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationStateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/publications/{publication_id}/resume": {
+      "post": {
+        "tags": [
+          "publication"
+        ],
+        "summary": "Reprendre une publication suspendue, par l'exploitant (API-11)",
+        "description": "`Idempotency-Key` obligatoire (`428`). Sans corps. `409 PUBLICATION_INVALID_TRANSITION` hors `suspended`. Mêmes effets que la reprise par l'administrateur ; journal de l'organisation avec `via: platform`. Réservé à `platform_operator`, en contexte de plateforme : sans `X-Organization-Id` (`422`), second facteur exigé (`403 MFA_REQUIRED`) ; tout autre rôle : `403`. Publication inconnue ou ni `published` ni `suspended` : `404`. Réponse sans document ni titre.",
+        "operationId": "resume_platform_publication_api_v1_platform_publications__publication_id__resume_post",
+        "parameters": [
+          {
+            "name": "publication_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Publication Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Obligatoire. Clé d'idempotence (8 à 128 caractères ; la PWA envoie un UUIDv7) : rejouée avec la même requête, elle renvoie la première réponse ; avec une autre requête, `409 IDEMPOTENCY_KEY_REUSED`. Portée : l'utilisateur, 7 jours."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationStateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/publication-check-results/{result_id}/override": {
       "post": {
         "tags": [
@@ -12112,6 +12303,42 @@
           "items"
         ],
         "title": "PlatformMetricsOut"
+      },
+      "PlatformPublicationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "org": {
+            "type": "string",
+            "title": "Org",
+            "description": "Slug de l'organisation."
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "Slug public de la publication."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "published",
+              "suspended"
+            ],
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "org",
+          "slug",
+          "state"
+        ],
+        "title": "PlatformPublicationOut",
+        "description": "A publication in force found by the operator (E13.5c, API-11): no document, no title."
       },
       "PreviewFileOut": {
         "properties": {
