@@ -63,12 +63,14 @@ class PageSeals(Protocol):
 @dataclass(frozen=True, slots=True)
 class PageWithdrawal:
     """The executed withdrawal of a page (H-02): its public notice, and whether the caller is one
-    of the two approvers who may read the page in quarantine (`page.quarantine.read`)."""
+    of the two approvers who may read the page in quarantine (`page.quarantine.read`). Once the
+    key of the page is erased (E12.4c, ADR 0091), nobody reads it any more: `content_erased`."""
 
     withdrawal_id: UUID
     withdrawn_at: datetime
     public_notice: str
     quarantine_read: bool
+    content_erased: bool = False
 
 
 class PageWithdrawals(Protocol):

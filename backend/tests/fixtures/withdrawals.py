@@ -24,6 +24,7 @@ async def withdraw_page(
     requested_by: UUID | None = None,
     approved_by_admin: UUID | None = None,
     approved_by_archivist: UUID | None = None,
+    crypto_shred: bool = False,
 ) -> UUID:
     """The id of the executed request; the page is `withdrawn`.
 
@@ -40,15 +41,25 @@ async def withdraw_page(
     # A request may already be open on the page (the seeded one): approve it instead of a second.
     request = await conn.fetchval(
         "SELECT id FROM app.page_withdrawal WHERE page_id = $1"
-        " AND executed_at IS NULL AND cancelled_at IS NULL",
+        " AND executed_at IS NULL AND cancelled_at IS NULL AND crypto_shred = $2",
         page,
+        crypto_shred,
     )
+    if request is None and crypto_shred:
+        # `crypto_shred` is frozen once asked: cancel the seeded request and ask again.
+        await conn.execute(
+            "UPDATE app.page_withdrawal SET cancelled_at = now() WHERE page_id = $1"
+            " AND executed_at IS NULL AND cancelled_at IS NULL",
+            page,
+        )
     if request is None:
         request = new_id()
         await conn.execute(
             "INSERT INTO app.page_withdrawal (id, organization_id, page_id, reason_code,"
-            " reason_text, public_notice, requested_by) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-            request, organization, page, reason_code, reason_text, public_notice, requester,
+            " reason_text, public_notice, crypto_shred, requested_by)"
+            " VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+            request, organization, page, reason_code, reason_text, public_notice, crypto_shred,
+            requester,
         )  # fmt: skip
     else:
         requester = await conn.fetchval(

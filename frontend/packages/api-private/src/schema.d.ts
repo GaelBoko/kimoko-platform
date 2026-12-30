@@ -3507,6 +3507,12 @@ export interface components {
              * @description Vrai si la personne est l'un des deux approbateurs : le contenu de la page lui est montré (quarantaine), et la lecture est journalisée.
              */
             quarantine_read: boolean;
+            /**
+             * Content Erased
+             * @description Vrai si la clé de la page a été détruite (effacement cryptographique) : le contenu n'est plus lisible par personne, approbateurs compris.
+             * @default false
+             */
+            content_erased: boolean;
         };
         /** PartUrlOut */
         PartUrlOut: {

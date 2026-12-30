@@ -3,7 +3,8 @@
 INV-1, INV-6, H-02.
 
 A seal is added once and never changed, the owner included; it matches the page it seals. A page
-key is shredded once (`wrapped_dek -> NULL`) and never restored, changed or deleted.
+key is shredded once (`wrapped_dek -> NULL`) and never restored, changed or deleted; only the key of
+a withdrawn page whose executed request asks for it is shredded (E12.4c, ADR 0091).
 Direct SQL on purpose: the services come with E5.4b/c.
 """
 
@@ -19,6 +20,7 @@ from kimoko.core.ids import new_id
 from tests.fixtures.identity import owner_connection
 from tests.fixtures.postgres import KimokoPostgres
 from tests.fixtures.tenants import ORG_A, ORG_B, USERS, row_id, seed_two_organizations, set_scope
+from tests.fixtures.withdrawals import withdraw_page
 
 pytestmark = pytest.mark.docker
 
@@ -38,6 +40,7 @@ SHRED = (
     "UPDATE app.page_key SET wrapped_dek = NULL, shredded_at = now(), shredded_by = $2"
     " WHERE page_id = $1"
 )
+USER_B = USERS[ORG_B]  # a second approver: the two approvals are two people
 
 
 async def _connection(pg: KimokoPostgres, role: str) -> AsyncIterator[asyncpg.Connection]:
@@ -98,6 +101,27 @@ async def _archived_page(conn: asyncpg.Connection, number: int, sealed_hash: str
         " WHERE id = $1",
         page, taken, sealed_hash, USER_A, ARCHIVE_A,
     )  # fmt: skip
+    return page
+
+
+async def _withdrawn(conn: asyncpg.Connection, *, crypto_shred: bool = True) -> UUID:
+    """An archived page with its key, withdrawn by an executed request (H-02, DB-15)."""
+    page = await _archived_page(conn, 7, "c" * 64)
+    await conn.execute(
+        "INSERT INTO app.page_key (page_id, organization_id, kek_ref, wrapped_dek)"
+        " VALUES ($1, $2, 'local/keys/x:v1', '\\x01')",
+        page, ORG_A,
+    )  # fmt: skip
+    await withdraw_page(
+        conn,
+        page,
+        reason_text="Décision de justice.",
+        public_notice="Page retirée.",
+        requested_by=USER_A,
+        approved_by_admin=USER_A,
+        approved_by_archivist=USER_B,
+        crypto_shred=crypto_shred,
+    )
     return page
 
 
@@ -199,23 +223,45 @@ async def test_a_key_cannot_belong_to_a_page_of_another_organization(conn: async
 
 
 async def test_a_key_is_shredded_once(conn: asyncpg.Connection):
-    await conn.execute(SHRED, PAGE_A, USER_A)
-    row = await conn.fetchrow("SELECT * FROM app.page_key WHERE page_id = $1", PAGE_A)
+    page = await _withdrawn(conn)
+    await conn.execute(SHRED, page, USER_A)
+    row = await conn.fetchrow("SELECT * FROM app.page_key WHERE page_id = $1", page)
     assert row is not None
     assert row["wrapped_dek"] is None
     assert row["shredded_by"] == USER_A
     assert row["shredded_at"] is not None
-    await _fails(conn, "page_key_immutable", SHRED, PAGE_A, USER_A)  # second shredding
+    await _fails(conn, "page_key_immutable", SHRED, page, USER_A)  # second shredding
 
 
 async def test_a_shredded_key_is_never_restored(conn: asyncpg.Connection):
-    await conn.execute(SHRED, PAGE_A, USER_A)
+    page = await _withdrawn(conn)
+    await conn.execute(SHRED, page, USER_A)
     await _fails(
         conn, "page_key_immutable",
         "UPDATE app.page_key SET wrapped_dek = '\\x02', shredded_at = NULL, shredded_by = NULL"
         " WHERE page_id = $1",
-        PAGE_A,
+        page,
     )  # fmt: skip
+
+
+async def test_only_the_key_of_a_page_withdrawn_for_erasure_is_shredded(
+    conn: asyncpg.Connection,
+):
+    """E12.4c (ADR 0091): a draft, an archived page, a withdrawal without erasure keep their key."""
+    await _fails(conn, "page_key_shred_refused", SHRED, PAGE_A, USER_A)  # a draft
+    archived = await _archived_page(conn, 8, "d" * 64)
+    await conn.execute(
+        "INSERT INTO app.page_key (page_id, organization_id, kek_ref, wrapped_dek)"
+        " VALUES ($1, $2, 'local/keys/x:v1', '\\x01')",
+        archived, ORG_A,
+    )  # fmt: skip
+    await _fails(conn, "page_key_shred_refused", SHRED, archived, USER_A)
+    kept = await _withdrawn(conn, crypto_shred=False)
+    await _fails(conn, "page_key_shred_refused", SHRED, kept, USER_A)
+
+
+async def test_the_owner_cannot_shred_another_key_either(owner: asyncpg.Connection):
+    await _fails(owner, "page_key_shred_refused", SHRED, PAGE_A, USER_A)
 
 
 async def test_a_key_cannot_be_replaced_while_alive(conn: asyncpg.Connection):

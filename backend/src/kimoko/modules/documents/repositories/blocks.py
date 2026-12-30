@@ -27,6 +27,7 @@ __all__ = [
     "NO_LIVE_SOURCE",
     "BlockRecord",
     "delete",
+    "erase_texts_of_page",
     "insert",
     "page_of",
     "positions",
@@ -220,6 +221,26 @@ async def delete(session: AsyncSession, organization_id: UUID, block_id: UUID) -
         "DELETE FROM app.block WHERE organization_id = :org AND id = :id",
     ):
         await session.execute(text(statement), parameters)
+
+
+# Option 2 of ADR 0091: the empty document a text block keeps (`ck_block_text` refuses NULL).
+_ERASED = """CAST('{"type": "doc", "content": []}' AS jsonb)"""
+_ERASE_TEXTS = text(
+    "UPDATE app.block SET text_plain = NULL, caption = NULL,"
+    f" text_content = CASE WHEN type = 'text' THEN {_ERASED} END"
+    " WHERE organization_id = :org AND page_id = :page"
+    " AND (text_plain IS NOT NULL OR caption IS NOT NULL"
+    f" OR (type = 'text' AND text_content <> {_ERASED}))"
+    " RETURNING id"
+)
+
+
+async def erase_texts_of_page(session: AsyncSession, organization_id: UUID, page_id: UUID) -> int:
+    """Empty the text typed into the blocks of a withdrawn page whose key is erased (E12.4c,
+    option 2 of ADR 0091); the number of blocks emptied. `trg_a_block_immutable` refuses it for
+    any other page; a block already emptied is left alone, so a second run changes nothing."""
+    result = await session.execute(_ERASE_TEXTS, {"org": organization_id, "page": page_id})
+    return len(result.all())
 
 
 async def set_positions(

@@ -18,3 +18,16 @@ class FixityFailed(DomainEvent):
 
     file_object_id: UUID
     copy_location: str
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class PageCryptoShredded(DomainEvent):
+    """The key of a withdrawn page is erased (H-02, E12.4c): its archived files can no longer be
+    read; `ingestion` deletes what was derived from them (decision A, ADR 0091)."""
+
+    event_type = "PageCryptoShredded"
+    aggregate_type = "page"
+    aggregate_field = "page_id"
+
+    page_id: UUID
+    withdrawal_id: UUID
