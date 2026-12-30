@@ -41,9 +41,17 @@ async def withdraw_page(
     # A request may already be open on the page (the seeded one): approve it instead of a second.
     request = await conn.fetchval(
         "SELECT id FROM app.page_withdrawal WHERE page_id = $1"
-        " AND executed_at IS NULL AND cancelled_at IS NULL",
+        " AND executed_at IS NULL AND cancelled_at IS NULL AND crypto_shred = $2",
         page,
+        crypto_shred,
     )
+    if request is None and crypto_shred:
+        # `crypto_shred` is frozen once asked: cancel the seeded request and ask again.
+        await conn.execute(
+            "UPDATE app.page_withdrawal SET cancelled_at = now() WHERE page_id = $1"
+            " AND executed_at IS NULL AND cancelled_at IS NULL",
+            page,
+        )
     if request is None:
         request = new_id()
         await conn.execute(
@@ -65,9 +73,8 @@ async def withdraw_page(
     assert archivist is not None, "a second member is needed to approve a withdrawal"
     await conn.execute(
         "UPDATE app.page_withdrawal SET approved_by_admin = $2, approved_by_admin_at = now(),"
-        " approved_by_archivist = $3, approved_by_archivist_at = now(),"
-        " crypto_shred = crypto_shred OR $4 WHERE id = $1",
-        request, admin, archivist, crypto_shred,
+        " approved_by_archivist = $3, approved_by_archivist_at = now() WHERE id = $1",
+        request, admin, archivist,
     )  # fmt: skip
     await conn.execute("UPDATE app.page SET state = 'withdrawn' WHERE id = $1", page)
     await conn.execute("UPDATE app.page_withdrawal SET executed_at = now() WHERE id = $1", request)
