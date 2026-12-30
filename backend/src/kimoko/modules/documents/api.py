@@ -2,6 +2,8 @@
 
 E12.4b: `mark_page_withdrawn`, the documents side of executing a withdrawal (H-02).
 E12.4b2: `read_blocks_left_unsourced`, the blocks a withdrawn page leaves « Non sourcé ».
+E12.4b3: `PageWithdrawals`, the port `archiving` fills so that a withdrawn page shows its notice
+and opens its quarantine to its two approvers.
 E11.8: `NewBlock`, the blocks of the canary pages (`admin`).
 E11.3b1: `read_publication_source`, what the publisher reads to make the public copy.
 E10.2a: `read_publishable_document` and `read_scope_catalog`, for a publication request.
@@ -55,7 +57,13 @@ from kimoko.modules.documents.services.bulk import (
     read_archived_page,
     read_bulk_selection,
 )
-from kimoko.modules.documents.services.common import PageSeal, PageSeals, UploadedFiles
+from kimoko.modules.documents.services.common import (
+    PageSeal,
+    PageSeals,
+    PageWithdrawal,
+    PageWithdrawals,
+    UploadedFiles,
+)
 from kimoko.modules.documents.services.consents import ConsentView
 from kimoko.modules.documents.services.documents import (
     DocumentDetail,
@@ -138,6 +146,8 @@ __all__ = [
     "PageSeals",
     "PageService",
     "PageView",
+    "PageWithdrawal",
+    "PageWithdrawals",
     "PublicationSource",
     "PublishableDocument",
     "ScopeCatalog",

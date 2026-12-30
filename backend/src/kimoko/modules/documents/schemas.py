@@ -464,6 +464,17 @@ class ErratumRefOut(BaseModel):
     number: int
 
 
+class PageWithdrawalNoticeOut(BaseModel):
+    """Retrait exceptionnel d'une page (H-02)."""
+
+    withdrawn_at: datetime = Field(description="Date du retrait (exécution de la demande).")
+    public_notice: str = Field(description="Mention publique affichée à la place de la page.")
+    quarantine_read: bool = Field(
+        description="Vrai si la personne est l'un des deux approbateurs : le contenu de la page "
+        "lui est montré (quarantaine), et la lecture est journalisée."
+    )
+
+
 class PageDetailOut(PageOut):
     corrects_page: CorrectedPageOut | None = Field(
         description="Page corrigée si la page est un erratum (R3)."
@@ -473,8 +484,13 @@ class PageDetailOut(PageOut):
     )
     seal: SealOut | None = Field(description="`null` pour un brouillon.")
     citation: CitationOut | None = Field(description="`null` pour un brouillon.")
+    withdrawal: PageWithdrawalNoticeOut | None = Field(
+        default=None, description="Mention de retrait d'une page `withdrawn` (H-02), sinon `null`."
+    )
     can: dict[str, bool]
-    blocks: list[BlockOut] = Field(description="Vide pour une page retirée.")
+    blocks: list[BlockOut] = Field(
+        description="Vide pour une page retirée, sauf pour ses deux approbateurs (quarantaine)."
+    )
     consents: list[ConsentSummaryOut] = Field(description="Ceux de la page elle-même.")
 
 

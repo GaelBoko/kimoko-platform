@@ -3174,7 +3174,7 @@
           "documents"
         ],
         "summary": "Lien de 60 secondes vers le fichier d'un bloc",
-        "description": "Droit de lire la page ; la lecture d'un original est journalisée (`FILE_ACCESSED`).",
+        "description": "Droit de lire la page ; la lecture d'un original est journalisée (`FILE_ACCESSED`). Page retirée : ses deux approbateurs seulement, lecture journalisée (`PAGE_QUARANTINE_READ`, H-02) ; `404` pour les autres.",
         "operationId": "block_file_url_api_v1_pages__page_id__files__file_id__download_url_get",
         "parameters": [
           {
@@ -11828,6 +11828,17 @@
             ],
             "description": "`null` pour un brouillon."
           },
+          "withdrawal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageWithdrawalNoticeOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mention de retrait d'une page `withdrawn` (H-02), sinon `null`."
+          },
           "can": {
             "additionalProperties": {
               "type": "boolean"
@@ -11841,7 +11852,7 @@
             },
             "type": "array",
             "title": "Blocks",
-            "description": "Vide pour une page retirée."
+            "description": "Vide pour une page retirée, sauf pour ses deux approbateurs (quarantaine)."
           },
           "consents": {
             "items": {
@@ -12212,6 +12223,34 @@
           "blocks"
         ],
         "title": "PageTextOut"
+      },
+      "PageWithdrawalNoticeOut": {
+        "properties": {
+          "withdrawn_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Withdrawn At",
+            "description": "Date du retrait (exécution de la demande)."
+          },
+          "public_notice": {
+            "type": "string",
+            "title": "Public Notice",
+            "description": "Mention publique affichée à la place de la page."
+          },
+          "quarantine_read": {
+            "type": "boolean",
+            "title": "Quarantine Read",
+            "description": "Vrai si la personne est l'un des deux approbateurs : le contenu de la page lui est montré (quarantaine), et la lecture est journalisée."
+          }
+        },
+        "type": "object",
+        "required": [
+          "withdrawn_at",
+          "public_notice",
+          "quarantine_read"
+        ],
+        "title": "PageWithdrawalNoticeOut",
+        "description": "Retrait exceptionnel d'une page (H-02)."
       },
       "PartUrlOut": {
         "properties": {

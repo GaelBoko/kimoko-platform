@@ -5,6 +5,8 @@
   the request is reached through a page the caller already reads.
 - `page.withdraw.approve`: the archivist and the administrator (`all`), on a request of their
   organisation. Which seat a person fills is the service's to decide (DOM-14, decision B).
+- `page.quarantine.read` (E12.4b3): the two people who approved the withdrawal of the page
+  (`request_approver`), while they hold the archivist or administrator role; nobody else.
 """
 
 from __future__ import annotations
@@ -20,8 +22,10 @@ from kimoko.core.tenancy import ContextKind, TenantContext
 from kimoko.modules.documents.api import DocumentTarget
 
 __all__ = [
+    "PageQuarantineReadRule",
     "PageWithdrawApproveRule",
     "PageWithdrawRequestRule",
+    "QuarantineTarget",
     "WithdrawalTarget",
     "register_policies",
 ]
@@ -32,6 +36,14 @@ class WithdrawalTarget:
     """The withdrawal requests of an organisation, for `page.withdraw.approve`."""
 
     organization_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class QuarantineTarget:
+    """A withdrawn page, for `page.quarantine.read`: the approvers of its request."""
+
+    organization_id: UUID
+    approver_ids: frozenset[UUID]
 
 
 def _member_of(context: TenantContext, organization_id: UUID) -> bool:
@@ -76,6 +88,24 @@ class PageWithdrawApproveRule:
         return true() if Grant.ALL in grants else false()
 
 
+class PageQuarantineReadRule:
+    @property
+    def read_permission(self) -> Permission | None:
+        return None  # decided page by page, never as a filter of a listing
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        return (
+            isinstance(resource, QuarantineTarget)
+            and _member_of(context, resource.organization_id)
+            and grant is Grant.REQUEST_APPROVER
+            and context.user_id in resource.approver_ids
+        )
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        return false()  # a withdrawn page is never listed for its content (H-02)
+
+
 def register_policies(registry: PolicyRegistry) -> None:
     registry.register((Permission.PAGE_WITHDRAW_REQUEST,), PageWithdrawRequestRule())
     registry.register((Permission.PAGE_WITHDRAW_APPROVE,), PageWithdrawApproveRule())
+    registry.register((Permission.PAGE_QUARANTINE_READ,), PageQuarantineReadRule())

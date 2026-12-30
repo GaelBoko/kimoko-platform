@@ -8,6 +8,7 @@ the rank in the page (a delete leaves a gap).
 
 from __future__ import annotations
 
+# ruff: noqa: S608 - constant SQL, every value is a bound parameter
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -23,6 +24,7 @@ from kimoko.modules.documents.repositories import pages
 from kimoko.modules.documents.repositories.tables import block
 
 __all__ = [
+    "NO_LIVE_SOURCE",
     "BlockRecord",
     "delete",
     "insert",
@@ -58,13 +60,24 @@ class BlockRecord:
     unsourced: bool
 
 
+# Decision C of E12.4 (ADR 0090): a source that is a withdrawn page no longer counts, so a block
+# left with no other source shows « Non sourcé » (INV-8); nothing is written. Shared by the reads
+# of `documents` (here and `catalog`), for a block aliased `b`.
+NO_LIVE_SOURCE = (
+    "NOT EXISTS (SELECT 1 FROM app.block_source s JOIN app.source src ON src.id = s.source_id"
+    " AND src.organization_id = s.organization_id"
+    " LEFT JOIN app.page sp ON sp.id = src.archived_page_id"
+    " AND sp.organization_id = src.organization_id"
+    " WHERE s.block_id = b.id AND (sp.id IS NULL OR sp.state <> 'withdrawn'))"
+)
+
 _READ = text(
     "SELECT b.id, b.page_id, row_number() OVER (ORDER BY b.position), b.type::text,"
     " b.text_content, b.text_plain, b.file_id, b.caption, b.language, b.status::text,"
     " b.origin::text, b.validation_level::text, b.validated_by, b.validated_at,"
     " b.sensitivity::text, b.sacred_archive_requested,"
-    " NOT EXISTS (SELECT 1 FROM app.block_source s WHERE s.block_id = b.id)"
-    " FROM app.block b WHERE b.organization_id = :org AND b.page_id = :page ORDER BY b.position"
+    " " + NO_LIVE_SOURCE + " FROM app.block b"
+    " WHERE b.organization_id = :org AND b.page_id = :page ORDER BY b.position"
 )
 _PAGE_OF = text("SELECT page_id FROM app.block WHERE organization_id = :org AND id = :id")
 _POSITIONS = text(
@@ -160,7 +173,7 @@ async def update(
     if "text_content" in changes:
         parameters["text_content"] = json.dumps(changes["text_content"])
     # Fixed fragments of `_ASSIGNMENTS` only: no input enters the statement.
-    statement = f"UPDATE app.block SET {assignments} WHERE organization_id = :org AND id = :id"  # noqa: S608
+    statement = f"UPDATE app.block SET {assignments} WHERE organization_id = :org AND id = :id"
     await session.execute(text(statement), parameters)
 
 
@@ -180,7 +193,7 @@ async def set_trust(
         raise ValueError("invalid trust update")
     assignments = ", ".join(_TRUST_ASSIGNMENTS[name] for name in changes)
     # Fixed fragments of `_TRUST_ASSIGNMENTS` only: no input enters the statement.
-    statement = f"UPDATE app.block SET {assignments} WHERE organization_id = :org AND id = :id"  # noqa: S608
+    statement = f"UPDATE app.block SET {assignments} WHERE organization_id = :org AND id = :id"
     parameters = dict(changes) | {"org": organization_id, "id": block_id}
     await session.execute(text(statement), parameters)
 

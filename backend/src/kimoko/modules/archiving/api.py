@@ -8,6 +8,7 @@ E5.3: `PageArchiveService` (archiving preview and token), the renderer and valid
 E13.2a: `ArchiveFixitySweep`, the integrity sweep of the archived pages on one copy (ADR 0092).
 E12.4a: `register_policies`, the rules of the withdrawal of a page (H-02).
 E12.4b2: `PageWithdrawn` and `read_withdrawal_notices`, for the public notice of a withdrawn page.
+E12.4b3: `RecordedWithdrawals`, the port `documents` reads a withdrawn page with (quarantine).
 E11.2c2: the rendition types and `page_labels`, for the partial public copy rendered again.
 """
 
@@ -28,6 +29,7 @@ from kimoko.modules.archiving.providers.weasyprint_renderer import WeasyPrintRen
 from kimoko.modules.archiving.services.fixity_sweep import ArchiveFixitySweep, SweepReport
 from kimoko.modules.archiving.services.labels import page_labels
 from kimoko.modules.archiving.services.preview import PageArchiveService
+from kimoko.modules.archiving.services.quarantine import RecordedWithdrawals
 from kimoko.modules.archiving.services.sealing import PageSealer, SealedPage
 from kimoko.modules.archiving.services.seals import RecordedSeals
 from kimoko.modules.archiving.services.verification import (
@@ -47,6 +49,7 @@ __all__ = [
     "PageSealer",
     "PageWithdrawn",
     "RecordedSeals",
+    "RecordedWithdrawals",
     "RenditionBlock",
     "RenditionError",
     "RenditionFile",

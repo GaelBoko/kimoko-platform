@@ -717,7 +717,7 @@ export interface paths {
         };
         /**
          * Lien de 60 secondes vers le fichier d'un bloc
-         * @description Droit de lire la page ; la lecture d'un original est journalisée (`FILE_ACCESSED`).
+         * @description Droit de lire la page ; la lecture d'un original est journalisée (`FILE_ACCESSED`). Page retirée : ses deux approbateurs seulement, lecture journalisée (`PAGE_QUARANTINE_READ`, H-02) ; `404` pour les autres.
          */
         get: operations["block_file_url_api_v1_pages__page_id__files__file_id__download_url_get"];
         put?: never;
@@ -3349,13 +3349,15 @@ export interface components {
             seal: components["schemas"]["SealOut"] | null;
             /** @description `null` pour un brouillon. */
             citation: components["schemas"]["CitationOut"] | null;
+            /** @description Mention de retrait d'une page `withdrawn` (H-02), sinon `null`. */
+            withdrawal?: components["schemas"]["PageWithdrawalNoticeOut"] | null;
             /** Can */
             can: {
                 [key: string]: boolean;
             };
             /**
              * Blocks
-             * @description Vide pour une page retirée.
+             * @description Vide pour une page retirée, sauf pour ses deux approbateurs (quarantaine).
              */
             blocks: components["schemas"]["BlockOut"][];
             /**
@@ -3483,6 +3485,28 @@ export interface components {
             page_id: string;
             /** Blocks */
             blocks: components["schemas"]["BlockTextOut"][];
+        };
+        /**
+         * PageWithdrawalNoticeOut
+         * @description Retrait exceptionnel d'une page (H-02).
+         */
+        PageWithdrawalNoticeOut: {
+            /**
+             * Withdrawn At
+             * Format: date-time
+             * @description Date du retrait (exécution de la demande).
+             */
+            withdrawn_at: string;
+            /**
+             * Public Notice
+             * @description Mention publique affichée à la place de la page.
+             */
+            public_notice: string;
+            /**
+             * Quarantine Read
+             * @description Vrai si la personne est l'un des deux approbateurs : le contenu de la page lui est montré (quarantaine), et la lecture est journalisée.
+             */
+            quarantine_read: boolean;
         };
         /** PartUrlOut */
         PartUrlOut: {
