@@ -55,6 +55,11 @@ async def _clean(pg: KimokoPostgres) -> None:
                 "ALTER TABLE app.page_withdrawal"
                 " DISABLE TRIGGER trg_a_page_withdrawal_no_delete_truncate"
             )
+            # An export is never deleted either (E13.4a): same teardown exception.
+            await conn.execute(
+                "ALTER TABLE app.document_export"
+                " DISABLE TRIGGER trg_a_document_export_no_delete_truncate"
+            )
             # Same for the invitations still valid or accepted (E2.4b): the purge keeps them.
             await conn.execute(
                 "ALTER TABLE app.invitation DISABLE TRIGGER trg_invitation_purge_only"
@@ -124,6 +129,10 @@ async def _clean(pg: KimokoPostgres) -> None:
             await conn.execute(
                 "ALTER TABLE app.page_withdrawal"
                 " ENABLE TRIGGER trg_a_page_withdrawal_no_delete_truncate"
+            )
+            await conn.execute(
+                "ALTER TABLE app.document_export"
+                " ENABLE TRIGGER trg_a_document_export_no_delete_truncate"
             )
             await conn.execute("ALTER TABLE app.audit_log ENABLE TRIGGER trg_a_append_only")
             await conn.execute(
