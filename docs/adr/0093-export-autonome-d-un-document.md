@@ -22,8 +22,15 @@
 7. **Intégrité (INV-11)** : le domaine refuse un manifeste dont l'empreinte n'est pas `sealed_hash` (`ExportIntegrityError`, futur `EXPORT_INTEGRITY_FAILED`) ; la tâche d'E13.4b vérifie le paquet complet avec `verify_export.py` avant de le déclarer `ready`. Tout écart donne `failed`, jamais `ready`.
 8. **`verify_export.py` (C12)** : Python 3.9 ou plus récent, bibliothèque standard seule, lit un ZIP ou un dossier extrait, contrôle les deux manifestes BagIt, `Payload-Oxum`, chaque `sealed_hash`, la présence de chaque contenu scellé et l'absence de contenu des pages retirées. Source : `backend/src/kimoko/modules/archiving/export_tools/verify_export.py` (embarqué dans chaque paquet). Copie identique dans `backend/scripts/verify_export.py`, vérifiée par un test. Pas de dossier de premier niveau `tools/` (`CLAUDE.md` §6).
 9. **Table `app.document_export`** : six états (`requested`, `building`, `ready`, `failed`, `expired`, `revoked`), transitions et états terminaux garantis par trigger, aucune suppression, RLS d'organisation plus politiques restrictives « demandeur seul », un export en cours par document et par demandeur (C9). Le ZIP est un `file_object` de rôle `export_package` (nouvelle valeur de `file_role`).
-10. **Écart à API-06 (C2)** : `GET /exports/{id}` ne donne pas une URL S3 présignée mais un **lien signé de 60 s servi par l'API**, qui déchiffre en flux un ZIP stocké chiffré dans `working`. Une URL présignée exposerait un objet en clair ou demanderait de stocker le paquet en clair ; le lien signé garde le chiffrement au repos et la vérification des droits à chaque téléchargement. Livré en E13.4b ; `API_SPECIFICATION.md` sera mis à jour alors.
+10. **Écart à API-06 (C2)** : `GET /exports/{id}` ne donne pas une URL S3 présignée mais un **lien signé de 60 s servi par l'API**, qui déchiffre en flux un ZIP stocké chiffré dans `working`. Une URL présignée exposerait un objet en clair ou demanderait de stocker le paquet en clair ; le lien signé garde le chiffrement au repos et la vérification des droits à chaque téléchargement. Livré en E13.4b ; `API_SPECIFICATION.md` est à jour.
 11. **Paramètres (C9)** : durée de vie 7 jours, taille maximale 5 Gio, en paramètres d'organisation (E13.4b). **Révocation (C11)** : tout retrait de page, avec ou sans effacement, révoque les exports prêts du document (E13.4b).
+12. **Réalisation (E13.4b1)** :
+    - le ZIP est chiffré en flux vers `working` (rien en clair sur un disque, même temporaire : `worker-default` a 1 Gio de mémoire et `/tmp` y est un `tmpfs`), puis relu par segments déchiffrés (`EncryptedReader`) pour que `verify_export.py` contrôle l'objet réellement stocké ;
+    - la clé d'objet porte l'identifiant de l'export (`{org}/{document}/{export}/export_package.zip`), pas l'empreinte : elle n'est connue qu'à la fin du flux ; un nouvel essai réécrit le même objet ;
+    - la tâche relit les droits du demandeur (INV-4) ; le second facteur attesté lors de la demande est porté par l'évènement, et par le lien signé pour le téléchargement (SEC-01) ;
+    - avant `ready`, le document est verrouillé et ses pages relues : un retrait survenu pendant la construction fait recommencer la tâche ;
+    - tout se passe dans une transaction : l'état `building` n'est pas visible de l'extérieur, un export passe de `requested` à `ready` ou `failed` ;
+    - un export `ready` dont l'échéance est passée est montré `expired`, sans lien, avant même la purge quotidienne.
 
 ## Options écartées
 
@@ -32,6 +39,7 @@
 - `bagit-python` comme dépendance : inutile en production ; au plus un oracle de test en développement (C7, facultatif, non retenu en E13.4a).
 - URL S3 présignée (lettre d'API-06) : voir point 10.
 - Seuls les documents scellés : un document en archive vivante a aussi des pages scellées à préserver.
+- Vérifier le ZIP dans un fichier temporaire en clair : écarté, il irait sur un disque ou saturerait la mémoire du worker.
 
 ## Conséquences (code, données, migration, réversibilité)
 
