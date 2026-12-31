@@ -252,3 +252,26 @@ class WithdrawalOut(BaseModel):
 class WithdrawalListOut(BaseModel):
     items: list[WithdrawalOut]
     next_cursor: str | None = None
+
+
+ExportStateOut = Literal["requested", "building", "ready", "failed", "expired", "revoked"]
+
+
+class ExportLinkOut(BaseModel):
+    url: str
+    expires_at: datetime
+
+
+class ExportOut(BaseModel):
+    """An export, for its requester (E13.4b)."""
+
+    id: UUID
+    document_id: UUID
+    state: ExportStateOut
+    requested_at: datetime
+    ready_at: datetime | None = None
+    expires_at: datetime | None = None
+    size_bytes: int | None = None
+    sha256: str | None = None
+    error_code: str | None = None
+    download: ExportLinkOut | None = None

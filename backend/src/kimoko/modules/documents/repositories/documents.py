@@ -39,6 +39,7 @@ __all__ = [
     "page_counts",
     "read",
     "read_many",
+    "sealed_at",
     "state_of",
     "update",
 ]
@@ -346,6 +347,16 @@ async def mark_sealed(
         ),
         {"org": organization_id, "id": document_id, "at": at, "by": by},
     )
+
+
+async def sealed_at(
+    session: AsyncSession, organization_id: UUID, document_id: UUID
+) -> datetime | None:
+    found = await session.execute(
+        text("SELECT sealed_at FROM app.document WHERE organization_id = :org AND id = :id"),
+        {"org": organization_id, "id": document_id},
+    )
+    return found.scalar_one_or_none()
 
 
 async def has_invitation(session: AsyncSession, organization_id: UUID, user_id: UUID) -> bool:
