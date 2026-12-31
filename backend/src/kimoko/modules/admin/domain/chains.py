@@ -1,4 +1,4 @@
-"""A journal chain as the resource of `audit.verify` (SECURITY_MODEL.md §5.3, §11).
+"""A journal chain as the resource of `audit.verify` and `audit.read` (SECURITY_MODEL.md §5.3, §11).
 
 An organisation's chain (`org:<uuid>`), or the technical `platform` chain (`organization_id`
 None), which only the platform context reaches (grant `platform_chain`, DB-04).

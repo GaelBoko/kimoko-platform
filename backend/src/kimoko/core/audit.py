@@ -16,6 +16,8 @@ ARCHITECTURE.md §7, §9.1.
 - `verify_chain` (pure) recomputes a chain in `seq` order and names the first broken `seq`;
   `AuditChainVerifier` reads one chain in its own scope (one transaction per organisation,
   DATABASE_DESIGN.md §4.5) and journals `AUDIT_CHAIN_VERIFIED` in that chain afterwards (E2.2a).
+- `entries_query` / `read_entries` list the entries of one organisation, newest first; the caller
+  restricts the query with `AccessPolicy.filter_query` before running it (E13.1a, INV-4).
 
 The journal table belongs to `core.audit` (ARCHITECTURE.md §6.1): its SQL lives here.
 """
@@ -28,10 +30,22 @@ from collections.abc import AsyncIterator, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Final, Self
+from typing import Any, Final, Self
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    Row,
+    Select,
+    String,
+    Uuid,
+    column,
+    select,
+    table,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core import clock, ids
@@ -459,6 +473,21 @@ def _details(value: object) -> dict[str, JsonValue]:
     return loaded
 
 
+def _record(row: Row[Any]) -> AuditRecord:
+    return AuditRecord(
+        seq=int(row.seq),
+        occurred_at=row.occurred_at,
+        organization_id=row.organization_id,
+        actor_id=row.actor_id,
+        actor_role=row.actor_role,
+        actor_system=row.actor_system,
+        operation=row.operation,
+        object_type=row.object_type,
+        object_id=row.object_id,
+        details=_details(row.details),
+    )
+
+
 async def _stored_entries(session: AsyncSession, chain: str) -> AsyncIterator[StoredEntry]:
     after = 0
     while True:
@@ -467,18 +496,7 @@ async def _stored_entries(session: AsyncSession, chain: str) -> AsyncIterator[St
         ).all()
         for row in rows:
             yield StoredEntry(
-                record=AuditRecord(
-                    seq=int(row.seq),
-                    occurred_at=row.occurred_at,
-                    organization_id=row.organization_id,
-                    actor_id=row.actor_id,
-                    actor_role=row.actor_role,
-                    actor_system=row.actor_system,
-                    operation=row.operation,
-                    object_type=row.object_type,
-                    object_id=row.object_id,
-                    details=_details(row.details),
-                ),
+                record=_record(row),
                 prev_hash=str(row.prev_hash),
                 entry_hash=str(row.entry_hash),
             )
@@ -548,3 +566,72 @@ def verification_scope(organization_id: UUID | None) -> DbScope:
     if organization_id is None:
         return DbScope.for_platform()
     return DbScope.for_organization(organization_id)
+
+
+# --- Reading the journal of an organisation (E13.1a) -----------------------------------------
+
+_ENTRY = table(
+    "audit_log",
+    column("id", Uuid),
+    column("chain_id", String),
+    column("seq", BigInteger),
+    column("occurred_at", DateTime(timezone=True)),
+    column("organization_id", Uuid),
+    column("actor_id", Uuid),
+    column("actor_role", String),
+    column("actor_system", String),
+    column("operation", String),
+    column("object_type", String),
+    column("object_id", Uuid),
+    column("details", JSONB),
+    schema="app",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class AuditFilters:
+    """Filters of the journal; `None`: no filter. The period is `[since, until)`."""
+
+    object_type: str | None = None
+    object_id: UUID | None = None
+    operation: str | None = None
+    actor_id: UUID | None = None
+    since: datetime | None = None
+    until: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class JournalEntry:
+    id: UUID
+    record: AuditRecord
+
+
+# Any: a row of several columns; `AccessPolicy.filter_query` only adds a WHERE clause.
+def entries_query(
+    organization_id: UUID, filters: AuditFilters, *, before: int | None, limit: int
+) -> Select[Any]:
+    """Entries of the organisation's chain, by decreasing `seq` (`before`: keyset position)."""
+    c = _ENTRY.c
+    query = select(_ENTRY).where(c.chain_id == chain_id_for(organization_id))
+    for matched, value in (
+        (c.object_type, filters.object_type),
+        (c.object_id, filters.object_id),
+        (c.operation, filters.operation),
+        (c.actor_id, filters.actor_id),
+    ):
+        if value is not None:
+            query = query.where(matched == value)
+    if filters.since is not None:
+        query = query.where(c.occurred_at >= filters.since)
+    if filters.until is not None:
+        query = query.where(c.occurred_at < filters.until)
+    if before is not None:
+        query = query.where(c.seq < before)
+    return query.order_by(c.seq.desc()).limit(limit)
+
+
+async def read_entries(session: AsyncSession, query: Select[Any]) -> list[JournalEntry]:
+    """Run an `entries_query` already restricted to the rights of the caller."""
+    return [
+        JournalEntry(id=row.id, record=_record(row)) for row in (await session.execute(query)).all()
+    ]
