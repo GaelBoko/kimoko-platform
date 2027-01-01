@@ -1045,7 +1045,7 @@ Les choix susceptibles de varier selon l'organisation sont des **paramètres**, 
 | `ai.monthly_quota_tokens` | `0` | Quota IA |
 | `export.ttl_days` | `7` | Durée de vie d'un export prêt, de 1 à 30 jours (ADR 0093) |
 | `export.max_bytes` | `5368709120` | Taille maximale des fichiers d'un export, en clair ; 5 Gio au plus (ADR 0093) |
-| `export.request_timeout_hours` | `24` | Délai après lequel une demande d'export jamais construite passe à `failed`, de 1 à 168 heures (🟡 hypothèse, ADR 0093 point 13) |
+| `export.request_timeout_hours` | `24` | Délai après lequel une demande d'export jamais construite passe à `failed`, de 1 à 168 heures (ADR 0093 point 13) |
 | `invitation.ttl_days` | `14` | Durée de validité d'une invitation, de 1 à 90 jours (🟡 H-28, ADR 0016) |
 | `notifications.email.<type>` | défaut du catalogue (`NotificationKind.email`) | Envoie aussi par e-mail les notifications de ce type (booléen ; toute autre valeur est ignorée) (🟡 H-31, ADR 0020) |
 | `immersion.visitor_mode` | `true` | Immersion des visiteurs sur le contenu publié (H-05, phase 2) |
