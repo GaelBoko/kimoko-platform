@@ -149,11 +149,15 @@ async def test_every_other_role_is_refused(
     await _grant(kimoko_postgres_at_head, ORG_B, ari, "archivist")
     for who, code in (
         ("sub-ben", "FORBIDDEN_ACTION"),  # author
-        ("sub-ari+mfa", "FORBIDDEN_ACTION"),  # archivist (ADR 0099)
         ("sub-ada", "MFA_REQUIRED"),  # administrator without second factor
     ):
         response = await client.get(URL, headers=_headers(who, ORG_B))
         assert (response.status_code, response.json()["code"]) == (403, code), who
+    # the archivist follows the matrix (ADR 0099): reads with the second factor, not without
+    allowed = await client.get(URL, headers=_headers("sub-ari+mfa", ORG_B))
+    assert allowed.status_code == 200
+    no_factor = await client.get(URL, headers=_headers("sub-ari", ORG_B))
+    assert (no_factor.status_code, no_factor.json()["code"]) == (403, "MFA_REQUIRED")
 
 
 async def test_another_organisation_and_the_platform_roles_reach_nothing(

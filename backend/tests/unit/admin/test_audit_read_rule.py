@@ -44,6 +44,15 @@ def _sql(context: TenantContext, filters: AuditFilters, before: int | None = Non
     return " ".join(str(query.compile(dialect=postgresql.dialect())).split())
 
 
+def test_an_archivist_reads_the_journal_like_the_matrix_says_with_the_second_factor():
+    archivist = TenantContext.for_member(ORG, USER, ["archivist"], mfa=True)
+    assert _code(archivist, AuditChain(ORG)) is None
+    assert _code(archivist, AuditChain(OTHER)) == "FORBIDDEN_ACTION"
+    without_mfa = TenantContext.for_member(ORG, USER, ["archivist"], mfa=False)
+    assert _code(without_mfa, AuditChain(ORG)) == "MFA_REQUIRED"
+    assert "organization_id = " in _sql(archivist, AuditFilters())
+
+
 def test_an_org_admin_reads_the_journal_of_the_active_organisation_only():
     assert _code(ADMIN, AuditChain(ORG)) is None
     assert _code(ADMIN, AuditChain(OTHER)) == "FORBIDDEN_ACTION"
@@ -56,7 +65,7 @@ def test_an_org_admin_reads_the_journal_of_the_active_organisation_only():
     "context",
     [
         TenantContext.for_member(ORG, USER, ["visitor"], mfa=True),
-        TenantContext.for_member(ORG, USER, ["author", "archivist"], mfa=True),
+        TenantContext.for_member(ORG, USER, ["author"], mfa=True),
         TenantContext.for_platform(USER, ["central_supervisor"], mfa=True),
         TenantContext.for_platform(USER, ["platform_operator"], mfa=True),
         TenantContext.for_system(ORG, "system:publisher"),

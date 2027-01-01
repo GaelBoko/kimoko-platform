@@ -9,7 +9,7 @@
 
 ## Objectif
 
-Vérifier que l'administrateur lit et filtre le journal de son organisation, sans contenu ni donnée personnelle, et que personne d'autre n'y accède.
+Vérifier que l'administrateur lit et filtre le journal de son organisation, sans contenu ni donnée personnelle, et que seuls l'administrateur et l'archiviste (avec second facteur) y accèdent.
 
 ## Prérequis
 
@@ -31,7 +31,8 @@ Fictives. Donner au document un titre reconnaissable, par exemple « Titre témo
 | 3 | `?object_type=page`, `?object_id=<page>`, `?operation=PAGE_ARCHIVED`, `?actor_id=<Ben>` | Seules les entrées demandées. | | |
 | 4 | `?from=<date>&to=<date>` avec fuseau, puis sans fuseau | Entrées de la période (`from` inclus, `to` exclu) ; `422 VALIDATION_ERROR` sans fuseau. | | |
 | 5 | `?limit=1`, puis `?limit=1&cursor=<next_cursor>` | Entrée suivante, sans doublon. Le même curseur avec un autre filtre : `400 INVALID_CURSOR`. | | |
-| 6 | Même appel avec Ben, puis avec l'archiviste | `403 FORBIDDEN_ACTION`. | | |
+| 6 | Même appel avec Ben | `403 FORBIDDEN_ACTION`. | | |
+| 6b | Même appel avec l'archiviste, avec puis sans second facteur | `200` avec ; `403 MFA_REQUIRED` sans (matrice suivie, ADR 0099). | | |
 | 7 | Chloé sans second facteur | `403 MFA_REQUIRED`. | | |
 | 8 | Chloé avec l'`X-Organization-Id` de l'autre organisation | `404`. | | |
 | 9 | Administrateur de l'autre organisation, sur la sienne | Ses entrées seulement, aucune de `ORG`. | | |
