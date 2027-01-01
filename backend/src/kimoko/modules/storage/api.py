@@ -13,6 +13,7 @@
   of the archive, the only code holding the account that may delete there;
 - `WorkingPurge` (E5.7b): removes the files of `working` that nothing needs, through the port
   `FileUse`; `hold_file` locks a file about to be attached;
+- `EncryptedReader` (E13.4b): a stored file read in clear at any position, nothing on disk;
 - `FileService`: records a stored file in `app.file_object`; `FileRecord` is its DTO.
 
 E11.3b1: `object_store` and `key_provider` take any settings with the right attributes
@@ -64,6 +65,7 @@ from kimoko.modules.storage.providers.s3 import S3ObjectStore
 from kimoko.modules.storage.providers.s3_sweeper import S3ArchiveSweeper
 from kimoko.modules.storage.repositories.files import FileRecord
 from kimoko.modules.storage.services.downloads import DownloadLink, FileDownloads, OpenedFile
+from kimoko.modules.storage.services.encrypted_reader import EncryptedReader
 from kimoko.modules.storage.services.files import FileService, file_records, hold_file
 from kimoko.modules.storage.services.fixity import (
     PRIMARY,
@@ -84,6 +86,7 @@ __all__ = [
     "Bucket",
     "DataKey",
     "DownloadLink",
+    "EncryptedReader",
     "EnvelopeError",
     "FileDownloads",
     "FileRecord",

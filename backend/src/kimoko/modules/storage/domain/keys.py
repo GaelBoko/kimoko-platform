@@ -45,6 +45,7 @@ class FileRole(StrEnum):
     LIGHT_COPY = "light_copy"
     CONSENT_PROOF = "consent_proof"
     CHECK_EVIDENCE = "check_evidence"
+    EXPORT_PACKAGE = "export_package"  # the encrypted ZIP of a document export (E13.4, ADR 0093)
 
 
 class ScanState(StrEnum):
