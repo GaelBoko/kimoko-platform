@@ -1,4 +1,4 @@
-# 0099 — Lecture du journal de l'organisation réservée à l'administrateur
+# 0099 — Lecture du journal de l'organisation par l'administrateur et l'archiviste
 
 - Statut : proposé
 - Date : 31/12/2026
@@ -7,20 +7,20 @@
 
 ## Contexte
 
-`GET /audit` donne le journal complet de l'organisation active : qui a fait quoi, sur quel objet et quand. La matrice de `SECURITY_MODEL.md` §5.3 accorde `audit.read` sans restriction à l'`org_admin` **et** à l'`archivist`. La décision de réalisation d'E13.1a ouvre la route à l'`org_admin` seul. Les deux ne concordent pas : la question revient à Gael.
+`GET /audit` donne le journal complet de l'organisation active : qui a fait quoi, sur quel objet et quand. La matrice de `SECURITY_MODEL.md` §5.3 accorde `audit.read` sans restriction à l'`org_admin` **et** à l'`archivist`. La réalisation avait d'abord ouvert la route à l'`org_admin` seul, par prudence, en attendant l'avis de Gael.
 
-## Décision (hypothèse, option la plus restrictive)
+## Décision (Gael : l'archiviste suit la matrice)
 
-1. `GET /audit` est réservé à l'`org_admin`, avec second facteur. L'`archivist` reçoit `403 FORBIDDEN_ACTION`.
-2. La matrice et le code des permissions ne changent pas. La restriction tient dans une constante, `JOURNAL_READER_ROLES` (`admin/policies.py`), lue par la règle `AuditReadRule` pour la décision comme pour la condition SQL.
+1. `GET /audit` est ouvert à l'`org_admin` et à l'`archivist`, avec second facteur (`MFA_REQUIRED` sinon). Tout autre rôle reçoit `403 FORBIDDEN_ACTION`. Aucun écart avec la matrice.
+2. La matrice et le code des permissions ne changent pas. Les rôles lecteurs tiennent dans une constante, `JOURNAL_READER_ROLES` (`admin/policies.py`), lue par la règle `AuditReadRule` pour la décision comme pour la condition SQL (filtre sur l'organisation active, INV-4).
 3. `GET /documents/{id}/audit` (journal d'un document, cellule `own` de l'auteur) est reporté.
 
 ## Options écartées
 
-- Suivre la cellule ✔ de l'archiviste : plus large, et une ouverture se retire moins bien qu'elle ne s'accorde.
-- Retirer la cellule de la matrice : elle servira aussi au journal d'un document ; la changer préjugerait de cette décision.
+- Réserver la route à l'`org_admin` : plus restrictif, mais en désaccord avec la matrice.
+- Retirer la cellule de la matrice : elle servira aussi au journal d'un document.
 
 ## Conséquences
 
-- Aucune donnée ni migration. Ouvrir la route à l'archiviste : ajouter `archivist` à la constante, adapter les tests, la spécification et la fiche RCT-E13-08.
-- Tant que l'ADR n'est pas tranché, la matrice accorde plus que la route ; la note de `SECURITY_MODEL.md` §5.3 le dit.
+- Aucune donnée ni migration. Le `404` pour une autre organisation et le filtre SQL restent inchangés.
+- L'archiviste lit tout le journal de son organisation : identifiants, codes et états seulement, jamais de contenu ni de donnée personnelle.

@@ -8,8 +8,8 @@ from the platform context (DB-04). Any other pairing is refused (INV-5).
 `PLATFORM_AGGREGATES` only, from the platform context only.
 
 `audit.read` on the `AuditChain` of the active organisation (`GET /audit`, E13.1a): grant `all`,
-narrowed to `JOURNAL_READER_ROLES`. The matrix also grants `all` to `archivist`; the endpoint
-stays closed to that role until the decision is taken (ADR 0099, hypothesis: most restrictive).
+narrowed to `JOURNAL_READER_ROLES`: `org_admin` and `archivist`, the two roles whose cell is
+checked in the matrix (SECURITY_MODEL.md §5.3, ADR 0099).
 """
 
 from __future__ import annotations
@@ -24,8 +24,8 @@ from kimoko.core.tenancy import ContextKind, TenantContext
 from kimoko.modules.admin.domain.chains import AuditChain
 from kimoko.modules.admin.domain.supervision import PlatformAggregates
 
-# ADR 0099: who reads the whole journal of the organisation. Add "archivist" to follow the cell.
-JOURNAL_READER_ROLES: Final = frozenset({"org_admin"})
+# ADR 0099: the roles the matrix allows to read the whole journal of the organisation.
+JOURNAL_READER_ROLES: Final = frozenset({"org_admin", "archivist"})
 
 
 class AuditChainRule:
