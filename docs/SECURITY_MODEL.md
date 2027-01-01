@@ -404,7 +404,7 @@ Seul mode de destruction : l'effacement cryptographique (§9.3). Seule suppressi
 | Règle | Détail |
 |---|---|
 | Couverture | Toute opération métier (catalogue `DOMAIN_MODEL.md` §12), dans la **même transaction** |
-| Lectures journalisées | Accès à un **original** privé (`FILE_ACCESSED`), lecture d'une page en quarantaine (`PAGE_QUARANTINE_READ`, E12.4b3), export |
+| Lectures journalisées | Accès à un **original** privé (`FILE_ACCESSED`), lecture d'une page en quarantaine (`PAGE_QUARANTINE_READ`, E12.4b3), téléchargement d'un export (`FILE_ACCESSED`, rôle `export_package`, E13.4b) |
 | Contenu | Identifiants, codes, états, acteur et rôle, horodatage ; **jamais** de titre, texte, nom de personne concernée, extrait, contenu de fichier, jeton ou secret |
 | Intégrité | Chaîne par organisation + chaîne `platform` ; `seq` sans trou ; verrou consultatif ; `prev_hash` / `entry_hash` |
 | Ajout seul | `REVOKE UPDATE, DELETE, TRUNCATE` + trigger |
@@ -414,6 +414,7 @@ Seul mode de destruction : l'effacement cryptographique (§9.3). Seule suppressi
 | Modification d'une publication | `PUBLICATION_UPDATED` (catalogue `DOMAIN_MODEL.md` §12) : `request_id`, `document_id`, `state`, `fields` (noms triés des champs modifiés parmi `expires_at`, `download_terms`, `include_future_pages`) et, si l'échéance a changé, `expires_at` (nouvelle date ISO ou `null`), jamais les autres valeurs ni de contenu documentaire ; rien n'est écrit si aucune valeur ne change ; `publication.authorize` sur le document, sinon `404` (E12.1c2, ADR 0085) |
 | Signalement d'un visiteur | `PUBLICATION_REPORTED` (acteur système `system:publication-reports`, objet `publication_report`) : `publication_id`, `report_id`, `reason`, `public_page_number`, `has_message`, `has_contact` ; ni le message ni le contact, qui ne figurent pas non plus dans l'historique ni dans la notification `publication_reported` des `org_admin` (E12.2a, ADR 0086) |
 | Traitement d'un signalement | `PUBLICATION_REPORT_HANDLED` (l'`org_admin`, objet `publication_report`) : `publication_id`, `reason` (motif choisi par le visiteur), `action` (`none`, `suspend`, `withdraw`), `resolution_length` ; jamais le message, le contact ni le texte de la résolution. Le contact est effacé dans la même transaction (SEC-16) ; une suspension ou un retrait décidé ici est journalisé en plus comme par `POST /publications/{id}/suspend` ou `/withdraw` (E12.2b, ADR 0086) |
+| Export d'un document | `EXPORT_CREATED` (le demandeur, objet `document_export`) : `document_id` ; `EXPORT_FAILED` (même objet) : `document_id`, `error_code` ; jamais de titre, de chemin ni d'empreinte de contenu (E13.4b, ADR 0093) |
 | Conservation | Illimitée (pas de purge) |
 | Séparation | Distinct des journaux techniques (Loki, 30 jours) |
 

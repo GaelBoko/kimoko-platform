@@ -7,6 +7,9 @@ event registry, as `ingestion` does for `PageArchived`.
 
 `archiving.on_seal_verification_requested` (E5.8) runs on `fixity`, served by `worker-default`,
 which holds the private store and the key service.
+
+`archiving.on_export_requested` (E13.4b, ADR 0093) builds the package of an export, on the same
+queue for the same reason.
 """
 
 from __future__ import annotations
@@ -21,9 +24,15 @@ from kimoko.core.events import DomainEvent, event_class
 from kimoko.core.handlers import ReceivedEvent, event_handler
 from kimoko.core.jobs import JobResources
 from kimoko.core.security.access import PolicyRegistry
-from kimoko.modules.archiving.events import ImportAccepted, SealVerificationRequested
+from kimoko.modules.archiving.events import (
+    ExportRequested,
+    ImportAccepted,
+    SealVerificationRequested,
+)
+from kimoko.modules.archiving.policies import register_policies
 from kimoko.modules.archiving.providers.verapdf_validator import VeraPdfValidator
 from kimoko.modules.archiving.providers.weasyprint_renderer import WeasyPrintRenderer
+from kimoko.modules.archiving.services.export_build import ExportBuilder
 from kimoko.modules.archiving.services.import_acceptance import ImportAcceptance
 from kimoko.modules.archiving.services.import_results import ImportConversionResults
 from kimoko.modules.archiving.services.preview import PageArchiveService
@@ -98,6 +107,29 @@ async def on_seal_verification_requested(
         received.organization_id,
         received.event.page_id,
         requested_at=received.occurred_at,
+    )
+
+
+@event_handler(blueprint, ExportRequested, name="archiving.on_export_requested", queue="fixity")
+async def on_export_requested(uow: UnitOfWork, received: ReceivedEvent[ExportRequested]) -> None:
+    settings = received.resources.settings
+    if settings is None or received.organization_id is None:
+        raise RuntimeError("an export is built in an organisation, by a worker with storage")
+    registry = PolicyRegistry()
+    register_documents_policies(registry)
+    register_policies(registry)
+    builder = ExportBuilder(
+        object_store(settings),
+        key_provider(settings),
+        registry,
+        software_version=metadata.version("kimoko"),
+    )
+    await builder.build(
+        uow,
+        received.actor,
+        received.organization_id,
+        received.event.export_id,
+        second_factor=received.event.second_factor,
     )
 
 

@@ -138,6 +138,7 @@ async def _working_file(
     media_type: str,
     role: FileRole,
     extension: str,
+    purpose: str = "block_file",
 ) -> UUID:
     """A clean file as ingestion leaves it: encrypted under the organisation key in `working`."""
     sha256 = hashlib.sha256(content).hexdigest()
@@ -175,7 +176,7 @@ async def _working_file(
         " 's3', $6, 5242880, $7, 'clean', now(), now(), $8)",
         new_id(),
         ORG_B,
-        "block_file",
+        purpose,
         media_type,
         sha256,
         f"{ORG_B}/uploads/{file_id}",

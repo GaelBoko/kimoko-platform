@@ -535,6 +535,7 @@ Réalisation (E6.1a) : `ingestion.recognize_page` ne traite que le **texte natif
 | `publication.generate_public_copy` | publication (`worker-publisher`) | `PublicationReady` (demande passée à `ready`, E11.3b, ADR 0072) | Copie publique + écriture bucket `public`, `pub`, lignes privées, journal `PUBLICATION_PUBLISHED` → `PublicationPublished` (E11.3b3) |
 | `publication.on_page_archived` | publication (`default`) | `PageArchived` | Pages futures (H-03) : campagne limitée à la page (E11.7a, ADR 0079) |
 | `publication.on_publication_published` | publication (`default`) | `PublicationPublished` | Rattrapage des pages futures écartées de la publication car archivées pendant sa campagne (E11.7a, ADR 0079) |
+| `archiving.on_export_requested` | fixity | `ExportRequested` | Construit le paquet BagIt, le chiffre en flux dans `working`, le vérifie avec `verify_export.py` → `ready` ou `failed` (E13.4b, ADR 0093) |
 | `archiving.on_seal_verification_requested` | fixity | `SealVerificationRequested` | Recalcule les empreintes d'une page et les compare à son manifeste → `fixity_check` |
 | `admin.on_fixity_failed` | default | `FixityFailed` | Alerte (E13.2a, ADR 0092) : notification `fixity_failed` à chaque `org_admin` et `archivist` de l'organisation (copie par e-mail par défaut), ligne `error` `fixity_alert` dans le journal technique ; identifiants et nom de la copie seulement |
 | `publication.add_future_page` | publication (`worker-publisher`) | `PublicationPageReady` (page future dont la campagne est `passed`, E11.7a) | Ajout de la page à la publication en ligne : bucket `public`, `pub`, lignes privées, historique `PAGE_ADDED`, journal `PUBLICATION_PAGE_ADDED` (E11.7b, ADR 0080) |
@@ -590,6 +591,7 @@ Un événement est un fait passé, nommé au passé en anglais, immuable, versio
 | `PublicationWithdrawn`, `PublicationExpired`, `PublicationSuspended`, `PublicationResumed`, `PublicationUpdated` | `publication` | `publication` (publisher) | 1 |
 | `FixityFailed` | `storage` | `admin` (alerte) | 1 |
 | `AuditVerificationRequested` | `admin` (`POST /audit:verify`, `/platform/audit:verify`) | `admin` (`admin.on_audit_verification_requested` : vérifie la chaîne et termine le rapport, E2.2b) | 1 |
+| `ExportRequested` | `archiving` (`POST /documents/{id}/exports`) | `archiving` (`archiving.on_export_requested`, E13.4b) | 1 |
 | `SealVerificationRequested` | `archiving` (`POST /pages/{id}/seal:verify`) | `archiving` (`archiving.on_seal_verification_requested`, E5.8) | 1 |
 | `ActiveAccountInvited` | `identity` (`POST /organizations/{id}/invitations`, compte déjà actif) | `identity` (`identity.on_active_account_invited` : e-mail « une invitation vous attend », E2.6c) | 1 |
 | `NotificationCreated` | `core.notifications` (`Notifier.notify`, pour le module producteur) | `identity` (`identity.on_notification_created` : copie par e-mail si le type et l'organisation la demandent, H-31, E2.6b) | 1 |
