@@ -106,6 +106,7 @@
 | 0090 | Mention publique d'une page retirée et sources retirées | accepté | E12.4b2, E12.4b3 | [0090-mention-publique-d-une-page-retiree.md](0090-mention-publique-d-une-page-retiree.md) |
 | 0091 | Effacement cryptographique d'une page retirée : clé de page, texte reconnu et dérivés supprimés, quarantaine fermée | accepté | E12.4c | [0091-effacement-cryptographique-d-une-page-retiree.md](0091-effacement-cryptographique-d-une-page-retiree.md) |
 | 0092 | Contrôle d'intégrité quotidien de chaque copie et alerte | accepté | E13.2a | [0092-controle-d-integrite-de-chaque-copie.md](0092-controle-d-integrite-de-chaque-copie.md) |
+| 0093 | Export autonome d'un document : paquet BagIt, pierres tombales, `verify_export.py`, lien signé (écart à API-06) | proposé | E13.4a, E13.4b | [0093-export-autonome-d-un-document.md](0093-export-autonome-d-un-document.md) |
 | 0094 | Supervision de plateforme sans contenu : deux fonctions `SECURITY DEFINER` | proposé | E13.5b | [0094-supervision-de-plateforme-sans-contenu.md](0094-supervision-de-plateforme-sans-contenu.md) |
 | 0095 | Modération par l'exploitant : localisation `SECURITY DEFINER`, écriture en portée de l'organisation | proposé | E13.5c | [0095-moderation-par-l-exploitant.md](0095-moderation-par-l-exploitant.md) |
 | 0096 | Registre des traitements : remplacement complet par différence | accepté | E13.5a | [0096-registre-des-traitements.md](0096-registre-des-traitements.md) |

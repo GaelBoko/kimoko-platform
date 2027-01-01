@@ -58,6 +58,7 @@ _PLATFORM_CHAIN: Final = (
 # WITH CHECK when there is one). They only ever narrow what `tenant_isolation` lets through.
 _RECIPIENT: Final = "((user_id = app.current_app_user()) OR (app.current_app_user() IS NULL))"
 _CREATOR: Final = "((created_by = app.current_app_user()) OR (app.current_app_user() IS NULL))"
+_REQUESTER: Final = "((requested_by = app.current_app_user()) OR (app.current_app_user() IS NULL))"
 RESTRICTIVE_POLICIES: Final = {
     "notification": {
         "notification_recipient": ("r", _RECIPIENT),
@@ -66,6 +67,10 @@ RESTRICTIVE_POLICIES: Final = {
     "upload": {
         "upload_creator": ("r", _CREATOR),
         "upload_creator_update": ("w", _CREATOR),
+    },
+    "document_export": {
+        "document_export_requester": ("r", _REQUESTER),
+        "document_export_requester_update": ("w", _REQUESTER),
     },
 }
 # Tables whose rows without organisation are *global reference rows*, readable by every
@@ -373,6 +378,18 @@ async def _page_withdrawal(conn: asyncpg.Connection, org: UUID) -> None:
     )
 
 
+async def _document_export(conn: asyncpg.Connection, org: UUID) -> None:
+    # Requested by the member of the same organisation: visible to them (restrictive policy).
+    await conn.execute(
+        "INSERT INTO app.document_export (id, organization_id, document_id, requested_by)"
+        " VALUES ($1, $2, $3, $4)",
+        row_id("document_export", org),
+        org,
+        row_id("document", org),
+        USERS[org],
+    )
+
+
 async def _page_text(conn: asyncpg.Connection, org: UUID) -> None:
     # The recognised text of the block of the sealed page (see `_page_seal`).
     await conn.execute(
@@ -605,6 +622,7 @@ SEEDERS: Final[dict[str, Seeder]] = {
     "page_seal": _page_seal,
     "page_key": _page_key,
     "page_withdrawal": _page_withdrawal,
+    "document_export": _document_export,
     "page_text": _page_text,
     "block_derivative": _block_derivative,
     "imported_file": _imported_file,
