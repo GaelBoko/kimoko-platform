@@ -92,3 +92,19 @@ class PageWithdrawn(DomainEvent):
     withdrawal_id: UUID
     reason_code: str
     crypto_shred: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ExportRequested(DomainEvent):
+    """`POST /documents/{id}/exports` (E13.4b, ADR 0093): `archiving.on_export_requested` builds
+    the package."""
+
+    event_type: ClassVar[str] = "ExportRequested"
+    aggregate_type: ClassVar[str] = "document_export"
+    aggregate_field: ClassVar[str] = "export_id"
+
+    export_id: UUID
+    document_id: UUID
+    # The requester had a second factor when the right was checked (SEC-01): the worker checks the
+    # right again, and an archivist only holds it with one.
+    second_factor: bool

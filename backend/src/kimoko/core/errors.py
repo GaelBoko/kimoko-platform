@@ -72,6 +72,7 @@ class ErrorCode(StrEnum):
     WITHDRAWAL_ALREADY_EXECUTED = "WITHDRAWAL_ALREADY_EXECUTED"
     WITHDRAWAL_APPROVAL_INVALID = "WITHDRAWAL_APPROVAL_INVALID"
     PAGE_NOT_ARCHIVED = "PAGE_NOT_ARCHIVED"
+    EXPORT_IN_PROGRESS = "EXPORT_IN_PROGRESS"  # E13.4b, one export at a time (C9)
     LAST_ORG_ADMIN = "LAST_ORG_ADMIN"
     MEMBER_ALREADY_EXISTS = "MEMBER_ALREADY_EXISTS"
     OFFLINE_IRREVERSIBLE_FORBIDDEN = "OFFLINE_IRREVERSIBLE_FORBIDDEN"
@@ -141,6 +142,7 @@ _STATUS_BY_CODE: Final[Mapping[ErrorCode, int]] = {
     ErrorCode.WITHDRAWAL_ALREADY_EXECUTED: 409,
     ErrorCode.WITHDRAWAL_APPROVAL_INVALID: 403,
     ErrorCode.PAGE_NOT_ARCHIVED: 409,
+    ErrorCode.EXPORT_IN_PROGRESS: 409,
     ErrorCode.LAST_ORG_ADMIN: 409,
     ErrorCode.MEMBER_ALREADY_EXISTS: 409,
     ErrorCode.OFFLINE_IRREVERSIBLE_FORBIDDEN: 422,
@@ -261,6 +263,7 @@ _DB_CONSTRAINT_CODES: Final[Mapping[str, ErrorCode]] = {
     "uq_imported_file_active_document": ErrorCode.IMPORT_IN_PROGRESS,  # R13
     "uq_publication_policy_org": ErrorCode.VERSION_CONFLICT,  # E10.4b: two versions at once
     "uq_page_withdrawal_open": ErrorCode.WITHDRAWAL_ALREADY_OPEN,  # E12.4a: one open request
+    "uq_document_export_in_progress": ErrorCode.EXPORT_IN_PROGRESS,  # E13.4b (C9)
 }
 _UNIQUE_VIOLATION_SQLSTATE: Final = "23505"
 _UNIQUE_CONSTRAINT = re.compile(r'unique constraint "([a-z][a-z0-9_]*)"')

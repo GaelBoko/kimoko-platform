@@ -40,6 +40,7 @@ _ISSUER: Final = "kimoko-action"
 
 class ActionPurpose(StrEnum):
     ARCHIVE = "archive"
+    EXPORT_DOWNLOAD = "export_download"  # the 60 s link of a document export (E13.4b, ADR 0093)
 
 
 class InvalidActionTokenError(Exception):
@@ -96,6 +97,16 @@ class ActionTokens:
             claims, self._signing, algorithm=ALGORITHM, headers={"kid": _kid(self._signing)}
         )
         return token, expires
+
+    @staticmethod
+    def subject(token: str) -> tuple[UUID, UUID]:
+        """(organisation, user) a token names, **unverified**: only to open the transaction in
+        which `verify` is then called (a link redeemed without a session, E13.4b)."""
+        try:
+            body = jwt.decode(token, options={"verify_signature": False})
+            return UUID(str(body["org"])), UUID(str(body["uid"]))
+        except (jwt.PyJWTError, KeyError, ValueError, TypeError):
+            raise InvalidActionTokenError from None
 
     def verify(
         self, token: str, purpose: ActionPurpose, *, organization_id: UUID, user_id: UUID

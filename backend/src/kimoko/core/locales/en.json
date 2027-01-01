@@ -40,6 +40,7 @@
   "errors.DOCUMENT_SEALED.title": "The document is sealed",
   "errors.DRAFT_PAGES_REMAIN.title": "The document still has pages under construction",
   "errors.ERRATUM_TARGET_INVALID.title": "The page to correct is invalid",
+  "errors.EXPORT_IN_PROGRESS.title": "An export of this document is already under way",
   "errors.FILE_NOT_CLEAN.title": "The file has not been checked or is not clean",
   "errors.FILE_TOO_LARGE.title": "The file exceeds the allowed size",
   "errors.FORBIDDEN_ACTION.title": "You are not allowed to perform this action",

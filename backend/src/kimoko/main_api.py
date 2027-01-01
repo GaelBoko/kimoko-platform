@@ -39,6 +39,7 @@ from kimoko.modules.archiving.api import (
     WeasyPrintRenderer,
 )
 from kimoko.modules.archiving.api import register_policies as register_archiving_policies
+from kimoko.modules.archiving.export_router import router as export_router
 from kimoko.modules.archiving.router import router as archiving_router
 from kimoko.modules.archiving.withdrawal_router import router as withdrawal_router
 from kimoko.modules.documents.api import register_policies as register_documents_policies
@@ -78,6 +79,7 @@ def build_app(
     page_archive: PageArchiveService | None = None,
     renderer: WeasyPrintRenderer | None = None,
     portal_url: str | None = None,
+    action_tokens: ActionTokens | None = None,
 ) -> FastAPI:
     """Application around an existing engine and, once wired, the token verifier.
 
@@ -131,6 +133,8 @@ def build_app(
         app.state.key_provider = key_provider
     if page_archive is not None:  # archiving preview (archiving, E5.3)
         app.state.page_archive = page_archive
+    if action_tokens is not None:  # download link of an export (archiving, E13.4b)
+        app.state.action_tokens = action_tokens
     if cursors is not None:  # signed pagination cursors (API_SPECIFICATION.md §6)
         app.state.cursors = cursors
     if portal_url is not None:  # public link of a publication (publication, E12.1c1)
@@ -148,6 +152,7 @@ def build_app(
     app.include_router(documents_router, prefix=PREFIX)  # /documents (E4.2)
     app.include_router(archiving_router, prefix=PREFIX)  # /pages/{id}/archive:preview (E5.3)
     app.include_router(withdrawal_router, prefix=PREFIX)  # /withdrawal-requests (E12.4a)
+    app.include_router(export_router, prefix=PREFIX)  # /documents/{id}/exports (E13.4b)
     app.include_router(sources_router, prefix=PREFIX)  # /sources (E4.5)
     app.include_router(consents_router, prefix=PREFIX)  # /consents (E4.5)
     app.include_router(guests_router, prefix=PREFIX)  # /documents/{id}/members (E4.6)
@@ -174,6 +179,7 @@ def create_app(settings: ApiSettings) -> FastAPI:
         ),
         http,
     )
+    tokens = ActionTokens(secret_lines(settings.action_token_hmac_key_file))
     store = storage.object_store(settings)
     provider = storage.key_provider(settings)
     renderer = WeasyPrintRenderer(
@@ -186,7 +192,7 @@ def create_app(settings: ApiSettings) -> FastAPI:
         downloads=storage.FileDownloads(store, storage.OrganizationKeys(provider)),
         renderer=renderer,
         validator=VeraPdfValidator(concurrency=settings.preview_pool_size),
-        tokens=ActionTokens(secret_lines(settings.action_token_hmac_key_file)),
+        tokens=tokens,
         sealer=PageSealer(
             store=store,
             provider=provider,
@@ -207,6 +213,7 @@ def create_app(settings: ApiSettings) -> FastAPI:
         page_archive=page_archive,
         renderer=renderer,
         portal_url=str(settings.kimoko_public_url),
+        action_tokens=tokens,
     )
 
 

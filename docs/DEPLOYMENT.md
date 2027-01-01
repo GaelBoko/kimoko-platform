@@ -262,7 +262,7 @@ Les volumes de production sont sur des disques chiffrés de l'hôte. Les command
 | `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` (adresse interne), `OIDC_JWKS_CACHE_SECONDS`, `OIDC_MFA_ACR_VALUES` (JSON, H-26) | api | Validation des jetons, second facteur (SEC-01) |
 | `KEYCLOAK_ADMIN_URL` (adresse interne), `KEYCLOAK_ADMIN_REALM`, `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_SECRET_FILE` | api | Création de comptes, e-mail d'activation, groupe `mfa-required` (droits limités, E1.5c) |
 | `KEY_PROVIDER` (`openbao` \| `local`), `OPENBAO_ADDR`, `OPENBAO_TOKEN_FILE` / `LOCAL_MASTER_KEY_FILE` | api, workers | Fournisseur de clés (SEC-05) |
-| `ACTION_TOKEN_HMAC_KEY_FILE` | api | Signature des jetons d'archivage |
+| `ACTION_TOKEN_HMAC_KEY_FILE` | api | Signature des jetons d'archivage et des liens de téléchargement d'export |
 | `CURSOR_HMAC_KEY_FILE` | api, public-api | Signature des curseurs de pagination (clés distinctes par service) |
 | `REPORT_CHALLENGE_KEY_FILE` | public-api | Signature des jetons anti-robot du signalement public (ADR 0086) ; clé propre à `public-api`, jamais montée dans la zone privée |
 | `CLAMAV_HOST`, `CLAMAV_PORT` | worker-ingest | Antivirus ; pas dans worker-publisher, dont la copie publique ne rejoue pas l'antivirus (ADR 0071) |
@@ -573,6 +573,7 @@ Planifiées par Procrastinate (tâches périodiques) dans les workers, en heure 
 | `core.purge_outbox`, `core.purge_processed_events` | Quotidiennes, 01:30 et 01:45 | default |
 | `core.retry_stalled_jobs` | Chaque minute | default |
 | `core.purge_idempotency_keys` | Quotidienne, 01:15 | default |
+| `archiving.expire_exports` | Quotidienne, 01:20 (ADR 0093) | default (file `fixity`) |
 | `identity.cleanup_notifications` | Quotidienne, 01:05 | default |
 | Purge (`upload`) | Quotidienne | default |
 | Sonde canari (SEC-19) | Quotidienne + après chaque mise à jour | default |

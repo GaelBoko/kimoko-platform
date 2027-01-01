@@ -144,3 +144,10 @@ def test_reserved_names_and_weak_keys_are_refused():
             data={"uid": "x"},
             ttl=TTL,
         )
+
+
+def test_the_subject_is_read_before_the_signature_and_never_from_a_malformed_token():
+    assert ActionTokens.subject(_issue(ActionTokens([KEY_A]))) == (ORG, USER)
+    for token in ("", "a.b.c", jwt.encode({"org": "x"}, KEY_A, algorithm="HS256")):
+        with pytest.raises(InvalidActionTokenError):
+            ActionTokens.subject(token)

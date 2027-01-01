@@ -28,6 +28,7 @@ __all__ = [
     "HEADER_BYTES",
     "SEGMENT_BYTES",
     "EnvelopeError",
+    "decrypt_segments",
     "decrypt_stream",
     "encrypt_stream",
     "encrypted_size",
@@ -125,6 +126,34 @@ async def _read_exactly(source: AsyncIterator[bytes], buffer: bytearray, count: 
     return True
 
 
+def _parse(header: bytes) -> tuple[int, bytes]:
+    """(segment size, nonce prefix) of a container."""
+    if len(header) != HEADER_BYTES or header[:4] != MAGIC or header[4] != VERSION:
+        raise EnvelopeError("not a Kimoko container")
+    (segment_size,) = struct.unpack(">I", header[5:9])
+    if not 0 < segment_size <= _MAX_SEGMENT:
+        raise EnvelopeError("invalid segment size")
+    return segment_size, header[9:]
+
+
+def decrypt_segments(
+    dek: bytes, header: bytes, data: bytes, *, first: int, final: bool, context: bytes
+) -> bytes:
+    """Clear text of consecutive whole segments, the first of index `first`; `final` when `data`
+    ends the container. For a read at any position of a large object (E13.4b)."""
+    cipher = _cipher(dek)
+    segment_size, prefix = _parse(header)
+    full, clear = segment_size + TAG_BYTES, bytearray()
+    for index, start in enumerate(range(0, len(data), full)):
+        last = final and start + full >= len(data)
+        try:
+            nonce = _nonce(prefix, first + index, last)
+            clear += cipher.decrypt(nonce, data[start : start + full], header + context)
+        except InvalidTag:
+            raise EnvelopeError("authentication failed") from None
+    return bytes(clear)
+
+
 async def decrypt_stream(
     dek: bytes, chunks: AsyncIterable[bytes], *, context: bytes
 ) -> AsyncIterator[bytes]:
@@ -136,12 +165,7 @@ async def decrypt_stream(
         raise EnvelopeError("truncated header")
     header = bytes(buffer[:HEADER_BYTES])
     del buffer[:HEADER_BYTES]
-    if header[:4] != MAGIC or header[4] != VERSION:
-        raise EnvelopeError("not a Kimoko container")
-    (segment_size,) = struct.unpack(">I", header[5:9])
-    if not 0 < segment_size <= _MAX_SEGMENT:
-        raise EnvelopeError("invalid segment size")
-    prefix = header[9:]
+    segment_size, prefix = _parse(header)
     aad = header + context
     full = segment_size + TAG_BYTES
     counter = 0
