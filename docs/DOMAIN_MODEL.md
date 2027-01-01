@@ -946,7 +946,7 @@ Un événement est un fait accompli, nommé au passé, immuable, versionné. Sa 
 | `PageTextUpdated` | Une nouvelle version courante du texte reconnu existe | `page_id`, `block_id`, `engine`, `engine_version` | Recherche |
 | `PageRecognitionRequested` | Une commande demande de refaire le texte reconnu d'une page archivée (E6.4) | `page_id` | Traitements (`ingestion.rerun_ocr`) |
 | `DocumentSealed` | Un document est scellé | `document_id` | Publication |
-| `PageWithdrawn` | Un retrait exceptionnel est exécuté (E12.4b, ADR 0089) | `page_id`, `document_id`, `withdrawal_id`, `reason_code`, `crypto_shred` | Publication, Stockage (la recherche privée ne lit que les pages `archived`) |
+| `PageWithdrawn` | Un retrait exceptionnel est exécuté (E12.4b, ADR 0089) | `page_id`, `document_id`, `withdrawal_id`, `reason_code`, `crypto_shred` | Publication, Stockage, Archivage (révocation des exports prêts, E13.4b2) (la recherche privée ne lit que les pages `archived`) |
 | `PageCryptoShredded` | La clé d'une page retirée est effacée (E12.4c, ADR 0091) | `page_id`, `withdrawal_id` | Ingestion (supprime texte reconnu et dérivés, décision A ; vide le texte saisi des blocs, option 2) |
 | `ConsentRevoked` | Un consentement est révoqué | `consent_id`, `page_id?`, `block_id?` | Publication |
 | `PublicationRequestSubmitted` | Une demande est envoyée à l'autorisation (E10.2a) | `request_id`, `document_id` | — |
@@ -980,7 +980,7 @@ Toute opération métier est inscrite au journal dans la **même transaction** q
 | Import | `IMPORT_UPLOADED`, `IMPORT_CONVERTED`, `IMPORT_CONVERSION_FAILED`, `IMPORT_PAGE_EDITED`, `IMPORT_PAGE_REVIEWED`, `IMPORT_ACCEPTED`, `IMPORT_ACCEPT_FAILED`, `IMPORT_REJECTED` |
 | Provenance | `SOURCE_CREATED`, `SOURCE_TYPE_CONFIRMED`, `STATUS_CHANGED`, `CONSENT_RECORDED`, `CONSENT_REVOKED`, `CONSENT_DELETED_DRAFT` |
 | Publication | `PUBLICATION_REQUESTED`, `PUBLICATION_SUBMITTED`, `PUBLICATION_CANCELLED`, `PUBLICATION_AUTHORIZED`, `PUBLICATION_CHECKED`, `PUBLICATION_CHECK_OVERRIDDEN`, `PUBLICATION_PUBLISHED`, `PUBLICATION_PAGE_ADDED`, `PUBLICATION_PAGE_REMOVED`, `PUBLICATION_SUSPENDED`, `PUBLICATION_RESUMED`, `PUBLICATION_UPDATED`, `PUBLICATION_WITHDRAWN`, `PUBLICATION_EXPIRED`, `PUBLICATION_REPORTED`, `PUBLICATION_REPORT_HANDLED`, `PUBLIC_ZONE_REBUILT` |
-| Accès et intégrité | `FILE_ACCESSED`, `FIXITY_CHECKED`, `FIXITY_FAILED`, `ORPHAN_PURGED`, `WORKING_FILE_PURGED`, `EXPORT_CREATED`, `EXPORT_FAILED`, `AUDIT_CHAIN_VERIFIED` |
+| Accès et intégrité | `FILE_ACCESSED`, `FIXITY_CHECKED`, `FIXITY_FAILED`, `ORPHAN_PURGED`, `WORKING_FILE_PURGED`, `EXPORT_CREATED`, `EXPORT_FAILED`, `EXPORT_EXPIRED`, `EXPORT_REVOKED`, `AUDIT_CHAIN_VERIFIED` |
 | Organisations | `ORGANIZATION_CREATED` (organisation canari, acteur `system:canary`, E11.8, ADR 0082) |
 | Paramètres | `ORG_SETTINGS_UPDATED`, `POLICY_UPDATED`, `PROCESSING_REGISTER_UPDATED` |
 | IA (phase 2) | `AI_CALL` (modèle, version, identifiants des passages envoyés) |
@@ -1045,6 +1045,7 @@ Les choix susceptibles de varier selon l'organisation sont des **paramètres**, 
 | `ai.monthly_quota_tokens` | `0` | Quota IA |
 | `export.ttl_days` | `7` | Durée de vie d'un export prêt, de 1 à 30 jours (ADR 0093) |
 | `export.max_bytes` | `5368709120` | Taille maximale des fichiers d'un export, en clair ; 5 Gio au plus (ADR 0093) |
+| `export.request_timeout_hours` | `24` | Délai après lequel une demande d'export jamais construite passe à `failed`, de 1 à 168 heures (🟡 hypothèse, ADR 0093 point 13) |
 | `invitation.ttl_days` | `14` | Durée de validité d'une invitation, de 1 à 90 jours (🟡 H-28, ADR 0016) |
 | `notifications.email.<type>` | défaut du catalogue (`NotificationKind.email`) | Envoie aussi par e-mail les notifications de ce type (booléen ; toute autre valeur est ignorée) (🟡 H-31, ADR 0020) |
 | `immersion.visitor_mode` | `true` | Immersion des visiteurs sur le contenu publié (H-05, phase 2) |

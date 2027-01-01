@@ -573,6 +573,7 @@ Planifiées par Procrastinate (tâches périodiques) dans les workers, en heure 
 | `core.purge_outbox`, `core.purge_processed_events` | Quotidiennes, 01:30 et 01:45 | default |
 | `core.retry_stalled_jobs` | Chaque minute | default |
 | `core.purge_idempotency_keys` | Quotidienne, 01:15 | default |
+| `archiving.expire_exports` | Quotidienne, 01:20 (ADR 0093) | default (file `fixity`) |
 | `identity.cleanup_notifications` | Quotidienne, 01:05 | default |
 | Purge (`upload`) | Quotidienne | default |
 | Sonde canari (SEC-19) | Quotidienne + après chaque mise à jour | default |

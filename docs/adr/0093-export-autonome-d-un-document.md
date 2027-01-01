@@ -23,7 +23,7 @@
 8. **`verify_export.py` (C12)** : Python 3.9 ou plus récent, bibliothèque standard seule, lit un ZIP ou un dossier extrait, contrôle les deux manifestes BagIt, `Payload-Oxum`, chaque `sealed_hash`, la présence de chaque contenu scellé et l'absence de contenu des pages retirées. Source : `backend/src/kimoko/modules/archiving/export_tools/verify_export.py` (embarqué dans chaque paquet). Copie identique dans `backend/scripts/verify_export.py`, vérifiée par un test. Pas de dossier de premier niveau `tools/` (`CLAUDE.md` §6).
 9. **Table `app.document_export`** : six états (`requested`, `building`, `ready`, `failed`, `expired`, `revoked`), transitions et états terminaux garantis par trigger, aucune suppression, RLS d'organisation plus politiques restrictives « demandeur seul », un export en cours par document et par demandeur (C9). Le ZIP est un `file_object` de rôle `export_package` (nouvelle valeur de `file_role`).
 10. **Écart à API-06 (C2)** : `GET /exports/{id}` ne donne pas une URL S3 présignée mais un **lien signé de 60 s servi par l'API**, qui déchiffre en flux un ZIP stocké chiffré dans `working`. Une URL présignée exposerait un objet en clair ou demanderait de stocker le paquet en clair ; le lien signé garde le chiffrement au repos et la vérification des droits à chaque téléchargement. Livré en E13.4b ; `API_SPECIFICATION.md` est à jour.
-11. **Paramètres (C9)** : durée de vie 7 jours, taille maximale 5 Gio, en paramètres d'organisation (E13.4b). **Révocation (C11)** : tout retrait de page, avec ou sans effacement, révoque les exports prêts du document (E13.4b).
+11. **Paramètres (C9)** : durée de vie 7 jours, taille maximale 5 Gio, en paramètres d'organisation (E13.4b). **Révocation (C11)** : tout retrait de page, avec ou sans effacement, révoque les exports prêts du document (E13.4b). Livré en E13.4b2, voir point 13.
 12. **Réalisation (E13.4b1)** :
     - le ZIP est chiffré en flux vers `working` (rien en clair sur un disque, même temporaire : `worker-default` a 1 Gio de mémoire et `/tmp` y est un `tmpfs`), puis relu par segments déchiffrés (`EncryptedReader`) pour que `verify_export.py` contrôle l'objet réellement stocké ;
     - la clé d'objet porte l'identifiant de l'export (`{org}/{document}/{export}/export_package.zip`), pas l'empreinte : elle n'est connue qu'à la fin du flux ; un nouvel essai réécrit le même objet ;
@@ -31,6 +31,12 @@
     - avant `ready`, le document est verrouillé et ses pages relues : un retrait survenu pendant la construction fait recommencer la tâche ;
     - tout se passe dans une transaction : l'état `building` n'est pas visible de l'extérieur, un export passe de `requested` à `ready` ou `failed` ;
     - un export `ready` dont l'échéance est passée est montré `expired`, sans lien, avant même la purge quotidienne.
+13. **Fin de vie (E13.4b2)** :
+    - la tâche quotidienne `archiving.expire_exports` (01:20 UTC, une transaction par export) passe à `expired` les exports `ready` dont `expires_at` est dépassé. L'échéance est fixée quand le paquet est prêt (trigger) : changer `export.ttl_days` ne vaut que pour les exports suivants ;
+    - `archiving.on_page_withdrawn` passe à `revoked` **tous** les exports `ready` du document, y compris un export construit juste après le retrait si l'évènement est traité en retard : il suffit de le redemander, l'inverse laisserait sortir une page retirée ;
+    - l'état d'abord, l'objet ensuite : si le stockage refuse la suppression, l'export est quand même terminé (donc plus téléchargeable) et la tâche quotidienne supprime le paquet plus tard ; `file_object.purged_at` n'est posé qu'une fois l'objet supprimé ;
+    - 🟡 **hypothèse** : une demande encore `requested` après **24 heures** (`export.request_timeout_hours`, 1 à 168) passe à `failed` avec `EXPORT_TIMED_OUT`. Les essais de la tâche de construction s'épuisent en quelques minutes ; sans ce délai, `uq_document_export_in_progress` bloquerait le demandeur pour toujours. Une demande en cours de construction est verrouillée, donc sautée. La tâche étant quotidienne, l'attente réelle est de 24 à 48 heures ;
+    - limite : un paquet écrit par une construction interrompue n'a pas de ligne `file_object` ; il est supprimé à l'abandon de la demande, en un seul essai. S'il échoue, il reste dans `working` un objet chiffré que rien ne désigne.
 
 ## Options écartées
 
@@ -46,4 +52,4 @@
 - Code : `archiving/domain/export_package.py` (pur), `archiving/export_tools/verify_export.py` et sa copie `backend/scripts/verify_export.py`. E13.4b ajoute les endpoints, la tâche `archiving.on_export_requested`, le lien signé, l'expiration quotidienne et la révocation.
 - Données : `document_export` garde la trace de tout export, même expiré ou révoqué ; le paquet est purgé de `working`.
 - Migration `e13_4a_private_document_export`, réversible : la descente reconstruit `file_role` sans `export_package` et échoue, volontairement, s'il reste un fichier de ce rôle.
-- Journal (E13.4b) : `EXPORT_CREATED`, `EXPORT_FAILED`, `EXPORT_REVOKED` ; codes d'erreur `EXPORT_IN_PROGRESS`, `EXPORT_TOO_LARGE`, `EXPORT_INTEGRITY_FAILED`.
+- Journal (E13.4b) : `EXPORT_CREATED`, `EXPORT_FAILED`, `EXPORT_EXPIRED`, `EXPORT_REVOKED` ; codes d'erreur `EXPORT_IN_PROGRESS`, `EXPORT_TOO_LARGE`, `EXPORT_INTEGRITY_FAILED`.
