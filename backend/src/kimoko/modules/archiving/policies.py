@@ -7,6 +7,8 @@
   organisation. Which seat a person fills is the service's to decide (DOM-14, decision B).
 - `page.quarantine.read` (E12.4b3): the two people who approved the withdrawal of the page
   (`request_approver`), while they hold the archivist or administrator role; nobody else.
+- `document.export` (E13.4b, ADR 0093): the author (`own`) and the archivist (`all`), on a document
+  the caller already reads (`documents` answered `404` otherwise).
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from kimoko.core.tenancy import ContextKind, TenantContext
 from kimoko.modules.documents.api import DocumentTarget
 
 __all__ = [
+    "DocumentExportRule",
     "PageQuarantineReadRule",
     "PageWithdrawApproveRule",
     "PageWithdrawRequestRule",
@@ -105,7 +108,26 @@ class PageQuarantineReadRule:
         return false()  # a withdrawn page is never listed for its content (H-02)
 
 
+class DocumentExportRule:
+    @property
+    def read_permission(self) -> Permission | None:
+        return None  # the document was read with the rights of the caller first
+
+    def allows(self, context: TenantContext, grant: Grant, resource: object) -> bool:
+        if not isinstance(resource, DocumentTarget) or not _member_of(
+            context, resource.organization_id
+        ):
+            return False
+        if grant is Grant.OWN:
+            return resource.author_id == context.user_id
+        return grant is Grant.ALL
+
+    def predicate(self, context: TenantContext, grants: frozenset[Grant]) -> ColumnElement[bool]:
+        return false()  # an export is read by its requester, never listed by this right
+
+
 def register_policies(registry: PolicyRegistry) -> None:
     registry.register((Permission.PAGE_WITHDRAW_REQUEST,), PageWithdrawRequestRule())
     registry.register((Permission.PAGE_WITHDRAW_APPROVE,), PageWithdrawApproveRule())
     registry.register((Permission.PAGE_QUARANTINE_READ,), PageQuarantineReadRule())
+    registry.register((Permission.DOCUMENT_EXPORT,), DocumentExportRule())

@@ -40,6 +40,7 @@
   "errors.DOCUMENT_SEALED.title": "Le document est scellé",
   "errors.DRAFT_PAGES_REMAIN.title": "Le document contient encore des pages en construction",
   "errors.ERRATUM_TARGET_INVALID.title": "La page à corriger n'est pas valide",
+  "errors.EXPORT_IN_PROGRESS.title": "Un export de ce document est déjà en cours",
   "errors.FILE_NOT_CLEAN.title": "Le fichier n'a pas été vérifié ou n'est pas sain",
   "errors.FILE_TOO_LARGE.title": "Le fichier dépasse la taille autorisée",
   "errors.FORBIDDEN_ACTION.title": "Cette action ne vous est pas permise",

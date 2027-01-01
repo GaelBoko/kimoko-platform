@@ -8,11 +8,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from kimoko.core.db import UnitOfWork
 from kimoko.core.security.access import AccessPolicy
 from kimoko.modules.documents.policies import DocumentTarget
+from kimoko.modules.documents.repositories import documents
 from kimoko.modules.documents.repositories.catalog import (
     CatalogBlock,
     CatalogPage,
@@ -39,6 +41,7 @@ class PublishableDocument:
     title: str
     state: str
     target: DocumentTarget
+    sealed_at: datetime | None = None  # for the index of an export (E13.4b)
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +58,13 @@ async def read_publishable_document(
     record = await read_document(uow, policy, document_id, lock=lock)
     target = await load_target(uow, record)
     return PublishableDocument(
-        record.id, record.organization_id, record.slug, record.title, record.state, target
+        record.id,
+        record.organization_id,
+        record.slug,
+        record.title,
+        record.state,
+        target,
+        await documents.sealed_at(uow.session, record.organization_id, record.id),
     )
 
 

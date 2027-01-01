@@ -194,6 +194,7 @@ async def archive_env(
         object_store=store,
         key_provider=provider,
         page_archive=service,
+        action_tokens=tokens,
     )
     try:
         async with httpx.AsyncClient(
