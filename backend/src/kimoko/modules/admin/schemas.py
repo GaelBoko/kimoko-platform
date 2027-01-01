@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
 
 
 class AuditVerificationOut(BaseModel):
@@ -30,6 +30,29 @@ class AuditVerificationOut(BaseModel):
     reason: Literal["seq_gap", "prev_hash_mismatch", "entry_hash_mismatch"] | None = Field(
         description="Cause de la rupture, si `broken`."
     )
+
+
+class AuditEntryOut(BaseModel):
+    """One entry of the journal (E13.1a): identifiers, codes and states, never a content."""
+
+    id: UUID
+    seq: int = Field(description="Rang dans la chaîne de l'organisation, sans trou.")
+    occurred_at: datetime
+    operation: str = Field(description="Opération du catalogue (`PAGE_ARCHIVED`…).")
+    object_type: str
+    object_id: UUID | None
+    actor_id: UUID | None = Field(description="Membre qui a agi ; `null` pour un acteur système.")
+    actor_role: str | None = Field(description="Rôles exercés, séparés par des virgules.")
+    actor_system: str | None = Field(description="Acteur système (`system:…`).")
+    details: dict[str, JsonValue] = Field(
+        description="Identifiants, codes et états propres à l'opération ; jamais de contenu "
+        "documentaire ni de donnée personnelle."
+    )
+
+
+class AuditJournalOut(BaseModel):
+    items: list[AuditEntryOut]
+    next_cursor: str | None = None
 
 
 _Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
