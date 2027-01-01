@@ -204,6 +204,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Journal d'audit de l'organisation active
+         * @description Réservé à `org_admin` avec second facteur. Entrées de la plus récente à la plus ancienne (`seq` décroissant), par curseur lié aux filtres ; aucun total. Période : `from` inclus, `to` exclu, avec fuseau, sinon `422`. Identifiants, codes et états seulement : aucun contenu documentaire, aucune donnée personnelle.
+         */
+        get: operations["get_audit_journal_api_v1_audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit:verify": {
         parameters: {
             query?: never;
@@ -1901,6 +1921,65 @@ export interface components {
             document_id: string;
             /** Number */
             number: number;
+        };
+        /**
+         * AuditEntryOut
+         * @description One entry of the journal (E13.1a): identifiers, codes and states, never a content.
+         */
+        AuditEntryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Seq
+             * @description Rang dans la chaîne de l'organisation, sans trou.
+             */
+            seq: number;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /**
+             * Operation
+             * @description Opération du catalogue (`PAGE_ARCHIVED`…).
+             */
+            operation: string;
+            /** Object Type */
+            object_type: string;
+            /** Object Id */
+            object_id: string | null;
+            /**
+             * Actor Id
+             * @description Membre qui a agi ; `null` pour un acteur système.
+             */
+            actor_id: string | null;
+            /**
+             * Actor Role
+             * @description Rôles exercés, séparés par des virgules.
+             */
+            actor_role: string | null;
+            /**
+             * Actor System
+             * @description Acteur système (`system:…`).
+             */
+            actor_system: string | null;
+            /**
+             * Details
+             * @description Identifiants, codes et états propres à l'opération ; jamais de contenu documentaire ni de donnée personnelle.
+             */
+            details: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+        };
+        /** AuditJournalOut */
+        AuditJournalOut: {
+            /** Items */
+            items: components["schemas"]["AuditEntryOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * AuditVerificationOut
@@ -5355,6 +5434,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_audit_journal_api_v1_audit_get: {
+        parameters: {
+            query?: {
+                object_type?: string | null;
+                object_id?: string | null;
+                operation?: string | null;
+                actor_id?: string | null;
+                from?: string | null;
+                to?: string | null;
+                limit?: number | null;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditJournalOut"];
+                };
             };
             /** @description Validation Error */
             422: {

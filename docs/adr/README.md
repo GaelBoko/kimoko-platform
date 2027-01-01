@@ -111,6 +111,7 @@
 | 0095 | Modération par l'exploitant : localisation `SECURITY DEFINER`, écriture en portée de l'organisation | proposé | E13.5c | [0095-moderation-par-l-exploitant.md](0095-moderation-par-l-exploitant.md) |
 | 0096 | Registre des traitements : remplacement complet par différence | accepté | E13.5a | [0096-registre-des-traitements.md](0096-registre-des-traitements.md) |
 | 0097 | Collectes sans réseau : l'appareil retient la dernière personne connectée | proposé | E14.2a | [0097-collectes-sans-reseau-personne-memorisee.md](0097-collectes-sans-reseau-personne-memorisee.md) |
+| 0099 | Lecture du journal de l'organisation par l'administrateur et l'archiviste | proposé | E13.1a | [0099-lecture-du-journal-de-l-organisation.md](0099-lecture-du-journal-de-l-organisation.md) |
 
 Les ADR 0005 à 0008 sont prévus par `docs/ARCHITECTURE.md` §21 et rédigés au moment de l'epic indiqué. Les ADR suivants (0010 et au-delà) sont créés au fil de l'implémentation.
 

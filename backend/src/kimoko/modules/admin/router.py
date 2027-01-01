@@ -9,15 +9,19 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
+from pydantic import AwareDatetime
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from kimoko.core import idempotency
+from kimoko.core.audit import AuditFilters
 from kimoko.core.idempotency import IdempotentRequest, IdempotentResponse, StoredResponse
 from kimoko.core.pagination import CursorCodec, clamp_limit, cursor_codec
 from kimoko.core.security.access import AccessPolicy
 from kimoko.modules.admin.domain.processing_register import Activity
 from kimoko.modules.admin.repositories.verifications import VerificationRecord
 from kimoko.modules.admin.schemas import (
+    AuditEntryOut,
+    AuditJournalOut,
     AuditVerificationOut,
     FixityCheckOut,
     FixityCopyCoverageOut,
@@ -31,6 +35,7 @@ from kimoko.modules.admin.schemas import (
     ProcessingRegisterIn,
     ProcessingRegisterOut,
 )
+from kimoko.modules.admin.services.audit_journal import AuditJournalService
 from kimoko.modules.admin.services.audit_verification import AuditVerificationService
 from kimoko.modules.admin.services.fixity_reports import COVERAGE_DAYS, FixityReportService
 from kimoko.modules.admin.services.processing_register import (
@@ -56,6 +61,56 @@ Cursors = Annotated[CursorCodec, Depends(cursor_codec)]
 IfMatch = Annotated[str | None, Header(alias="If-Match")]
 
 _ACCEPTED = "Vérification acceptée ; le rapport (`pending`) est à suivre à l'adresse `Location`."
+
+_Name = Query(max_length=64, pattern="^[a-z][a-z0-9_]*$")
+_Operation = Query(max_length=64, pattern="^[A-Z][A-Z0-9_]*$")
+
+
+@router.get(
+    "/audit",
+    summary="Journal d'audit de l'organisation active",
+    description="Réservé à `org_admin` avec second facteur. Entrées de la plus récente à la plus "
+    "ancienne (`seq` décroissant), par curseur lié aux filtres ; aucun total. Période : `from` "
+    "inclus, `to` exclu, avec fuseau, sinon `422`. Identifiants, codes et états seulement : "
+    "aucun contenu documentaire, aucune donnée personnelle.",
+)
+async def get_audit_journal(
+    policy: OrganizationPolicy,
+    sessions: Sessions,
+    cursors: Cursors,
+    object_type: Annotated[str | None, _Name] = None,
+    object_id: Annotated[UUID | None, Query()] = None,
+    operation: Annotated[str | None, _Operation] = None,
+    actor_id: Annotated[UUID | None, Query()] = None,
+    from_: Annotated[AwareDatetime | None, Query(alias="from")] = None,
+    to: Annotated[AwareDatetime | None, Query()] = None,
+    limit: Annotated[int | None, Query()] = None,
+    cursor: Annotated[str | None, Query()] = None,
+) -> AuditJournalOut:
+    filters = AuditFilters(object_type, object_id, operation, actor_id, from_, to)
+    page = await AuditJournalService(sessions, cursors).list(
+        policy, filters, limit=clamp_limit(limit), cursor=cursor
+    )
+    return AuditJournalOut(
+        items=[
+            AuditEntryOut.model_validate(
+                {
+                    "id": entry.id,
+                    "seq": entry.record.seq,
+                    "occurred_at": entry.record.occurred_at,
+                    "operation": entry.record.operation,
+                    "object_type": entry.record.object_type,
+                    "object_id": entry.record.object_id,
+                    "actor_id": entry.record.actor_id,
+                    "actor_role": entry.record.actor_role,
+                    "actor_system": entry.record.actor_system,
+                    "details": entry.record.details,
+                }
+            )
+            for entry in page.items
+        ],
+        next_cursor=page.next_cursor,
+    )
 
 
 @router.post(
