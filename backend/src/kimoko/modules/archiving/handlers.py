@@ -10,6 +10,9 @@ which holds the private store and the key service.
 
 `archiving.on_export_requested` (E13.4b, ADR 0093) builds the package of an export, on the same
 queue for the same reason.
+
+`archiving.on_page_withdrawn` (E13.4b2) revokes the ready exports of the document (H-02, C11), on
+`default`: it never waits behind a long build.
 """
 
 from __future__ import annotations
@@ -27,12 +30,14 @@ from kimoko.core.security.access import PolicyRegistry
 from kimoko.modules.archiving.events import (
     ExportRequested,
     ImportAccepted,
+    PageWithdrawn,
     SealVerificationRequested,
 )
 from kimoko.modules.archiving.policies import register_policies
 from kimoko.modules.archiving.providers.verapdf_validator import VeraPdfValidator
 from kimoko.modules.archiving.providers.weasyprint_renderer import WeasyPrintRenderer
 from kimoko.modules.archiving.services.export_build import ExportBuilder
+from kimoko.modules.archiving.services.export_end import ExportEnd
 from kimoko.modules.archiving.services.import_acceptance import ImportAcceptance
 from kimoko.modules.archiving.services.import_results import ImportConversionResults
 from kimoko.modules.archiving.services.preview import PageArchiveService
@@ -130,6 +135,20 @@ async def on_export_requested(uow: UnitOfWork, received: ReceivedEvent[ExportReq
         received.organization_id,
         received.event.export_id,
         second_factor=received.event.second_factor,
+    )
+
+
+@event_handler(blueprint, PageWithdrawn, name="archiving.on_page_withdrawn", queue="default")
+async def on_page_withdrawn(uow: UnitOfWork, received: ReceivedEvent[PageWithdrawn]) -> None:
+    settings = received.resources.settings
+    if settings is None or received.organization_id is None:
+        raise RuntimeError("exports are revoked in an organisation, by a worker with storage")
+    await ExportEnd(received.resources.sessions, object_store(settings)).revoke(
+        uow,
+        received.organization_id,
+        received.event.document_id,
+        page_id=received.event.page_id,
+        withdrawal_id=received.event.withdrawal_id,
     )
 
 

@@ -166,6 +166,10 @@ _PURGEABLE = text(
     " AND CAST(role AS text) = :role AND created_at <= :before AND id > :after"
     " ORDER BY id LIMIT :limit"
 )
+_UNPURGED = text(
+    "SELECT id FROM app.file_object WHERE organization_id = :org AND bucket = 'working'"
+    " AND purged_at IS NULL AND CAST(role AS text) = :role ORDER BY id"
+)
 _SET_PURGED = text(
     "UPDATE app.file_object SET purged_at = :at WHERE id = :id AND organization_id = :org"
 )
@@ -204,6 +208,11 @@ async def purgeable(
         "limit": limit,
     }
     return [_record(row) for row in (await session.execute(_PURGEABLE, params)).all()]
+
+
+async def unpurged_ids(session: AsyncSession, organization_id: UUID, role: FileRole) -> list[UUID]:
+    params = {"org": organization_id, "role": role.value}
+    return list((await session.execute(_UNPURGED, params)).scalars())
 
 
 async def set_purged(

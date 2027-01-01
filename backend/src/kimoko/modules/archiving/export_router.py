@@ -85,8 +85,8 @@ async def request_export(
     summary="État d'un export et lien de téléchargement",
     description="Le demandeur seul ; `404` pour tout autre. `download` est présent quand "
     "l'export est `ready` : un lien signé de 60 secondes, renouvelé à chaque lecture. `failed` "
-    "porte `error_code` (`EXPORT_INTEGRITY_FAILED`, `EXPORT_TOO_LARGE`, `FORBIDDEN_ACTION`, "
-    "`NO_ARCHIVED_PAGE`).",
+    "porte `error_code` (`EXPORT_INTEGRITY_FAILED`, `EXPORT_TOO_LARGE`, `EXPORT_TIMED_OUT`, "
+    "`FORBIDDEN_ACTION`, `NO_ARCHIVED_PAGE`).",
 )
 async def read_export(
     export_id: UUID, request: Request, policy: Policy, service: Service

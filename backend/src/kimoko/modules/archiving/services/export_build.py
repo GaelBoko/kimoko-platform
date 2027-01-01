@@ -77,7 +77,7 @@ from kimoko.modules.storage.api import (
     plaintext_size,
 )
 
-__all__ = ["ExportBuilder", "PagesChangedError", "zip_stream"]
+__all__ = ["ExportBuilder", "PagesChangedError", "package_key", "zip_stream"]
 
 INTEGRITY_FAILED: Final = "EXPORT_INTEGRITY_FAILED"
 TOO_LARGE: Final = "EXPORT_TOO_LARGE"
@@ -86,6 +86,11 @@ NOT_ALLOWED: Final = "FORBIDDEN_ACTION"  # the requester lost the right since th
 _log = structlog.get_logger(__name__)
 
 type _Open = Callable[[], AsyncIterator[bytes]]
+
+
+def package_key(organization_id: UUID, document_id: UUID, export_id: UUID) -> str:
+    """Named by the export: its digest is known once written. A retry writes it again."""
+    return f"{organization_id}/{document_id}/{export_id}/{FileRole.EXPORT_PACKAGE.value}.zip"
 
 
 class _RefusedError(Exception):
@@ -194,8 +199,7 @@ class ExportBuilder:
         if row is None or row.state != "requested":  # done already
             return
         await exports.mark_building(uow.session, organization_id, export_id)
-        # Named by the export: its digest is known once written. A retry writes it again.
-        key = f"{organization_id}/{row.document_id}/{export_id}/{FileRole.EXPORT_PACKAGE.value}.zip"
+        key = package_key(organization_id, row.document_id, export_id)
         try:
             await self._build(uow, organization_id, row, key, second_factor=second_factor)
         except _RefusedError as error:

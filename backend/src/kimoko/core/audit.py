@@ -128,6 +128,8 @@ class AuditOperation(StrEnum):
     WORKING_FILE_PURGED = "WORKING_FILE_PURGED"
     EXPORT_CREATED = "EXPORT_CREATED"
     EXPORT_FAILED = "EXPORT_FAILED"  # E13.4b: the package failed its checks (INV-11)
+    EXPORT_EXPIRED = "EXPORT_EXPIRED"  # E13.4b2: past its time, the package is purged
+    EXPORT_REVOKED = "EXPORT_REVOKED"  # E13.4b2: a page of the document was withdrawn (H-02)
     AUDIT_CHAIN_VERIFIED = "AUDIT_CHAIN_VERIFIED"
     # Settings
     ORG_SETTINGS_UPDATED = "ORG_SETTINGS_UPDATED"

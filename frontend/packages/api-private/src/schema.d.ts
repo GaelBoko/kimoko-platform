@@ -1137,7 +1137,7 @@ export interface paths {
         };
         /**
          * État d'un export et lien de téléchargement
-         * @description Le demandeur seul ; `404` pour tout autre. `download` est présent quand l'export est `ready` : un lien signé de 60 secondes, renouvelé à chaque lecture. `failed` porte `error_code` (`EXPORT_INTEGRITY_FAILED`, `EXPORT_TOO_LARGE`, `FORBIDDEN_ACTION`, `NO_ARCHIVED_PAGE`).
+         * @description Le demandeur seul ; `404` pour tout autre. `download` est présent quand l'export est `ready` : un lien signé de 60 secondes, renouvelé à chaque lecture. `failed` porte `error_code` (`EXPORT_INTEGRITY_FAILED`, `EXPORT_TOO_LARGE`, `EXPORT_TIMED_OUT`, `FORBIDDEN_ACTION`, `NO_ARCHIVED_PAGE`).
          */
         get: operations["read_export_api_v1_exports__export_id__get"];
         put?: never;

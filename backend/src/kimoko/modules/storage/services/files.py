@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from uuid import UUID
 
+from kimoko.core import clock
 from kimoko.core.db import UnitOfWork
 from kimoko.core.errors import ErrorCode, KimokoError
 from kimoko.core.ids import new_id
@@ -95,6 +96,14 @@ class FileService:
     ) -> FileRecord | None:
         """The record of the object stored under `key`, if one references it."""
         return await files.by_key(uow.session, organization_id, bucket, key)
+
+    async def unpurged(self, uow: UnitOfWork, organization_id: UUID, role: FileRole) -> list[UUID]:
+        """The files of `working` of this role whose object was not removed yet."""
+        return await files.unpurged_ids(uow.session, organization_id, role)
+
+    async def mark_purged(self, uow: UnitOfWork, organization_id: UUID, file_id: UUID) -> None:
+        """The caller removed the object from `working`; the record stays (ADR 0038)."""
+        await files.set_purged(uow.session, organization_id, file_id, clock.now())
 
     async def set_scan_state(
         self, uow: UnitOfWork, organization_id: UUID, file_id: UUID, state: ScanState
